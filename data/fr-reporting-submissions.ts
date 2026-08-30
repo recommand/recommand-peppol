@@ -357,6 +357,7 @@ async function publishStatusChange(
 ): Promise<void> {
   await publishEvent("peppol.document.reporting_status.v1", {
     teamId: submission.teamId,
+    streamId: submission.companyId,
     aggregateType: "peppol.document",
     aggregateId: submission.transmittedDocumentId,
     // The outcome moves on its own, so it is part of what makes a change new.

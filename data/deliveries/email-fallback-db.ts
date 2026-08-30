@@ -167,6 +167,7 @@ async function publishDeliveryEvent(
 ) {
   await publishEvent("peppol.document.delivery_status.v1", {
     teamId: document.teamId,
+    streamId: document.companyId,
     aggregateType: "peppol.document",
     aggregateId: document.id,
     idempotencyKey: `peppol.document.delivery_status:${delivery.id}:${delivery.status}`,

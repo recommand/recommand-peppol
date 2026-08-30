@@ -162,6 +162,7 @@ export async function receivingPipeline(
     if (documentAccess.allowed) {
       await publishEvent("peppol.document.received.v1", {
         teamId: company.teamId,
+        streamId: company.id,
         aggregateType: "peppol.document",
         aggregateId: inserted.id,
         idempotencyKey: `peppol.document.received:${inserted.id}`,

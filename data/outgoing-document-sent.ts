@@ -29,6 +29,7 @@ export async function publishDocumentSent(
 ) {
   await publishEvent("peppol.document.sent.v1", {
     teamId: document.teamId,
+    streamId: document.companyId,
     aggregateType: "peppol.document",
     aggregateId: document.id,
     idempotencyKey: `peppol.document.sent:${document.id}`,
