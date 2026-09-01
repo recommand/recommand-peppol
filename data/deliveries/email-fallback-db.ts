@@ -97,6 +97,7 @@ const databaseDependencies: EmailFallbackDependencies = {
   },
 
   async finish({ document, deliveries, transferEvents: billing, sent }) {
+    const sentSnapshot = sent.length > 0 ? await loadOutgoingPayload(document.id) : null;
     const result = await db.transaction(async (tx) => {
       // The request is cleared first, and only if it is still there: the run that
       // finds it gone was beaten to it, and writes nothing. The document's own email
@@ -126,8 +127,8 @@ const databaseDependencies: EmailFallbackDependencies = {
       if (key) await enqueueS3PrefixDeletions(tx, [key]);
       await recordUsageEvents(billing, tx);
       const recovered = !closed.sentOverPeppol && sent.length > 0;
-      if (recovered) {
-        await publishDocumentSent(closed, summarizeDeliveryStatus(deliveries.map((row) => row.status)), tx);
+      if (recovered && sentSnapshot) {
+        await publishDocumentSent(closed, summarizeDeliveryStatus(deliveries.map((row) => row.status)), sentSnapshot, tx);
       }
       for (const delivery of deliveries) {
         await publishDeliveryEvent(tx, document, delivery);

@@ -25,6 +25,7 @@ type SentDocument = Pick<typeof transmittedDocuments.$inferSelect, keyof typeof 
 export async function publishDocumentSent(
   document: SentDocument,
   deliveryStatus: DeliveryStatus | null,
+  snapshot: { parsed: unknown; xml: string | null },
   tx?: Tx,
 ) {
   await publishEvent("peppol.document.sent.v1", {
@@ -44,6 +45,7 @@ export async function publishDocumentSent(
       countryC1: document.countryC1,
       deliveryStatus,
     },
+    data: { direction: "outgoing", ...snapshot },
     tx,
   });
 }

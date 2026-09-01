@@ -200,7 +200,10 @@ export async function recordOutgoingDocument(options: {
     peppolConversationId: facts.peppolConversationId,
     envelopeId: facts.envelopeId,
     countryC1: document.countryC1,
-  }, summarizeDeliveryStatus(transmittedDocument.deliveries.map((delivery) => delivery.status)));
+  }, summarizeDeliveryStatus(transmittedDocument.deliveries.map((delivery) => delivery.status)), {
+    parsed: document.parsed ?? null,
+    xml: document.xml ?? null,
+  });
 
   // Create a new transferEvent for billing
   if (!options.isPlayground) {

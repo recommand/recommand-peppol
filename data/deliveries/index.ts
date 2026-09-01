@@ -1,4 +1,4 @@
-import { notifyRecoveredSend, publishDocumentSent, sentDocumentFields } from "@peppol/data/outgoing-document-sent";
+import { loadOutgoingPayload, notifyRecoveredSend, publishDocumentSent, sentDocumentFields } from "@peppol/data/outgoing-document-sent";
 import { enqueueS3PrefixDeletions } from "@peppol/data/s3-deletion";
 import { emailSourceKey } from "@peppol/data/offload/storage";
 import { writeAuditEvent } from "@core/lib/audit";
@@ -214,6 +214,7 @@ async function applyReportToDelivery(
   }
   const now = new Date();
   const recover = delivery.channel === "peppol" && !document.sentOverPeppol && document.hasEmailFallback;
+  const sentSnapshot = recover && report.status === "delivered" ? await loadOutgoingPayload(document.id) : null;
   const moved = await db.transaction(async (tx) => {
     const [updated] = await tx
       .update(documentDeliveries)
@@ -245,10 +246,10 @@ async function applyReportToDelivery(
         .set({ apTransactionId: report.providerTransactionId, sentOverPeppol: report.status === "delivered" })
         .where(eq(transmittedDocuments.id, document.id))
         .returning({ ...sentDocumentFields, parsed: transmittedDocuments.parsed });
-      if (confirmed && report.status === "delivered") {
+      if (confirmed && sentSnapshot) {
         const [team] = await tx.select({ isPlayground: teamExtensions.isPlayground })
           .from(teamExtensions).where(eq(teamExtensions.id, delivery.teamId));
-        await publishDocumentSent(confirmed, "delivered", tx);
+        await publishDocumentSent(confirmed, "delivered", sentSnapshot, tx);
         recovered = { document: confirmed, isPlayground: team?.isPlayground ?? false };
         if (!recovered.isPlayground) {
           await recordUsageEvents(buildOutgoingTransferEvents({
