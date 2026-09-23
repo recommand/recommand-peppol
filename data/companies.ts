@@ -15,6 +15,7 @@ import { companyDocumentsS3Prefix } from "./offload/storage";
 import { enqueueS3PrefixDeletions } from "./s3-deletion";
 import { defaultVatNumberIdentifier, derivedDefaultIdentifiers, enterpriseNumberIdentifierScheme, validateCompanyNumbers } from "@peppol/utils/identifier-validation";
 import { publishCompanyVerificationEvent } from "./company-verification-webhooks";
+import { publishCompanyCreatedEvent, publishCompanyDeletedEvent, publishCompanyUpdatedEvent } from "./company-events";
 import { resolveDefaultPeppolProviders } from "./peppol-providers";
 import { getSmpProviderDescriptor } from "./smp-providers/descriptors";
 import { planCompanyCountryChange } from "./company-country-change";
@@ -216,6 +217,8 @@ export async function createCompany(company: Omit<InsertCompany, "accessPointPro
     await db.delete(companies).where(eq(companies.id, createdCompany.id));
     throw error;
   }
+
+  await publishCompanyCreatedEvent(createdCompany);
 
   return createdCompany;
 }
@@ -485,6 +488,8 @@ async function finishCompanyUpdate({
   updatedCompany: Company;
   numbersChanged: boolean;
 }): Promise<void> {
+  await publishCompanyUpdatedEvent(updatedCompany);
+
   if (numbersChanged) {
     await revokeOpenCompanyVerificationSessions(updatedCompany.id);
 
@@ -731,6 +736,8 @@ export async function deleteCompany({
       "warning"
     );
   }
+
+  await publishCompanyDeletedEvent(company);
 }
 
 export async function verifyCompany({
