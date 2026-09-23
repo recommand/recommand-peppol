@@ -16,6 +16,7 @@ import { enqueueS3PrefixDeletions } from "./s3-deletion";
 import { defaultVatNumberIdentifier, derivedDefaultIdentifiers, enterpriseNumberIdentifierScheme, validateCompanyNumbers } from "@peppol/utils/identifier-validation";
 import { publishCompanyVerificationEvent } from "./company-verification-webhooks";
 import { publishCompanyCreatedEvent, publishCompanyDeletedEvent, publishCompanyUpdatedEvent } from "./company-events";
+import type { Tx } from "@core/data/rules/db";
 import { resolveDefaultPeppolProviders } from "./peppol-providers";
 import { getSmpProviderDescriptor } from "./smp-providers/descriptors";
 import { planCompanyCountryChange } from "./company-country-change";
@@ -694,6 +695,8 @@ export async function deleteCompany({
   // all live under the company's prefix and are removed by the background
   // deletion worker. Enqueueing in the same transaction as the delete means
   // the objects can never be orphaned, and the request doesn't wait on S3.
+  // The deleted event is appended in the same transaction, so consumers never
+  // miss a delete that committed.
   await db.transaction(async (tx) => {
     if (unregister && french) {
       // Prevent new verification sessions and exclude the worker until the row
@@ -725,6 +728,7 @@ export async function deleteCompany({
     await tx
       .delete(companies)
       .where(and(eq(companies.teamId, teamId), eq(companies.id, companyId)));
+    await publishCompanyDeletedEvent(company, tx as Tx);
   });
 
   if (declarants.length > 0) {
@@ -736,8 +740,6 @@ export async function deleteCompany({
       "warning"
     );
   }
-
-  await publishCompanyDeletedEvent(company);
 }
 
 export async function verifyCompany({
