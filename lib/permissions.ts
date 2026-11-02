@@ -1,4 +1,5 @@
 import { memberPermission, registerPermission } from "@core/lib/permissions";
+import { PEPPOL_PERMISSIONS } from "@peppol/lib/permission-ids";
 
 // Every member could use these routes before they required a permission, so every member gets them
 // OAuth clients can be granted most of them too. The ones that would give an app access that outlives the grant
@@ -21,12 +22,17 @@ import { memberPermission, registerPermission } from "@core/lib/permissions";
   // A sent document can't be called back, so a user lets an app send deliberately
   { delegation: "opt_in" as const, description: "Send documents over Peppol, or by email to recipients who aren't on Peppol", id: "exchange.documents.send", name: "Send documents", resource: "Documents" },
   { delegation: "all" as const, description: "Assign labels to documents and remove them", id: "exchange.documents.write", name: "Label documents", resource: "Documents" },
+  { delegation: "all" as const, description: "See uploaded and emailed files and how they were processed", id: PEPPOL_PERMISSIONS.IMPORTS_READ, name: "Read imports", resource: "Imports" },
+  { delegation: "all" as const, description: "Upload PDF and XML files to be processed into documents and delete finished imports", id: PEPPOL_PERMISSIONS.IMPORTS_WRITE, name: "Upload documents", resource: "Imports" },
   { delegation: "all" as const, description: "Delete a company's Peppol identifiers", id: "exchange.identifiers.delete", name: "Delete identifiers", resource: "Identifiers" },
   // Holders also see a company's outbound migration keys, which move its identifier, and its incoming documents,
   // to another access point
   { delegation: "never" as const, description: "Move a Peppol identifier from another access point with its migration key", id: "exchange.identifiers.migrate", name: "Migrate identifiers", resource: "Identifiers" },
   { delegation: "all" as const, description: "See a company's Peppol identifiers and their migrations", id: "exchange.identifiers.read", name: "Read identifiers", resource: "Identifiers" },
   { delegation: "all" as const, description: "Add and change a company's Peppol identifiers", id: "exchange.identifiers.write", name: "Manage identifiers", resource: "Identifiers" },
+  // An address keeps accepting documents for the company after the app is disconnected
+  { delegation: "opt_in" as const, description: "Create, enable, disable and delete the email addresses that receive documents for the team's companies", id: PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_MANAGE, name: "Manage inbound email addresses", resource: "Inbound email addresses" },
+  { delegation: "all" as const, description: "See the email addresses that receive documents for the team's companies", id: PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_READ, name: "Read inbound email addresses", resource: "Inbound email addresses" },
   { delegation: "all" as const, description: "Delete integrations, which stops them syncing", id: "exchange.integrations.delete", name: "Delete integrations", resource: "Integrations" },
   // An integration holds the credentials of the team's accounting or ERP system, which keep working after the app
   // is disconnected

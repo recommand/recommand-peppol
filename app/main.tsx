@@ -4,6 +4,7 @@ import {
   BookUser,
   Building2,
   FileText,
+  FileUp,
   LayoutDashboard,
   Tag,
   Workflow,
@@ -23,6 +24,7 @@ import { TOPBAR_ACTIONS_UI_CONFIG } from "@core/lib/topbar-ui-config";
 import AddPlayground from "./add-playground";
 import PlaygroundUI from "./playground-ui";
 import { useTranslation } from "@core/hooks/use-translation";
+import { PEPPOL_PERMISSIONS } from "@peppol/lib/permission-ids";
 import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
 import { CompanyChecklistDetail } from "@peppol/components/overview/onboarding/company-checklist-detail";
@@ -114,6 +116,23 @@ export default function Main({ children }: { children: React.ReactNode }) {
       icon: FileText,
       href: "/documents",
       order: -20,
+    });
+
+    registerMenuItem({
+      id: "main.imports",
+      title: t`Imports`,
+      icon: FileUp,
+      href: "/imports",
+      requiredPermission: PEPPOL_PERMISSIONS.IMPORTS_READ,
+      order: -15,
+    });
+
+    registerMenuItem({
+      id: "main.imports",
+      title: t`Imports`,
+      icon: FileUp,
+      href: "/imports",
+      requiredPermission: PEPPOL_PERMISSIONS.IMPORTS_READ,
     });
 
     registerMenuItem({
