@@ -14,7 +14,7 @@ import {
     resolveDocumentXmlAndAttachments,
 } from "@peppol/data/offload/storage";
 import { describeErrorResponse } from "@core/lib/api-docs";
-import { requireDocumentAccess, requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
 import JSZip from "jszip";
 import { renderDocumentPdf } from "@peppol/utils/document-renderer";
 import { createAttachmentFilenameAllocator } from "@peppol/utils/attachment-filenames";
@@ -75,6 +75,7 @@ const _downloadPackageMinimal = server.get(
     "/documents/:documentId/download-package",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
+    requirePermission("peppol.documents.read"),
     downloadPackageRouteDescription,
     zodValidator("param", downloadPackageParamSchema),
     zodValidator("query", downloadPackageQuerySchema),
@@ -85,6 +86,7 @@ const _downloadPackage = server.get(
     "/:teamId/documents/:documentId/downloadPackage",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
+    requirePermission("peppol.documents.read"),
     describeRoute({hide: true}),
     zodValidator("param", downloadPackageParamSchemaWithTeamId),
     zodValidator("query", downloadPackageQuerySchema),
