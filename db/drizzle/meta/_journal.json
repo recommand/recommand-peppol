@@ -855,6 +855,13 @@
       "when": 1796733746712,
       "tag": "20261208124226_verification_payment",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1796810400000,
+      "tag": "20261209100000_grant_permissions_on_existing_routes",
+      "breakpoints": true
     }
   ]
 }
