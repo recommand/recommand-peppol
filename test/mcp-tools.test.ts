@@ -23,6 +23,7 @@ test("the MCP tools need the permissions of the API routes that do the same work
     find_recipient: [],
     get_document: ["exchange.documents.read"],
     list_companies: ["exchange.companies.read", "exchange.identifiers.read"],
+    prepare_send: ["exchange.documents.send"],
     search_documents: ["exchange.documents.read"],
   });
 });
