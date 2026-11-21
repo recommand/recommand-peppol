@@ -95,3 +95,10 @@ export const withSortedParameters = <
  * default `httpBasic` and `jwt`, as if an app couldn't call it.
  */
 export const anyCredentialSecurity: Record<string, string[]>[] = [{ httpBasic: [] }, { jwt: [] }, { oauth2: [] }];
+
+/**
+ * Marks an operation as safe to repeat although its method isn't, as the
+ * `x-idempotent` extension, so a client generated from the document can
+ * retry it.
+ */
+export const idempotentOperation = { "x-idempotent": true };
