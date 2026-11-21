@@ -45,7 +45,6 @@ const downloadPdfRouteDescription = describeRoute({
                 },
             },
         },
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Document not found"),
         ...describeErrorResponse(422, "This document has no PDF attached, and its type can't be rendered as one"),
         ...describeErrorResponse(500, "Failed to download PDF"),

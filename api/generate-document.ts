@@ -181,7 +181,6 @@ const routeDescription = describeRoute({
     ...describeErrorResponse(406, "Requested response media type is unavailable for this format"),
     ...describeErrorResponse(422, "Unable to verify the generated PDF"),
     ...describeErrorResponse(503, "Document validation or PDF generation temporarily unavailable"),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeValidationErrorResponse(
       "Invalid document data provided, or the generated document failed validation",
     ),

@@ -19,7 +19,6 @@ const getDocumentTypeRouteDescription = describeRoute({
     tags: ["Company Document Types"],
     responses: {
         ...describeSuccessResponse("Successfully retrieved company document type", z.object({ documentType: companyDocumentTypeResponse.openapi({ description: "The document type." }) })),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Company document type not found"),
         ...describeErrorResponse(500, "Failed to fetch company document type"),
     },

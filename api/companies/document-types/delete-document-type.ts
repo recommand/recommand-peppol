@@ -22,7 +22,6 @@ const deleteDocumentTypeRouteDescription = describeRoute({
     tags: ["Company Document Types"],
     responses: {
         ...describeSuccessResponse("Successfully deleted company document type"),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Company document type not found"),
         ...describeErrorResponse(500, "Failed to delete company document type"),
     },

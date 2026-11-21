@@ -25,7 +25,6 @@ const deleteIdentifierRouteDescription = describeRoute({
     tags: ["Company Identifiers"],
     responses: {
         ...describeSuccessResponse("Successfully deleted company identifier"),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Company identifier not found"),
         ...describeErrorResponse(500, "Failed to delete company identifier"),
     },

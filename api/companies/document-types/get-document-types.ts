@@ -21,7 +21,6 @@ const getDocumentTypesRouteDescription = describeRoute({
         ...describeSuccessResponse("Successfully retrieved company document types", z.object({
             documentTypes: z.array(companyDocumentTypeResponse).openapi({ description: "The document types the company is registered to receive." }),
         })),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(500, "Failed to fetch company document types"),
     },
 });

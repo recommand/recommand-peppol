@@ -54,7 +54,6 @@ const _vatLookup = server.get(
         responses: {
             ...describeSuccessResponse("The company as the register knows it", vatLookupResponse),
             ...describeErrorResponse(400, "The country isn't Belgium, or the company couldn't be looked up"),
-            ...describeErrorResponse(401, "Unauthorized"),
         },
         summary: "Look up a Belgian company",
         tags: ["Companies"],

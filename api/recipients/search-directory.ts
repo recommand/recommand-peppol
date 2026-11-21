@@ -43,7 +43,6 @@ const searchDirectoryRouteDescription = describeRoute({
         ...describeSuccessResponse("Successfully searched directory", z.object({
         results: z.array(directoryMatchResponse).openapi({ description: "The matching participants, in the order the Peppol Directory returned them." }),
     })),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(503, "Peppol directory is currently unavailable"),
     },
 });

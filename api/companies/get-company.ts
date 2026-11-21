@@ -21,7 +21,6 @@ const getCompanyRouteDescription = describeRoute({
     tags: ["Companies"],
     responses: {
         ...describeSuccessResponse("Successfully retrieved company", z.object({ company: companyResponse.openapi({ description: "The company." }) })),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Company not found"),
         ...describeErrorResponse(500, "Failed to fetch company"),
     },

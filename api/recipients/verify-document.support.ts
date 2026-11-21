@@ -6,10 +6,7 @@ import { actionSuccess, actionFailure } from "@recommand/lib/utils";
 import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { describeRoute } from "hono-openapi";
 import { anyCredentialSecurity } from "@peppol/utils/openapi";
-import {
-    describeErrorResponse,
-    describeSuccessResponse,
-} from "@core/lib/api-docs";
+import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import { requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
 import { verifyDocumentSupport } from "@peppol/data/recipient";
 import { getTeamExtension } from "@peppol/data/teams";
@@ -40,7 +37,6 @@ const verifyDocumentSupportRouteDescription = describeRoute({
             certificateExpiry: z.string().datetime().nullable().optional().openapi({ description: "When the receiving access point's certificate expires. Absent when the lookup failed." }),
         }).openapi({ description: "Whether the recipient can receive this document type over Peppol, and the endpoint it would be delivered to." })),
         ...describeErrorResponse(400, "Invalid profile, document type or process combination"),
-        ...describeErrorResponse(401, "Unauthorized"),
     },
 });
 

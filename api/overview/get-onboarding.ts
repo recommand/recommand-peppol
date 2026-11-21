@@ -32,7 +32,6 @@ const _getOverviewOnboarding = server.get(
         "Successfully retrieved the onboarding state",
         z.object({ onboarding: overviewOnboardingResponse })
       ),
-      ...describeErrorResponse(401, "Unauthorized"),
       ...describeErrorResponse(403, "This team cannot access its documents"),
       ...describeErrorResponse(500, "Failed to fetch the onboarding state"),
     },

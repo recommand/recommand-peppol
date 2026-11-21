@@ -1,13 +1,15 @@
 import { isMember } from "@core/data/teams";
+import { describeErrorResponse } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import {
   checkTeamAccess,
+  describeMiddleware,
   getTeamHeader,
   refuseOAuthToken,
   refuseTeamMismatch,
   requireTeamAccess as requireCoreTeamAccess,
   TEAM_HEADER,
-  withTeamHeader,
+  unauthorizedResponse,
   type AuthenticatedTeamContext,
   type AuthenticatedUserContext,
   type TeamAccessOptions,
@@ -36,7 +38,7 @@ type InternalTokenContext = {
 };
 
 export function requireInternalToken() {
-  return createMiddleware<InternalTokenContext>(async (c, next) => {
+  const middleware = createMiddleware<InternalTokenContext>(async (c, next) => {
     const token = c.req.header("X-Internal-Token");
     if (!token || (token !== process.env.INTERNAL_TOKEN && token !== process.env.INTERNAL_TEST_TOKEN)) {
       return c.json(actionFailure("Unauthorized"), 401);
@@ -44,6 +46,8 @@ export function requireInternalToken() {
     c.set("token", token);
     await next();
   });
+
+  return describeMiddleware(middleware, { responses: unauthorizedResponse });
 }
 
 export type CompanyAccessContext = {
@@ -58,7 +62,7 @@ type CompanyAccessOptions = {
 };
 
 export function requireCompanyAccess(options: CompanyAccessOptions = {}) {
-  return createMiddleware<
+  const middleware = createMiddleware<
     AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext
   >(async (c, next) => {
     // Verify user's session
@@ -142,6 +146,8 @@ export function requireCompanyAccess(options: CompanyAccessOptions = {}) {
 
     await next();
   });
+
+  return describeMiddleware(middleware, { responses: unauthorizedResponse });
 }
 
 /**
@@ -150,7 +156,7 @@ export function requireCompanyAccess(options: CompanyAccessOptions = {}) {
  * holds it and what a team without it is told.
  */
 export function requireTransactionEntitlement() {
-  return createMiddleware<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext>(
+  const middleware = createMiddleware<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext>(
     async (c, next) => {
       const team = c.var.team;
       if (!team) {
@@ -165,6 +171,11 @@ export function requireTransactionEntitlement() {
       await next();
     }
   );
+
+  // It runs after the access middleware, whose `401` this one replaces in the route's description, so it names both
+  return describeMiddleware(middleware, {
+    responses: describeErrorResponse(401, "Unauthorized, or this team cannot exchange documents"),
+  });
 }
 
 /**
@@ -377,7 +388,8 @@ export const requireTeamAccess = (options: TeamAccessOptions = {}) => {
     return response;
   });
 
-  return options.documentTeamHeader ? withTeamHeader(middleware) : middleware;
+  // Keeps the OpenAPI description the check carries: its `401`, and the `Recommand-Team` header where documented
+  return Object.assign(middleware, check);
 };
 
 export function requireIntegrationSupportedTeamAccess(options: TeamAccessOptions = {}) {

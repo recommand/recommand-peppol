@@ -28,7 +28,6 @@ const getTransmittedDocumentRouteDescription = describeRoute({
     tags: ["Documents"],
     responses: {
       ...describeSuccessResponse("Successfully retrieved the document", z.object({ document: transmittedDocumentResponse.openapi({ description: "The document." }) })),
-      ...describeErrorResponse(401, "Unauthorized"),
       ...describeErrorResponse(404, "Document not found"),
       ...describeErrorResponse(500, "Failed to fetch document"),
     },

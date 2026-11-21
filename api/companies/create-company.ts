@@ -33,7 +33,6 @@ const createCompanyRouteDescription = describeRoute({
             }),
         }).openapi({ description: "The company, as created, and the URL to verify it at." })),
         ...describeValidationErrorResponse("Invalid request data"),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(500, "Failed to create company"),
     },
 });

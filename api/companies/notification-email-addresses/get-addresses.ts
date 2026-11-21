@@ -19,7 +19,6 @@ const getAddressesRouteDescription = describeRoute({
     tags: ["Company Notification Email Addresses"],
     responses: {
         ...describeSuccessResponse("Successfully retrieved company notification email addresses", z.object({ notificationEmailAddresses: z.array(companyNotificationEmailAddressResponse).openapi({ description: "The company's notification email addresses." }) })),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(500, "Failed to fetch company notification email addresses"),
     },
 });

@@ -22,7 +22,6 @@ const getLabelRouteDescription = describeRoute({
     tags: ["Labels"],
     responses: {
         ...describeSuccessResponse("Successfully retrieved label", z.object({ label: labelResponse.openapi({ description: "The label." }) })),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Label not found"),
         ...describeErrorResponse(500, "Failed to fetch label"),
     },

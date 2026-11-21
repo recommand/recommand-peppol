@@ -23,7 +23,6 @@ const upsertSupplierRouteDescription = describeRoute({
   responses: {
     ...describeSuccessResponse("Successfully upserted supplier", z.object({ supplier: supplierResponse.openapi({ description: "The supplier, as created or updated." }) })),
     ...describeErrorResponse(400, "Invalid request data"),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(500, "Failed to upsert supplier"),
   },
 });
