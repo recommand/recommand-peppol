@@ -58,7 +58,7 @@ import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { createHash } from "node:crypto";
 import { describeRoute } from "hono-openapi";
-import { irreversible } from "@peppol/utils/openapi";
+import { idempotent, irreversible } from "@peppol/utils/openapi";
 import { ulid } from "ulid";
 import { z } from "zod";
 
@@ -95,6 +95,7 @@ const registrationGuidance = `The company must be registered for French e-report
 
 const b2cRouteDescription = describeRoute({
   operationId: "submitFrenchB2CReport",
+  ...idempotent,
   ...irreversible,
   summary: "Submit a French B2C report",
   tags: ["Reporting"],
@@ -131,6 +132,7 @@ A submitted report is recorded alongside your sent documents and counts towards 
 
 const b2biRouteDescription = describeRoute({
   operationId: "submitFrenchB2BiReport",
+  ...idempotent,
   ...irreversible,
   summary: "Submit a French cross-border report",
   tags: ["Reporting"],

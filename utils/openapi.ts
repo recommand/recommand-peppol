@@ -104,3 +104,10 @@ export const anyCredentialSecurity: Record<string, string[]>[] = [{ httpBasic: [
  * one), so a client or an agent reads the extension to ask before calling.
  */
 export const irreversible = { "x-irreversible": true };
+
+/**
+ * Marks an operation as safe to repeat although its method isn't, as the
+ * `x-idempotent` extension, so a client generated from the document can
+ * retry it.
+ */
+export const idempotent = { "x-idempotent": true };
