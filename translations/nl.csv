@@ -1643,3 +1643,6 @@ Inbound email address changed,Inkomend e-mailadres gewijzigd
 An inbound email address was created\, enabled or disabled\, or its accepted document types changed,Een inkomend e-mailadres is aangemaakt\, in- of uitgeschakeld\, of de geaccepteerde documenttypes zijn gewijzigd
 An inbound email address was deleted. It refuses email from then on; its imports stay.,Een inkomend e-mailadres is verwijderd. Het weigert vanaf dan e-mail; de imports ervan blijven bewaard.
 Inbound email,Inkomende e-mail
+Order,Bestelling
+Order Response,Orderbevestiging
+Despatch Advice,Leverbon

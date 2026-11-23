@@ -23,6 +23,9 @@ const profileGroups: Record<string, string> = {
   invoiceResponse: "InvoiceResponse",
   messageLevelResponse: "MessageLevelResponse",
   frenchInvoicingCdar: "FrenchInvoicingCdar",
+  order: "Order",
+  orderResponse: "OrderResponse",
+  despatchAdvice: "DespatchAdvice",
 };
 
 const operationNames: Partial<Record<ProfileOperation, string>> = {

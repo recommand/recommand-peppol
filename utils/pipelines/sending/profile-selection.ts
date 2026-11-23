@@ -3,7 +3,7 @@ import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import type { DocumentType } from "@peppol/utils/parsing/send-document";
 import { resolveDocumentCodec } from "@peppol/utils/type-repository/document-profiles";
 import type { ProfileOperation } from "@peppol/utils/type-repository/document-profiles/catalogue";
-import { isBillingDocumentTypeKey } from "@peppol/utils/type-repository/document-types/keys";
+import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { hasPeppolBinding, resolvePeppolProcessIdCandidates } from "@peppol/utils/type-repository/peppol";
 import { SendingFailure } from "./errors";
 import { isSendingSupported } from "./sending-policy";
@@ -32,7 +32,7 @@ export function selectOutput(options: {
   if (!format && !documentProfile) return { kind: "automatic" } as const;
   if (doctypeId !== undefined) invalidSelection("doctypeId", "Omit doctypeId when selecting this output.");
   if (format) {
-    if (!isBillingDocumentTypeKey(documentType)) invalidSelection(prefix + "format", "A visual PDF requires a JSON billing document.");
+    if (!getDocumentType(documentType)?.pdfGeneration) invalidSelection(prefix + "format", "A visual PDF requires a JSON billing document, order or despatch advice.");
     if (processId !== undefined) invalidSelection("processId", "Omit processId for a PDF.");
     return { kind: "visual" } as const;
   }

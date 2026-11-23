@@ -25,7 +25,7 @@ type ProfileDefinition = {
 
 const peppol = ["peppolSend", "peppolReceive", "verify"] as const;
 const standalone = ["generate", "emailOnly", "emailCopy", "emailFallback"] as const;
-const billing = [...standalone, ...peppol, "parse"] as const;
+const business = [...standalone, ...peppol, "parse"] as const;
 const networkDocument = ["generate", ...peppol] as const;
 
 function invoices(...operations: ProfileOperation[]): Capabilities {
@@ -38,14 +38,14 @@ const profiles = [
     codecs: ["peppol-ubl-bis3-invoice", "peppol-ubl-bis3-creditnote"],
     title: "Peppol BIS Billing 3.0 UBL",
     format: "ubl",
-    capabilities: invoices(...billing),
+    capabilities: invoices(...business),
   },
   {
     id: "peppol-bis-self-billing-3",
     codecs: ["peppol-ubl-selfbilling-invoice", "peppol-ubl-selfbilling-creditnote"],
     title: "Peppol BIS Self-Billing 3.0",
     format: "ubl",
-    capabilities: { selfBillingInvoice: billing, selfBillingCreditNote: billing },
+    capabilities: { selfBillingInvoice: business, selfBillingCreditNote: business },
   },
   {
     id: "peppol-bis-invoice-response-3",
@@ -60,6 +60,27 @@ const profiles = [
     title: "Peppol BIS Message Level Response 3",
     format: "ubl",
     capabilities: { messageLevelResponse: [...networkDocument, "parse"] },
+  },
+  {
+    id: "peppol-bis-order-3",
+    codecs: ["peppol-ubl-order"],
+    title: "Peppol BIS Order 3",
+    format: "ubl",
+    capabilities: { order: business },
+  },
+  {
+    id: "peppol-bis-order-response-3",
+    codecs: ["peppol-ubl-order-response"],
+    title: "Peppol BIS Order Response 3",
+    format: "ubl",
+    capabilities: { orderResponse: business },
+  },
+  {
+    id: "peppol-bis-despatch-advice-3",
+    codecs: ["peppol-ubl-despatch-advice"],
+    title: "Peppol BIS Despatch Advice 3",
+    format: "ubl",
+    capabilities: { despatchAdvice: business },
   },
   {
     id: "en16931-cii",
@@ -87,21 +108,21 @@ const profiles = [
     codecs: ["xrechnung-ubl-invoice", "xrechnung-ubl-creditnote"],
     title: "XRechnung 3.0 UBL",
     format: "ubl",
-    capabilities: invoices(...billing),
+    capabilities: invoices(...business),
   },
   {
     id: "de-xrechnung-3-cii",
     codecs: ["xrechnung-cii"],
     title: "XRechnung 3.0 CII",
     format: "cii",
-    capabilities: invoices(...billing),
+    capabilities: invoices(...business),
   },
   {
     id: "nl-si-ubl-2",
     codecs: ["si-ubl-invoice", "si-ubl-creditnote"],
     title: "SI-UBL 2.0 (NLCIUS)",
     format: "ubl",
-    capabilities: invoices(...billing),
+    capabilities: invoices(...business),
   },
   {
     id: "fr-cius-ubl",

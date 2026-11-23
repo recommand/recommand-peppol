@@ -10,6 +10,9 @@ const namespaces = new Map([
   ["CrossIndustryInvoice", "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"],
   ["CrossIndustryDocument", "urn:ferd:CrossIndustryDocument:invoice:1p0"],
   ["ApplicationResponse", "urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2"],
+  ["Order", "urn:oasis:names:specification:ubl:schema:xsd:Order-2"],
+  ["OrderResponse", "urn:oasis:names:specification:ubl:schema:xsd:OrderResponse-2"],
+  ["DespatchAdvice", "urn:oasis:names:specification:ubl:schema:xsd:DespatchAdvice-2"],
   [
     "CrossDomainAcknowledgementAndResponse",
     "urn:un:unece:uncefact:data:standard:CrossDomainAcknowledgementAndResponse:100",

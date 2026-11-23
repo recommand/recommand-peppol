@@ -1643,3 +1643,6 @@ Inbound email address changed,Adresse e-mail de réception modifiée
 An inbound email address was created\, enabled or disabled\, or its accepted document types changed,Une adresse e-mail de réception a été créée\, activée ou désactivée\, ou ses types de documents acceptés ont changé
 An inbound email address was deleted. It refuses email from then on; its imports stay.,Une adresse e-mail de réception a été supprimée. Elle refuse désormais les e-mails ; ses imports sont conservés.
 Inbound email,E-mail entrant
+Order,Commande
+Order Response,Confirmation de commande
+Despatch Advice,Bon de livraison

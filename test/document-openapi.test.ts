@@ -44,6 +44,9 @@ test("generate names each request after its document type", async () => {
     messageLevelResponse: "#/components/schemas/MessageLevelResponseGenerateRequest",
     invoiceResponse: "#/components/schemas/InvoiceResponseGenerateRequest",
     frenchInvoicingCdar: "#/components/schemas/FrenchInvoicingCdarGenerateRequest",
+    order: "#/components/schemas/OrderGenerateRequest",
+    orderResponse: "#/components/schemas/OrderResponseGenerateRequest",
+    despatchAdvice: "#/components/schemas/DespatchAdviceGenerateRequest",
   });
   expect(paths["/{companyId}/generate"]?.post?.requestBody).toMatchObject({
     content: { "application/json": { schema } },
@@ -64,6 +67,9 @@ test("ParseResponse covers every parseable document type", async () => {
     invoiceResponse: "#/components/schemas/InvoiceResponseParseResponse",
     messageLevelResponse: "#/components/schemas/MessageLevelResponseParseResponse",
     frenchInvoicingCdar: "#/components/schemas/FrenchInvoicingCdarParseResponse",
+    order: "#/components/schemas/OrderParseResponse",
+    orderResponse: "#/components/schemas/OrderResponseParseResponse",
+    despatchAdvice: "#/components/schemas/DespatchAdviceParseResponse",
   }));
   expect(components?.schemas?.ParsedDocumentFormat).toMatchObject({
     enum: ["ubl", "cii", "cdar", "pdf"],

@@ -86,7 +86,7 @@ export const prepareSend = async ({
 
   // Raw XML only says what it is once it is read, so its type is checked below.
   if (recipientAddress === null && input.documentType !== "xml") {
-    assertEmailOnlyDocumentType(input.documentType, BILLING_ONLY_WITHOUT_RECIPIENT);
+    assertEmailOnlyDocumentType(input.documentType, BUSINESS_ONLY_WITHOUT_RECIPIENT);
   }
 
   if (recipientAddress === null && !input.email?.to.length) {
@@ -237,7 +237,7 @@ export const prepareSend = async ({
   // After validation, so XML in a known format that could not be read is refused with
   // the rules it breaks rather than only for its unknown type.
   if (recipientAddress === null && input.documentType === "xml") {
-    assertEmailOnlyDocumentType(prepared.type, RAW_XML_BILLING_ONLY_WITHOUT_RECIPIENT);
+    assertEmailOnlyDocumentType(prepared.type, RAW_XML_BUSINESS_ONLY_WITHOUT_RECIPIENT);
   }
 
   const emailSource = {
@@ -271,14 +271,14 @@ export const prepareSend = async ({
   };
 };
 
-const BILLING_ONLY_WITHOUT_RECIPIENT =
-  "Only billing document types (invoice, creditNote, selfBillingInvoice, selfBillingCreditNote) are supported when recipient is null.";
-const RAW_XML_BILLING_ONLY_WITHOUT_RECIPIENT =
-  "A raw XML document can only be sent without a Peppol recipient when it is an invoice, credit note, self-billing invoice or self-billing credit note in a supported format.";
+const BUSINESS_ONLY_WITHOUT_RECIPIENT =
+  "Only business documents (invoice, creditNote, selfBillingInvoice, selfBillingCreditNote, order, orderResponse, despatchAdvice) are supported when recipient is null.";
+const RAW_XML_BUSINESS_ONLY_WITHOUT_RECIPIENT =
+  "A raw XML document can only be sent without a Peppol recipient when it is an invoice, credit note, self-billing invoice, self-billing credit note, order, order response or despatch advice in a supported format.";
 
 /**
  * Only document types that say they can be delivered by email may go without a Peppol
- * recipient: the billing documents. A message level response or a report goes to a
+ * recipient: the billing, order and despatch documents. A message level response or a report goes to a
  * Peppol participant or nowhere. A raw XML document that could not be read as one of
  * the supported formats has no known type, and is refused as well.
  */

@@ -28,6 +28,9 @@ import { ublFranceExtendedCreditnoteCodec } from "@peppol/utils/type-repository/
 import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
 import { franceCdarCodec } from "@peppol/utils/type-repository/document-codecs/cdar/france";
 import { peppolUblInvoiceResponseCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-invoice-response";
+import { peppolUblOrderCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-order";
+import { peppolUblOrderResponseCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-order-response";
+import { peppolUblDespatchAdviceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-despatch-advice";
 
 // Keep routing preference independent of the order displayed in the console.
 export const documentCodecs: AnyDocumentCodec[] = [
@@ -52,6 +55,9 @@ export const documentCodecs: AnyDocumentCodec[] = [
   facturXFranceCodec,
   franceCdarCodec,
   peppolUblInvoiceResponseCodec,
+  peppolUblOrderCodec,
+  peppolUblOrderResponseCodec,
+  peppolUblDespatchAdviceCodec,
   facturXEn16931Codec,
   ublEn16931InvoiceCodec,
   ublEn16931CreditnoteCodec,
