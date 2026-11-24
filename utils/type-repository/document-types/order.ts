@@ -12,6 +12,7 @@ export const orderDocumentType: DocumentType<typeof sendOrderSchema, typeof orde
   key: "order",
   translatableTitle: getDocumentTypeTitle("order"),
   class: "operational",
+  aiIntake: null,
   sendSchema: sendOrderSchema,
   documentSchema: orderSchema,
 

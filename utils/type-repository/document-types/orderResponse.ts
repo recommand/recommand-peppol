@@ -16,6 +16,7 @@ export const orderResponseDocumentType: DocumentType<
   key: "orderResponse",
   translatableTitle: getDocumentTypeTitle("orderResponse"),
   class: "operational",
+  aiIntake: null,
   sendSchema: sendOrderResponseSchema,
   documentSchema: orderResponseSchema,
 

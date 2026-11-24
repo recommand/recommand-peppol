@@ -15,6 +15,7 @@ export const invoiceResponseDocumentType: DocumentType<
   key: "invoiceResponse",
   translatableTitle: getDocumentTypeTitle("invoiceResponse"),
   class: "transactionMessaging",
+  aiIntake: null,
   sendSchema: sendInvoiceResponseSchema,
   documentSchema: invoiceResponseSchema,
 

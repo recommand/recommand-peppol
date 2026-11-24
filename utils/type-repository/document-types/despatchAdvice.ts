@@ -17,6 +17,7 @@ export const despatchAdviceDocumentType: DocumentType<
   key: "despatchAdvice",
   translatableTitle: getDocumentTypeTitle("despatchAdvice"),
   class: "operational",
+  aiIntake: null,
   sendSchema: sendDespatchAdviceSchema,
   documentSchema: despatchAdviceSchema,
 
