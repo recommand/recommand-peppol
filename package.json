@@ -21,11 +21,11 @@
     "@types/react": "^19.3.0",
     "drizzle-kit": "^0.31.11",
     "pg": "^8.23.1",
-    "react-email": "5.2.11"
+    "react-email": "5.2.11",
+    "typescript": "^5.0.0"
   },
   "peerDependencies": {
-    "react": "^19.0.0",
-    "typescript": "^5.0.0"
+    "react": "^19.0.0"
   },
   "dependencies": {
     "@date-fns/tz": "1.5.0",
