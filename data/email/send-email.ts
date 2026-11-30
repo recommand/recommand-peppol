@@ -35,7 +35,6 @@ export async function sendDocumentEmail(options: {
     options.parsedDocument && documentType?.email?.isEmailDeliverySupported
       ? documentType.email.extractDocumentDetails(options.parsedDocument)
       : undefined;
-  const senderName = details?.senderName ?? "";
   const replyTo = documentEmailReplyTo(options.replyTo, details?.senderEmail);
 
   const subject =
@@ -68,9 +67,7 @@ export async function sendDocumentEmail(options: {
   }
 
   const result = await sendEmail({
-    from: senderName
-      ? `${senderName} <noreply-documents@recommand.eu>`
-      : "noreply-documents@recommand.eu",
+    from: documentEmailFrom(details?.senderName),
     to: options.to,
     subject: finalSubject,
     email: htmlBody,
@@ -79,6 +76,22 @@ export async function sendDocumentEmail(options: {
     metadata: options.metadata,
   });
   return { messageId: result.messageId ?? null };
+}
+
+const DOCUMENT_EMAIL_ADDRESS = "noreply-documents@recommand.eu";
+
+/**
+ * The From header of a document email: our sending address, shown under the issuer's
+ * name. The name goes in a quoted string, because a comma, angle bracket or other
+ * address syntax in it, as in "Doe, Jane", would otherwise be read as part of the
+ * address list and the mail service would refuse the whole message.
+ */
+export function documentEmailFrom(senderName: string | undefined): string {
+  const name = (senderName ?? "").replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!name) {
+    return DOCUMENT_EMAIL_ADDRESS;
+  }
+  return `"${name.replace(/[\\"]/g, "\\$&")}" <${DOCUMENT_EMAIL_ADDRESS}>`;
 }
 
 /**
