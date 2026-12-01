@@ -138,7 +138,7 @@ export function buildOrderTemplateData(
   const totals = order.totals;
   const delivery = order.delivery;
   return {
-    ...base(context, order.orderNumber),
+    ...base(context, order.orderNumber ?? ""),
     status: null,
     meta: rows([
       ["Issue date", order.issueDate],

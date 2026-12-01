@@ -74,10 +74,10 @@ describe("billing totals", () => {
 });
 
 describe("unit normalization", () => {
-  it("writes a printed abbreviation as its unit code", () => {
-    const document = { ...invoice, lines: [{ ...invoice.lines[0], unitCode: "TB" }, { ...invoice.lines[0], unitCode: "%" }] };
+  it("writes a unit code in the case of the code, and leaves a printed abbreviation for the check", () => {
+    const document = { ...invoice, lines: [{ ...invoice.lines[0], unitCode: " e35" }, { ...invoice.lines[0], unitCode: "TB" }] };
     const normalized = normalizeExtraction(invoiceType, document) as typeof invoice;
-    expect(normalized.lines.map((line: { unitCode: string }) => line.unitCode)).toEqual(["E35", "P1"]);
+    expect(normalized.lines.map((line: { unitCode: string }) => line.unitCode)).toEqual(["E35", "TB"]);
   });
 });
 
@@ -212,11 +212,11 @@ describe("despatch advice", () => {
     ]);
   });
 
-  it("leaves out a referenced party and a measure that state nothing, and writes a printed unit as its code", () => {
+  it("leaves out a referenced party and a measure that state nothing, and writes a unit code in the case of the code", () => {
     const document = {
       ...despatchAdvice,
       buyer: { name: "", identifier: { identifier: "", scheme: null } },
-      shipment: { ...despatchAdvice.shipment, grossWeight: { value: "1200", unitCode: "kg" }, grossVolume: { value: "", unitCode: "" } },
+      shipment: { ...despatchAdvice.shipment, grossWeight: { value: "1200", unitCode: "kgm" }, grossVolume: { value: "", unitCode: "" } },
     };
     const normalized = normalizeExtraction(despatchAdviceType, document) as Record<string, any>;
     expect(normalized.buyer).toBeNull();

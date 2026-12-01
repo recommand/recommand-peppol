@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { PDFDocument } from "@cantoo/pdf-lib";
 import { APICallError } from "ai";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Hono } from "hono";
@@ -39,8 +40,8 @@ let app: Hono;
 let worker: typeof import("../../data/imports/worker");
 let imports: typeof import("../../data/imports/imports");
 let results: typeof import("../../data/imports/results");
-let jev: typeof import("../../utils/pipelines/intake/models/jev");
-let claude: typeof import("../../utils/pipelines/intake/models/claude");
+let jev: typeof import("../../utils/pipelines/intake/models/decision");
+let claude: typeof import("../../utils/pipelines/intake/models/llm");
 let receiving: typeof import("../../utils/pipelines/receiving");
 let pipeline: typeof import("../../utils/pipelines/intake");
 let companies: typeof import("../../data/companies");
@@ -156,8 +157,8 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
     worker = await import("../../data/imports/worker");
     imports = await import("../../data/imports/imports");
     results = await import("../../data/imports/results");
-    jev = await import("../../utils/pipelines/intake/models/jev");
-    claude = await import("../../utils/pipelines/intake/models/claude");
+    jev = await import("../../utils/pipelines/intake/models/decision");
+    claude = await import("../../utils/pipelines/intake/models/llm");
     receiving = await import("../../utils/pipelines/receiving");
     pipeline = await import("../../utils/pipelines/intake");
     companies = await import("../../data/companies");
@@ -874,7 +875,12 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
 
     it("extracts a scanned PDF next to its XML, and does not publish the same document twice", async () => {
       // A scan has no text layer, so Claude classifies it instead of Jev, then extracts it.
-      const model = fakeLanguageModel({ result: "Invoice" }, { document: invoice.document, findings: [], multipleDocuments: false });
+      // A scan of one page goes to the split step, which reads whether its page is upright.
+      const model = fakeLanguageModel(
+        { ranges: [{ firstPage: 1, lastPage: 1, kind: "document", description: "Invoice" }], uncertain: false, rotatedPages: [] },
+        { result: "Invoice" },
+        { document: invoice.document, findings: [], multipleDocuments: false },
+      );
       claude.setIntakeLanguageModelFactory(() => model);
       const address = await (await createAddress()).json();
       await inboundEmail({
@@ -900,7 +906,7 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       ]);
       expect((await (await app.request(`/api/v2/imports/${row.id}/results`)).json()).data).toHaveLength(1);
       expect(await rows(`SELECT processing_method FROM peppol_transmitted_documents`)).toEqual([{ processing_method: "parsed" }]);
-      expect(model.doGenerateCalls).toHaveLength(2);
+      expect(model.doGenerateCalls).toHaveLength(3);
       expect(await rows(`SELECT ai_processed FROM peppol_transfer_events`)).toEqual([{ ai_processed: false }]);
     });
 
@@ -990,7 +996,12 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
 
     it("extracts a scanned PDF attached twice once, with one model call per stage", async () => {
       // A scan has no text layer, so Claude classifies it instead of Jev, then extracts it.
-      const model = fakeLanguageModel({ result: "Invoice" }, { document: invoice.document, findings: [], multipleDocuments: false });
+      // A scan of one page goes to the split step, which reads whether its page is upright.
+      const model = fakeLanguageModel(
+        { ranges: [{ firstPage: 1, lastPage: 1, kind: "document", description: "Invoice" }], uncertain: false, rotatedPages: [] },
+        { result: "Invoice" },
+        { document: invoice.document, findings: [], multipleDocuments: false },
+      );
       claude.setIntakeLanguageModelFactory(() => model);
       const address = await (await createAddress()).json();
       const scan = buildPdf({ pages: [""] });
@@ -1013,8 +1024,9 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       expect(await rows(`SELECT status FROM peppol_import_results`)).toEqual([{ status: "document" }]);
       expect(await rows(`SELECT processing_method FROM peppol_transmitted_documents`)).toEqual([{ processing_method: "extracted" }]);
       expect(await rows(`SELECT ai_processed FROM peppol_transfer_events`)).toEqual([{ ai_processed: true }]);
-      expect(model.doGenerateCalls).toHaveLength(2);
+      expect(model.doGenerateCalls).toHaveLength(3);
       expect((await rows<{ stage: string }>(`SELECT stage FROM peppol_import_attempts ORDER BY started_at`)).map((attempt) => attempt.stage)).toEqual([
+        "split",
         "classify",
         "extract",
       ]);
@@ -1050,8 +1062,12 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
 
     it("checks a scanned PDF against a hybrid PDF that comes after it", async () => {
       const cii = sampleDocument("invoice", "cii-d22b-en16931");
-      // A scan has no text layer, so Claude classifies it instead of Jev, then extracts it.
-      const model = fakeLanguageModel({ result: "Invoice" }, { document: cii.document, findings: [], multipleDocuments: false });
+      // A scan has no text layer, so Claude reads whether its page is upright, classifies it instead of Jev, then extracts it.
+      const model = fakeLanguageModel(
+        { ranges: [{ firstPage: 1, lastPage: 1, kind: "document", description: "Invoice" }], uncertain: false, rotatedPages: [] },
+        { result: "Invoice" },
+        { document: cii.document, findings: [], multipleDocuments: false },
+      );
       claude.setIntakeLanguageModelFactory(() => model);
       const address = await (await createAddress()).json();
       await inboundEmail({
@@ -1231,6 +1247,35 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       ]);
       expect(decision.calls).toHaveLength(2);
       expect(model.doGenerateCalls).toHaveLength(3);
+    });
+
+    it("reads a scan of one page that shows sideways from a copy that is turned upright", async () => {
+      const model = fakeLanguageModel(
+        { ranges: [range(1, 1)], uncertain: false, rotatedPages: [{ page: 1, rotation: 90 }] },
+        { result: "Invoice" },
+        extracted(invoice.document),
+      );
+      claude.setIntakeLanguageModelFactory(() => model);
+      const accepted = await (await upload(buildPdf({ pages: [""] }), "scan.pdf")).json();
+
+      await drain();
+
+      expect(await (await app.request(`/api/v2/imports/${accepted.id}`)).json()).toMatchObject({
+        status: "completed",
+        resultCounts: { documents: 1, failed: 0 },
+      });
+      const [source] = await rows<{ id: string }>(`SELECT id FROM peppol_files WHERE provenance->>'kind' = 'source'`);
+      expect((await publishedResults(accepted.id)).map((result) => result.locations)).toEqual([
+        [{ fileId: source.id, role: "primary", range: { type: "pages", from: 1, to: 1 } }],
+      ]);
+      const [document] = await rows<{ parsed: { attachments: { filename: string; embeddedDocument: string }[] } }>(
+        `SELECT parsed FROM peppol_transmitted_documents`,
+      );
+      const [attachment] = document.parsed.attachments;
+      expect(attachment.filename).toBe("scan-page-1.pdf");
+      const turned = await PDFDocument.load(Buffer.from(attachment.embeddedDocument, "base64"));
+      expect(turned.getPage(0).getRotation().angle).toBe(90);
+      expect((await attempts()).map((attempt) => attempt.stage)).toEqual(["split", "classify", "extract"]);
     });
 
     it("processes a PDF as one file when the split cannot tell its boundaries", async () => {

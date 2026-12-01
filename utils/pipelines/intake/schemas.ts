@@ -15,6 +15,73 @@ export type ExtractionOutput = {
   multipleDocuments: boolean;
 };
 
+/**
+ * The unit codes that business documents use most, which the model reads in the
+ * description of each unitCode. A model knows what a printed unit means in any language;
+ * it needs the codes. A code whose name does not say when to use it gets an explanation:
+ * C62 is "unit" in the code list. Another valid code is allowed.
+ */
+export const COMMON_UNIT_CODES: Record<string, string> = {
+  H87: "piece: one counted item",
+  C62: "one: a count without a named unit, such as \"20x\"",
+  SET: "set",
+  PR: "pair",
+  DZN: "dozen",
+  XBX: "box, also a small box",
+  XCT: "carton or case",
+  XPK: "package of a kind that is not named",
+  XBG: "bag or sack",
+  XCR: "crate",
+  XPX: "pallet",
+  LR: "layer of a pallet",
+  GRM: "gram",
+  KGM: "kilogram",
+  TNE: "tonne (1000 kg)",
+  MLT: "millilitre",
+  LTR: "litre",
+  CMT: "centimetre",
+  MTR: "metre",
+  KMT: "kilometre",
+  MTK: "square metre",
+  MTQ: "cubic metre",
+  MIN: "minute",
+  HUR: "hour",
+  DAY: "day",
+  WEE: "week",
+  MON: "month",
+  ANN: "year",
+  KWH: "kilowatt hour",
+  E34: "gigabyte",
+  E35: "terabyte",
+  P1: "percent",
+  LS: "lump sum: one fixed amount for a whole service, fee or job",
+};
+
+const UNIT_CODE_DESCRIPTION = `The UN/ECE Recommendation 20 or 21 code for the meaning of the printed unit, in any language. The common codes: ${Object.entries(
+  COMMON_UNIT_CODES,
+)
+  .map(([code, meaning]) => `${code} = ${meaning}`)
+  .join("; ")}. Another valid code is allowed. Leave it out when the document prints no unit.`;
+
+/** The schema with the common unit codes in the description of each unitCode. */
+function withUnitCodes(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(withUnitCodes);
+  }
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => {
+      if (key === "properties" && item && typeof item === "object" && "unitCode" in item) {
+        const properties = withUnitCodes(item) as Record<string, Record<string, unknown>>;
+        return [key, { ...properties, unitCode: { ...properties.unitCode, description: UNIT_CODE_DESCRIPTION } }];
+      }
+      return [key, withUnitCodes(item)];
+    }),
+  );
+}
+
 /** Examples help a reader of the API, but they would only be copied by a model. */
 function withoutExamples(value: unknown): unknown {
   if (Array.isArray(value)) {
@@ -52,7 +119,7 @@ export function extractionSchema(documentType: AnyDocumentType): JSONSchema7 {
     schemaType: "input",
     componentRefPath: "#/$defs/",
   });
-  const result = withoutExamples({
+  const result = withUnitCodes(withoutExamples({
     type: "object",
     additionalProperties: false,
     required: ["document", "findings", "multipleDocuments"],
@@ -85,7 +152,7 @@ export function extractionSchema(documentType: AnyDocumentType): JSONSchema7 {
       },
     },
     $defs: components ?? {},
-  }) as JSONSchema7;
+  })) as JSONSchema7;
   cache.set(documentType.key, result);
   return result;
 }
@@ -93,14 +160,17 @@ export function extractionSchema(documentType: AnyDocumentType): JSONSchema7 {
 /** One range of pages in the answer of the split model: a business document, or other pages. */
 export type SplitModelRange = { firstPage: number; lastPage: number; kind: "document" | "other"; description: string };
 
+/** A page whose text is not upright, with the clockwise turn in degrees that makes it upright. */
+export type SplitModelRotation = { page: number; rotation: number };
+
 /** What the split model returns for one PDF. */
-export type SplitOutput = { ranges: SplitModelRange[]; uncertain: boolean };
+export type SplitOutput = { ranges: SplitModelRange[]; uncertain: boolean; rotatedPages?: SplitModelRotation[] };
 
 /** The JSON schema of the split output: the ranges of pages of the PDF, in page order. */
 export const SPLIT_SCHEMA: JSONSchema7 = {
   type: "object",
   additionalProperties: false,
-  required: ["ranges", "uncertain"],
+  required: ["ranges", "uncertain", "rotatedPages"],
   properties: {
     ranges: {
       type: "array",
@@ -124,6 +194,23 @@ export const SPLIT_SCHEMA: JSONSchema7 = {
     uncertain: {
       type: "boolean",
       description: "True when you cannot tell where one document ends and the next starts.",
+    },
+    rotatedPages: {
+      type: "array",
+      description: "Each page whose text is not upright. Leave out a page whose text is upright.",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["page", "rotation"],
+        properties: {
+          page: { type: "integer", description: "The page, counting from 1." },
+          rotation: {
+            type: "integer",
+            enum: [90, 180, 270],
+            description: "The clockwise turn in degrees that makes the text of the page upright.",
+          },
+        },
+      },
     },
   },
 };

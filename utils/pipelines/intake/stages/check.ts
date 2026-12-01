@@ -14,8 +14,9 @@ import {
   reconcileExtraction,
   repairHint,
 } from "../checks";
-import { extractWithModel, getIntakeLanguageModel } from "../models/claude";
-import { MAX_REPAIR_CALLS } from "../models/config";
+import { MISSING_NUMBER, MISSING_SENDER, minimumEvidence, partiesInPlace } from "../checks/common";
+import { extractWithModel, getIntakeLanguageModel } from "../models/llm";
+import { type IntakeModelTier, MAX_REPAIR_CALLS } from "../models/config";
 import { type Checkpoints, failure, type ResultContext, type Stage, type StageOutcome } from "../types";
 import { withAttempt } from "./attempt";
 import { extractionFindings } from "./extract";
@@ -86,17 +87,49 @@ function problemCount(verdict: Accepted) {
   return verdict.discrepancies.length + verdict.issues.length;
 }
 
-type Verdict = Accepted | { ignored: string } | { failure: Failure; repairHints: string[] | null };
+/**
+ * An output that does not parse, or does not show the minimum evidence. `unread` marks an
+ * output without the items that the type requires, such as the lines of an order: the
+ * model did not read the document, so there is nothing to repair.
+ */
+type Rejected = { failure: Failure; repairHints: string[] | null; unread?: boolean };
+
+type Verdict = Accepted | { ignored: string } | Rejected;
+
+/** Whether a schema issue is a list that the document requires, missing or empty. */
+function isRequiredListMissing(issue: z.ZodIssue) {
+  if (issue.path.length !== 1) {
+    return false;
+  }
+  return (
+    (issue.code === "too_small" && issue.type === "array") ||
+    (issue.code === "invalid_type" && issue.expected === "array" && (issue.received === "undefined" || issue.received === "null"))
+  );
+}
 
 /**
  * What an extracted document is worth: it must parse with the type's schema and show
  * the minimum evidence, or it cannot be published. `repairHints` tell the model what to
- * correct; a document without enough evidence is not repaired, because the model must
- * not invent values. A document whose values contradict each other can be published,
- * but it is first sent back to the model with its discrepancies.
+ * correct; a document without its number or another minimum value is not repaired,
+ * because the model must not invent values. A missing sender is repaired: the document
+ * prints who sent it. A document whose values contradict each other can be published,
+ * but it is first sent back to the model with its discrepancies. Parties that the model
+ * swapped are put in place first (`partiesInPlace`).
  */
 async function verify(context: ResultContext, documentType: AnyDocumentType, candidate: unknown): Promise<Verdict> {
-  const parsed = documentType.documentSchema.safeParse(normalizeExtraction(documentType, candidate));
+  const normalized = normalizeExtraction(documentType, candidate);
+  // A document without its number is not repaired, also when it does not parse: a
+  // repair that asks for the number makes the model invent one.
+  if (isObject(normalized)) {
+    const unnumbered = minimumEvidence(documentType, normalized).filter((issue) => issue.code === MISSING_NUMBER);
+    if (unnumbered.length > 0) {
+      return {
+        failure: { ...failure("insufficient_evidence", "The document does not show enough to identify it."), issues: unnumbered },
+        repairHints: null,
+      };
+    }
+  }
+  const parsed = documentType.documentSchema.safeParse(normalized);
   if (!parsed.success) {
     return {
       failure: {
@@ -104,22 +137,31 @@ async function verify(context: ResultContext, documentType: AnyDocumentType, can
         issues: schemaIssues(parsed.error),
       },
       repairHints: parsed.error.issues.map((issue) => `${issue.path.join(".") || "document"}: ${issue.message}`),
+      unread: parsed.error.issues.some(isRequiredListMissing),
     };
   }
-  const missing = minimumEvidenceIssues(documentType, parsed.data);
+  const placed = partiesInPlace(documentType, parsed.data, context.company);
+  const missing = minimumEvidenceIssues(documentType, placed.document);
   if (missing.length > 0) {
+    // A sender that the model did not read is a misreading, which a repair can correct:
+    // the document prints who sent it. Another missing value is not repaired.
+    const senderOnly = missing.every((issue) => issue.code === MISSING_SENDER);
     return {
       failure: { ...failure("insufficient_evidence", "The document does not show enough to identify it."), issues: missing },
-      repairHints: null,
+      repairHints: senderOnly
+        ? [
+            `document: The name of the party that sends the document is missing. Read it from the document. ${context.company.name} received the document, so it is not the sender.`,
+          ]
+        : null,
     };
   }
-  if (await sameAsParsedXml(context, documentType, parsed.data)) {
+  if (await sameAsParsedXml(context, documentType, placed.document)) {
     return { ignored: IGNORED_REPRESENTATION };
   }
-  const { document, findings: corrections } = reconcileExtraction(documentType, parsed.data);
+  const { document, findings: reconciled } = reconcileExtraction(documentType, placed.document);
   return {
     document,
-    corrections,
+    corrections: [...placed.findings, ...reconciled],
     discrepancies: discrepancies(documentType, document),
     issues: extractionIssues(documentType, document, context.checkpoints.text?.text),
   };
@@ -127,6 +169,105 @@ async function verify(context: ResultContext, documentType: AnyDocumentType, can
 
 function isAccepted(verdict: Verdict): verdict is Accepted {
   return "document" in verdict;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Two outputs with the same content. */
+function sameOutput(a: unknown, b: unknown) {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/** Read the document again with a model of the tier: a repair of the previous output, or a new reading. */
+async function readAgain(
+  context: ResultContext,
+  documentType: AnyDocumentType,
+  tier: IntakeModelTier,
+  repair?: { previous: unknown; issues: string[] },
+) {
+  const model = getIntakeLanguageModel(tier);
+  if (!model) {
+    throw new Error(`No ${tier} extraction model is configured`);
+  }
+  const pdf = await context.readFile(context.documentFile.id);
+  const { output } = await withAttempt(context, "check", () =>
+    extractWithModel({ model, pdf, documentType, company: context.company, repair, tier }),
+  );
+  await context.progress();
+  return { document: output.document, findings: extractionFindings(output.findings) };
+}
+
+/**
+ * Whether the escalation model reads the document again: a document whose lines the
+ * standard model was not sure of. On a scan (no text layer) any value of a line counts:
+ * lines read from the wrong row of a table look correct. On a PDF with a text layer the
+ * quantity of a line counts: a quantity can be read with the unit of another amount, such
+ * as 176 pallets for "1 Pallet (176)".
+ */
+function needsSecondRead(context: ResultContext, findings: Finding[]) {
+  const scan = !context.checkpoints.text?.text?.trim();
+  return findings.some(
+    (finding) =>
+      finding.code === "uncertain_value" &&
+      finding.pointer?.startsWith("/content/lines/") &&
+      (scan || /quantity$/i.test(finding.pointer)),
+  );
+}
+
+/** The values of a line that tell the reading of its row: its quantities and its article numbers. */
+function rowValues(line: unknown): Record<string, string> {
+  if (!isObject(line)) {
+    return {};
+  }
+  const values: Record<string, string> = {};
+  for (const [key, value] of Object.entries(line)) {
+    if (!/quantity$/i.test(key) && key !== "sellersId" && key !== "buyersId") {
+      continue;
+    }
+    if (typeof value === "number" || (typeof value === "string" && value.trim() !== "")) {
+      const number = Number(value);
+      values[key] = Number.isFinite(number) ? String(number) : String(value).trim().toLowerCase();
+    }
+  }
+  return values;
+}
+
+/**
+ * Where two readings of the lines of a document disagree: the number of lines, or a
+ * quantity or article number of a line. Each is an error finding of the published
+ * document, so a person checks it against the PDF.
+ */
+function lineDisagreements(first: unknown, second: unknown): Finding[] {
+  const linesOf = (document: unknown) => (isObject(document) && Array.isArray(document.lines) ? document.lines : []);
+  const [a, b] = [linesOf(first), linesOf(second)];
+  const finding = (pointer: string, message: string): Finding => ({
+    code: "readings_disagree",
+    severity: "error",
+    scope: "extraction",
+    message,
+    pointer: `/content${pointer}`,
+  });
+  if (a.length !== b.length) {
+    return [
+      finding(
+        "/lines",
+        `Two readings of the PDF found ${a.length} and ${b.length} lines. Make sure that the lines agree with the PDF.`,
+      ),
+    ];
+  }
+  return b.flatMap((line, index) => {
+    const [before, after] = [rowValues(a[index]), rowValues(line)];
+    return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter((key) => before[key] !== after[key])
+      .map((key) =>
+        finding(
+          `/lines/${index}/${key}`,
+          `Two readings of the PDF give ${before[key] ?? "no value"} and ${after[key] ?? "no value"} for this value. Make sure that it agrees with the PDF.`,
+        ),
+      );
+  });
 }
 
 /** What the model must correct in its output, or null when there is nothing it can correct. */
@@ -142,9 +283,15 @@ function repairHintsOf(verdict: Verdict): string[] | null {
 
 /**
  * Verify the extracted document. While the model can correct it, ask it to, at most
- * `MAX_REPAIR_CALLS` times: each call gets the latest output and its problems. Of the
- * outputs that can be published, the one with the fewest problems is kept, the
- * latest of them on a tie: a repair can make a document worse.
+ * `MAX_REPAIR_CALLS` times: each call gets the latest output and its problems. The first
+ * repair uses the standard model; an output that still does not parse after it goes to
+ * the escalation model. An output without the lines that its type requires is not
+ * repaired: the escalation model reads the document again, without the output. When the
+ * standard model writes the same output again, it is not asked again. Of the outputs that can be published, the one with the fewest problems is
+ * kept, the latest of them on a tie: a repair can make a document worse.
+ *
+ * A scan whose lines the standard model was not sure of is read again by the escalation
+ * model. Its reading is published, with an error finding where the two readings disagree.
  */
 async function verifyExtraction(
   context: ResultContext,
@@ -155,30 +302,47 @@ async function verifyExtraction(
   let findings = extracted.findings;
   let verdict = await verify(context, documentType, document);
   let best = isAccepted(verdict) ? { verdict, findings } : null;
+  let escalated = false;
   for (let call = 0; call < MAX_REPAIR_CALLS; call++) {
     const repairHints = repairHintsOf(verdict);
     if (!repairHints) {
       break;
     }
-    const model = getIntakeLanguageModel();
-    if (!model) {
-      throw new Error("No extraction model is configured");
-    }
-    const pdf = await context.readFile(context.documentFile.id);
-    const repair = { previous: document, issues: repairHints };
-    const { output } = await withAttempt(context, "check", () =>
-      extractWithModel({ model, pdf, documentType, company: context.company, repair }),
-    );
-    await context.progress();
-    document = output.document;
-    findings = extractionFindings(output.findings);
+    const previous = document;
+    // An output without the lines that its type requires is not a reading of the
+    // document. A repair that asks for lines makes the model make a line of each row, also
+    // of a row that orders nothing, so the escalation model reads the document again.
+    const unread: boolean = !escalated && "failure" in verdict && verdict.unread === true;
+    const tier: IntakeModelTier = unread || (call > 0 && "failure" in verdict) ? "escalation" : "standard";
+    escalated ||= tier === "escalation";
+    ({ document, findings } = await readAgain(
+      context,
+      documentType,
+      tier,
+      unread ? undefined : { previous, issues: repairHints },
+    ));
     verdict = await verify(context, documentType, document);
     if (isAccepted(verdict) && (!best || problemCount(verdict) <= problemCount(best.verdict as Accepted))) {
       best = { verdict, findings };
     }
+    // The same model gives the same answer to the same question. An output that does not
+    // parse still goes to the escalation model.
+    if (tier === "standard" && sameOutput(previous, document) && !("failure" in verdict)) {
+      break;
+    }
   }
   if ("ignored" in verdict || !best) {
     return { verdict, findings };
+  }
+  if (!escalated && needsSecondRead(context, best.findings)) {
+    const second = await readAgain(context, documentType, "escalation");
+    const secondVerdict = await verify(context, documentType, second.document);
+    if (isAccepted(secondVerdict)) {
+      return {
+        verdict: secondVerdict,
+        findings: [...second.findings, ...lineDisagreements(best.verdict.document, secondVerdict.document)],
+      };
+    }
   }
   return best;
 }
@@ -210,11 +374,17 @@ async function check(context: ResultContext): Promise<StageOutcome> {
   if ("failure" in verdict) {
     return { failure: verdict.failure };
   }
+  // A type whose documents can have no number, such as an order form on paper, is
+  // published without one; a person sees that it has none.
+  const withoutNumber: Finding[] = documentType.extractDocumentNumber(verdict.document)
+    ? []
+    : [{ code: "missing_document_number", severity: "warning", scope: "business", message: "The document has no number." }];
   return {
     checkpoint: {
       document: verdict.document,
       findings: [
         ...findings,
+        ...withoutNumber,
         ...verdict.corrections,
         ...verdict.issues.map(issueFinding),
         ...ambiguousDateFindings(verdict.document, context.checkpoints.text?.text, findings),

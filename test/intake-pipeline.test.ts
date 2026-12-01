@@ -69,18 +69,20 @@ mock.module("@peppol/data/imports/files", () => ({
   },
 }));
 
-const { decisionModelOver, setIntakeDecisionModelFactory } = await import("@peppol/utils/pipelines/intake/models/jev");
-const { setIntakeLanguageModelFactory } = await import("@peppol/utils/pipelines/intake/models/claude");
+const { decisionModelOver, setIntakeDecisionModelFactory } = await import("@peppol/utils/pipelines/intake/models/decision");
+const { setIntakeLanguageModelFactory } = await import("@peppol/utils/pipelines/intake/models/llm");
 const { structuredStage } = await import("@peppol/utils/pipelines/intake/stages/structured");
 const { textStage } = await import("@peppol/utils/pipelines/intake/stages/text");
 const { PermanentStageError, withAttempt } = await import("@peppol/utils/pipelines/intake/stages/attempt");
 const { MAX_FILE_SIZE, MAX_PDF_PAGES } = await import("@peppol/utils/pipelines/intake/config");
-const { MAX_REPAIR_CALLS } = await import("@peppol/utils/pipelines/intake/models/config");
+const { ESCALATION_MODEL_ID, EXTRACTION_MODEL_ID, MAX_REPAIR_CALLS } = await import("@peppol/utils/pipelines/intake/models/config");
+const { PDFDocument } = await import("@cantoo/pdf-lib");
 const { APICallError } = await import("ai");
 const { classifyPdf, decideClassification, classifyStage } = await import("@peppol/utils/pipelines/intake/stages/classify");
 const { extractStage } = await import("@peppol/utils/pipelines/intake/stages/extract");
 const { checkStage } = await import("@peppol/utils/pipelines/intake/stages/check");
-const { extractionSchema } = await import("@peppol/utils/pipelines/intake/schemas");
+const { COMMON_UNIT_CODES, extractionSchema } = await import("@peppol/utils/pipelines/intake/schemas");
+const { isUnitCode } = await import("@peppol/utils/pipelines/intake/normalize");
 const { isSameMessage } = await import("@peppol/utils/pipelines/intake/pairing");
 const { detectFileKind, xmlFormat } = await import("@peppol/utils/pipelines/intake/file-kind");
 const { countPdfPages, readPdfEmbeddedFiles, readPdfText, readPdfTextAndEmbeddedFiles, PdfUnreadableError } = await import(
@@ -283,9 +285,42 @@ describe("splitting", () => {
   });
 
   it("asks for ranges in page order, each a document or other pages", () => {
-    expect(SPLIT_SCHEMA.required).toEqual(["ranges", "uncertain"]);
+    expect(SPLIT_SCHEMA.required).toEqual(["ranges", "uncertain", "rotatedPages"]);
     const items = (SPLIT_SCHEMA.properties!.ranges as { items: { required: string[] } }).items;
     expect(items.required).toEqual(["firstPage", "lastPage", "kind", "description"]);
+  });
+
+  it("keeps the pages to turn upright, also when the boundaries are not clear, and leaves out an invalid turn", () => {
+    const rotatedPages = [
+      { page: 2, rotation: 90 },
+      { page: 3, rotation: 45 },
+      { page: 4, rotation: 180 },
+      { page: 2, rotation: 270 },
+    ];
+    expect(splitFromOutput({ ranges: [range(1, 3)], uncertain: false, rotatedPages }, 3, "m")).toMatchObject({
+      rotations: [{ page: 2, rotation: 90 }],
+    });
+    expect(splitFromOutput({ ranges: [range(1, 3)], uncertain: true, rotatedPages }, 3, "m")).toMatchObject({
+      uncertain: expect.any(String),
+      rotations: [{ page: 2, rotation: 90 }],
+    });
+    // A split without pages to turn, also one from before rotations were asked, has none.
+    expect(splitFromOutput({ ranges: [range(1, 3)], uncertain: false, rotatedPages: [] }, 3, "m")).not.toHaveProperty("rotations");
+  });
+
+  it("turns the pages of an excerpt upright, on top of the rotation they already have", async () => {
+    const source = await PDFDocument.load(buildPdf({ pages: ["ORDER A", "ORDER A page 2", "ORDER B"] }));
+    source.getPage(1).setRotation({ type: "degrees", angle: 270 } as never);
+    const bytes = await source.save();
+    const excerpt = await PDFDocument.load(
+      await excerptPdf(bytes, pages(1, 2), [
+        { page: 2, rotation: 90 },
+        { page: 3, rotation: 180 },
+      ]),
+    );
+    expect(excerpt.getPages().map((page) => page.getRotation().angle)).toEqual([0, 0]);
+    const turned = await PDFDocument.load(await excerptPdf(bytes, pages(1, 1), [{ page: 1, rotation: 270 }]));
+    expect(turned.getPage(0).getRotation().angle).toBe(270);
   });
 
   it("copies the pages of one document into a PDF of their own, with the same bytes each time", async () => {
@@ -781,7 +816,7 @@ describe("extract and check", () => {
 
   it("repairs an output that does not parse once", async () => {
     const { outcome, model } = await extractAndCheck("invoice", [
-      { document: { ...invoice.document, lines: [] }, findings: [], multipleDocuments: false },
+      { document: { ...invoice.document, issueDate: "15/01/2026" }, findings: [], multipleDocuments: false },
       { document: invoice.document, findings: [], multipleDocuments: false },
     ]);
     expect(outcome).toMatchObject({ checkpoint: { document: expect.any(Object) } });
@@ -878,13 +913,13 @@ describe("extract and check", () => {
     });
   });
 
-  it("writes registration numbers and printed units in the form the formats require", async () => {
+  it("writes registration numbers and unit codes in the form the formats require", async () => {
     const document = {
       ...invoice.document,
       seller: { ...invoice.document.seller, vatNumber: "BE 0403.201.185", enterpriseNumber: "0403.201.185" },
       lines: invoice.document.lines.map((line: Record<string, unknown>, index: number) => ({
         ...line,
-        unitCode: ["kg", "PCE", "FF"][index % 3],
+        unitCode: ["kgm", "H87", "FF"][index % 3],
       })),
     };
     const { outcome } = await extractAndCheck("invoice", [{ document, findings: [], multipleDocuments: false }]);
@@ -903,6 +938,13 @@ describe("extract and check", () => {
     expect(checked.buyer).toMatchObject({ street: "", city: "" });
   });
 
+  it("empties a required text that the model wrote as null, without a repair", async () => {
+    const document = { ...invoice.document, buyer: { ...invoice.document.buyer, street: null } };
+    const { outcome, model } = await extractAndCheck("invoice", [{ document, findings: [], multipleDocuments: false }]);
+    expect(model.doGenerateCalls).toHaveLength(1);
+    expect((outcome as { checkpoint: { document: Record<string, any> } }).checkpoint.document.buyer.street).toBe("");
+  });
+
   it("leaves out an optional object that states nothing, for every type, without a repair", async () => {
     const document = {
       ...invoice.document,
@@ -917,9 +959,44 @@ describe("extract and check", () => {
   });
 
   it("keeps a required object that states nothing, so the schema reports it", async () => {
-    const empty = { document: { ...invoice.document, seller: { name: "", street: "", city: "", postalZone: "", country: "" } }, findings: [], multipleDocuments: false };
+    const empty = { document: { ...invoice.document, buyer: { name: "", street: "", city: "", postalZone: "", country: "" } }, findings: [], multipleDocuments: false };
     const { outcome } = await extractAndCheck("invoice", [empty, empty, empty, empty]);
-    expect(outcome).toMatchObject({ failure: { code: "extraction_invalid", issues: [expect.objectContaining({ pointer: "/content/seller/country" })] } });
+    expect(outcome).toMatchObject({ failure: { code: "extraction_invalid", issues: [expect.objectContaining({ pointer: "/content/buyer/country" })] } });
+  });
+
+  it("repairs a document without its sender, and sends it to the escalation model when the repair has none either", async () => {
+    const noSender = {
+      document: { ...invoice.document, seller: { name: "", street: "", city: "", postalZone: "", country: "" } },
+      findings: [],
+      multipleDocuments: false,
+    };
+    const { outcome, model } = await extractAndCheck("invoice", [noSender, consistent]);
+    expect(outcome).toMatchObject({ checkpoint: { document: { seller: { name: invoice.document.seller.name } } } });
+    expect(model.doGenerateCalls).toHaveLength(2);
+
+    const standard = fakeLanguageModel(noSender, noSender);
+    const escalation = fakeLanguageModel(consistent);
+    setIntakeLanguageModelFactory((tier) => (tier === "escalation" ? escalation : standard));
+    const run = context({
+      bytes: textPdf,
+      mediaType: "application/pdf",
+      checkpoints: {
+        structured: { method: null },
+        text: { text: "", pageCount: 1, textHash: "h" },
+        classify: { type: "invoice", probability: 0.9, probabilities: {}, model: "m" },
+      },
+    });
+    run.checkpoints.extract = (await extractStage.run(run) as { checkpoint: never }).checkpoint;
+    expect(await checkStage.run(run)).toMatchObject({ checkpoint: { document: { seller: { name: invoice.document.seller.name } } } });
+    expect(standard.doGenerateCalls).toHaveLength(2);
+    expect(escalation.doGenerateCalls).toHaveLength(1);
+  });
+
+  it("fails a document without its number as missing evidence, without a repair, also when it does not parse", async () => {
+    const document = { ...invoice.document, invoiceNumber: "", lines: [] };
+    const { outcome, model } = await extractAndCheck("invoice", [{ document, findings: [], multipleDocuments: false }]);
+    expect(outcome).toMatchObject({ failure: { code: "insufficient_evidence", issues: [{ code: "missing_document_number" }] } });
+    expect(model.doGenerateCalls).toHaveLength(1);
   });
 
   it("fails empty totals as missing evidence, without a repair", async () => {
@@ -952,9 +1029,8 @@ describe("extract and check", () => {
     expect(repairPrompt).toContain("Keep a value that the document prints in the field where it belongs");
   });
 
-  it("publishes a document whose amounts still do not add up after three repairs, with findings", async () => {
-    const output = misread("90.00");
-    const { outcome, model } = await extractAndCheck("invoice", [output, output, output, output]);
+  it("publishes a document whose amounts still do not add up after the repairs, with findings", async () => {
+    const { outcome, model } = await extractAndCheck("invoice", [misread("90.00"), misread("95.00"), misread("90.00")]);
     expect(model.doGenerateCalls).toHaveLength(1 + MAX_REPAIR_CALLS);
     const findings = (outcome as { checkpoint: { findings: Record<string, unknown>[] } }).checkpoint.findings;
     expect(findings).toContainEqual({
@@ -988,8 +1064,78 @@ describe("extract and check", () => {
   it("asks for an empty string instead of a placeholder for a value that is not printed", async () => {
     const { model } = await extractAndCheck("invoice", [consistent]);
     const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);
-    expect(prompt).toContain("Write an empty string for a required text field whose value is not printed");
+    expect(prompt).toContain("Write an empty string, never null, for a required text field whose value is not printed");
     expect(prompt).toContain("Never write a placeholder such as <UNKNOWN>");
+  });
+
+  it("reads an output without lines again with the escalation model, without a repair", async () => {
+    const unread = { document: { ...invoice.document, lines: [] }, findings: [], multipleDocuments: false };
+    const standard = fakeLanguageModel(unread);
+    const escalation = fakeLanguageModel(consistent);
+    setIntakeLanguageModelFactory((tier) => (tier === "escalation" ? escalation : standard));
+    const run = context({
+      bytes: textPdf,
+      mediaType: "application/pdf",
+      checkpoints: {
+        structured: { method: null },
+        text: { text: "", pageCount: 1, textHash: "h" },
+        classify: { type: "invoice", probability: 0.9, probabilities: {}, model: "m" },
+      },
+    });
+    run.checkpoints.extract = (await extractStage.run(run) as { checkpoint: never }).checkpoint;
+    expect(await checkStage.run(run)).toMatchObject({ checkpoint: { document: { invoiceNumber: invoice.number } } });
+    expect(standard.doGenerateCalls).toHaveLength(1);
+    expect(escalation.doGenerateCalls).toHaveLength(1);
+    // A new reading: the empty output and its problems are not in the prompt.
+    expect(JSON.stringify(escalation.doGenerateCalls[0].prompt)).not.toContain("has these problems");
+  });
+
+  it("sends an output that still does not parse after a repair to the escalation model", async () => {
+    const invalid = { document: { ...invoice.document, issueDate: "15/01/2026" }, findings: [], multipleDocuments: false };
+    const standard = fakeLanguageModel(invalid, invalid);
+    const escalation = fakeLanguageModel(consistent);
+    setIntakeLanguageModelFactory((tier) => (tier === "escalation" ? escalation : standard));
+    const run = context({
+      bytes: textPdf,
+      mediaType: "application/pdf",
+      checkpoints: {
+        structured: { method: null },
+        text: { text: "", pageCount: 1, textHash: "h" },
+        classify: { type: "invoice", probability: 0.9, probabilities: {}, model: "m" },
+      },
+    });
+    run.checkpoints.extract = (await extractStage.run(run) as { checkpoint: never }).checkpoint;
+    const outcome = await checkStage.run(run);
+    expect(outcome).toMatchObject({ checkpoint: { document: { invoiceNumber: invoice.number } } });
+    expect(standard.doGenerateCalls).toHaveLength(2);
+    expect(escalation.doGenerateCalls).toHaveLength(1);
+    expect(JSON.stringify(escalation.doGenerateCalls[0].prompt)).toContain("has these problems");
+    expect((run.attempts as { stage: string; model: string }[]).map((attempt) => [attempt.stage, attempt.model])).toEqual([
+      ["extract", EXTRACTION_MODEL_ID],
+      ["check", EXTRACTION_MODEL_ID],
+      ["check", ESCALATION_MODEL_ID],
+    ]);
+  });
+
+  it("does not read a document with a text layer again for an uncertain value of a line other than its quantity", async () => {
+    const uncertain = {
+      ...consistent,
+      findings: [{ pointer: "/lines/0/name", code: "uncertain_value", message: "Small print." }],
+    };
+    // The standard model can repair the totals that the text layer does not show; it is not read again.
+    const model = fakeLanguageModel(uncertain, uncertain);
+    setIntakeLanguageModelFactory((tier) => (tier === "escalation" ? forbiddenLanguageModel() : model));
+    const run = context({
+      bytes: textPdf,
+      mediaType: "application/pdf",
+      checkpoints: {
+        structured: { method: null },
+        text: { text: "INVOICE", pageCount: 1, textHash: "h" },
+        classify: { type: "invoice", probability: 0.9, probabilities: {}, model: "m" },
+      },
+    });
+    run.checkpoints.extract = (await extractStage.run(run) as { checkpoint: never }).checkpoint;
+    expect(await checkStage.run(run)).toMatchObject({ checkpoint: { document: { invoiceNumber: invoice.number } } });
   });
 
   it("fails a document without the minimum evidence", async () => {
@@ -1046,6 +1192,137 @@ describe("orders and delivery notes", () => {
   });
 
   describe("order", () => {
+    it("swaps the buyer and the seller when the order names the receiving company as the buyer", async () => {
+      const swapped = { ...order.document, buyer: order.document.seller, seller: order.document.buyer };
+      const { outcome, model } = await extractAndCheck("order", [output(swapped)]);
+      expect(model.doGenerateCalls).toHaveLength(1);
+      expect(checked(outcome).document.buyer.name).toBe(order.document.buyer.name);
+      expect(checked(outcome).document.seller.name).toBe(order.document.seller.name);
+      expect(checked(outcome).findings).toEqual([
+        {
+          code: "corrected_value",
+          severity: "info",
+          scope: "extraction",
+          message: `The buyer and the seller are swapped: ${RECEIVING_COMPANY.name} received the document, so it is the seller.`,
+          pointer: "/content/buyer",
+        },
+      ]);
+    });
+
+    it("keeps the parties of an order that names the receiving company as both or as neither", async () => {
+      const both = { ...order.document, buyer: order.document.seller };
+      const { outcome } = await extractAndCheck("order", [output(both)]);
+      expect(checked(outcome).document.seller.name).toBe(order.document.seller.name);
+      expect(checked(outcome).findings.map((finding) => finding.code)).not.toContain("corrected_value");
+    });
+
+    it("publishes an order without a number, with a finding, without a repair", async () => {
+      const { orderNumber: _number, ...withoutNumber } = order.document;
+      const { outcome, model } = await extractAndCheck("order", [output({ ...withoutNumber, orderNumber: null })]);
+      expect(model.doGenerateCalls).toHaveLength(1);
+      expect(checked(outcome).document.orderNumber).toBeNull();
+      expect(checked(outcome).findings).toContainEqual(
+        expect.objectContaining({ code: "missing_document_number", severity: "warning" }),
+      );
+      // The send API still requires the number of an order.
+      expect(getDocumentType("order")!.sendSchema.safeParse({ ...withoutNumber }).success).toBe(false);
+    });
+
+    it("reads a scan again with the escalation model when the lines are uncertain, and reports where the readings disagree", async () => {
+      const lines = order.document.lines.map(({ netPriceAmount: _price, netAmount: _amount, vat: _vat, ...line }: Record<string, unknown>) => line);
+      const unpriced = { ...order.document, lines, totals: null, vat: null };
+      const misreadRow = { ...unpriced, lines: [{ ...lines[0], quantity: "4" }, ...lines.slice(1)] };
+      const standard = fakeLanguageModel({
+        ...output(misreadRow),
+        findings: [{ pointer: "/lines/0/quantity", code: "uncertain_value", message: "The quantity may be on another row." }],
+      });
+      const escalation = fakeLanguageModel(output(unpriced));
+      setIntakeLanguageModelFactory((tier) => (tier === "escalation" ? escalation : standard));
+      const run = context({
+        bytes: scannedPdf,
+        mediaType: "application/pdf",
+        checkpoints: {
+          structured: { method: null },
+          text: { text: "", pageCount: 1, textHash: "h" },
+          classify: { type: "order", probability: 0.9, probabilities: {}, model: "m" },
+        },
+      });
+      run.checkpoints.extract = (await extractStage.run(run) as { checkpoint: never }).checkpoint;
+      const outcome = await checkStage.run(run);
+      expect(standard.doGenerateCalls).toHaveLength(1);
+      expect(escalation.doGenerateCalls).toHaveLength(1);
+      expect(JSON.stringify(escalation.doGenerateCalls[0].prompt)).not.toContain("has these problems");
+      // The reading of the escalation model is published, with an error where the readings disagree.
+      expect(checked(outcome).document.lines[0].quantity).toBe("40");
+      expect(checked(outcome).findings).toEqual([
+        {
+          code: "readings_disagree",
+          severity: "error",
+          scope: "extraction",
+          message: "Two readings of the PDF give 4 and 40 for this value. Make sure that it agrees with the PDF.",
+          pointer: "/content/lines/0/quantity",
+        },
+      ]);
+    });
+
+    it("reads a PDF with a text layer again with the escalation model when the quantity of a line is uncertain", async () => {
+      const lines = order.document.lines.map(({ netPriceAmount: _price, netAmount: _amount, vat: _vat, ...line }: Record<string, unknown>) => line);
+      const unpriced = { ...order.document, lines, totals: null, vat: null };
+      const packages = { ...unpriced, lines: [{ ...lines[0], quantity: "176", unitCode: "XPX" }, ...lines.slice(1)] };
+      const standard = fakeLanguageModel({
+        ...output(packages),
+        findings: [{ pointer: "/lines/0/quantity", code: "uncertain_value", message: "Printed as '1 Pallet (176)'." }],
+      });
+      const escalation = fakeLanguageModel(output(unpriced));
+      setIntakeLanguageModelFactory((tier) => (tier === "escalation" ? escalation : standard));
+      const run = context({
+        bytes: textPdf,
+        mediaType: "application/pdf",
+        checkpoints: {
+          structured: { method: null },
+          text: { text: "PURCHASE ORDER", pageCount: 1, textHash: "h" },
+          classify: { type: "order", probability: 0.9, probabilities: {}, model: "m" },
+        },
+      });
+      run.checkpoints.extract = (await extractStage.run(run) as { checkpoint: never }).checkpoint;
+      const outcome = await checkStage.run(run);
+      expect(escalation.doGenerateCalls).toHaveLength(1);
+      expect(checked(outcome).document.lines[0].quantity).toBe("40");
+      expect(checked(outcome).findings).toContainEqual(
+        expect.objectContaining({ code: "readings_disagree", severity: "error", pointer: "/content/lines/0/quantity" }),
+      );
+    });
+
+    it("leaves out an optional delivery recipient written as null, without a repair", async () => {
+      const document = { ...order.document, delivery: { ...order.document.delivery, recipientName: null } };
+      const { outcome, model } = await extractAndCheck("order", [output(document)]);
+      expect(model.doGenerateCalls).toHaveLength(1);
+      expect(checked(outcome).document.delivery).toMatchObject({ location: { city: "Gent" } });
+      expect(checked(outcome).document.delivery.recipientName).toBeUndefined();
+    });
+
+    it("lists the common unit codes with their meaning in the description of each unit code", () => {
+      for (const type of ["order", "invoice", "despatchAdvice"]) {
+        const schema = JSON.stringify(extractionSchema(getDocumentType(type)!));
+        expect(schema).toContain("XPX = pallet;");
+        expect(schema).toContain("LR = layer of a pallet;");
+        expect(schema).toContain('C62 = one: a count without a named unit, such as \\\"20x\\\"');
+      }
+      // Each common code is a valid unit code, with a meaning.
+      for (const [code, meaning] of Object.entries(COMMON_UNIT_CODES)) {
+        expect(isUnitCode(code)).toBe(true);
+        expect(meaning.length).toBeGreaterThan(2);
+      }
+    });
+
+    it("repairs a printed unit that is not a unit code", async () => {
+      const lines = order.document.lines.map((line: Record<string, unknown>) => ({ ...line, unitCode: "doosjes" }));
+      const { outcome, model } = await extractAndCheck("order", [output({ ...order.document, lines }), output(order.document)]);
+      expect(model.doGenerateCalls).toHaveLength(2);
+      expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain("doosjes is not a UN/ECE Recommendation 20 unit code.");
+      expect(checked(outcome).document.lines[0].unitCode).toBe(order.document.lines[0].unitCode);
+    });
+
     it("accepts an order without prices, VAT or totals, without a repair and without the checks of billing", async () => {
       const lines = order.document.lines.map(({ netPriceAmount: _price, netAmount: _amount, vat: _vat, ...line }: Record<string, unknown>) => line);
       const { outcome, model } = await extractAndCheck("order", [output({ ...order.document, lines, totals: null, vat: null })]);
@@ -1091,7 +1368,8 @@ describe("orders and delivery notes", () => {
         lines: [{ ...order.document.lines[0], netAmount: "700.00" }, order.document.lines[1]],
       });
       const { outcome, model } = await extractAndCheck("order", [misread, misread, misread, misread]);
-      expect(model.doGenerateCalls).toHaveLength(1 + MAX_REPAIR_CALLS);
+      // The standard model wrote the same output again, so it is not asked a second time.
+      expect(model.doGenerateCalls).toHaveLength(2);
       expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(
         "/lines/0/netAmount: The line amount is 700.00, but quantity 40 × price 18.50 gives 740.00.",
       );
@@ -1110,11 +1388,14 @@ describe("orders and delivery notes", () => {
       expect(checked(outcome).findings.map((finding) => finding.code)).toEqual(["receiver_mismatch"]);
     });
 
-    it("fails an order without the name of its buyer, which issued it", async () => {
+    it("fails an order without the name of its buyer, which issued it, after the repairs", async () => {
       const document = { ...order.document, buyer: { ...order.document.buyer, name: "" } };
-      const { outcome, model } = await extractAndCheck("order", [output(document)]);
+      const { outcome, model } = await extractAndCheck("order", [output(document), output(document), output(document)]);
       expect(outcome).toMatchObject({ failure: { code: "insufficient_evidence", issues: [{ code: "missing_sender" }] } });
-      expect(model.doGenerateCalls).toHaveLength(1);
+      expect(model.doGenerateCalls).toHaveLength(1 + MAX_REPAIR_CALLS);
+      expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(
+        `The name of the party that sends the document is missing. Read it from the document. ${RECEIVING_COMPANY.name} received the document, so it is not the sender.`,
+      );
     });
   });
 
@@ -1167,9 +1448,9 @@ describe("orders and delivery notes", () => {
       expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain("never add a value that the document does not print");
     });
 
-    it("fails a delivery note without the name of its despatch party, which issued it", async () => {
+    it("fails a delivery note without the name of its despatch party, which issued it, after the repairs", async () => {
       const document = { ...despatchAdvice.document, despatchParty: { ...despatchAdvice.document.despatchParty, name: "" } };
-      const { outcome } = await extractAndCheck("despatchAdvice", [output(document)]);
+      const { outcome } = await extractAndCheck("despatchAdvice", [output(document), output(document), output(document)]);
       expect(outcome).toMatchObject({ failure: { code: "insufficient_evidence", issues: [{ code: "missing_sender" }] } });
     });
 

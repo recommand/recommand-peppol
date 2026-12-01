@@ -1,5 +1,5 @@
 import type { Failure } from "@peppol/types/intake";
-import type { ModelUsage } from "../models/jev";
+import type { ModelUsage } from "../models/decision";
 import { failure, type AttemptStage, type ResultContext } from "../types";
 
 // Answers of the model service that refuse the request itself, such as a file that is

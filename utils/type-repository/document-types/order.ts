@@ -14,7 +14,8 @@ import { negativeQuantityIssues } from "./intake-helpers";
 // totals are optional: the checks of the amounts apply only to what the order states.
 const ORDER_INSTRUCTIONS = [
   "The buyer issues the order. Put the party that orders in buyer, and the party that the order is placed with, which supplies the goods or services, in seller. The company that received the document is usually the seller.",
-  "Put the order number of the buyer in orderNumber. Put the number of a quotation of the seller in quotationReference, and the order number of the seller, when the order repeats it, in salesOrderReference.",
+  "Put the order number of the buyer in orderNumber. Put the number of a quotation of the seller in quotationReference, and the order number of the seller, when the order repeats it, in salesOrderReference. Many order forms have no order number: then leave orderNumber out.",
+  "An order form can print many articles, of which the buyer orders only some. Make a line only for an article with a quantity in the column for the quantity to order. A row whose quantity is empty, \"/\", \"-\" or 0, or that is struck through, is not ordered. A column of stock, sales statistics or earlier orders is not a quantity to order.",
   "Leave orderType out, unless the order says that it is a blanket, call-off, consignment or cross-docking order.",
   "Copy only the prices that the order prints. Leave netPriceAmount, netAmount, discounts and surcharges out of a line without a printed price, and leave totals and vat out when the order prints no totals. When a line prints only its amount, derive netPriceAmount from the amount and the quantity, and add an uncertain_value finding.",
   "Prices and amounts are without VAT. Write the vat of a line only when the order prints a VAT rate or category for it. Write vat.totalVatAmount only when the order prints a VAT total.",
@@ -22,7 +23,7 @@ const ORDER_INSTRUCTIONS = [
   "Put the delivery address in delivery.location, and the name of the party or place that receives the goods in delivery.recipientName. The delivery address is often not the address of the buyer.",
   "Put delivery terms in deliveryTerms: an Incoterms code such as EXW, FCA or DAP in code, its named place in location, and other delivery terms as text in specialTerms.",
   "An order has no payment means. Copy printed payment terms, such as \"30 days end of month\", into paymentTerms.note.",
-  "Put the article number of the seller in sellersId, the article number of the buyer in buyersId, and a GTIN or EAN in standardId with scheme 0160.",
+  "Put the article number of the seller in sellersId, the article number of the buyer in buyersId, and a GTIN or EAN in standardId with scheme 0160. On an order form of the buyer, the article number of the seller is often in a column for the supplier, such as \"Art.nr L\", \"leverancier\", \"fournisseur\" or \"Lieferant\", and the article number of the buyer in a column without such a name.",
 ];
 
 export const orderDocumentType: DocumentType<typeof sendOrderSchema, typeof orderSchema> = {
@@ -31,8 +32,11 @@ export const orderDocumentType: DocumentType<typeof sendOrderSchema, typeof orde
   class: "operational",
   aiIntake: {
     classification:
-      "The buyer orders goods or services from the seller: a purchase order, \"bestelbon\", \"bon de commande\" or \"Bestellung\". It asks for a delivery and does not ask for payment. Not an order confirmation, which the seller sends to the buyer.",
+      "The buyer orders goods or services from the seller: a purchase order, \"bestelbon\", \"bon de commande\" or \"Bestellung\". Also a blanket or call-off order (\"blokorder\", \"raamorder\", \"commande cadre\", \"Rahmenauftrag\"), and an order form or article list on which the buyer marks the quantities to deliver, also by hand and also when it prints prices, discounts or deal terms. It asks for a delivery and does not ask for payment. Not an order confirmation, which the seller sends to the buyer.",
     instructions: ORDER_INSTRUCTIONS,
+    optionalDocumentNumber: true,
+    // The company receives an order from its customer, so the company is the seller.
+    parties: { sender: "buyer", receiver: "seller" },
     reconcile: reconcileBaseQuantities,
     issues: (document, context) => [
       ...vatCategoryIssues(document),
@@ -81,7 +85,7 @@ export const orderDocumentType: DocumentType<typeof sendOrderSchema, typeof orde
       documentTypeTitle: orderDocumentType.translatableTitle,
     }),
 
-  generateFilename: (document) => `order-${document.orderNumber}`,
+  generateFilename: (document) => `order-${document.orderNumber || document.issueDate}`,
 
   pdfGeneration: {
     attachGeneratedPdf: (document, attachment) => ({

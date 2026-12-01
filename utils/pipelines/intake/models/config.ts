@@ -6,13 +6,36 @@
  * Classifies a PDF from its text layer: Jev from TypeSafe AI, through the Vercel AI
  * Gateway. Jev takes only images as files, so it does not get the PDF itself.
  */
-export const JEV_MODEL_ID = "typesafe-ai/jev-1.14.0";
+export const DECISION_MODEL_ID = "typesafe-ai/jev-1.14.0";
 /**
- * Extracts the document content from a PDF with structured output, and classifies a
- * PDF without a text layer.
+ * The standard model: it splits a PDF, classifies a PDF without a text layer, extracts
+ * the document content with structured output, and makes the first repair. It reads
+ * every PDF first.
  */
-// export const EXTRACTION_MODEL_ID = "anthropic/claude-opus-5.5";
 export const EXTRACTION_MODEL_ID = "anthropic/claude-haiku-5.5";
+/**
+ * The escalation model: stronger and about 20 times more expensive per token than the
+ * standard model. It reads a PDF only when the standard model could not: an output that
+ * still does not parse after the first repair, or a scan whose lines the standard model
+ * was not sure of.
+ */
+//
+// The structured output of a Claude model is a forced call of a JSON tool. Claude Sonnet
+// 5.5 refuses a forced tool call, so the gateway makes the call optional, with the warning
+// "toolChoice 'required' is not supported"; the model has called the tool each time.
+// Native structured output (`anthropic.structuredOutputMode: "outputFormat"`) needs no
+// tool, but it refuses the extraction schemas: they have more than 16 nullable or union
+// fields ("Schemas contains too many parameters with union types").
+export const ESCALATION_MODEL_ID = "anthropic/claude-sonnet-5.5";
+
+/** Which model a call uses: the standard model, or the escalation model. */
+export type IntakeModelTier = "standard" | "escalation";
+
+/** The model id of each tier. */
+export const INTAKE_MODEL_IDS: Record<IntakeModelTier, string> = {
+  standard: EXTRACTION_MODEL_ID,
+  escalation: ESCALATION_MODEL_ID,
+};
 
 /** Below this probability for the best type, classification is uncertain. */
 export const CLASSIFICATION_THRESHOLD = 0.5;
@@ -20,9 +43,10 @@ export const CLASSIFICATION_THRESHOLD = 0.5;
 export const CLASSIFICATION_TEXT_LIMIT = 8000;
 /**
  * The most repair calls for one extracted document. Each call gets the latest output
- * and the problems found in it.
+ * and the problems found in it. The first uses the standard model; a later call for an
+ * output that still does not parse uses the escalation model.
  */
-export const MAX_REPAIR_CALLS = 3;
+export const MAX_REPAIR_CALLS = 2;
 /** A model call that takes longer is aborted and retried later. */
 export const MODEL_CALL_TIMEOUT_MS = 2 * 60 * 1000;
 

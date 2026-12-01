@@ -81,6 +81,20 @@ export type AiIntakeRules = {
   /** What a parsed document must contain to be published, next to its number and sender. */
   minimumEvidence?: (document: unknown) => Issue[];
   /**
+   * A document of the type can have no number, such as an order form on paper. It is
+   * published without one, with a finding. Without this, a document without its number
+   * cannot be published.
+   */
+  optionalDocumentNumber?: boolean;
+  /**
+   * The fields of the party that sends a document of the type and of the party that
+   * receives it, such as the buyer and the seller of an order. When the model names the
+   * receiving company as the sender and another party as the receiver, the two are
+   * swapped. Leave it out when the company can also be the sender of the type, such as
+   * the buyer of a self-billing invoice.
+   */
+  parties?: { sender: string; receiver: string };
+  /**
    * Correct a value that a model misreads in a known way, when the document's own
    * other values show the correct one. Each correction is reported as a finding.
    */

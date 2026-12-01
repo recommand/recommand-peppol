@@ -195,10 +195,16 @@ export const orderVatTotalsSchema = z
   })
   .openapi({ ref: "OrderVatTotals" });
 
+const orderNumberSchema = z.string().min(1).openapi({
+  examples: ["PO-2026-001"],
+  description: "The number the buyer assigned to the order.",
+});
+
 const _orderSchema = z.object({
-  orderNumber: z.string().min(1).openapi({
+  orderNumber: z.string().nullish().openapi({
     examples: ["PO-2026-001"],
-    description: "The number the buyer assigned to the order.",
+    description:
+      "The number the buyer assigned to the order. A received order can have none, such as an order form on paper; an order that is sent always has one.",
   }),
   issueDate: z.string().date().openapi({
     examples: ["2026-03-20"],
@@ -279,6 +285,8 @@ export const orderSchema = _orderSchema.openapi({ ref: "Order", title: "Order" }
 
 export const sendOrderSchema = _orderSchema
   .extend({
+    // A Peppol order always has an ID.
+    orderNumber: orderNumberSchema,
     issueDate: z.string().date().nullish().openapi({
       examples: ["2026-03-20"],
       description: "If not provided, the issue date will be the current date.",

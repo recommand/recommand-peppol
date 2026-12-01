@@ -8,7 +8,7 @@ import {
 } from "@peppol/data/imports/files";
 import type { Import } from "@peppol/data/imports/imports";
 import { type PlannedResult, savePlannedResults, savePlanSplit } from "@peppol/data/imports/results";
-import type { Failure, FileSplit, PageRange, SourceLocation } from "@peppol/types/intake";
+import type { Failure, FileSplit, PageRange, PageRotation, SourceLocation } from "@peppol/types/intake";
 import { parseIncomingXml } from "@peppol/utils/pipelines/receiving/parse";
 import { detectDocumentFormat } from "@peppol/utils/type-repository/document-formats";
 import { MAX_FILE_SIZE, MAX_PDF_PAGES } from "./config";
@@ -16,7 +16,7 @@ import { excerptFilename, excerptPdf, PdfExcerptError } from "./excerpt";
 import { detectFileKind, MEDIA_TYPES, xmlText } from "./file-kind";
 import { embedsPdf, isSameMessage, type PairingXml } from "./pairing";
 import { PdfUnreadableError, readPdfTextAndEmbeddedFiles } from "./pdf";
-import { documentRanges, splitPdf } from "./split";
+import { documentRanges, splitPdf, splitRotations } from "./split";
 import { findStructuredXml } from "./stages/structured";
 import { failure } from "./types";
 
@@ -40,6 +40,8 @@ type PlannedSource = {
   range: PageRange | null;
   /** The text layer of the file or of its pages. */
   text: string;
+  /** The pages to turn upright in the excerpt, numbered as in the file. */
+  rotations: PageRotation[];
   /** Why the result fails before any stage runs. */
   failure?: Failure;
 };
@@ -89,17 +91,19 @@ const location = (file: ImportFile, role: SourceLocation["role"], range: PageRan
 });
 
 /**
- * Whether a PDF may hold more than one document, so the split step reads it: a readable
- * PDF of more than one page, without XML of its own, that no XML of the import embeds
- * (that PDF is the XML's own view), within the limits of the models. A PDF over the
- * limits stays whole, and its result fails in `text` before any model call.
+ * Whether the split step reads a PDF: a readable PDF that may hold more than one document
+ * (more than one page), or a scan of one page (no text layer), whose pages may not be
+ * upright. It has no XML of its own, no XML of the import embeds it (that PDF is the XML's
+ * own view), and it is within the limits of the models. A PDF over the limits stays
+ * whole, and its result fails in `text` before any model call.
  */
-function mayHoldDocuments(candidate: Candidate, xmlSources: PairingXml[]): boolean {
+function goesToSplit(candidate: Candidate, xmlSources: PairingXml[]): boolean {
+  const pageCount = candidate.pageCount ?? 0;
   return (
     candidate.file.mediaType === MEDIA_TYPES.pdf &&
     candidate.readable &&
     !candidate.hybrid &&
-    (candidate.pageCount ?? 0) > 1 &&
+    (pageCount > 1 || (pageCount === 1 && !candidate.text?.trim())) &&
     (candidate.pageCount ?? 0) <= MAX_PDF_PAGES &&
     candidate.file.size <= MAX_FILE_SIZE &&
     !xmlSources.some((xml) => embedsPdf(xml, candidate.file.sha256))
@@ -112,19 +116,31 @@ function rangeText(candidate: Candidate, range: PageRange): string {
 }
 
 /**
- * The planned sources of a file: the documents its split found, else the whole file. Only a refusal
- * of the model service fails the file here; the stages would get the same refusal.
+ * The planned sources of a file: the documents its split found, else the whole file. A file
+ * with pages to turn upright is read from an excerpt of all its pages, turned. Only a
+ * refusal of the model service fails the file here; the stages would get the same refusal.
  */
 function plannedSourcesOf(candidate: Candidate, split: FileSplit | undefined): PlannedSource[] {
-  const whole: PlannedSource = { candidate, range: null, text: candidate.text ?? "" };
+  const whole: PlannedSource = { candidate, range: null, text: candidate.text ?? "", rotations: [] };
   if (!split) {
     return [whole];
   }
   if ("failure" in split) {
     return [{ ...whole, failure: split.failure }];
   }
-  const ranges = documentRanges(split, candidate.pageCount ?? 0);
-  return ranges ? ranges.map((range) => ({ candidate, range, text: rangeText(candidate, range) })) : [whole];
+  const rotations = splitRotations(split);
+  const pageCount = candidate.pageCount ?? 0;
+  const ranges =
+    documentRanges(split, pageCount) ??
+    (rotations.length > 0 ? [{ type: "pages" as const, from: 1, to: pageCount }] : null);
+  return ranges
+    ? ranges.map((range) => ({
+        candidate,
+        range,
+        text: rangeText(candidate, range),
+        rotations: rotations.filter((rotation) => rotation.page >= range.from && rotation.page <= range.to),
+      }))
+    : [whole];
 }
 
 /**
@@ -132,11 +148,13 @@ function plannedSourcesOf(candidate: Candidate, split: FileSplit | undefined): P
  *
  * 1. A file with the same bytes as an earlier file is a supporting location of that
  *    file's results.
- * 2. A PDF that may hold more than one document goes to the split step. Its answer is
- *    kept in the plan checkpoint at once, so a retry does not ask again. Each document
- *    it finds is a planned source with its page range. A PDF of one document stays
- *    whole, and so does a PDF whose boundaries the split cannot tell: if it holds more
- *    than one document, extraction sees it and its result fails.
+ * 2. A PDF that may hold more than one document, and a scan of one page, go to the split
+ *    step. Its answer is kept in the plan checkpoint at once, so a retry does not ask
+ *    again. Each document it finds is a planned source with its page range. A PDF of one
+ *    document stays whole, and so does a PDF whose boundaries the split cannot tell: if
+ *    it holds more than one document, extraction sees it and its result fails. The pages
+ *    the split found not upright are turned in the excerpt; a whole PDF with such pages
+ *    is read from an excerpt of all its pages.
  * 3. Each planned source is a result, except a PDF or a range of a PDF that is proven
  *    to show the same message as a parsed XML file or hybrid PDF: it becomes a
  *    supporting location of their result. Results come in this order: XML files, hybrid PDFs, other PDFs,
@@ -179,7 +197,7 @@ export async function planImport(
   const xmlSources = candidates.flatMap((candidate) => (candidate.xml ? [candidate.xml] : []));
   const splits: Record<string, FileSplit> = { ...(importRow.planCheckpoint?.splits ?? {}) };
   for (const candidate of candidates) {
-    if (splits[candidate.file.id] || !mayHoldDocuments(candidate, xmlSources)) {
+    if (splits[candidate.file.id] || !goesToSplit(candidate, xmlSources)) {
       continue;
     }
     const split = await splitPdf(importRow, candidate.file, await readImportFile(candidate.file), candidate.pageCount!);
@@ -263,7 +281,7 @@ async function storeExcerpts(importRow: Import, planned: { source: PlannedSource
       }
       let excerpt: Uint8Array;
       try {
-        excerpt = await excerptPdf(await bytes.get(file.id)!, source.range);
+        excerpt = await excerptPdf(await bytes.get(file.id)!, source.range, source.rotations);
       } catch (error) {
         if (!(error instanceof PdfExcerptError)) {
           throw error;

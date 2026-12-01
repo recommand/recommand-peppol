@@ -1,6 +1,6 @@
 import { MockLanguageModelV4 } from "ai/test";
 import type { Company } from "@peppol/data/companies";
-import type { DecisionModel, DecisionRequest } from "@peppol/utils/pipelines/intake/models/jev";
+import type { DecisionModel, DecisionRequest } from "@peppol/utils/pipelines/intake/models/decision";
 import {
   getDocumentFormat,
   getDocumentFormatsByDocumentTypeKey,

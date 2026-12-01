@@ -1,3 +1,4 @@
+import { UserFacingError } from "@peppol/utils/util";
 import { XMLBuilder } from "fast-xml-parser";
 import type { XmlProfile } from "@peppol/utils/parsing/xml-profile";
 import { parsePeppolAddress } from "../peppol-address";
@@ -39,6 +40,10 @@ export function orderToUBL({
   isDocumentValidationEnforced: boolean;
   profile: XmlProfile;
 }): string {
+  // A received order can have no number; a UBL order always has an ID.
+  if (!order.orderNumber) {
+    throw new UserFacingError("An order needs an order number.");
+  }
   if (isDocumentValidationEnforced) {
     assertOrder(order);
   }
