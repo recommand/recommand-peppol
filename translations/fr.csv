@@ -1041,6 +1041,8 @@ Results,Résultats
 Source,Source
 Subject,Objet
 The PDF contains more than one document,Le PDF contient plus d'un document
+page {0},page {0}
+pages {0}–{1},pages {0}–{1}
 The PDF has too many pages,Le PDF contient trop de pages
 The XML format is not supported,Le format XML n'est pas pris en charge
 The content could not be read correctly,Le contenu n'a pas pu être lu correctement

@@ -67,9 +67,13 @@ export type Finding = {
   pointer?: string;
 };
 
-export type SourceRange = { type: "pages"; from: number; to: number } | null;
+/** Pages of a PDF, counting from 1; `to` is included. */
+export type PageRange = { type: "pages"; from: number; to: number };
 
-/** Where a result comes from: a file, its role and, later, the part of it. */
+/** The pages of a file; null for the whole file. */
+export type SourceRange = PageRange | null;
+
+/** Where a result comes from: a file, its role and its pages. */
 export type SourceLocation = {
   fileId: string;
   role: "primary" | "supporting";
@@ -80,9 +84,26 @@ export type FileProvenance =
   | { kind: "source" }
   | {
       kind: "derived";
-      operation: "unwrap";
+      /** unwrap: the XML embedded in a PDF. excerpt: the pages of one document of a PDF. */
+      operation: "unwrap" | "excerpt";
       inputs: { fileId: string; range: SourceRange }[];
     };
+
+/** One range of pages of a split PDF: a business document, or other pages of no document. */
+export type SplitRange = PageRange & { kind: "document" | "other"; description: string };
+
+/**
+ * The answer of the split step for one PDF, kept in the plan checkpoint: its ranges and
+ * the model that found them; why the answer gives no clear boundaries, so the PDF stays
+ * whole; or the failure of the PDF when the model service refused it.
+ */
+export type FileSplit =
+  | { ranges: SplitRange[]; model: string }
+  | { uncertain: string; model: string }
+  | { failure: Failure };
+
+/** The plan checkpoint of an import: the split of each PDF, then the results. */
+export type ImportPlanCheckpoint = { splits?: Record<string, FileSplit>; resultIds?: string[] };
 
 /** What a file's bytes are, as far as intake recognises them. */
 export type FileFormat = "pdf" | "ubl" | "cii" | "xml" | "mime";

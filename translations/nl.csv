@@ -1041,6 +1041,8 @@ Results,Resultaten
 Source,Bron
 Subject,Onderwerp
 The PDF contains more than one document,De PDF bevat meer dan één document
+page {0},pagina {0}
+pages {0}–{1},pagina's {0}–{1}
 The PDF has too many pages,De PDF heeft te veel pagina's
 The XML format is not supported,Het XML-formaat wordt niet ondersteund
 The content could not be read correctly,De inhoud kon niet correct gelezen worden

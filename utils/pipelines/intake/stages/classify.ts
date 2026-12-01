@@ -137,12 +137,12 @@ export function decideClassification(
 
 async function classify(context: ResultContext): Promise<StageOutcome> {
   const source = context.importRow.source;
-  const pdf = await context.readFile(context.primaryFile.id);
+  const pdf = await context.readFile(context.documentFile.id);
   const classification = await withAttempt(context, "classify", () =>
     classifyPdf({
       pdf,
       text: context.checkpoints.text?.text ?? "",
-      filename: context.primaryFile.filename,
+      filename: context.documentFile.filename,
       subject: source.channel === "email" ? source.subject : null,
     }),
   );

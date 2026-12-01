@@ -15,16 +15,16 @@ export const textStage: Stage = {
   name: "text",
   applies: (context) => context.checkpoints.structured?.method === null,
   async run(context) {
-    if (context.primaryFile.size > MAX_FILE_SIZE) {
+    if (context.documentFile.size > MAX_FILE_SIZE) {
       return {
         failure: failure("file_too_large", `The PDF file is larger than ${MAX_FILE_SIZE / 1024 / 1024} MB.`, {
-          size: context.primaryFile.size,
+          size: context.documentFile.size,
           maxSize: MAX_FILE_SIZE,
         }),
       };
     }
     try {
-      const { text, pageCount } = await readPdfText(await context.readFile(context.primaryFile.id));
+      const { text, pageCount } = await readPdfText(await context.readFile(context.documentFile.id));
       if (pageCount > MAX_PDF_PAGES) {
         return {
           failure: failure("page_limit_exceeded", `The PDF has ${pageCount} pages; at most ${MAX_PDF_PAGES} are supported.`, {

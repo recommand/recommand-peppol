@@ -28,6 +28,7 @@
     "typescript": "^5.0.0"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "@date-fns/tz": "1.5.0",
     "@react-email/components": "^1.0.12",
     "@scalar/openapi-to-markdown": "^0.6.0",

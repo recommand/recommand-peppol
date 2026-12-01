@@ -165,9 +165,11 @@ export default function ImportDetailPage() {
                   )}
                   <div className="flex flex-wrap gap-1">
                     {result.locations.map((location) => (
-                      <Badge key={location.fileId} variant="outline">
+                      <Badge key={`${location.fileId}-${location.range?.from ?? 0}`} variant="outline">
                         <FileText />
                         {fileName(location.fileId)}
+                        {location.range &&
+                          `, ${location.range.from === location.range.to ? t`page ${location.range.from}` : t`pages ${location.range.from}–${location.range.to}`}`}
                         {location.role === "supporting" && ` (${t`supporting`})`}
                       </Badge>
                     ))}

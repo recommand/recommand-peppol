@@ -9,6 +9,7 @@ import {
   saveResultCheckpoints,
 } from "@peppol/data/imports/results";
 import { isDataException } from "@peppol/utils/db-errors";
+import type { SourceLocation } from "@peppol/types/intake";
 import { storable } from "@peppol/utils/storable";
 import { PermanentStageError } from "./stages/attempt";
 import { checkStage } from "./stages/check";
@@ -21,6 +22,30 @@ import { failure, type Checkpoints, type ResultContext, type Stage, type StageOu
 
 /** The stages of one result, in order. Each reads the checkpoints of the stages before it. */
 export const STAGES: Stage[] = [structuredStage, textStage, classifyStage, extractStage, checkStage, publishStage];
+
+/**
+ * The file with exactly the document of a result: the primary file, or, when the primary
+ * location is a page range, the excerpt that `plan` made of those pages.
+ */
+function documentFileOf(files: Map<string, ImportFile>, primary: SourceLocation): ImportFile {
+  const file = files.get(primary.fileId)!;
+  const range = primary.range;
+  if (!range) {
+    return file;
+  }
+  const excerpt = [...files.values()].find(
+    (candidate) =>
+      candidate.provenance.kind === "derived" &&
+      candidate.provenance.operation === "excerpt" &&
+      candidate.provenance.inputs.some(
+        (input) => input.fileId === file.id && input.range?.from === range.from && input.range?.to === range.to,
+      ),
+  );
+  if (!excerpt) {
+    throw new Error(`No excerpt of pages ${range.from} to ${range.to} of file ${file.id}`);
+  }
+  return excerpt;
+}
 
 export function createResultContext(options: {
   importRow: Import;
@@ -39,6 +64,7 @@ export function createResultContext(options: {
     checkpoints: { ...(options.result.checkpoints as Checkpoints) },
     files,
     primaryFile: files.get(primary.fileId)!,
+    documentFile: documentFileOf(files, primary),
     readFile: (fileId) => {
       if (!bytes.has(fileId)) {
         const read = readImportFile(files.get(fileId)!);
@@ -85,6 +111,13 @@ async function runStage(stage: Stage, context: ResultContext): Promise<StageOutc
 export async function runResult(context: ResultContext): Promise<void> {
   const save = () =>
     saveResultCheckpoints(context.result.id, context.checkpoints, context.result.locations);
+  const planned = context.checkpoints.plan;
+  if (planned?.failure) {
+    // `plan` already knows that the result fails, for example a PDF whose documents it
+    // cannot tell apart. No stage runs.
+    await publishFailedResult(context.importRow.id, context.result.id, planned.failure);
+    return;
+  }
   for (const stage of STAGES) {
     if (stage.name in context.checkpoints || (stage.applies && !stage.applies(context))) {
       continue;

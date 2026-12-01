@@ -6,6 +6,12 @@ import type { Failure, Finding, ProcessingMethod, SourceLocation } from "@peppol
 
 export type StageName = "structured" | "text" | "classify" | "extract" | "check" | "publish";
 
+/** A step of `plan`, before the results exist, that can call a model. */
+export type PlanStepName = "split";
+
+/** The step of an attempt row: a result stage, or a step of `plan`. */
+export type AttemptStage = StageName | PlanStepName;
+
 /** The XML of a result, parsed with a registered format. */
 export type ParsedXml = {
   formatKey: string;
@@ -37,7 +43,14 @@ export type ExtractCheckpoint = {
 /** The document to publish, parsed with its type's schema, and what the checks found. */
 export type CheckCheckpoint = { document: unknown; findings: Finding[] };
 
+/**
+ * What `plan` decided for a result before any stage ran: a PDF that the model service
+ * refused in the split step, or a document of a split PDF whose pages could not be copied, fails.
+ */
+export type PlanCheckpoint = { failure: Failure };
+
 export type Checkpoints = {
+  plan?: PlanCheckpoint;
   structured?: StructuredCheckpoint;
   text?: TextCheckpoint;
   classify?: ClassifyCheckpoint;
@@ -54,13 +67,19 @@ export type ResultContext = {
   /** Every file of the import, by id. */
   files: Map<string, ImportFile>;
   primaryFile: ImportFile;
+  /**
+   * The file with exactly the document of the result: the primary file, or, for a
+   * result of some pages of a PDF, the excerpt with those pages. The stages that read the
+   * PDF read this file.
+   */
+  documentFile: ImportFile;
   /** The bytes of a file of the import, read once. */
   readFile: (fileId: string) => Promise<Buffer>;
   /** Add a location to the result, saved with the next checkpoint. */
   addLocation: (location: SourceLocation) => void;
   /** Make a file known to the context, for a file a stage derived. */
   addFile: (file: ImportFile) => void;
-  recordAttempt: (attempt: Omit<AttemptRecord, "importId" | "resultId">) => Promise<void>;
+  recordAttempt: (attempt: Omit<AttemptRecord, "importId" | "resultId" | "fileId">) => Promise<void>;
   /** Tell the worker that the result makes progress, so that it keeps its lease. */
   progress: () => Promise<void>;
 };

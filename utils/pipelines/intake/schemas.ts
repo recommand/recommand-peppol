@@ -89,3 +89,41 @@ export function extractionSchema(documentType: AnyDocumentType): JSONSchema7 {
   cache.set(documentType.key, result);
   return result;
 }
+
+/** One range of pages in the answer of the split model: a business document, or other pages. */
+export type SplitModelRange = { firstPage: number; lastPage: number; kind: "document" | "other"; description: string };
+
+/** What the split model returns for one PDF. */
+export type SplitOutput = { ranges: SplitModelRange[]; uncertain: boolean };
+
+/** The JSON schema of the split output: the ranges of pages of the PDF, in page order. */
+export const SPLIT_SCHEMA: JSONSchema7 = {
+  type: "object",
+  additionalProperties: false,
+  required: ["ranges", "uncertain"],
+  properties: {
+    ranges: {
+      type: "array",
+      description: "The ranges of pages of the PDF, in page order. Each page is in exactly one range.",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["firstPage", "lastPage", "kind", "description"],
+        properties: {
+          firstPage: { type: "integer", description: "The first page of the range, counting from 1." },
+          lastPage: { type: "integer", description: "The last page of the range, included." },
+          kind: {
+            type: "string",
+            enum: ["document", "other"],
+            description: "document: one business document with all its pages. other: pages that belong to no business document.",
+          },
+          description: { type: "string", description: "A short description, for example: Invoice 2026-014 from Acme." },
+        },
+      },
+    },
+    uncertain: {
+      type: "boolean",
+      description: "True when you cannot tell where one document ends and the next starts.",
+    },
+  },
+};

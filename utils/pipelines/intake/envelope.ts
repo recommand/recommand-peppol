@@ -81,8 +81,9 @@ export async function resultEnvelope(
   const envelope = { sender, senderId, receiverId };
 
   const structured = context.checkpoints.structured;
-  const pdf =
-    context.primaryFile.mediaType === MEDIA_TYPES.pdf ? await context.readFile(context.primaryFile.id) : null;
+  // The PDF of exactly this document: the excerpt of its pages for a document of a split PDF.
+  const pdfFile = context.documentFile;
+  const pdf = pdfFile.mediaType === MEDIA_TYPES.pdf ? await context.readFile(pdfFile.id) : null;
   if (structured?.method === "parsed") {
     // The XML stays as received. A hybrid PDF is kept as the container it came in.
     const format = getDocumentFormat(structured.formatKey)!;
@@ -101,8 +102,8 @@ export async function resultEnvelope(
   const withPdf =
     pdf && documentType.pdfGeneration
       ? documentType.pdfGeneration.attachGeneratedPdf(document, {
-          id: context.primaryFile.filename,
-          filename: context.primaryFile.filename,
+          id: pdfFile.filename,
+          filename: pdfFile.filename,
           mimeCode: MEDIA_TYPES.pdf,
           description: "The PDF the document was extracted from",
           embeddedDocument: pdf.toString("base64"),

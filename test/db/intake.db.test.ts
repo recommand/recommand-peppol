@@ -13,6 +13,7 @@ import {
   sampleDocument,
 } from "../intake/fixtures";
 import { MAX_PDF_PAGES, RETRY_BACKOFF_MS } from "../../utils/pipelines/intake/config";
+import { countPdfPages } from "../../utils/pipelines/intake/pdf";
 import { COMPANY_ID, TEAM_ID, connectTestDatabase, seedTeamAndCompany, testDatabaseUrl } from "./harness";
 
 // Document intake against PostgreSQL: the API, the email webhook and the worker, with
@@ -199,6 +200,14 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
     jev.setIntakeDecisionModelFactory(() => forbiddenDecisionModel);
     claude.setIntakeLanguageModelFactory(() => forbiddenLanguageModel());
   });
+
+  async function createAddress(body: Record<string, unknown> = {}, key: string = crypto.randomUUID()) {
+    return app.request(`/api/v2/companies/${COMPANY_ID}/email/inbound-addresses`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify(body),
+    });
+  }
 
   describe("upload", () => {
     it("turns an uploaded XML invoice into an incoming document without a model", async () => {
@@ -768,13 +777,6 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
   });
 
   describe("email", () => {
-    async function createAddress(body: Record<string, unknown> = {}, key: string = crypto.randomUUID()) {
-      return app.request(`/api/v2/companies/${COMPANY_ID}/email/inbound-addresses`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify(body),
-      });
-    }
 
     it("manages inbound addresses", async () => {
       const created = await createAddress({}, "address-key");
@@ -1133,6 +1135,266 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       for (const listedImport of listed.data) {
         expect((await (await app.request(`/api/v2/imports/${listedImport.id}/results`)).json()).data).toEqual([]);
       }
+    });
+  });
+
+  describe("splitting", () => {
+    const order = sampleDocument("order");
+    const orderPage = `PURCHASE ORDER ${order.number}\nTotal: EUR ${(order.document as { totals: { taxInclusiveAmount: string } }).totals.taxInclusiveAmount}`;
+    const invoicePage = invoiceViewText(invoice.document, invoice.number);
+    const range = (firstPage: number, lastPage: number, kind: "document" | "other" = "document") => ({
+      firstPage,
+      lastPage,
+      kind,
+      description: kind === "document" ? "A business document" : "Other pages",
+    });
+    const extracted = (document: unknown) => ({ document, findings: [], multipleDocuments: false });
+    // Jev classifies each document from its own text: the order page is an order, the rest an invoice.
+    const byText = () =>
+      fakeDecisionModel(
+        (request): Record<string, number> =>
+          JSON.stringify(request.state).includes("PURCHASE ORDER") ? { order: 0.9, invoice: 0.05, none: 0.05 } : { invoice: 0.9, none: 0.1 },
+      );
+    type Location = { fileId: string; role: string; range: { type: string; from: number; to: number } | null };
+    async function publishedResults(importId: string) {
+      return (await (await app.request(`/api/v2/imports/${importId}/results`)).json()).data as {
+        documentId: string | null;
+        error: { code: string } | null;
+        locations: Location[];
+      }[];
+    }
+    async function attempts() {
+      return await rows<{ stage: string; import_level: boolean; file_id: string | null }>(
+        `SELECT stage, result_id IS NULL AS import_level, file_id FROM peppol_import_attempts ORDER BY started_at, id`,
+      );
+    }
+
+    it("publishes each document of a PDF with its own pages, and leaves out pages of no document", async () => {
+      const decision = byText();
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      const model = fakeLanguageModel(
+        { ranges: [range(1, 2), range(3, 3, "other"), range(4, 4)], uncertain: false },
+        extracted(invoice.document),
+        extracted(order.document),
+      );
+      claude.setIntakeLanguageModelFactory(() => model);
+      const batch = buildPdf({ pages: [invoicePage, "General terms and conditions", "SCAN SEPARATOR", orderPage] });
+      const accepted = await (await upload(batch, "batch.pdf")).json();
+
+      await drain();
+
+      expect(await (await app.request(`/api/v2/imports/${accepted.id}`)).json()).toMatchObject({
+        status: "completed",
+        resultCounts: { documents: 2, failed: 0 },
+      });
+      const [source] = await rows<{ id: string }>(`SELECT id FROM peppol_files WHERE provenance->>'kind' = 'source'`);
+      const results = await publishedResults(accepted.id);
+      expect(results.map((result) => result.locations)).toEqual([
+        [{ fileId: source.id, role: "primary", range: { type: "pages", from: 1, to: 2 } }],
+        [{ fileId: source.id, role: "primary", range: { type: "pages", from: 4, to: 4 } }],
+      ]);
+      const excerpts = await rows<{ filename: string; provenance: unknown }>(
+        `SELECT filename, provenance FROM peppol_files WHERE provenance->>'operation' = 'excerpt' ORDER BY filename`,
+      );
+      expect(excerpts).toEqual([
+        {
+          filename: "batch-page-4.pdf",
+          provenance: { kind: "derived", operation: "excerpt", inputs: [{ fileId: source.id, range: { type: "pages", from: 4, to: 4 } }] },
+        },
+        {
+          filename: "batch-pages-1-2.pdf",
+          provenance: { kind: "derived", operation: "excerpt", inputs: [{ fileId: source.id, range: { type: "pages", from: 1, to: 2 } }] },
+        },
+      ]);
+
+      // Each document carries only its own pages, never the whole batch.
+      const documents = await rows<{ id: string; type: string; parsed: { attachments: { filename: string; embeddedDocument: string }[] } }>(
+        `SELECT id, type, parsed FROM peppol_transmitted_documents`,
+      );
+      const byType = Object.fromEntries(documents.map((document) => [document.type, document]));
+      expect(results.map((result) => result.documentId)).toEqual([byType.invoice.id, byType.order.id]);
+      for (const [type, filename, pages] of [
+        ["invoice", "batch-pages-1-2.pdf", 2],
+        ["order", "batch-page-4.pdf", 1],
+      ] as const) {
+        const [attachment] = byType[type].parsed.attachments;
+        expect(attachment.filename).toBe(filename);
+        expect(await countPdfPages(Buffer.from(attachment.embeddedDocument, "base64"))).toBe(pages);
+      }
+      expect(await rows(`SELECT ai_processed FROM peppol_transfer_events`)).toEqual([{ ai_processed: true }, { ai_processed: true }]);
+      expect(await attempts()).toEqual([
+        { stage: "split", import_level: true, file_id: source.id },
+        { stage: "classify", import_level: false, file_id: null },
+        { stage: "extract", import_level: false, file_id: null },
+        { stage: "classify", import_level: false, file_id: null },
+        { stage: "extract", import_level: false, file_id: null },
+      ]);
+      expect(decision.calls).toHaveLength(2);
+      expect(model.doGenerateCalls).toHaveLength(3);
+    });
+
+    it("processes a PDF as one file when the split cannot tell its boundaries", async () => {
+      const decision = byText();
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      const model = fakeLanguageModel({ ranges: [range(1, 1), range(2, 2)], uncertain: true }, extracted(invoice.document));
+      claude.setIntakeLanguageModelFactory(() => model);
+      const accepted = await (await upload(buildPdf({ pages: [invoicePage, "Page 2 of 2"] }), "invoice.pdf")).json();
+
+      await drain();
+
+      expect(await (await app.request(`/api/v2/imports/${accepted.id}`)).json()).toMatchObject({
+        status: "completed",
+        resultCounts: { documents: 1, failed: 0 },
+      });
+      const [result] = await publishedResults(accepted.id);
+      expect(result.locations.map((location) => location.range)).toEqual([null]);
+      expect(await rows(`SELECT id FROM peppol_files WHERE provenance->>'kind' = 'derived'`)).toEqual([]);
+      const [waiting] = await rows<{ plan_checkpoint: { splits: Record<string, unknown> } }>(`SELECT plan_checkpoint FROM peppol_imports`);
+      expect(Object.values(waiting.plan_checkpoint.splits)).toEqual([{ uncertain: expect.any(String), model: expect.any(String) }]);
+    });
+
+    it("fails a PDF of more than one document that the split cannot divide, and never takes only the first", async () => {
+      const decision = byText();
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      const model = fakeLanguageModel(
+        { ranges: [range(1, 1), range(2, 2)], uncertain: true },
+        { document: invoice.document, findings: [], multipleDocuments: true },
+      );
+      claude.setIntakeLanguageModelFactory(() => model);
+      const accepted = await (await upload(buildPdf({ pages: [invoicePage, invoicePage] }), "batch.pdf")).json();
+
+      await drain();
+
+      expect(await (await app.request(`/api/v2/imports/${accepted.id}`)).json()).toMatchObject({
+        status: "failed",
+        resultCounts: { documents: 0, failed: 1 },
+      });
+      const [result] = await publishedResults(accepted.id);
+      expect(result.error?.code).toBe("multiple_messages_detected");
+      expect(result.locations.map((location) => location.range)).toEqual([null]);
+      expect(await rows(`SELECT id FROM peppol_transmitted_documents`)).toEqual([]);
+    });
+
+    it("keeps a PDF of one document whole", async () => {
+      const decision = byText();
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      const model = fakeLanguageModel({ ranges: [range(1, 2)], uncertain: false }, extracted(invoice.document));
+      claude.setIntakeLanguageModelFactory(() => model);
+      const accepted = await (await upload(buildPdf({ pages: [invoicePage, "Page 2 of 2"] }), "invoice.pdf")).json();
+
+      await drain();
+
+      const [result] = await publishedResults(accepted.id);
+      expect(result.locations.map((location) => location.range)).toEqual([null]);
+      expect(await rows(`SELECT id FROM peppol_files WHERE provenance->>'kind' = 'derived'`)).toEqual([]);
+      const [document] = await rows<{ parsed: { attachments: { filename: string }[] } }>(`SELECT parsed FROM peppol_transmitted_documents`);
+      expect(document.parsed.attachments.map((attachment) => attachment.filename)).toEqual(["invoice.pdf"]);
+    });
+
+    it("fails only the document of another type than the expected type", async () => {
+      const decision = byText();
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      const model = fakeLanguageModel({ ranges: [range(1, 1), range(2, 2)], uncertain: false }, extracted(invoice.document));
+      claude.setIntakeLanguageModelFactory(() => model);
+      const accepted = await (await upload(buildPdf({ pages: [invoicePage, orderPage] }), "batch.pdf", { type: "invoice" })).json();
+
+      await drain();
+
+      expect(await (await app.request(`/api/v2/imports/${accepted.id}`)).json()).toMatchObject({
+        status: "partially_completed",
+        resultCounts: { documents: 1, failed: 1 },
+      });
+      const results = await publishedResults(accepted.id);
+      expect(results.map((result) => [result.locations[0].range?.from, result.error?.code ?? "document"])).toEqual([
+        [1, "document"],
+        [2, "type_mismatch"],
+      ]);
+    });
+
+    it("pairs the page that shows an XML invoice with it, and extracts the other document of the PDF", async () => {
+      const decision = byText();
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      const model = fakeLanguageModel({ ranges: [range(1, 1), range(2, 2)], uncertain: false }, extracted(order.document));
+      claude.setIntakeLanguageModelFactory(() => model);
+      const address = await (await createAddress()).json();
+      await inboundEmail({
+        messageId: "batch-with-xml",
+        to: address.address,
+        attachments: [
+          { name: "invoice.xml", content: invoice.xml },
+          { name: "scan.pdf", content: buildPdf({ pages: [invoicePage, orderPage] }) },
+        ],
+      });
+
+      await drain();
+
+      const [row] = await rows<{ id: string }>(`SELECT id FROM peppol_imports`);
+      expect(await (await app.request(`/api/v2/imports/${row.id}`)).json()).toMatchObject({
+        status: "completed",
+        resultCounts: { documents: 2, failed: 0 },
+      });
+      const [parsed, extractedOrder] = await publishedResults(row.id);
+      expect(parsed.locations.map((location) => [location.role, location.range?.from ?? null])).toEqual([
+        ["primary", null],
+        ["supporting", 1],
+      ]);
+      expect(extractedOrder.locations.map((location) => [location.role, location.range?.from ?? null])).toEqual([["primary", 2]]);
+      expect(await rows(`SELECT type, processing_method FROM peppol_transmitted_documents ORDER BY type`)).toEqual([
+        { type: "invoice", processing_method: "parsed" },
+        { type: "order", processing_method: "extracted" },
+      ]);
+      expect(await rows(`SELECT filename FROM peppol_files WHERE provenance->>'operation' = 'excerpt'`)).toEqual([
+        { filename: "scan-page-2.pdf" },
+      ]);
+      expect(decision.calls).toHaveLength(1);
+      expect(model.doGenerateCalls).toHaveLength(2);
+    });
+
+    it("asks the split model once for each PDF, also when the plan is retried", async () => {
+      const decision = byText();
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      // The model answers the split of the first PDF, then is not available.
+      let calls = 0;
+      const first = fakeLanguageModel({ ranges: [range(1, 1), range(2, 2)], uncertain: false });
+      claude.setIntakeLanguageModelFactory(() => (calls++ === 0 ? first : null));
+      const address = await (await createAddress()).json();
+      await inboundEmail({
+        messageId: "two-batches",
+        to: address.address,
+        attachments: [
+          { name: "first.pdf", content: buildPdf({ pages: [invoicePage, orderPage] }) },
+          { name: "second.pdf", content: buildPdf({ pages: [invoicePage, "General terms and conditions"] }) },
+        ],
+      });
+
+      await drain();
+
+      const [waiting] = await rows<{ id: string; status: string; plan_checkpoint: { splits: Record<string, unknown> } }>(
+        `SELECT id, status, plan_checkpoint FROM peppol_imports`,
+      );
+      expect(waiting.status).toBe("processing");
+      expect(Object.keys(waiting.plan_checkpoint.splits)).toHaveLength(1);
+      expect(await rows(`SELECT id FROM peppol_import_results`)).toEqual([]);
+
+      await pool.query(`UPDATE peppol_imports SET next_attempt_at = now()`);
+      const second = fakeLanguageModel(
+        { ranges: [range(1, 2)], uncertain: false },
+        extracted(invoice.document),
+        extracted(order.document),
+        extracted(invoice.document),
+      );
+      claude.setIntakeLanguageModelFactory(() => second);
+      await drain();
+
+      expect(await (await app.request(`/api/v2/imports/${waiting.id}`)).json()).toMatchObject({
+        status: "completed",
+        resultCounts: { documents: 3, failed: 0 },
+      });
+      const splits = (await attempts()).filter((attempt) => attempt.stage === "split");
+      expect(splits).toHaveLength(2);
+      expect(new Set(splits.map((attempt) => attempt.file_id)).size).toBe(2);
+      const results = await publishedResults(waiting.id);
+      expect(results.map((result) => result.locations[0].range?.from ?? null)).toEqual([1, 2, null]);
     });
   });
 
