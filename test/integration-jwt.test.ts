@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { calculateJwkThumbprint, decodeProtectedHeader, exportJWK, generateKeyPair, SignJWT } from "jose";
-import jwks from "../api/integrations/jwks";
 import type { ActivatedIntegration } from "../data/integrations";
 import { generateIntegrationJwt, verifyIntegrationJwt } from "../data/integrations/auth";
 
@@ -15,7 +14,6 @@ const previous = process.env.SIGNING_KEYS;
 
 let kid: string;
 let privateKey: CryptoKey;
-let publicJwk: { e?: string; kty?: string; n?: string };
 
 const otherToken = async (header: { kid?: string; typ?: string }, issuer = "https://app.recommand.eu") =>
   new SignJWT({ companyId: "company", integrationId: "integration", teamId: "team" })
@@ -30,7 +28,6 @@ beforeAll(async () => {
   privateKey = keys.privateKey;
   const { publicKey } = keys;
   const { e, kty, n } = await exportJWK(publicKey);
-  publicJwk = { e, kty, n };
   process.env.SIGNING_KEYS = JSON.stringify({ keys: [await exportJWK(privateKey)] });
   kid = await calculateJwkThumbprint({ e, kty, n });
 });
@@ -60,12 +57,5 @@ describe("integration tokens", () => {
 
   test("still verify without a `kid`, as they were signed before, while one key is published", async () => {
     expect(await verifyIntegrationJwt(await otherToken({}))).toMatchObject({ integrationId: "integration" });
-  });
-
-  test("are verified by the published key set", async () => {
-    const response = await jwks.request("/integrations/jwks");
-    expect(response.status).toBe(200);
-    const { keys } = await response.json();
-    expect(keys).toEqual([{ ...publicJwk, alg: "RS256", kid, use: "sig" }]);
   });
 });

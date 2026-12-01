@@ -7,12 +7,10 @@ import updateIntegrationServer, { type UpdateIntegration } from "./update-integr
 import deleteIntegrationServer, { type DeleteIntegration } from "./delete-integration";
 import getIntegrationTaskLogsServer, { type GetIntegrationTaskLogs } from "./get-integration-task-logs";
 import resetIntegrationStateServer, { type ResetIntegrationState } from "./reset-integration-state";
-import jwksServer, { type GetJwks } from "./jwks";
 
-export type Integrations = GetIntegrations | GetIntegration | CreateIntegration | UpdateIntegration | DeleteIntegration | GetIntegrationTaskLogs | ResetIntegrationState | GetJwks;
+export type Integrations = GetIntegrations | GetIntegration | CreateIntegration | UpdateIntegration | DeleteIntegration | GetIntegrationTaskLogs | ResetIntegrationState;
 
 const server = new Server();
-server.route("/", jwksServer);
 server.route("/", getIntegrationsServer);
 server.route("/", getIntegrationServer);
 server.route("/", createIntegrationServer);
