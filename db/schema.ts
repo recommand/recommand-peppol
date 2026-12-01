@@ -45,6 +45,7 @@ import {
   type FileFormat,
   type FileProvenance,
   type Finding,
+  type ImportPlanCheckpoint,
   type ImportSource,
   type SourceLocation,
 } from "@peppol/types/intake";
@@ -1277,8 +1278,9 @@ export const imports = pgTable(
     idempotencyResponse: jsonb("idempotency_response").$type<Record<string, unknown>>(),
     providerMessageId: text("provider_message_id"),
     rawSha256: text("raw_sha256"),
-    // The output of the import-level plan step: the results it created. Null until then.
-    planCheckpoint: jsonb("plan_checkpoint").$type<{ resultIds: string[] }>(),
+    // The output of the import-level plan step: the split of each PDF, then the results
+    // it created. The import is planned once it has result ids.
+    planCheckpoint: jsonb("plan_checkpoint").$type<ImportPlanCheckpoint>(),
     // The sequence the next published result gets.
     resultSequence: integer("result_sequence").notNull().default(0),
     documentCount: integer("document_count").notNull().default(0),
@@ -1366,6 +1368,7 @@ export const importResults = pgTable(
 );
 
 // Execution history of the pipeline: one row per model call, also a failed one. Internal.
+// A call of the split step of the plan has no result yet; it names the file it read.
 export const importAttempts = pgTable(
   "peppol_import_attempts",
   {
@@ -1375,9 +1378,8 @@ export const importAttempts = pgTable(
     importId: text("import_id")
       .references(() => imports.id, { onDelete: "cascade" })
       .notNull(),
-    resultId: text("result_id")
-      .references(() => importResults.id, { onDelete: "cascade" })
-      .notNull(),
+    resultId: text("result_id").references(() => importResults.id, { onDelete: "cascade" }),
+    fileId: text("file_id").references(() => files.id),
     stage: text("stage").notNull(),
     model: text("model"),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),

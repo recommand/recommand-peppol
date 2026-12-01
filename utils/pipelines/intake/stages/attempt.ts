@@ -1,6 +1,6 @@
 import type { Failure } from "@peppol/types/intake";
 import type { ModelUsage } from "../models/jev";
-import { failure, type ResultContext, type StageName } from "../types";
+import { failure, type AttemptStage, type ResultContext } from "../types";
 
 // Answers of the model service that refuse the request itself, such as a file that is
 // too large or that the model cannot take. Sending the same request again gives the
@@ -21,10 +21,13 @@ function permanentStatusCode(error: unknown): number | null {
   return typeof statusCode === "number" && PERMANENT_STATUS_CODES.has(statusCode) ? statusCode : null;
 }
 
-/** Run a model call and record it as an attempt of the stage, also when it fails. */
+/**
+ * Run a model call and record it as an attempt of the stage, also when it fails. A result
+ * stage records on its result; the split step of `plan` records on the import.
+ */
 export async function withAttempt<T extends { model: string; usage: ModelUsage }>(
-  context: ResultContext,
-  stage: StageName,
+  context: Pick<ResultContext, "recordAttempt">,
+  stage: AttemptStage,
   call: () => Promise<T>,
 ): Promise<T> {
   const startedAt = new Date();

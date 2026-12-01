@@ -95,7 +95,7 @@ async function scheduleRetry(claimed: Import, error: unknown) {
 /** After the last retry: fail the results still pending with `processing_unavailable`, and finish the import. */
 async function giveUp(row: Import) {
   const unavailable = failure("processing_unavailable", "The document could not be processed because a service was unavailable.");
-  if (!row.planCheckpoint) {
+  if (!row.planCheckpoint?.resultIds) {
     await finishImport(row.id, unavailable);
     return;
   }
@@ -120,8 +120,8 @@ export async function processImport(claimed: Import): Promise<void> {
     if (!company) {
       throw new Error(`Company ${row.companyId} of import ${row.id} not found`);
     }
-    if (!row.planCheckpoint) {
-      const plan = await planImport(row);
+    if (!row.planCheckpoint?.resultIds) {
+      const plan = await planImport(row, { progress: () => extendLease(claimed) });
       if (plan !== "planned" && plan !== "ignored") {
         await finishImport(row.id, plan);
         return;

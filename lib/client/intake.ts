@@ -39,7 +39,7 @@ export type Import = {
 
 export type ImportResult = {
   id: string;
-  locations: { fileId: string; role: "primary" | "supporting"; range: unknown }[];
+  locations: { fileId: string; role: "primary" | "supporting"; range: { type: "pages"; from: number; to: number } | null }[];
   documentId: string | null;
   error: Failure | null;
 };

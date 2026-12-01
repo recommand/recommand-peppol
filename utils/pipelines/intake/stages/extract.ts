@@ -32,7 +32,7 @@ export const extractStage: Stage = {
     if (!model) {
       throw new Error("No extraction model is configured");
     }
-    const pdf = await context.readFile(context.primaryFile.id);
+    const pdf = await context.readFile(context.documentFile.id);
     const { output, model: modelId } = await withAttempt(context, "extract", () =>
       extractWithModel({ model, pdf, documentType, company: context.company }),
     );
@@ -40,7 +40,7 @@ export const extractStage: Stage = {
       return {
         failure: failure(
           "multiple_messages_detected",
-          "The PDF contains more than one document. Upload each document as a separate file.",
+          "The PDF contains more than one document, and they could not be separated. Upload each document as a separate file.",
         ),
       };
     }

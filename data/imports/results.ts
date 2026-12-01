@@ -1,8 +1,9 @@
-import { importAttempts, importResults, imports, transmittedDocuments } from "@peppol/db/schema";
-import type { Failure, Finding, SourceLocation } from "@peppol/types/intake";
+import { files, importAttempts, importResults, imports, transmittedDocuments } from "@peppol/db/schema";
+import type { Failure, FileSplit, Finding, SourceLocation } from "@peppol/types/intake";
 import { storableText } from "@peppol/utils/storable";
 import { db } from "@recommand/db";
 import { and, asc, eq, gt, isNotNull, ne, sql } from "drizzle-orm";
+import type { NewImportFile } from "./files";
 import { ulid } from "ulid";
 import { publishImportChanged, publishImportFinished } from "./events";
 import { finalStatus, updateImportRevision } from "./imports";
@@ -22,29 +23,52 @@ export class ResultNotPendingError extends Error {
   }
 }
 
+/** A result the plan step decided on, with what it already knows of it. */
+export type PlannedResult = { locations: SourceLocation[]; checkpoints?: Record<string, unknown> };
+
 /**
- * Store what the plan step decided: the results, and the plan checkpoint that marks
- * them as created. One transaction, so a retry finds either both or neither, and the
- * result ids stay the same from then on.
+ * Store what the plan step decided: the files it derived (the excerpts of a split PDF),
+ * the results, and the plan checkpoint that marks them as created. One transaction, so
+ * a retry finds either all or none, and the result ids stay the same from then on.
  */
 export async function savePlannedResults(
   importId: string,
-  planned: { locations: SourceLocation[] }[],
+  planned: PlannedResult[],
+  derivedFiles: NewImportFile[] = [],
 ): Promise<ImportResult[]> {
   return await db.transaction(async (tx) => {
+    if (derivedFiles.length > 0) {
+      await tx.insert(files).values(derivedFiles);
+    }
     const rows = planned.map((result, position) => ({
       id: `res_${ulid()}`,
       importId,
       position,
       locations: result.locations,
+      checkpoints: result.checkpoints ?? {},
     }));
     const inserted = rows.length > 0 ? await tx.insert(importResults).values(rows).returning() : [];
     await tx
       .update(imports)
-      .set({ planCheckpoint: { resultIds: rows.map((row) => row.id) } })
+      .set({
+        planCheckpoint: sql`coalesce(${imports.planCheckpoint}, '{}'::jsonb) || ${JSON.stringify({ resultIds: rows.map((row) => row.id) })}::jsonb`,
+      })
       .where(eq(imports.id, importId));
     return inserted;
   });
+}
+
+/**
+ * Keep the answer of the split step for one file in the plan checkpoint, before the
+ * results exist, so a retry of the plan does not ask the model again.
+ */
+export async function savePlanSplit(importId: string, fileId: string, split: FileSplit): Promise<void> {
+  await db
+    .update(imports)
+    .set({
+      planCheckpoint: sql`jsonb_set(coalesce(${imports.planCheckpoint}, '{}'::jsonb), '{splits}', coalesce(${imports.planCheckpoint}->'splits', '{}'::jsonb) || ${JSON.stringify({ [fileId]: split })}::jsonb)`,
+    })
+    .where(eq(imports.id, importId));
 }
 
 export async function getImportResults(importId: string): Promise<ImportResult[]> {
@@ -174,7 +198,10 @@ export async function addDocumentFindings(documentId: string, findings: Finding[
 
 export type AttemptRecord = {
   importId: string;
-  resultId: string;
+  /** The result of a result stage; null for the split step of the plan, which has none yet. */
+  resultId: string | null;
+  /** The file the split step read; null for a result stage. */
+  fileId?: string | null;
   stage: string;
   model: string | null;
   startedAt: Date;
@@ -188,6 +215,7 @@ export type AttemptRecord = {
 export async function recordAttempt(attempt: AttemptRecord) {
   await db.insert(importAttempts).values({
     ...attempt,
+    fileId: attempt.fileId ?? null,
     inputTokens: attempt.inputTokens ?? null,
     outputTokens: attempt.outputTokens ?? null,
     error: attempt.error == null ? null : storableText(attempt.error),

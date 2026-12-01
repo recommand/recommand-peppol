@@ -71,6 +71,11 @@ function pdfHashesEmbeddedIn(document: BillingFields): string[] {
     .map((attachment) => createHash("sha256").update(Buffer.from(attachment.embeddedDocument!, "base64")).digest("hex"));
 }
 
+/** Whether the XML embeds exactly these PDF bytes: then the PDF is the XML's own view of it. */
+export function embedsPdf(xml: PairingXml, sha256: string): boolean {
+  return pdfHashesEmbeddedIn((xml.document ?? {}) as BillingFields).includes(sha256);
+}
+
 /**
  * Whether a PDF is proven to show the same business message as a parsed XML file. A
  * filename or a document number alone is no proof. The proof is that the XML embeds
@@ -79,7 +84,7 @@ function pdfHashesEmbeddedIn(document: BillingFields): string[] {
  */
 export function isSameMessage(xml: PairingXml, pdf: PairingPdf): boolean {
   const document = (xml.document ?? {}) as BillingFields;
-  if (pdfHashesEmbeddedIn(document).includes(pdf.sha256)) {
+  if (embedsPdf(xml, pdf.sha256)) {
     return true;
   }
   const number = xml.documentType.extractDocumentNumber(xml.document);

@@ -72,7 +72,10 @@ export const sourceLocationSchema = z
       description:
         "primary: the file the result was read from. supporting: another representation of the same message, such as the PDF view of an XML invoice or the XML embedded in a PDF.",
     }),
-    range: pageRangeSchema.nullable().openapi({ description: "The part of the file; null for the whole file." }),
+    range: pageRangeSchema.nullable().openapi({
+      description:
+        "The part of the file; null for the whole file. A PDF that holds more than one document gives one result for each, each with its pages.",
+    }),
   })
   .openapi({ ref: "SourceLocation" });
 
@@ -83,9 +86,13 @@ export const fileProvenanceInputSchema = z
 export const fileProvenanceSchema = z
   .object({
     kind: z.enum(["source", "derived"]).openapi({
-      description: "source: received as it is. derived: obtained from other files, such as the XML embedded in a PDF.",
+      description:
+        "source: received as it is. derived: obtained from other files, such as the XML embedded in a PDF or the pages of one document of a PDF.",
     }),
-    operation: z.literal("unwrap").optional().openapi({ description: "How a derived file was obtained." }),
+    operation: z.enum(["unwrap", "excerpt"]).optional().openapi({
+      description:
+        "How a derived file was obtained. unwrap: a file embedded in another file. excerpt: the pages of one document, copied from a PDF that holds more than one.",
+    }),
     inputs: z.array(fileProvenanceInputSchema).optional().openapi({ description: "The files a derived file was obtained from." }),
   })
   .openapi({ ref: "FileProvenance" });

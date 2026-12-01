@@ -63,7 +63,7 @@ async function sameAsParsedXml(
           code: "conflicting_representation",
           severity: "warning",
           scope: "business",
-          message: `The PDF ${context.primaryFile.filename} of the same import shows other totals for this document.`,
+          message: `The PDF ${context.documentFile.filename} of the same import shows other totals for this document.`,
           pointer: "/content/totals",
         },
       ]);
@@ -164,7 +164,7 @@ async function verifyExtraction(
     if (!model) {
       throw new Error("No extraction model is configured");
     }
-    const pdf = await context.readFile(context.primaryFile.id);
+    const pdf = await context.readFile(context.documentFile.id);
     const repair = { previous: document, issues: repairHints };
     const { output } = await withAttempt(context, "check", () =>
       extractWithModel({ model, pdf, documentType, company: context.company, repair }),
@@ -190,7 +190,7 @@ async function check(context: ResultContext): Promise<StageOutcome> {
 
   if (parsed) {
     // A hybrid PDF can repeat an XML file of the same import that its text did not prove it shows.
-    if (parsed.xmlFileId !== context.primaryFile.id && (await sameAsParsedXml(context, documentType, parsed.document))) {
+    if (parsed.xmlFileId !== context.documentFile.id && (await sameAsParsedXml(context, documentType, parsed.document))) {
       return { ignored: IGNORED_REPRESENTATION };
     }
     // Received XML is recorded like a document received over Peppol: the publish stage

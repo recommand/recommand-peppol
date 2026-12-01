@@ -69,7 +69,7 @@ async function storeEmbeddedXml(context: ResultContext, filename: string, bytes:
       provenance: {
         kind: "derived",
         operation: "unwrap",
-        inputs: [{ fileId: context.primaryFile.id, range: null }],
+        inputs: [{ fileId: context.documentFile.id, range: null }],
       },
     }),
   );
@@ -82,12 +82,12 @@ async function storeEmbeddedXml(context: ResultContext, filename: string, bytes:
 export const structuredStage: Stage = {
   name: "structured",
   async run(context) {
-    const bytes = await context.readFile(context.primaryFile.id);
-    if (context.primaryFile.mediaType === MEDIA_TYPES.xml) {
+    const bytes = await context.readFile(context.documentFile.id);
+    if (context.documentFile.mediaType === MEDIA_TYPES.xml) {
       if (detectFileKind(bytes) !== "xml") {
         return { failure: failure("file_unreadable", "The XML file is not well-formed.") };
       }
-      return parseXmlResult(context, xmlText(bytes), context.primaryFile.id);
+      return parseXmlResult(context, xmlText(bytes), context.documentFile.id);
     }
 
     let embedded: Awaited<ReturnType<typeof readPdfEmbeddedFiles>>;

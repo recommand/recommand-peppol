@@ -188,7 +188,7 @@ export async function finishImport(id: string, error?: Failure): Promise<Import>
       error: error ?? current.error,
       finishedAt: sql`now()`,
       leaseUntil: null,
-      ...(error ? { planCheckpoint: current.planCheckpoint ?? { resultIds: [] } } : {}),
+      ...(error ? { planCheckpoint: { ...current.planCheckpoint, resultIds: current.planCheckpoint?.resultIds ?? [] } } : {}),
     });
     await publishImportFinished(row, tx);
     return row;

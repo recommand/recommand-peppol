@@ -83,7 +83,12 @@ const { checkStage } = await import("@peppol/utils/pipelines/intake/stages/check
 const { extractionSchema } = await import("@peppol/utils/pipelines/intake/schemas");
 const { isSameMessage } = await import("@peppol/utils/pipelines/intake/pairing");
 const { detectFileKind, xmlFormat } = await import("@peppol/utils/pipelines/intake/file-kind");
-const { countPdfPages, readPdfEmbeddedFiles, readPdfText, PdfUnreadableError } = await import("@peppol/utils/pipelines/intake/pdf");
+const { countPdfPages, readPdfEmbeddedFiles, readPdfText, readPdfTextAndEmbeddedFiles, PdfUnreadableError } = await import(
+  "@peppol/utils/pipelines/intake/pdf"
+);
+const { excerptFilename, excerptPdf, PdfExcerptError } = await import("@peppol/utils/pipelines/intake/excerpt");
+const { documentRanges, splitFromOutput } = await import("@peppol/utils/pipelines/intake/split");
+const { SPLIT_SCHEMA } = await import("@peppol/utils/pipelines/intake/schemas");
 const { aiIntakeTypes } = await import("@peppol/utils/pipelines/intake/document-types");
 const { runResult } = await import("@peppol/utils/pipelines/intake");
 const { storable, storableText } = await import("@peppol/utils/storable");
@@ -96,6 +101,7 @@ const { getDocumentType } = await import("@peppol/utils/type-repository/document
 const { resultEnvelope } = await import("@peppol/utils/pipelines/intake/envelope");
 type ResultContext = import("@peppol/utils/pipelines/intake/types").ResultContext;
 type Checkpoints = import("@peppol/utils/pipelines/intake/types").Checkpoints;
+type SplitOutput = import("@peppol/utils/pipelines/intake/schemas").SplitOutput;
 
 function file(id: string, mediaType: string, filename = id): ImportFile {
   return {
@@ -154,6 +160,7 @@ function context(options: {
     checkpoints: options.checkpoints ?? {},
     files,
     primaryFile: primary,
+    documentFile: primary,
     readFile: async () => bytes,
     addLocation: (location) => result.locations.push(location as never),
     addFile: (added) => files.set(added.id, added),
@@ -213,12 +220,109 @@ describe("files", () => {
     expect(readPdfText(Buffer.from("%PDF-1.7 damaged"))).rejects.toBeInstanceOf(PdfUnreadableError);
   });
 
+  it("reads the text of each page next to the text of the whole PDF", async () => {
+    const pdf = buildPdf({ pages: ["first page", "", "third page"] });
+    const read = await readPdfTextAndEmbeddedFiles(pdf);
+    expect(read.pages).toEqual(["first page", "", "third page"]);
+    expect(read.pageCount).toBe(3);
+    expect(read.text).toBe((await readPdfText(pdf)).text);
+  });
+
   // Some PDFs draw a dash with a glyph whose text is NUL, which PostgreSQL cannot store.
   it("replaces the control characters of a text layer, and keeps the words apart", async () => {
     const pdf = buildPdf({ pages: ["Invoice number INV\u00000042", "Period Mar 1\u0000Mar 31\u0007 EUR 20"] });
     const { text } = await readPdfText(pdf);
     expect(text).toContain("Invoice number INV\uFFFD0042");
     expect(text).toContain("Period Mar 1\uFFFDMar 31\uFFFD EUR 20");
+  });
+});
+
+describe("splitting", () => {
+  const range = (firstPage: number, lastPage: number, kind: "document" | "other" = "document") => ({
+    firstPage,
+    lastPage,
+    kind,
+    description: `Pages ${firstPage} to ${lastPage}`,
+  });
+  const pages = (from: number, to: number) => ({ type: "pages" as const, from, to });
+
+  it("accepts ranges that divide all pages in order", () => {
+    const split = splitFromOutput({ ranges: [range(1, 2), range(3, 3, "other"), range(4, 5)], uncertain: false }, 5, "model");
+    expect(split).toEqual({
+      ranges: [
+        { ...pages(1, 2), kind: "document", description: "Pages 1 to 2" },
+        { ...pages(3, 3), kind: "other", description: "Pages 3 to 3" },
+        { ...pages(4, 5), kind: "document", description: "Pages 4 to 5" },
+      ],
+      model: "model",
+    });
+    expect(documentRanges(split, 5)).toEqual([pages(1, 2), pages(4, 5)]);
+  });
+
+  it.each<{ label: string; output: SplitOutput }>([
+    { label: "the model is not sure", output: { ranges: [range(1, 1), range(2, 2)], uncertain: true } },
+    { label: "a page is left out", output: { ranges: [range(1, 1), range(3, 3)], uncertain: false } },
+    { label: "two ranges share a page", output: { ranges: [range(1, 2), range(2, 3)], uncertain: false } },
+    { label: "the last page is missing", output: { ranges: [range(1, 2)], uncertain: false } },
+    { label: "a range is past the last page", output: { ranges: [range(1, 2), range(3, 4)], uncertain: false } },
+    { label: "a range ends before it starts", output: { ranges: [range(1, 0), range(1, 3)], uncertain: false } },
+    { label: "there are no ranges", output: { ranges: [], uncertain: false } },
+  ])("keeps the PDF whole, without guessing boundaries, when $label", ({ output }) => {
+    const split = splitFromOutput(output, 3, "model");
+    expect(split).toEqual({ uncertain: expect.any(String), model: "model" });
+    expect(documentRanges(split, 3)).toBeNull();
+  });
+
+  it("keeps a PDF whole when it has one document, or no document the split can name", () => {
+    expect(documentRanges(splitFromOutput({ ranges: [range(1, 3)], uncertain: false }, 3, "m"), 3)).toBeNull();
+    expect(documentRanges(splitFromOutput({ ranges: [range(1, 3, "other")], uncertain: false }, 3, "m"), 3)).toBeNull();
+    // A cover sheet before the only document: the document is the pages after it.
+    expect(documentRanges(splitFromOutput({ ranges: [range(1, 1, "other"), range(2, 3)], uncertain: false }, 3, "m"), 3)).toEqual([
+      pages(2, 3),
+    ]);
+  });
+
+  it("asks for ranges in page order, each a document or other pages", () => {
+    expect(SPLIT_SCHEMA.required).toEqual(["ranges", "uncertain"]);
+    const items = (SPLIT_SCHEMA.properties!.ranges as { items: { required: string[] } }).items;
+    expect(items.required).toEqual(["firstPage", "lastPage", "kind", "description"]);
+  });
+
+  it("copies the pages of one document into a PDF of their own, with the same bytes each time", async () => {
+    const pdf = buildPdf({ pages: ["INVOICE A", "INVOICE A page 2", "ORDER B"] });
+    const excerpt = await excerptPdf(pdf, pages(1, 2));
+    const read = await readPdfTextAndEmbeddedFiles(excerpt);
+    expect(read.pageCount).toBe(2);
+    expect(read.pages).toEqual(["INVOICE A", "INVOICE A page 2"]);
+    expect(realFiles.sha256Hex(await excerptPdf(pdf, pages(1, 2)))).toBe(realFiles.sha256Hex(excerpt));
+    expect((await readPdfTextAndEmbeddedFiles(await excerptPdf(pdf, pages(3, 3)))).pages).toEqual(["ORDER B"]);
+  });
+
+  it("copies the pages of a PDF that an owner password restricts, and refuses one that a password locks", async () => {
+    const { PDFDocument } = await import("@cantoo/pdf-lib");
+    const encrypted = async (passwords: { ownerPassword: string; userPassword: string }) => {
+      const document = await PDFDocument.load(buildPdf({ pages: ["INVOICE A", "ORDER B"] }));
+      document.encrypt(passwords);
+      return document.save();
+    };
+    const restricted = await encrypted({ ownerPassword: "owner", userPassword: "" });
+    // pdf.js reads it too, so the same PDF goes through every stage.
+    expect((await readPdfTextAndEmbeddedFiles(restricted)).pages).toEqual(["INVOICE A", "ORDER B"]);
+    expect((await readPdfTextAndEmbeddedFiles(await excerptPdf(restricted, pages(2, 2)))).pages).toEqual(["ORDER B"]);
+    expect(excerptPdf(await encrypted({ ownerPassword: "owner", userPassword: "user" }), pages(1, 1))).rejects.toBeInstanceOf(
+      PdfExcerptError,
+    );
+  });
+
+  it("refuses a range outside the PDF, and a PDF it cannot read", async () => {
+    const pdf = buildPdf({ pages: ["one", "two"] });
+    expect(excerptPdf(pdf, pages(2, 3))).rejects.toBeInstanceOf(PdfExcerptError);
+    expect(excerptPdf(Buffer.from("%PDF-1.7 damaged"), pages(1, 1))).rejects.toBeInstanceOf(PdfExcerptError);
+  });
+
+  it("names an excerpt after its file and its pages", () => {
+    expect(excerptFilename("scan.PDF", pages(2, 3))).toBe("scan-pages-2-3.pdf");
+    expect(excerptFilename("scan.pdf", pages(4, 4))).toBe("scan-page-4.pdf");
   });
 });
 
@@ -537,6 +641,14 @@ describe("running a result", () => {
     });
     await runResult(run());
     expect(publishedFailures).toEqual([{ code: "input_rejected", message: expect.any(String), context: { stage: "text" } }]);
+  });
+
+  it("publishes the failure that plan gave a result, without running a stage", async () => {
+    const refused = { code: "input_rejected", message: "Refused", context: { stage: "split", statusCode: 400 } };
+    const result = context({ bytes: textPdf, mediaType: "application/pdf", checkpoints: { plan: { failure: refused } } });
+    await runResult(result);
+    expect(publishedFailures).toEqual([refused]);
+    expect(result.checkpoints.structured).toBeUndefined();
   });
 
   it("leaves any other database error to the retry schedule", async () => {
