@@ -4,6 +4,7 @@ import { MAX_SPREADSHEET_UNCOMPRESSED_SIZE } from "@peppol/utils/pipelines/intak
 import { detectFileKind, fileFormat } from "@peppol/utils/pipelines/intake/file-kind";
 import {
   bodyText,
+  columnName,
   csvText,
   parseCsv,
   spreadsheetText,
@@ -54,25 +55,33 @@ describe("file kinds", () => {
 });
 
 describe("spreadsheet text", () => {
-  it("gives each visible sheet as CSV with row numbers, formula results and numbers in full", async () => {
+  it("gives each visible sheet as cells with their addresses, formula results and numbers in full", async () => {
     expect(await spreadsheetText(await orderSheet())).toBe(
       [
         'Sheet "Order & Co":',
-        "```csv",
-        '1,"Order number","PO-2026-001"',
-        '2,"Order date","2026-11-30"',
-        '4,"Article","Description","Quantity","Price","Amount"',
-        '5,"A-1","Flour, ""type 55""","20","1.5","30"',
-        '6,"A-2","Sugar white","0.3"',
-        '8,"Deliver before noon"',
+        "```text",
+        'A1="Order number" B1="PO-2026-001"',
+        'A2="Order date" B2="2026-11-30"',
+        'A4="Article" B4="Description" C4="Quantity" D4="Price" E4="Amount"',
+        'A5="A-1" B5="Flour, ""type 55""" C5="20" D5="1.5" E5="30"',
+        'A6="A-2" B6="Sugar white" C6="0.3"',
+        'A8="Deliver before noon"',
         "```",
       ].join("\n"),
     );
   });
 
+  it("names the column of a value after an empty cell, so a model needs not count empty cells", async () => {
+    const xlsx = await buildXlsx([{ name: "Order", rows: [["Article", "Pallet", "Layer", "Carton"], ["A-1", null, "2"], ["A-2", null, null, "8"]] }]);
+    expect(await spreadsheetText(xlsx)).toBe(
+      ['Sheet "Order":', "```text", 'A1="Article" B1="Pallet" C1="Layer" D1="Carton"', 'A2="A-1" C2="2"', 'A3="A-2" D3="8"', "```"].join("\n"),
+    );
+    expect([0, 25, 26, 51, 52, 701, 702].map(columnName)).toEqual(["A", "Z", "AA", "AZ", "BA", "ZZ", "AAA"]);
+  });
+
   it("uses a longer fence when a cell holds backticks", async () => {
     const xlsx = await buildXlsx([{ name: "Notes", rows: [["```code```"]] }]);
-    expect(await spreadsheetText(xlsx)).toBe('Sheet "Notes":\n````csv\n1,"```code```"\n````');
+    expect(await spreadsheetText(xlsx)).toBe('Sheet "Notes":\n````text\nA1="```code```"\n````');
   });
 
   it("gives no text for a workbook without values", async () => {
@@ -95,17 +104,17 @@ describe("spreadsheet text", () => {
 });
 
 describe("CSV text", () => {
-  it("reads semicolons and Windows-1252, and writes commas with record numbers", () => {
+  it("reads semicolons and Windows-1252, and writes the cells of each record", () => {
     const bytes = Buffer.from("Artikel;Omschrijving;Aantal;Prijs\r\nA-1;\"Bloem; fijn\";20;1,50\r\n\r\nA-2;Crème;3;2,00\r\n", "latin1");
     expect(csvText(bytes)).toBe(
-      ["```csv", '1,"Artikel","Omschrijving","Aantal","Prijs"', '2,"A-1","Bloem; fijn","20","1,50"', '4,"A-2","Crème","3","2,00"', "```"].join("\n"),
+      ["```text", 'A1="Artikel" B1="Omschrijving" C1="Aantal" D1="Prijs"', 'A2="A-1" B2="Bloem; fijn" C2="20" D2="1,50"', 'A4="A-2" B4="Crème" C4="3" D4="2,00"', "```"].join("\n"),
     );
   });
 
   it("reads UTF-8 with a byte order mark, and quoted values with line breaks and quotes", () => {
     const bytes = Buffer.from('﻿name,note\n"Café","say ""hi""\nthen go"\n', "utf8");
     expect(parseCsv('a,"b\nc",d', ",")).toEqual([["a", "b\nc", "d"]]);
-    expect(csvText(bytes)).toBe(["```csv", '1,"name","note"', '2,"Café","say ""hi""', 'then go"', "```"].join("\n"));
+    expect(csvText(bytes)).toBe(["```text", 'A1="name" B1="note"', 'A2="Café" B2="say ""hi""', 'then go"', "```"].join("\n"));
   });
 
   it("gives no text for an empty file", () => {

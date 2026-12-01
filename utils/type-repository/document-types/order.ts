@@ -23,7 +23,7 @@ const ORDER_INSTRUCTIONS = [
   "Put the delivery address in delivery.location, and the name of the party or place that receives the goods in delivery.recipientName. The delivery address is often not the address of the buyer.",
   "Put delivery terms in deliveryTerms: an Incoterms code such as EXW, FCA or DAP in code, its named place in location, and other delivery terms as text in specialTerms.",
   "An order has no payment means. Copy printed payment terms, such as \"30 days end of month\", into paymentTerms.note.",
-  "Put the article number of the seller in sellersId, the article number of the buyer in buyersId, and a GTIN or EAN in standardId with scheme 0160. On an order form of the buyer, the article number of the seller is often in a column for the supplier, such as \"Art.nr L\", \"leverancier\", \"fournisseur\" or \"Lieferant\", and the article number of the buyer in a column without such a name.",
+  "Put the article number of the seller in sellersId, the article number of the buyer in buyersId, and a GTIN or EAN in standardId with scheme 0160. On an order form of the buyer, the article number of the seller is often in a column whose name refers to the supplier, in any language, and the article number of the buyer in a column without such a name.",
 ];
 
 export const orderDocumentType: DocumentType<typeof sendOrderSchema, typeof orderSchema> = {

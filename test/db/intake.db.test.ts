@@ -1531,7 +1531,7 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
 
     it("reads a scan of one page that shows sideways from a copy that is turned upright", async () => {
       const model = fakeLanguageModel(
-        { ranges: [range(1, 1)], uncertain: false, rotatedPages: [{ page: 1, rotation: 90 }] },
+        { ranges: [range(1, 1)], uncertain: false, rotatedPages: [{ page: 1, textReads: "bottom_to_top" }] },
         { result: "Invoice" },
         extracted(invoice.document),
       );

@@ -5,9 +5,9 @@ import { MAX_SPREADSHEET_UNCOMPRESSED_SIZE } from "./config";
 import { MEDIA_TYPES } from "./file-kind";
 
 // The text that the models read of a file without pages: a spreadsheet, a CSV file or the
-// body of an email. Tabular data becomes CSV, one fenced block per sheet, with the row
-// number in the sheet as the first value of each line, so a model can say where it read
-// a value.
+// body of an email. Tabular data becomes one fenced block per sheet, with one line per
+// row: each cell that is not empty, as its address and its value. The address tells the
+// column of a value, so a model needs not count empty cells.
 
 /** A file whose text cannot be read: damaged, locked with a password, or too large when unpacked. */
 export class TextSourceError extends Error {
@@ -53,26 +53,34 @@ export function zipUnpackedSize(bytes: Uint8Array): number {
   return total;
 }
 
-/**
- * A CSV value, always quoted when it is not empty. Then no value has a delimiter right
- * next to it, so a check that looks for a printed amount as a whole number, not as part of
- * a longer one such as 1,598.48, finds it; and a decimal comma reads as one value.
- */
-function csvValue(value: string): string {
-  return value === "" ? "" : `"${value.replace(/"/g, '""')}"`;
+/** How the text of a spreadsheet or a CSV file is written, for a model that reads it. */
+export const CELL_FORMAT =
+  'The text has one block per sheet, with one line per row. Each cell that is not empty is written as its address and its value in quotes, such as C12="Flour": C is the column and 12 the row. Empty cells are left out. The column of a value is the letter of its address: its header is the cell with the same letter in the header row.';
+
+/** The letters of a column, counting from 0: A to Z, then AA, AB and so on. */
+export function columnName(index: number): string {
+  let name = "";
+  for (let rest = index + 1; rest > 0; rest = Math.floor((rest - 1) / 26)) {
+    name = String.fromCharCode(65 + ((rest - 1) % 26)) + name;
+  }
+  return name;
 }
 
 /**
- * Rows as CSV lines, each starting with its row number (not quoted). Empty values at the
- * end of a row are left out.
+ * Rows as lines of cells: each cell that is not empty as its address and its value in
+ * quotes, such as `C12="Flour"`. In CSV, an empty cell was only a delimiter: on an order
+ * sheet with the columns pallet, layer and carton, a model counted the delimiters wrong
+ * and read a number of layers as cartons. The quotes keep each value apart from the
+ * next, so a check that looks for a printed amount as a whole number, not as part of a
+ * longer one such as 1,598.48, finds it; and a decimal comma reads as one value.
  */
-function csvLines(rows: { number: number; values: string[] }[]): string {
+function cellLines(rows: { number: number; values: string[] }[]): string {
   return rows
-    .map(({ number, values }) => {
-      let end = values.length;
-      while (end > 0 && values[end - 1] === "") end--;
-      return [String(number), ...values.slice(0, end).map(csvValue)].join(",");
-    })
+    .map(({ number, values }) =>
+      values
+        .flatMap((value, index) => (value === "" ? [] : [`${columnName(index)}${number}="${value.replace(/"/g, '""')}"`]))
+        .join(" "),
+    )
     .join("\n");
 }
 
@@ -118,7 +126,7 @@ async function hiddenSheets(bytes: Uint8Array): Promise<Set<string>> {
 }
 
 /**
- * The visible sheets of an xlsx workbook, each as a CSV block under its name. A merged
+ * The visible sheets of an xlsx workbook, each as a block of cells under its name. A merged
  * cell gives its value once. A hidden sheet is left out: the models read what a person
  * sees when they open the file. Numbers are given in full, not with the decimals of their
  * number format: 1.50 is 1.5.
@@ -145,7 +153,7 @@ export async function spreadsheetText(bytes: Uint8Array): Promise<string> {
       .map((row, index) => ({ number: index + 1, values: row.map((value) => cellText(value).trim()) }))
       .filter((row) => row.values.some((value) => value !== ""));
     if (rows.length > 0) {
-      blocks.push(`Sheet "${sheet}":\n${fenced(csvLines(rows), "csv")}`);
+      blocks.push(`Sheet "${sheet}":\n${fenced(cellLines(rows), "text")}`);
     }
   }
   return blocks.join("\n\n");
@@ -218,16 +226,16 @@ export function parseCsv(text: string, delimiter: string): string[][] {
 }
 
 /**
- * A CSV file as one CSV block with commas, whatever its delimiter and character set, and
- * with the record number as the first value of each line. Values are kept as written,
- * also a decimal comma.
+ * A CSV file as one block of cells, as a spreadsheet: column A is the first value of a
+ * record, and the row is the number of the record. Any delimiter and character set.
+ * Values are kept as written, also a decimal comma.
  */
 export function csvText(bytes: Uint8Array): string {
   const text = decodeText(bytes);
   const rows = parseCsv(text, csvDelimiter(text))
     .map((values, index) => ({ number: index + 1, values: values.map((value) => value.trim()) }))
     .filter((row) => row.values.some((value) => value !== ""));
-  return rows.length > 0 ? fenced(csvLines(rows), "csv") : "";
+  return rows.length > 0 ? fenced(cellLines(rows), "text") : "";
 }
 
 /**

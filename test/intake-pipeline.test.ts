@@ -72,7 +72,7 @@ mock.module("@peppol/data/imports/files", () => ({
 }));
 
 const { decisionModelOver, setIntakeDecisionModelFactory } = await import("@peppol/utils/pipelines/intake/models/decision");
-const { setIntakeLanguageModelFactory } = await import("@peppol/utils/pipelines/intake/models/llm");
+const { setIntakeLanguageModelFactory, withClosedObjects } = await import("@peppol/utils/pipelines/intake/models/llm");
 const { structuredStage } = await import("@peppol/utils/pipelines/intake/stages/structured");
 const { textStage } = await import("@peppol/utils/pipelines/intake/stages/text");
 const { PermanentStageError, withAttempt } = await import("@peppol/utils/pipelines/intake/stages/attempt");
@@ -187,7 +187,8 @@ function context(options: {
 }
 
 const invoice = sampleDocument("invoice");
-const textPdf = buildPdf({ pages: [invoiceViewText(invoice.document, invoice.number)] });
+const invoiceText = invoiceViewText(invoice.document, invoice.number);
+const textPdf = buildPdf({ pages: [invoiceText] });
 const scannedPdf = buildPdf({ pages: [""] });
 
 beforeEach(() => {
@@ -298,13 +299,13 @@ describe("splitting", () => {
     expect(items.required).toEqual(["firstPage", "lastPage", "kind", "description"]);
   });
 
-  it("keeps the pages to turn upright, also when the boundaries are not clear, and leaves out an invalid turn", () => {
+  it("keeps the pages to turn upright, also when the boundaries are not clear, and leaves out an invalid direction", () => {
     const rotatedPages = [
-      { page: 2, rotation: 90 },
-      { page: 3, rotation: 45 },
-      { page: 4, rotation: 180 },
-      { page: 2, rotation: 270 },
-    ];
+      { page: 2, textReads: "bottom_to_top" },
+      { page: 3, textReads: "diagonal" },
+      { page: 4, textReads: "upside_down" },
+      { page: 2, textReads: "top_to_bottom" },
+    ] as never;
     expect(splitFromOutput({ ranges: [range(1, 3)], uncertain: false, rotatedPages }, 3, "m")).toMatchObject({
       rotations: [{ page: 2, rotation: 90 }],
     });
@@ -312,6 +313,9 @@ describe("splitting", () => {
       uncertain: expect.any(String),
       rotations: [{ page: 2, rotation: 90 }],
     });
+    expect(
+      splitFromOutput({ ranges: [range(1, 4)], uncertain: false, rotatedPages: [{ page: 1, textReads: "top_to_bottom" }, { page: 4, textReads: "upside_down" }] }, 4, "m"),
+    ).toMatchObject({ rotations: [{ page: 1, rotation: 270 }, { page: 4, rotation: 180 }] });
     // A split without pages to turn, also one from before rotations were asked, has none.
     expect(splitFromOutput({ ranges: [range(1, 3)], uncertain: false, rotatedPages: [] }, 3, "m")).not.toHaveProperty("rotations");
   });
@@ -826,6 +830,16 @@ describe("extraction schema", () => {
     expect(keys).not.toContain("orderResponse");
     expect(Object.keys((extractionSchema(getDocumentType("despatchAdvice")!) as any).properties.document.properties)).not.toContain("totals");
   });
+
+  it.each(["invoice", "creditNote", "order", "despatchAdvice"])("requires the quantity of each line of %s, without a default", (type) => {
+    const schema = extractionSchema(getDocumentType(type)!) as { $defs: Record<string, any> };
+    const lines = Object.values(schema.$defs).filter((definition) => definition.properties?.quantity);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(line.required).toContain("quantity");
+      expect(line.properties.quantity).not.toHaveProperty("default");
+    }
+  });
 });
 
 /** Run extract and check for a classified PDF, with the given model outputs. */
@@ -941,6 +955,35 @@ describe("extract and check", () => {
     expect((withRest as { checkpoint: { findings: unknown[] } }).checkpoint.findings).toContainEqual(
       expect.objectContaining({ code: "uncertain_value", pointer: "/content/invoiceNumber" }),
     );
+  });
+
+  it("reads a document string whose findings follow it without the closing brace, and a whole output written into the document", async () => {
+    const finding = { pointer: "/document/invoiceNumber", code: "uncertain_value", message: "Hard to read." };
+    const { run } = await extractAndCheck("invoice", [
+      { document: `${JSON.stringify(invoice.document)},"findings":[${JSON.stringify(finding)}]`, findings: [], multipleDocuments: false },
+    ]);
+    expect(run.checkpoints.extract).toMatchObject({
+      document: { invoiceNumber: invoice.number },
+      findings: [expect.objectContaining({ pointer: "/content/invoiceNumber" })],
+    });
+
+    // Without the last brace of the document, and nothing after it.
+    const json = JSON.stringify(invoice.document);
+    const { run: unclosed } = await extractAndCheck("invoice", [{ document: json.slice(0, -1), findings: [], multipleDocuments: false }]);
+    expect(unclosed.checkpoints.extract).toMatchObject({ document: { invoiceNumber: invoice.number } });
+    // Cut off in a list: braces are not enough, and the output goes to the repair as it is.
+    expect(withClosedObjects('{"a":1,"lines":[{"b":2}')).toBe('{"a":1,"lines":[{"b":2}');
+    expect(withClosedObjects('{"a":"x}","b":{"c":[1]')).toBe('{"a":"x}","b":{"c":[1]}}');
+    expect(withClosedObjects('{"a":"say \\"hi')).toBe('{"a":"say \\"hi');
+
+    const { run: nested, model } = await extractAndCheck("invoice", [
+      { document: { document: invoice.document, findings: [finding] }, findings: [], multipleDocuments: false },
+    ]);
+    expect(nested.checkpoints.extract).toMatchObject({
+      document: { invoiceNumber: invoice.number },
+      findings: [expect.objectContaining({ pointer: "/content/invoiceNumber" })],
+    });
+    expect(model.doGenerateCalls).toHaveLength(1);
   });
 
   it("repairs an output without a document", async () => {
@@ -1071,7 +1114,7 @@ describe("extract and check", () => {
       mediaType: "application/pdf",
       checkpoints: {
         structured: { method: null },
-        text: { text: "", pageCount: 1, textHash: "h" },
+        text: { text: invoiceText, pageCount: 1, textHash: "h" },
         classify: { type: "invoice", probability: 0.9, probabilities: {}, model: "m" },
       },
     });
@@ -1167,7 +1210,7 @@ describe("extract and check", () => {
       mediaType: "application/pdf",
       checkpoints: {
         structured: { method: null },
-        text: { text: "", pageCount: 1, textHash: "h" },
+        text: { text: invoiceText, pageCount: 1, textHash: "h" },
         classify: { type: "invoice", probability: 0.9, probabilities: {}, model: "m" },
       },
     });
@@ -1194,7 +1237,7 @@ describe("extract and check", () => {
       mediaType: "application/pdf",
       checkpoints: {
         structured: { method: null },
-        text: { text: "", pageCount: 1, textHash: "h" },
+        text: { text: invoiceText, pageCount: 1, textHash: "h" },
         classify: { type: "invoice", probability: 0.9, probabilities: {}, model: "m" },
       },
     });
@@ -1325,16 +1368,14 @@ describe("orders and delivery notes", () => {
       expect(getDocumentType("order")!.sendSchema.safeParse({ ...withoutNumber }).success).toBe(false);
     });
 
-    it("reads a scan again with the escalation model when the lines are uncertain, and reports where the readings disagree", async () => {
+    it("reads a scan with the escalation model only, and does not read it again for an uncertain line", async () => {
       const lines = order.document.lines.map(({ netPriceAmount: _price, netAmount: _amount, vat: _vat, ...line }: Record<string, unknown>) => line);
       const unpriced = { ...order.document, lines, totals: null, vat: null };
-      const misreadRow = { ...unpriced, lines: [{ ...lines[0], quantity: "4" }, ...lines.slice(1)] };
-      const standard = fakeLanguageModel({
-        ...output(misreadRow),
+      const escalation = fakeLanguageModel({
+        ...output(unpriced),
         findings: [{ pointer: "/lines/0/quantity", code: "uncertain_value", message: "The quantity may be on another row." }],
       });
-      const escalation = fakeLanguageModel(output(unpriced));
-      setIntakeLanguageModelFactory((tier) => (tier === "escalation" ? escalation : standard));
+      setIntakeLanguageModelFactory((tier) => (tier === "escalation" ? escalation : forbiddenLanguageModel()));
       const run = context({
         bytes: scannedPdf,
         mediaType: "application/pdf",
@@ -1346,19 +1387,36 @@ describe("orders and delivery notes", () => {
       });
       run.checkpoints.extract = (await extractStage.run(run) as { checkpoint: never }).checkpoint;
       const outcome = await checkStage.run(run);
-      expect(standard.doGenerateCalls).toHaveLength(1);
       expect(escalation.doGenerateCalls).toHaveLength(1);
-      expect(JSON.stringify(escalation.doGenerateCalls[0].prompt)).not.toContain("has these problems");
-      // The reading of the escalation model is published, with an error where the readings disagree.
+      expect(run.attempts).toEqual([expect.objectContaining({ stage: "extract", purpose: "extract", model: ESCALATION_MODEL_ID })]);
       expect(checked(outcome).document.lines[0].quantity).toBe("40");
-      expect(checked(outcome).findings).toEqual([
-        {
-          code: "readings_disagree",
-          severity: "error",
-          scope: "extraction",
-          message: "Two readings of the PDF give 4 and 40 for this value. Make sure that it agrees with the PDF.",
-          pointer: "/content/lines/0/quantity",
+      expect(checked(outcome).findings).toContainEqual(
+        expect.objectContaining({ code: "uncertain_value", severity: "warning", pointer: "/content/lines/0/quantity" }),
+      );
+    });
+
+    it("repairs a scan with the escalation model", async () => {
+      const lines = order.document.lines.map(({ netPriceAmount: _price, netAmount: _amount, vat: _vat, ...line }: Record<string, unknown>) => line);
+      const unpriced = { ...order.document, lines, totals: null, vat: null };
+      const escalation = fakeLanguageModel(output({ ...unpriced, issueDate: "15/01/2026" }), output(unpriced));
+      setIntakeLanguageModelFactory((tier) => (tier === "escalation" ? escalation : forbiddenLanguageModel()));
+      const run = context({
+        bytes: scannedPdf,
+        mediaType: "application/pdf",
+        checkpoints: {
+          structured: { method: null },
+          text: { text: "", pageCount: 1, textHash: "h" },
+          classify: { type: "order", probability: 0.9, probabilities: {}, model: "m" },
         },
+      });
+      run.checkpoints.extract = (await extractStage.run(run) as { checkpoint: never }).checkpoint;
+      const outcome = await checkStage.run(run);
+      expect(checked(outcome).document.lines).toHaveLength(lines.length);
+      expect(
+        (run.attempts as { stage: string; purpose: string; model: string }[]).map((attempt) => [attempt.stage, attempt.purpose, attempt.model]),
+      ).toEqual([
+        ["extract", "extract", ESCALATION_MODEL_ID],
+        ["check", "repair", ESCALATION_MODEL_ID],
       ]);
     });
 
@@ -1487,7 +1545,11 @@ describe("orders and delivery notes", () => {
 
     it("fails an order without the name of its buyer, which issued it, after the repairs", async () => {
       const document = { ...order.document, buyer: { ...order.document.buyer, name: "" } };
-      const { outcome, model } = await extractAndCheck("order", [output(document), output(document), output(document)]);
+      const { outcome, model } = await extractAndCheck("order", [output(document), output(document), output(document)], {}, {
+        bytes: textPdf,
+        mediaType: "application/pdf",
+        text: "PURCHASE ORDER",
+      });
       expect(outcome).toMatchObject({ failure: { code: "insufficient_evidence", issues: [{ code: "missing_sender" }] } });
       expect(model.doGenerateCalls).toHaveLength(1 + MAX_REPAIR_CALLS);
       expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(
@@ -1616,11 +1678,11 @@ describe("spreadsheets and email bodies", () => {
     }
   });
 
-  it("reads a spreadsheet as CSV text, without pages", async () => {
+  it("reads a spreadsheet as text of cells, without pages", async () => {
     const xlsx = await orderWorkbook([["Order", "PO-1"], ["A-1", 20]]);
     const run = context({ bytes: xlsx, mediaType: XLSX, filename: "order.xlsx", checkpoints: { structured: { method: null } } });
     const outcome = (await textStage.run(run)) as { checkpoint: { text: string; pageCount?: number; textHash: string } };
-    expect(outcome.checkpoint.text).toBe('Sheet "Order":\n```csv\n1,"Order","PO-1"\n2,"A-1","20"\n```');
+    expect(outcome.checkpoint.text).toBe('Sheet "Order":\n```text\nA1="Order" B1="PO-1"\nA2="A-1" B2="20"\n```');
     expect(outcome.checkpoint.pageCount).toBeUndefined();
     expect(outcome.checkpoint.textHash).toBe(realFiles.sha256Hex(outcome.checkpoint.text));
   });
@@ -1653,7 +1715,7 @@ describe("spreadsheets and email bodies", () => {
   });
 
   it("gives the extraction model the text of a spreadsheet in place of a PDF", async () => {
-    const text = `Sheet "Invoice":\n\`\`\`csv\n${invoiceViewText(invoice.document, invoice.number).split("\n").map((line, index) => `${index + 1},${line}`).join("\n")}\n\`\`\``;
+    const text = `Sheet "Invoice":\n\`\`\`text\n${invoiceViewText(invoice.document, invoice.number).split("\n").map((line, index) => `A${index + 1}="${line}"`).join("\n")}\n\`\`\``;
     const xlsx = await orderWorkbook([["x"]]);
     const { outcome, model, run } = await extractAndCheck("invoice", [{ document: invoice.document, findings: [], multipleDocuments: false }], {}, {
       bytes: xlsx,
@@ -1664,8 +1726,12 @@ describe("spreadsheets and email bodies", () => {
     expect(outcome).toMatchObject({ checkpoint: { document: expect.any(Object) } });
     const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);
     expect(prompt).not.toContain("application/pdf");
-    expect(prompt).toContain('The document is the spreadsheet \\"invoice.xlsx\\".\\n<document>\\nSheet \\"Invoice\\"');
-    expect(prompt).toContain("The first value of each line is the number of the row in the sheet");
+    expect(prompt).toContain('The document is the spreadsheet \\"invoice.xlsx\\". The text has one block per sheet');
+    expect(prompt).toContain('in the header row.\\n<document>\\nSheet \\"Invoice\\"');
+    expect(prompt).toContain("The column of a value is the letter of its address");
+    // A spreadsheet without an email gets no rule for an email.
+    expect(prompt).not.toContain("Take a value from the email");
+    expect(JSON.stringify(model.doGenerateCalls[0].prompt[0])).not.toContain("letter of its address");
     // The spreadsheet travels with the published document, as the PDF does.
     const envelope = await resultEnvelope(run, getDocumentType("invoice")!, (outcome as { checkpoint: { document: unknown } }).checkpoint.document);
     expect((envelope.document as { attachments: { mimeCode: string; filename: string }[] }).attachments).toEqual([
@@ -1714,6 +1780,7 @@ describe("spreadsheets and email bodies", () => {
     run.checkpoints.classify = { type: "order", probability: 0.99, probabilities: {}, model: "m" };
     await extractStage.run(run);
     expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain("The email that the file came with:\\n<email>\\nFrom: David");
+    expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain("Take a value from the email only when the file does not give it");
   });
 
   it("takes as context the email that the document came in: an attached email, also for the pages of its PDF", async () => {
