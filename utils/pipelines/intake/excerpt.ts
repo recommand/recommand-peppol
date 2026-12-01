@@ -1,5 +1,5 @@
-import { PDFDocument } from "@cantoo/pdf-lib";
-import type { PageRange } from "@peppol/types/intake";
+import { degrees, PDFDocument } from "@cantoo/pdf-lib";
+import type { PageRange, PageRotation } from "@peppol/types/intake";
 
 /** A PDF whose pages cannot be copied into a new PDF: damaged, or locked with a password to open it. */
 export class PdfExcerptError extends Error {
@@ -16,8 +16,11 @@ export class PdfExcerptError extends Error {
  * A PDF that is encrypted with an owner password only (to restrict printing or editing,
  * as many scanners and ERP systems do) opens with the empty user password, as in any PDF
  * reader. The excerpt is not encrypted.
+ *
+ * `rotations` turns pages of the source (numbered as in the source) upright: the turn is
+ * added to the rotation the page already shows with.
  */
-export async function excerptPdf(bytes: Uint8Array, range: PageRange): Promise<Uint8Array> {
+export async function excerptPdf(bytes: Uint8Array, range: PageRange, rotations: PageRotation[] = []): Promise<Uint8Array> {
   try {
     const source = await PDFDocument.load(bytes, { updateMetadata: false, password: "" });
     if (range.from < 1 || range.to > source.getPageCount() || range.from > range.to) {
@@ -25,9 +28,15 @@ export async function excerptPdf(bytes: Uint8Array, range: PageRange): Promise<U
     }
     const excerpt = await PDFDocument.create({ updateMetadata: false });
     const indices = Array.from({ length: range.to - range.from + 1 }, (_, index) => range.from - 1 + index);
-    for (const page of await excerpt.copyPages(source, indices)) {
+    const turns = new Map(rotations.map((rotation) => [rotation.page, rotation.rotation]));
+    const pages = await excerpt.copyPages(source, indices);
+    pages.forEach((page, index) => {
+      const turn = turns.get(range.from + index);
+      if (turn) {
+        page.setRotation(degrees((page.getRotation().angle + turn) % 360));
+      }
       excerpt.addPage(page);
-    }
+    });
     return await excerpt.save();
   } catch (error) {
     throw new PdfExcerptError(error);

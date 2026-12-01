@@ -92,14 +92,19 @@ export type FileProvenance =
 /** One range of pages of a split PDF: a business document, or other pages of no document. */
 export type SplitRange = PageRange & { kind: "document" | "other"; description: string };
 
+/** A page of a PDF whose text is not upright, with the clockwise turn in degrees that makes it upright. */
+export type PageRotation = { page: number; rotation: 90 | 180 | 270 };
+
 /**
  * The answer of the split step for one PDF, kept in the plan checkpoint: its ranges and
  * the model that found them; why the answer gives no clear boundaries, so the PDF stays
- * whole; or the failure of the PDF when the model service refused it.
+ * whole; or the failure of the PDF when the model service refused it. `rotations` gives
+ * the pages to turn upright before the stages read them; a split from before it was
+ * asked has none.
  */
 export type FileSplit =
-  | { ranges: SplitRange[]; model: string }
-  | { uncertain: string; model: string }
+  | { ranges: SplitRange[]; model: string; rotations?: PageRotation[] }
+  | { uncertain: string; model: string; rotations?: PageRotation[] }
   | { failure: Failure };
 
 /** The plan checkpoint of an import: the split of each PDF, then the results. */

@@ -1,6 +1,6 @@
 import type { Finding } from "@peppol/types/intake";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
-import { extractWithModel, getIntakeLanguageModel } from "../models/claude";
+import { extractWithModel, getIntakeLanguageModel } from "../models/llm";
 import type { ExtractionOutput } from "../schemas";
 import { failure, type Stage } from "../types";
 import { withAttempt } from "./attempt";

@@ -1,10 +1,32 @@
 import type { ImportFile } from "@peppol/data/imports/files";
 import type { Import } from "@peppol/data/imports/imports";
 import { type AttemptRecord, recordAttempt } from "@peppol/data/imports/results";
-import type { FileSplit, PageRange, SplitRange } from "@peppol/types/intake";
-import { getIntakeLanguageModel, splitWithModel } from "./models/claude";
+import type { FileSplit, PageRange, PageRotation, SplitRange } from "@peppol/types/intake";
+import { getIntakeLanguageModel, splitWithModel } from "./models/llm";
 import type { SplitOutput } from "./schemas";
 import { PermanentStageError, withAttempt } from "./stages/attempt";
+
+const ROTATIONS = new Set([90, 180, 270]);
+
+/**
+ * The pages to turn upright from the answer of the model: each page of the PDF once, with
+ * a turn of 90, 180 or 270 degrees. Another entry is left out, so its page stays as it is.
+ */
+function rotationsFromOutput(output: SplitOutput, pageCount: number): PageRotation[] {
+  const rotations = new Map<number, PageRotation>();
+  for (const entry of Array.isArray(output.rotatedPages) ? output.rotatedPages : []) {
+    if (
+      Number.isInteger(entry?.page) &&
+      entry.page >= 1 &&
+      entry.page <= pageCount &&
+      ROTATIONS.has(entry.rotation) &&
+      !rotations.has(entry.page)
+    ) {
+      rotations.set(entry.page, { page: entry.page, rotation: entry.rotation as PageRotation["rotation"] });
+    }
+  }
+  return [...rotations.values()].sort((a, b) => a.page - b.page);
+}
 
 /**
  * The split from the answer of the model, when it is a valid division of the pages: the
@@ -12,10 +34,12 @@ import { PermanentStageError, withAttempt } from "./stages/attempt";
  * answer, and an answer the model is not sure of, gives no boundaries: the PDF stays one
  * unit, as a PDF of one page does. Intake does not guess where a document starts. When the
  * PDF does hold more than one document, extraction sees it and the result fails with
- * `multiple_messages_detected`.
+ * `multiple_messages_detected`. The pages to turn upright are kept in both cases.
  */
 export function splitFromOutput(output: SplitOutput, pageCount: number, model: string): FileSplit {
-  const uncertain = (reason: string) => ({ uncertain: reason, model });
+  const rotations = rotationsFromOutput(output, pageCount);
+  const withRotations = rotations.length > 0 ? { rotations } : {};
+  const uncertain = (reason: string) => ({ uncertain: reason, model, ...withRotations });
   if (output.uncertain) {
     return uncertain("The model could not tell the documents apart.");
   }
@@ -50,6 +74,7 @@ export function splitFromOutput(output: SplitOutput, pageCount: number, model: s
       }),
     ),
     model,
+    ...withRotations,
   };
 }
 
@@ -71,8 +96,13 @@ export function documentRanges(split: FileSplit, pageCount: number): PageRange[]
   return ranges;
 }
 
+/** The pages of a split PDF to turn upright before the stages read them. */
+export function splitRotations(split: FileSplit | undefined): PageRotation[] {
+  return split && !("failure" in split) ? (split.rotations ?? []) : [];
+}
+
 /**
- * Ask the model which business documents a PDF holds. The call is recorded as an attempt
+ * Ask the model which business documents a PDF holds, and which of its pages are not upright. The call is recorded as an attempt
  * of the import, with the file it read. A refusal of the model service is the failure of
  * the file; any other error is thrown, and the import is retried.
  */

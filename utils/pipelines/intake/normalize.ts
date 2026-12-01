@@ -4,65 +4,15 @@ import { cleanEnterpriseNumber, cleanVatNumber } from "@peppol/utils/util";
 
 const VALID_UNIT_CODES = new Set(UNIT_CODES.map((unit) => unit.code));
 
-/**
- * Unit abbreviations that documents print, with the UN/ECE Recommendation 20 code they
- * mean. Only a value that is not a valid code is replaced, so a valid code keeps its
- * meaning.
- */
-const UNIT_ALIASES: Record<string, string> = {
-  KG: "KGM",
-  G: "GRM",
-  GR: "GRM",
-  T: "TNE",
-  TON: "TNE",
-  L: "LTR",
-  LT: "LTR",
-  M: "MTR",
-  M2: "MTK",
-  M3: "MTQ",
-  KM: "KMT",
-  H: "HUR",
-  HR: "HUR",
-  HRS: "HUR",
-  UUR: "HUR",
-  PC: "H87",
-  PCE: "H87",
-  PCS: "H87",
-  ST: "H87",
-  STUK: "H87",
-  STUKS: "H87",
-  PIECE: "H87",
-  PIECES: "H87",
-  EACH: "H87",
-  HOUR: "HUR",
-  HOURS: "HUR",
-  DAYS: "DAY",
-  DAG: "DAY",
-  DAGEN: "DAY",
-  MONTH: "MON",
-  MONTHS: "MON",
-  MAAND: "MON",
-  MAANDEN: "MON",
-  YEAR: "ANN",
-  YEARS: "ANN",
-  JAAR: "ANN",
-  MB: "4L",
-  GB: "E34",
-  TB: "E35",
-  "%": "P1",
-};
-
 /** Whether a value is a UN/ECE Recommendation 20 unit code. */
 export function isUnitCode(value: string) {
   return VALID_UNIT_CODES.has(value);
 }
 
+/** A unit code in another case, such as "kgm", in the case of the code. Another value stays, so the check reports it. */
 function unitCode(value: string) {
   const code = value.trim().toUpperCase();
-  if (VALID_UNIT_CODES.has(code)) {
-    return code;
-  }
-  return UNIT_ALIASES[code] ?? value;
+  return VALID_UNIT_CODES.has(code) ? code : value;
 }
 
 const NORMALIZERS: Record<string, (value: string) => string | null | undefined> = {
@@ -81,7 +31,7 @@ const PLACEHOLDER = /^\s*(<[^<>]*>|n\/a)\s*$/i;
 /**
  * Write the values of an extracted document in the form that the formats require, where
  * the document prints them in another form: a registration or VAT number with dots or
- * spaces, and a unit as its printed abbreviation. Generic: it reads only field names
+ * spaces, and a unit code in lower case. Generic: it reads only field names
  * that every document type uses with the same meaning. The type can add its own
  * normalization (`aiIntake.normalize`).
  */
@@ -128,11 +78,43 @@ function unwrap(schema: z.ZodTypeAny): { base: z.ZodTypeAny; optional: boolean }
 }
 
 /**
+ * What a null in a field becomes when the field does not accept null: an optional field is
+ * left out, and a required text becomes empty. Any other null stays, so the schema reports it.
+ */
+function withoutNull(schema: z.ZodTypeAny): "keep" | "omit" | "empty" {
+  let current = schema;
+  let optional = false;
+  for (;;) {
+    if (current instanceof z.ZodNullable || current instanceof z.ZodNull || current instanceof z.ZodAny || current instanceof z.ZodUnknown) {
+      return "keep";
+    }
+    if (current instanceof z.ZodOptional) {
+      optional = true;
+      current = current.unwrap();
+    } else if (current instanceof z.ZodDefault) {
+      current = current.removeDefault();
+    } else if (current instanceof z.ZodEffects) {
+      current = current.innerType();
+    } else {
+      break;
+    }
+  }
+  if (optional) {
+    return "omit";
+  }
+  return current instanceof z.ZodString ? "empty" : "keep";
+}
+
+/**
  * The document without the optional objects that state nothing, read from the type's
  * schema. Generic: it reads nothing but the schema. The schema refuses such an object (a period needs a date, a VAT entry its
  * category and rate, a referenced party a name or an identifier), and a model can write
  * one for a value that the document does not print. A required object, such as a party
  * that the type requires, stays, so the schema still reports it.
+ *
+ * A null that the field does not accept is not a value: an optional field is left out,
+ * and a required text becomes empty, as the extraction rules ask for a required text that
+ * is not printed, such as the name of the recipient of a delivery.
  */
 export function withoutEmptyObjects(value: unknown, schema: z.ZodTypeAny): unknown {
   const { base, optional } = unwrap(schema);
@@ -147,6 +129,16 @@ export function withoutEmptyObjects(value: unknown, schema: z.ZodTypeAny): unkno
   }
   const shape = base.shape as Record<string, z.ZodTypeAny>;
   return Object.fromEntries(
-    Object.entries(value).map(([name, item]) => [name, shape[name] ? withoutEmptyObjects(item, shape[name]) : item]),
+    Object.entries(value).flatMap(([name, item]) => {
+      const field = shape[name];
+      if (!field) {
+        return [[name, item]];
+      }
+      const ifNull = item === null ? withoutNull(field) : "keep";
+      if (ifNull === "omit") {
+        return [];
+      }
+      return [[name, ifNull === "empty" ? "" : withoutEmptyObjects(item, field)]];
+    }),
   );
 }

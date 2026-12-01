@@ -1,5 +1,5 @@
 import { type Experimental_DecisionModel, type Experimental_DecisionStatePart, experimental_decide } from "ai";
-import { JEV_MODEL_ID, MODEL_CALL_OPTIONS } from "./config";
+import { DECISION_MODEL_ID, MODEL_CALL_OPTIONS } from "./config";
 import { createIntakeGateway } from "./gateway";
 
 /** An option of a choice question. The description tells the model what the option means. */
@@ -87,13 +87,13 @@ export function decisionModelOver(model: Experimental_DecisionModel, id: string)
   };
 }
 
-/** The Jev model, or null without an API key. */
-export function createJevModel(apiKey?: string): DecisionModel | null {
+/** The decision model, or null without an API key. */
+export function createDecisionModel(apiKey?: string): DecisionModel | null {
   const gateway = createIntakeGateway(apiKey);
-  return gateway ? decisionModelOver(gateway.decisionModel(JEV_MODEL_ID), JEV_MODEL_ID) : null;
+  return gateway ? decisionModelOver(gateway.decisionModel(DECISION_MODEL_ID), DECISION_MODEL_ID) : null;
 }
 
-let createModel: () => DecisionModel | null = () => createJevModel();
+let createModel: () => DecisionModel | null = () => createDecisionModel();
 
 /** Replace the classification model, for tests. */
 export function setIntakeDecisionModelFactory(factory: () => DecisionModel | null) {

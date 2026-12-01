@@ -1,8 +1,8 @@
 import type { Failure } from "@peppol/types/intake";
 import { aiIntakeTypes, typeConstraintFailure } from "../document-types";
-import { classifyWithModel, getIntakeLanguageModel, UNCLEAR_OPTION } from "../models/claude";
+import { classifyWithModel, getIntakeLanguageModel, UNCLEAR_OPTION } from "../models/llm";
 import { CLASSIFICATION_TEXT_LIMIT, CLASSIFICATION_THRESHOLD, MODEL_CALL_TIMEOUT_MS } from "../models/config";
-import { type DecisionOption, getIntakeDecisionModel, type ModelUsage } from "../models/jev";
+import { type DecisionOption, getIntakeDecisionModel, type ModelUsage } from "../models/decision";
 import { type ClassifyCheckpoint, failure, type ResultContext, type Stage, type StageOutcome } from "../types";
 import { withAttempt } from "./attempt";
 
