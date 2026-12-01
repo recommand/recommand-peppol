@@ -1151,7 +1151,7 @@ export const imports = pgTable(
       .references(() => companies.id, { onDelete: "cascade" })
       .notNull(),
     channel: importChannelEnum("channel").notNull(),
-    inboundAddressId: text("inbound_address_id").references(() => inboundAddresses.id),
+    inboundAddressId: text("inbound_address_id").references(() => inboundAddresses.id, { onDelete: "set null" }),
     status: importStatusEnum("status").notNull().default("queued"),
     revision: integer("revision").notNull().default(1),
     expectedType: text("expected_type"),
@@ -1213,7 +1213,7 @@ export const files = pgTable(
     companyId: text("company_id")
       .references(() => companies.id, { onDelete: "cascade" })
       .notNull(),
-    importId: text("import_id").references(() => imports.id),
+    importId: text("import_id").references(() => imports.id, { onDelete: "set null" }),
     filename: text("filename").notNull(),
     mediaType: text("media_type").notNull(),
     format: text("format").$type<FileFormat>(),
@@ -1269,7 +1269,7 @@ export const importAttempts = pgTable(
       .references(() => imports.id, { onDelete: "cascade" })
       .notNull(),
     resultId: text("result_id").references(() => importResults.id, { onDelete: "cascade" }),
-    fileId: text("file_id").references(() => files.id),
+    fileId: text("file_id").references(() => files.id, { onDelete: "set null" }),
     stage: text("stage").notNull(),
     // classify, split, extract, repair or reread. Null on rows recorded before it was.
     purpose: text("purpose"),

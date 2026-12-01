@@ -918,6 +918,40 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       expect(deleted.payload).toMatchObject({ importId: accepted.id, revision: 4, reason: "deleted", deletedAt: expect.any(String) });
     });
 
+    it("deletes a company with its inbound addresses, imports, files and attempts", async () => {
+      await pool.query(
+        `INSERT INTO peppol_companies (id, team_id, name, address, postal_code, city, country)
+         VALUES ('cmp_deleted', $1, 'Deleted company', '3 Street', '1000', 'Brussels', 'BE')`,
+        [TEAM_ID],
+      );
+      await pool.query(
+        `INSERT INTO peppol_inbound_addresses (id, team_id, company_id, local_part, address)
+         VALUES ('iad_deleted', $1, 'cmp_deleted', 'deleted', 'deleted@in.example.com')`,
+        [TEAM_ID],
+      );
+      await pool.query(
+        `INSERT INTO peppol_imports (id, team_id, company_id, inbound_address_id, channel, source, status)
+         VALUES ('imp_deleted', $1, 'cmp_deleted', 'iad_deleted', 'email', '{"channel":"email"}', 'completed')`,
+        [TEAM_ID],
+      );
+      await pool.query(
+        `INSERT INTO peppol_files (id, team_id, company_id, import_id, filename, media_type, size, sha256, s3_key, provenance)
+         VALUES ('file_deleted', $1, 'cmp_deleted', 'imp_deleted', 'scan.pdf', 'application/pdf', 4, 'x', 'deleted/key', '{"kind":"source"}')`,
+        [TEAM_ID],
+      );
+      await pool.query(
+        `INSERT INTO peppol_import_attempts (id, import_id, file_id, stage, status, started_at, duration_ms)
+         VALUES ('ima_deleted', 'imp_deleted', 'file_deleted', 'extract', 'succeeded', now(), 10)`,
+      );
+
+      await pool.query(`DELETE FROM peppol_companies WHERE id = 'cmp_deleted'`);
+
+      expect(await rows(`SELECT id FROM peppol_inbound_addresses WHERE company_id = 'cmp_deleted'`)).toEqual([]);
+      expect(await rows(`SELECT id FROM peppol_imports WHERE company_id = 'cmp_deleted'`)).toEqual([]);
+      expect(await rows(`SELECT id FROM peppol_files WHERE company_id = 'cmp_deleted'`)).toEqual([]);
+      expect(await rows(`SELECT id FROM peppol_import_attempts WHERE import_id = 'imp_deleted'`)).toEqual([]);
+    });
+
     it("serves files only to callers who may read the company's imports", async () => {
       await pool.query(
         `INSERT INTO peppol_imports (id, team_id, company_id, channel, source, status) VALUES ('imp_other', 'team_other', 'cmp_other', 'api', '{"channel":"api","requestId":"req_x"}', 'completed')`,
