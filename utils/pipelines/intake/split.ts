@@ -2,6 +2,7 @@ import type { ImportFile } from "@peppol/data/imports/files";
 import type { Import } from "@peppol/data/imports/imports";
 import { type AttemptRecord, recordAttempt } from "@peppol/data/imports/results";
 import type { FileSplit, PageRange, PageRotation, SplitRange } from "@peppol/types/intake";
+import { INTAKE_MODEL_IDS } from "./models/config";
 import { getIntakeLanguageModel, splitWithModel } from "./models/llm";
 import type { SplitOutput } from "./schemas";
 import { PermanentStageError, withAttempt } from "./stages/attempt";
@@ -116,7 +117,8 @@ export async function splitPdf(importRow: Import, file: ImportFile, pdf: Uint8Ar
       recordAttempt({ ...attempt, importId: importRow.id, resultId: null, fileId: file.id }),
   };
   try {
-    const { output, model: modelId } = await withAttempt(recorder, "split", () => splitWithModel({ model, pdf, pageCount }));
+    const call = { stage: "split", purpose: "split", model: INTAKE_MODEL_IDS.standard } as const;
+    const { output, model: modelId } = await withAttempt(recorder, call, () => splitWithModel({ model, pdf, pageCount }));
     return splitFromOutput(output, pageCount, modelId);
   } catch (error) {
     if (error instanceof PermanentStageError) {

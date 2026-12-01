@@ -2,6 +2,7 @@ import type { Finding } from "@peppol/types/intake";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { documentInput } from "../document-input";
 import { MEDIA_TYPES } from "../file-kind";
+import { INTAKE_MODEL_IDS } from "../models/config";
 import { extractWithModel, getIntakeLanguageModel } from "../models/llm";
 import type { ExtractionOutput } from "../schemas";
 import { failure, type Stage } from "../types";
@@ -35,8 +36,9 @@ export const extractStage: Stage = {
       throw new Error("No extraction model is configured");
     }
     const input = await documentInput(context);
-    const { output, model: modelId } = await withAttempt(context, "extract", () =>
-      extractWithModel({ model, input, documentType, company: context.company }),
+    const call = { stage: "extract", purpose: "extract", model: INTAKE_MODEL_IDS.standard } as const;
+    const { output, model: modelId } = await withAttempt(context, call, () =>
+      extractWithModel({ model, input, documentType, company: context.company, purpose: "extract" }),
     );
     if (output.multipleDocuments) {
       return {

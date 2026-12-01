@@ -3,9 +3,15 @@ import type { Company } from "@peppol/data/companies";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { typeInstructions } from "../checks";
 import { EXTRACTION_FINDING_CODES, type ExtractionOutput, extractionSchema, SPLIT_SCHEMA, type SplitOutput } from "../schemas";
-import { INTAKE_MODEL_IDS, type IntakeModelTier, languageModelCallOptions, MODEL_CALL_TIMEOUT_MS } from "./config";
+import {
+  INTAKE_MODEL_IDS,
+  type IntakeModelTier,
+  MODEL_CALL_TIMEOUT_MS,
+  modelCallOptions,
+  type ModelCallPurpose,
+} from "./config";
 import { createIntakeGateway } from "./gateway";
-import type { ModelUsage } from "./decision";
+import { languageModelUsage, type ModelUsage } from "./usage";
 
 const EXTRACTION_INSTRUCTIONS = `You read one business document from a file and fill the given schema with its content.
 Rules:
@@ -48,10 +54,6 @@ function classificationInstructions(options: { label: string; description?: stri
 
 export type ModelOutput<T> = { output: T; usage: ModelUsage; model: string };
 
-function usageOf(usage: { inputTokens?: number; outputTokens?: number }): ModelUsage {
-  return { inputTokens: usage.inputTokens ?? null, outputTokens: usage.outputTokens ?? null };
-}
-
 /** Context about the receiving company, so the model can tell the parties apart. */
 function receivingCompanyContext(company: Pick<Company, "name" | "vatNumber">) {
   return `The document was received by ${company.name}${company.vatNumber ? ` (VAT number ${company.vatNumber})` : ""}.`;
@@ -92,8 +94,10 @@ export async function extractWithModel(options: {
   repair?: { previous: unknown; issues: string[] };
   /** The tier of `model`, which the output names. */
   tier?: IntakeModelTier;
+  /** What the call is for: the first reading, a repair, or a new reading by the escalation model. */
+  purpose?: Extract<ModelCallPurpose, "extract" | "repair" | "reread">;
 }): Promise<ModelOutput<ExtractionOutput>> {
-  const { model, input, documentType, company, repair, tier = "standard" } = options;
+  const { model, input, documentType, company, repair, tier = "standard", purpose = repair ? "repair" : "extract" } = options;
   const result = await generateText({
     model,
     output: Output.object({ schema: jsonSchema<ExtractionOutput>(extractionSchema(documentType)) }),
@@ -119,9 +123,13 @@ export async function extractWithModel(options: {
         : []),
     ],
     abortSignal: AbortSignal.timeout(MODEL_CALL_TIMEOUT_MS),
-    ...languageModelCallOptions(tier),
+    ...modelCallOptions(purpose),
   });
-  return { output: withParsedDocument(result.output), usage: usageOf(result.usage), model: INTAKE_MODEL_IDS[tier] };
+  return {
+    output: withParsedDocument(result.output),
+    usage: languageModelUsage(result.usage, result.providerMetadata),
+    model: INTAKE_MODEL_IDS[tier],
+  };
 }
 
 function isFinding(value: unknown): value is ExtractionOutput["findings"][number] {
@@ -193,9 +201,9 @@ export async function splitWithModel(options: {
       },
     ],
     abortSignal: AbortSignal.timeout(MODEL_CALL_TIMEOUT_MS),
-    ...languageModelCallOptions("standard"),
+    ...modelCallOptions("split"),
   });
-  return { output: result.output, usage: usageOf(result.usage), model: INTAKE_MODEL_IDS.standard };
+  return { output: result.output, usage: languageModelUsage(result.usage, result.providerMetadata), model: INTAKE_MODEL_IDS.standard };
 }
 
 export const UNCLEAR_OPTION = "Unclear";
@@ -219,9 +227,9 @@ export async function classifyWithModel(options: {
       { role: "user", content: [{ type: "file", data: options.pdf, mediaType: "application/pdf" }, ...emailContent(options.email)] },
     ],
     abortSignal: AbortSignal.timeout(MODEL_CALL_TIMEOUT_MS),
-    ...languageModelCallOptions("standard"),
+    ...modelCallOptions("classify"),
   });
-  return { output: result.output, usage: usageOf(result.usage), model: INTAKE_MODEL_IDS.standard };
+  return { output: result.output, usage: languageModelUsage(result.usage, result.providerMetadata), model: INTAKE_MODEL_IDS.standard };
 }
 
 let createModel: (tier: IntakeModelTier) => LanguageModel | null = (tier) =>

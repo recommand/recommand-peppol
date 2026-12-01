@@ -196,6 +196,9 @@ export async function addDocumentFindings(documentId: string, findings: Finding[
     .where(eq(transmittedDocuments.id, documentId));
 }
 
+/** Whether a model call answered, failed, or was aborted by its own timeout. */
+export type AttemptStatus = (typeof importAttempts.$inferInsert)["status"];
+
 export type AttemptRecord = {
   importId: string;
   /** The result of a result stage; null for the split step of the plan, which has none yet. */
@@ -203,21 +206,37 @@ export type AttemptRecord = {
   /** The file the split step read; null for a result stage. */
   fileId?: string | null;
   stage: string;
-  model: string | null;
+  purpose: string;
+  model: string;
+  status: AttemptStatus;
   startedAt: Date;
   durationMs: number;
   inputTokens?: number | null;
   outputTokens?: number | null;
+  reasoningTokens?: number | null;
+  cacheReadTokens?: number | null;
+  cacheWriteTokens?: number | null;
+  costUsd?: number | null;
+  generationId?: string | null;
+  provider?: string | null;
+  statusCode?: number | null;
   error?: string | null;
 };
 
-/** Execution history: one row per model call, also for a call that failed. */
+/** Execution history: one row per model call, also for a call that failed, with what it used and cost. */
 export async function recordAttempt(attempt: AttemptRecord) {
   await db.insert(importAttempts).values({
     ...attempt,
     fileId: attempt.fileId ?? null,
     inputTokens: attempt.inputTokens ?? null,
     outputTokens: attempt.outputTokens ?? null,
+    reasoningTokens: attempt.reasoningTokens ?? null,
+    cacheReadTokens: attempt.cacheReadTokens ?? null,
+    cacheWriteTokens: attempt.cacheWriteTokens ?? null,
+    costUsd: attempt.costUsd ?? null,
+    generationId: attempt.generationId == null ? null : storableText(attempt.generationId),
+    provider: attempt.provider == null ? null : storableText(attempt.provider),
+    statusCode: attempt.statusCode ?? null,
     error: attempt.error == null ? null : storableText(attempt.error),
   });
 }
