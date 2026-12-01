@@ -1,6 +1,7 @@
 import { type Experimental_DecisionModel, type Experimental_DecisionStatePart, experimental_decide } from "ai";
-import { DECISION_MODEL_ID, MODEL_CALL_OPTIONS } from "./config";
+import { DECISION_MODEL_ID, modelCallOptions } from "./config";
 import { createIntakeGateway } from "./gateway";
+import { gatewayUsage, type ModelUsage } from "./usage";
 
 /** An option of a choice question. The description tells the model what the option means. */
 export type DecisionOption = { id: string; label: string; description?: string };
@@ -12,8 +13,6 @@ export type DecisionRequest = {
   instructions: string;
   options: DecisionOption[];
 };
-
-export type ModelUsage = { inputTokens: number | null; outputTokens: number | null };
 
 export type DecisionResult = {
   /** The probability of each option id. */
@@ -63,7 +62,7 @@ export function decisionModelOver(model: Experimental_DecisionModel, id: string)
           },
         },
         abortSignal: signal,
-        ...MODEL_CALL_OPTIONS,
+        ...modelCallOptions("classify"),
       });
       const answer = result.answers.answer;
       if (answer.type !== "choice" || !answer.probabilities) {
@@ -81,6 +80,7 @@ export function decisionModelOver(model: Experimental_DecisionModel, id: string)
         usage: {
           inputTokens: result.usage.inputTokens ?? null,
           outputTokens: result.usage.outputTokens ?? null,
+          ...gatewayUsage(result.providerMetadata),
         },
       };
     },

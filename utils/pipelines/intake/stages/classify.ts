@@ -1,8 +1,15 @@
 import type { Failure } from "@peppol/types/intake";
 import { aiIntakeTypes, typeConstraintFailure } from "../document-types";
 import { classifyWithModel, getIntakeLanguageModel, UNCLEAR_OPTION } from "../models/llm";
-import { CLASSIFICATION_TEXT_LIMIT, CLASSIFICATION_THRESHOLD, MODEL_CALL_TIMEOUT_MS } from "../models/config";
-import { type DecisionOption, getIntakeDecisionModel, type ModelUsage } from "../models/decision";
+import {
+  CLASSIFICATION_TEXT_LIMIT,
+  CLASSIFICATION_THRESHOLD,
+  DECISION_MODEL_ID,
+  INTAKE_MODEL_IDS,
+  MODEL_CALL_TIMEOUT_MS,
+} from "../models/config";
+import { type DecisionOption, getIntakeDecisionModel } from "../models/decision";
+import type { ModelUsage } from "../models/usage";
 import { type ClassifyCheckpoint, failure, type ResultContext, type Stage, type StageOutcome } from "../types";
 import { MEDIA_TYPES } from "../file-kind";
 import { withAttempt } from "./attempt";
@@ -56,6 +63,16 @@ export type Classification = {
   usage: ModelUsage;
 };
 
+/** Whether the extraction model classifies the file: a PDF without a text layer, which Jev cannot read. */
+function readsPdf(input: Pick<ClassificationInput, "pdf" | "text">) {
+  return !input.text && !!input.pdf;
+}
+
+/** The id of the model that classifies the file, known before the call. */
+export function classificationModelId(input: Pick<ClassificationInput, "pdf" | "text">): string {
+  return readsPdf(input) ? INTAKE_MODEL_IDS.standard : (getIntakeDecisionModel()?.id ?? DECISION_MODEL_ID);
+}
+
 /**
  * Ask a model which business document a PDF is. Jev gets the text layer, because it
  * takes only images as files. A PDF without a text layer is classified by the
@@ -64,7 +81,7 @@ export type Classification = {
  */
 export async function classifyPdf(input: ClassificationInput): Promise<Classification> {
   const choices = classificationOptions();
-  if (!input.text && input.pdf) {
+  if (readsPdf(input) && input.pdf) {
     const model = getIntakeLanguageModel();
     if (!model) {
       throw new Error("No extraction model is configured");
@@ -148,15 +165,15 @@ export function decideClassification(
 async function classify(context: ResultContext): Promise<StageOutcome> {
   const source = context.importRow.source;
   const pdf = context.documentFile.mediaType === MEDIA_TYPES.pdf ? await context.readFile(context.documentFile.id) : null;
-  const classification = await withAttempt(context, "classify", () =>
-    classifyPdf({
-      pdf,
-      text: context.checkpoints.text?.text ?? "",
-      filename: context.documentFile.filename,
-      subject: source.channel === "email" ? source.subject : null,
-      email: context.checkpoints.text?.email,
-    }),
-  );
+  const input: ClassificationInput = {
+    pdf,
+    text: context.checkpoints.text?.text ?? "",
+    filename: context.documentFile.filename,
+    subject: source.channel === "email" ? source.subject : null,
+    email: context.checkpoints.text?.email,
+  };
+  const call = { stage: "classify", purpose: "classify", model: classificationModelId(input) } as const;
+  const classification = await withAttempt(context, call, () => classifyPdf(input));
   const decision = decideClassification(classification, context.importRow);
   return "type" in decision ? { checkpoint: decision.type } : decision;
 }

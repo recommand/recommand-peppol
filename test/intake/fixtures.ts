@@ -205,7 +205,10 @@ export function fakeDecisionModel(answer: (request: DecisionRequest) => Record<s
     id: "fake-decision-model",
     decide: async (request) => {
       calls.push(request);
-      return { probabilities: answer(request), usage: { inputTokens: 100, outputTokens: 1 } };
+      return {
+        probabilities: answer(request),
+        usage: { inputTokens: 100, outputTokens: 1, costUsd: 0.0001, generationId: "gen_decision", provider: "typesafe-ai" },
+      };
     },
   };
   return { model, calls };
@@ -219,15 +222,21 @@ export const forbiddenDecisionModel: DecisionModel = {
   },
 };
 
+/** What the fake language model reports through the gateway for each call, as the AI Gateway does. */
+export const FAKE_GATEWAY_METADATA = {
+  gateway: { cost: "0.0012345", generationId: "gen_fake", routing: { finalProvider: "anthropic" } },
+};
+
 /** A language model that returns the given outputs as JSON text, in order, and records each call. */
 export function fakeLanguageModel(...outputs: unknown[]) {
   const results = outputs.map((output) => ({
     content: [{ type: "text" as const, text: typeof output === "string" ? output : JSON.stringify(output) }],
     finishReason: { unified: "stop" as const, raw: "stop" },
     usage: {
-      inputTokens: { total: 1000, noCache: 1000, cacheRead: 0, cacheWrite: 0 },
-      outputTokens: { total: 200, text: 200, reasoning: 0 },
+      inputTokens: { total: 1000, noCache: 800, cacheRead: 150, cacheWrite: 50 },
+      outputTokens: { total: 200, text: 160, reasoning: 40 },
     },
+    providerMetadata: FAKE_GATEWAY_METADATA,
     warnings: [],
   }));
   return new MockLanguageModelV4({ modelId: "fake-language-model", doGenerate: results as never });

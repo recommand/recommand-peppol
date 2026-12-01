@@ -17,7 +17,7 @@ import {
 import { MISSING_NUMBER, MISSING_SENDER, minimumEvidence, partiesInPlace } from "../checks/common";
 import { documentInput } from "../document-input";
 import { extractWithModel, getIntakeLanguageModel } from "../models/llm";
-import { type IntakeModelTier, MAX_REPAIR_CALLS } from "../models/config";
+import { INTAKE_MODEL_IDS, type IntakeModelTier, MAX_REPAIR_CALLS } from "../models/config";
 import { type Checkpoints, failure, type ResultContext, type Stage, type StageOutcome } from "../types";
 import { withAttempt } from "./attempt";
 import { extractionFindings } from "./extract";
@@ -193,8 +193,9 @@ async function readAgain(
     throw new Error(`No ${tier} extraction model is configured`);
   }
   const input = await documentInput(context);
-  const { output } = await withAttempt(context, "check", () =>
-    extractWithModel({ model, input, documentType, company: context.company, repair, tier }),
+  const purpose = repair ? "repair" : "reread";
+  const { output } = await withAttempt(context, { stage: "check", purpose, model: INTAKE_MODEL_IDS[tier] }, () =>
+    extractWithModel({ model, input, documentType, company: context.company, repair, tier, purpose }),
   );
   await context.progress();
   return { document: output.document, findings: extractionFindings(output.findings) };

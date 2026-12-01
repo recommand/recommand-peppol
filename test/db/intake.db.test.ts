@@ -15,6 +15,7 @@ import {
   sampleDocument,
 } from "../intake/fixtures";
 import { MAX_PDF_PAGES, RETRY_BACKOFF_MS } from "../../utils/pipelines/intake/config";
+import { EXTRACTION_MODEL_ID } from "../../utils/pipelines/intake/models/config";
 import { countPdfPages } from "../../utils/pipelines/intake/pdf";
 import { COMPANY_ID, TEAM_ID, connectTestDatabase, seedTeamAndCompany, testDatabaseUrl } from "./harness";
 
@@ -378,10 +379,45 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       expect(document.parsed.invoiceNumber).toBe(invoice.number);
       expect(document.parsed.attachments.map((attachment) => attachment.filename)).toContain("purchase.pdf");
       expect(await rows(`SELECT type, ai_processed FROM peppol_transfer_events`)).toEqual([{ type: "api", ai_processed: true }]);
-      expect((await rows<{ stage: string }>(`SELECT stage, model FROM peppol_import_attempts ORDER BY started_at`)).map((row) => row.stage)).toEqual([
-        "classify",
-        "extract",
+      expect(
+        await rows(
+          `SELECT stage, purpose, model, status, input_tokens, reasoning_tokens, cache_read_tokens, cost_usd, generation_id, provider
+             FROM peppol_import_attempts ORDER BY started_at`,
+        ),
+      ).toEqual([
+        {
+          stage: "classify",
+          purpose: "classify",
+          model: "fake-decision-model",
+          status: "succeeded",
+          input_tokens: 100,
+          reasoning_tokens: null,
+          cache_read_tokens: null,
+          cost_usd: "0.0001000000",
+          generation_id: "gen_decision",
+          provider: "typesafe-ai",
+        },
+        {
+          stage: "extract",
+          purpose: "extract",
+          model: EXTRACTION_MODEL_ID,
+          status: "succeeded",
+          input_tokens: 1000,
+          reasoning_tokens: 40,
+          cache_read_tokens: 150,
+          cost_usd: "0.0012345000",
+          generation_id: "gen_fake",
+          provider: "anthropic",
+        },
       ]);
+      // The cost and the models are internal: no response about the import shows them.
+      const responses = JSON.stringify([
+        await (await app.request(`/api/v2/imports/${accepted.id}`)).json(),
+        await (await app.request(`/api/v2/imports/${accepted.id}/results`)).json(),
+      ]);
+      for (const internal of ["cost", "gen_fake", "gen_decision", "fake-decision-model", EXTRACTION_MODEL_ID, "Tokens"]) {
+        expect(responses).not.toContain(internal);
+      }
     });
 
     it.each([
@@ -682,7 +718,9 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       expect(await imports.getImport(refused.id)).toMatchObject({ status: "failed", attempts: 0, lastError: null });
       const [result] = (await (await app.request(`/api/v2/imports/${refused.id}/results`)).json()).data;
       expect(result.error).toMatchObject({ code: "input_rejected", context: { stage: "classify", statusCode: 400 } });
-      expect(await rows(`SELECT stage, error FROM peppol_import_attempts`)).toEqual([{ stage: "classify", error: "HTTP 400" }]);
+      expect(await rows(`SELECT stage, model, status, status_code, error FROM peppol_import_attempts`)).toEqual([
+        { stage: "classify", model: "refusing-model", status: "failed", status_code: 400, error: "HTTP 400" },
+      ]);
 
       statusCode = 503;
       const unavailable = await (await upload(pdf, "unavailable.pdf")).json();

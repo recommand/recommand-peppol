@@ -78,6 +78,7 @@ const { textStage } = await import("@peppol/utils/pipelines/intake/stages/text")
 const { PermanentStageError, withAttempt } = await import("@peppol/utils/pipelines/intake/stages/attempt");
 const { MAX_FILE_SIZE, MAX_PDF_PAGES, MAX_SOURCE_TEXT_LENGTH } = await import("@peppol/utils/pipelines/intake/config");
 const { ESCALATION_MODEL_ID, EXTRACTION_MODEL_ID, MAX_REPAIR_CALLS } = await import("@peppol/utils/pipelines/intake/models/config");
+const { gatewayUsage } = await import("@peppol/utils/pipelines/intake/models/usage");
 const { PDFDocument } = await import("@cantoo/pdf-lib");
 const { APICallError } = await import("ai");
 const { classifyPdf, decideClassification, classifyStage } = await import("@peppol/utils/pipelines/intake/stages/classify");
@@ -628,7 +629,26 @@ describe("classification", () => {
     setIntakeDecisionModelFactory(() => fakeDecisionModel(invoiceAnswer).model);
     const run = context({ bytes: textPdf, mediaType: "application/pdf", checkpoints: { structured: { method: null }, text: { text: "x", pageCount: 1, textHash: "h" } } });
     expect(await classifyStage.run(run)).toMatchObject({ checkpoint: { type: "invoice" } });
-    expect(run.attempts).toEqual([expect.objectContaining({ stage: "classify", model: "fake-decision-model", inputTokens: 100 })]);
+    expect(run.attempts).toEqual([
+      expect.objectContaining({
+        stage: "classify",
+        purpose: "classify",
+        model: "fake-decision-model",
+        status: "succeeded",
+        inputTokens: 100,
+        costUsd: 0.0001,
+        generationId: "gen_decision",
+      }),
+    ]);
+  });
+
+  it("records the model that classifies a scan also when its call fails", async () => {
+    setIntakeLanguageModelFactory(() => forbiddenLanguageModel());
+    const run = context({ bytes: scannedPdf, mediaType: "application/pdf", checkpoints: { structured: { method: null }, text: { text: "", pageCount: 1, textHash: "h" } } });
+    await expect(classifyStage.run(run)).rejects.toThrow("must not be called");
+    expect(run.attempts).toEqual([
+      expect.objectContaining({ stage: "classify", purpose: "classify", model: EXTRACTION_MODEL_ID, status: "failed" }),
+    ]);
   });
 });
 
@@ -636,26 +656,79 @@ describe("model call errors", () => {
   const apiError = (statusCode: number) =>
     new APICallError({ message: `HTTP ${statusCode}`, url: "https://gateway.example", requestBodyValues: {}, statusCode });
   const run = () => context({ bytes: textPdf, mediaType: "application/pdf" });
+  const extractCall = { stage: "extract", purpose: "extract", model: EXTRACTION_MODEL_ID } as const;
 
   it("fails the result at once when the model service refuses the request", async () => {
     for (const statusCode of [400, 413, 415, 422]) {
       const attempt = run();
-      const call = withAttempt(attempt, "extract", async () => {
+      const call = withAttempt(attempt, extractCall, async () => {
         throw apiError(statusCode);
       });
       await expect(call).rejects.toBeInstanceOf(PermanentStageError);
       await expect(call).rejects.toMatchObject({ failure: { code: "input_rejected", context: { stage: "extract", statusCode } } });
-      expect(attempt.attempts).toEqual([expect.objectContaining({ stage: "extract", model: null, error: `HTTP ${statusCode}` })]);
+      expect(attempt.attempts).toEqual([
+        expect.objectContaining({
+          stage: "extract",
+          purpose: "extract",
+          model: EXTRACTION_MODEL_ID,
+          status: "failed",
+          statusCode,
+          error: `HTTP ${statusCode}`,
+        }),
+      ]);
     }
   });
 
   it("leaves service, rate limit and account errors to the retry schedule", async () => {
     for (const error of [apiError(429), apiError(503), apiError(401), apiError(404), new Error("fetch failed")]) {
-      const call = withAttempt(run(), "classify", async () => {
+      const call = withAttempt(run(), { stage: "classify", purpose: "classify", model: "m" }, async () => {
         throw error;
       });
       await expect(call).rejects.toBe(error);
     }
+  });
+
+  it("records a call that its own timeout aborted as timed out", async () => {
+    const attempt = run();
+    const timeout = new DOMException("The operation timed out.", "TimeoutError");
+    await expect(
+      withAttempt(attempt, extractCall, async () => {
+        throw timeout;
+      }),
+    ).rejects.toBe(timeout);
+    expect(attempt.attempts).toEqual([expect.objectContaining({ model: EXTRACTION_MODEL_ID, status: "timed_out", statusCode: null })]);
+  });
+
+  it("records the gateway's id of a failed call", async () => {
+    const attempt = run();
+    const error = Object.assign(new Error("Internal server error [gen_failed]"), { statusCode: 500, generationId: "gen_failed" });
+    await expect(withAttempt(attempt, extractCall, async () => Promise.reject(error))).rejects.toBe(error);
+    expect(attempt.attempts).toEqual([
+      expect.objectContaining({ status: "failed", statusCode: 500, generationId: "gen_failed" }),
+    ]);
+  });
+});
+
+describe("model usage", () => {
+  it("reads the cost, the generation id and the provider that the gateway reports", () => {
+    expect(gatewayUsage({ gateway: { cost: "0.0045405", generationId: "gen_1", routing: { finalProvider: "bedrock" } } })).toEqual({
+      costUsd: 0.0045405,
+      generationId: "gen_1",
+      provider: "bedrock",
+    });
+    expect(gatewayUsage({ gateway: { cost: 0.5, routing: { resolvedProvider: "anthropic" } } })).toEqual({
+      costUsd: 0.5,
+      generationId: null,
+      provider: "anthropic",
+    });
+  });
+
+  it("leaves out what the gateway does not report, or reports in a form it cannot read", () => {
+    const unknown = { costUsd: null, generationId: null, provider: null };
+    expect(gatewayUsage(undefined)).toEqual(unknown);
+    expect(gatewayUsage({ anthropic: { cost: "1" } })).toEqual(unknown);
+    expect(gatewayUsage({ gateway: { cost: "", generationId: 1, routing: "anthropic" } })).toEqual(unknown);
+    expect(gatewayUsage({ gateway: { cost: "free" } })).toEqual(unknown);
   });
 });
 
@@ -797,13 +870,6 @@ describe("extract and check", () => {
     // The rules of the billing class come with the rules for every type.
     expect(JSON.stringify(call.prompt)).toContain("Use VAT category S only with a rate above 0.");
     expect(call.responseFormat).toMatchObject({ type: "json" });
-  });
-
-  it("runs the standard model at max effort, and the escalation model at its default", async () => {
-    const { languageModelCallOptions } = await import("@peppol/utils/pipelines/intake/models/config");
-    const { model } = await extractAndCheck("invoice", [{ document: invoice.document, findings: [], multipleDocuments: false }]);
-    expect(model.doGenerateCalls[0].providerOptions).toMatchObject({ gateway: { zeroDataRetention: true }, anthropic: { effort: "max" } });
-    expect(languageModelCallOptions("escalation").providerOptions).toEqual({ gateway: { zeroDataRetention: true } });
   });
 
   it("keeps the model's findings, pointing into the document content", async () => {
@@ -1111,6 +1177,11 @@ describe("extract and check", () => {
     expect(escalation.doGenerateCalls).toHaveLength(1);
     // A new reading: the empty output and its problems are not in the prompt.
     expect(JSON.stringify(escalation.doGenerateCalls[0].prompt)).not.toContain("has these problems");
+    expect(run.attempts).toEqual([
+      expect.objectContaining({ stage: "extract", purpose: "extract", model: EXTRACTION_MODEL_ID }),
+      expect.objectContaining({ stage: "check", purpose: "reread", model: ESCALATION_MODEL_ID }),
+    ]);
+    expect(escalation.doGenerateCalls[0].providerOptions).toMatchObject({ gateway: { tags: ["intake", "intake:reread"] } });
   });
 
   it("sends an output that still does not parse after a repair to the escalation model", async () => {
@@ -1133,11 +1204,14 @@ describe("extract and check", () => {
     expect(standard.doGenerateCalls).toHaveLength(2);
     expect(escalation.doGenerateCalls).toHaveLength(1);
     expect(JSON.stringify(escalation.doGenerateCalls[0].prompt)).toContain("has these problems");
-    expect((run.attempts as { stage: string; model: string }[]).map((attempt) => [attempt.stage, attempt.model])).toEqual([
-      ["extract", EXTRACTION_MODEL_ID],
-      ["check", EXTRACTION_MODEL_ID],
-      ["check", ESCALATION_MODEL_ID],
+    expect(
+      (run.attempts as { stage: string; purpose: string; model: string }[]).map((attempt) => [attempt.stage, attempt.purpose, attempt.model]),
+    ).toEqual([
+      ["extract", "extract", EXTRACTION_MODEL_ID],
+      ["check", "repair", EXTRACTION_MODEL_ID],
+      ["check", "repair", ESCALATION_MODEL_ID],
     ]);
+    expect(escalation.doGenerateCalls[0].providerOptions).toMatchObject({ gateway: { tags: ["intake", "intake:repair"] } });
   });
 
   it("does not read a document with a text layer again for an uncertain value of a line other than its quantity", async () => {

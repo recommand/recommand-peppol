@@ -13,6 +13,7 @@ import {
   primaryKey,
   date,
   integer,
+  numeric,
 } from "drizzle-orm/pg-core";
 import { ulid } from "ulid";
 import { isNotNull, SQL, sql } from "drizzle-orm";
@@ -1255,8 +1256,9 @@ export const importResults = pgTable(
   ]
 );
 
-// Execution history of the pipeline: one row per model call, also a failed one. Internal.
-// A call of the split step of the plan has no result yet; it names the file it read.
+// Execution history of the pipeline: one row per model call, also a failed one, with what
+// it used and cost. Internal: no API response or page shows it. A call of the split step of
+// the plan has no result yet; it names the file it read.
 export const importAttempts = pgTable(
   "peppol_import_attempts",
   {
@@ -1269,12 +1271,27 @@ export const importAttempts = pgTable(
     resultId: text("result_id").references(() => importResults.id, { onDelete: "cascade" }),
     fileId: text("file_id").references(() => files.id),
     stage: text("stage").notNull(),
+    // classify, split, extract, repair or reread. Null on rows recorded before it was.
+    purpose: text("purpose"),
+    // Null on failed calls recorded before the model was known up front.
     model: text("model"),
+    status: text("status").$type<"succeeded" | "failed" | "timed_out">().notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
     durationMs: integer("duration_ms").notNull(),
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
+    reasoningTokens: integer("reasoning_tokens"),
+    cacheReadTokens: integer("cache_read_tokens"),
+    cacheWriteTokens: integer("cache_write_tokens"),
+    // As the AI Gateway charges it. Null when the gateway did not report it.
+    costUsd: numeric("cost_usd", { precision: 14, scale: 10, mode: "number" }),
+    generationId: text("generation_id"),
+    provider: text("provider"),
+    statusCode: integer("status_code"),
     error: text("error"),
   },
-  (table) => [index("peppol_import_attempts_import_idx").on(table.importId)]
+  (table) => [
+    index("peppol_import_attempts_import_idx").on(table.importId),
+    index("peppol_import_attempts_started_idx").on(table.startedAt),
+  ]
 );

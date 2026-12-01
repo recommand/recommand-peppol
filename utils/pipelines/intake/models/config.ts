@@ -61,26 +61,22 @@ export const MODEL_CALL_OPTIONS = {
 } as const;
 
 /**
- * The effort of each tier: how long the model thinks before it answers. Claude Haiku 5.5
- * defaults to medium; the standard model runs at max for now, and costs more output
- * tokens for it (about four times the thinking on a small question). Measure it against
- * medium and high on real documents before keeping it. The escalation model keeps its
- * default (high).
+ * What a model call is for. The attempt row records it, so the cost of each part of
+ * intake can be told apart: `repair` corrects a previous output, `reread` reads the
+ * document again without one.
  */
-export const INTAKE_MODEL_EFFORT: Record<IntakeModelTier, "low" | "medium" | "high" | "xhigh" | "max" | null> = {
-  standard: "max",
-  escalation: null,
-};
+export type ModelCallPurpose = "classify" | "split" | "extract" | "repair" | "reread";
 
-/** The options of a call of a language model of a tier: `MODEL_CALL_OPTIONS` with its effort. */
-export function languageModelCallOptions(tier: IntakeModelTier) {
-  const effort = INTAKE_MODEL_EFFORT[tier];
+/**
+ * `MODEL_CALL_OPTIONS` with the gateway tags of a call: `intake`, and its purpose. The
+ * gateway's spend report can group by them, which gives a total to check the attempt
+ * rows against.
+ */
+export function modelCallOptions(purpose: ModelCallPurpose) {
   return {
     ...MODEL_CALL_OPTIONS,
     providerOptions: {
-      ...MODEL_CALL_OPTIONS.providerOptions,
-      // The gateway passes the options of a provider under its own name.
-      ...(effort ? { anthropic: { effort } } : {}),
+      gateway: { ...MODEL_CALL_OPTIONS.providerOptions.gateway, tags: ["intake", `intake:${purpose}`] },
     },
   };
 }
