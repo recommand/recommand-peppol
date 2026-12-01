@@ -1,6 +1,6 @@
 import type { Finding } from "@peppol/types/intake";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
-import { documentInput } from "../document-input";
+import { documentInput, readingTier } from "../document-input";
 import { MEDIA_TYPES } from "../file-kind";
 import { INTAKE_MODEL_IDS } from "../models/config";
 import { extractWithModel, getIntakeLanguageModel } from "../models/llm";
@@ -31,14 +31,15 @@ export const extractStage: Stage = {
   applies: (context) => context.checkpoints.structured?.method === null,
   async run(context) {
     const documentType = getDocumentType(context.checkpoints.classify!.type)!;
-    const model = getIntakeLanguageModel();
+    const tier = readingTier(context);
+    const model = getIntakeLanguageModel(tier);
     if (!model) {
-      throw new Error("No extraction model is configured");
+      throw new Error(`No extraction model is configured (${tier})`);
     }
     const input = await documentInput(context);
-    const call = { stage: "extract", purpose: "extract", model: INTAKE_MODEL_IDS.standard } as const;
+    const call = { stage: "extract", purpose: "extract", model: INTAKE_MODEL_IDS[tier] } as const;
     const { output, model: modelId } = await withAttempt(context, call, () =>
-      extractWithModel({ model, input, documentType, company: context.company, purpose: "extract" }),
+      extractWithModel({ model, input, documentType, company: context.company, purpose: "extract", tier }),
     );
     if (output.multipleDocuments) {
       return {

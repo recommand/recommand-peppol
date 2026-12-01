@@ -15,7 +15,8 @@ import {
   repairHint,
 } from "../checks";
 import { MISSING_NUMBER, MISSING_SENDER, minimumEvidence, partiesInPlace } from "../checks/common";
-import { documentInput } from "../document-input";
+import { documentInput, isScan, readingTier } from "../document-input";
+import { MEDIA_TYPES } from "../file-kind";
 import { extractWithModel, getIntakeLanguageModel } from "../models/llm";
 import { INTAKE_MODEL_IDS, type IntakeModelTier, MAX_REPAIR_CALLS } from "../models/config";
 import { type Checkpoints, failure, type ResultContext, type Stage, type StageOutcome } from "../types";
@@ -202,19 +203,21 @@ async function readAgain(
 }
 
 /**
- * Whether the escalation model reads the document again: a document whose lines the
- * standard model was not sure of. On a scan (no text layer) any value of a line counts:
- * lines read from the wrong row of a table look correct. On a PDF with a text layer the
- * quantity of a line counts: a quantity can be read with the unit of another amount, such
- * as 176 pallets for "1 Pallet (176)".
+ * Whether the escalation model reads the document again: a PDF with a text layer whose
+ * quantity of a line the standard model was not sure of. A quantity can be read with the
+ * unit of another amount, such as 176 pallets for "1 Pallet (176)". The escalation model
+ * already read a scan.
  */
 function needsSecondRead(context: ResultContext, findings: Finding[]) {
-  const scan = !context.checkpoints.text?.text?.trim();
-  return findings.some(
-    (finding) =>
-      finding.code === "uncertain_value" &&
-      finding.pointer?.startsWith("/content/lines/") &&
-      (scan || /quantity$/i.test(finding.pointer)),
+  return (
+    context.documentFile.mediaType === MEDIA_TYPES.pdf &&
+    !isScan(context) &&
+    findings.some(
+      (finding) =>
+        finding.code === "uncertain_value" &&
+        finding.pointer?.startsWith("/content/lines/") &&
+        /quantity$/i.test(finding.pointer),
+    )
   );
 }
 
@@ -287,13 +290,16 @@ function repairHintsOf(verdict: Verdict): string[] | null {
  * Verify the extracted document. While the model can correct it, ask it to, at most
  * `MAX_REPAIR_CALLS` times: each call gets the latest output and its problems. The first
  * repair uses the standard model; an output that still does not parse after it goes to
- * the escalation model. An output without the lines that its type requires is not
- * repaired: the escalation model reads the document again, without the output. When the
- * standard model writes the same output again, it is not asked again. Of the outputs that can be published, the one with the fewest problems is
- * kept, the latest of them on a tie: a repair can make a document worse.
+ * the escalation model. A scan is read and repaired by the escalation model only. An
+ * output without the lines that its type requires is not repaired: the escalation model
+ * reads the document again, without the output, once. When a model writes the same
+ * output again, it is not asked again. Of the outputs that can be published, the one with
+ * the fewest problems is kept, the latest of them on a tie: a repair can make a document
+ * worse.
  *
- * A scan whose lines the standard model was not sure of is read again by the escalation
- * model. Its reading is published, with an error finding where the two readings disagree.
+ * A PDF with a text layer whose quantities the standard model was not sure of is read
+ * again by the escalation model. Its reading is published, with an error finding where the
+ * two readings disagree.
  */
 async function verifyExtraction(
   context: ResultContext,
@@ -304,7 +310,10 @@ async function verifyExtraction(
   let findings = extracted.findings;
   let verdict = await verify(context, documentType, document);
   let best = isAccepted(verdict) ? { verdict, findings } : null;
-  let escalated = false;
+  const first = readingTier(context);
+  let escalated = first === "escalation";
+  let previousTier = first;
+  let reread = false;
   for (let call = 0; call < MAX_REPAIR_CALLS; call++) {
     const repairHints = repairHintsOf(verdict);
     if (!repairHints) {
@@ -314,9 +323,11 @@ async function verifyExtraction(
     // An output without the lines that its type requires is not a reading of the
     // document. A repair that asks for lines makes the model make a line of each row, also
     // of a row that orders nothing, so the escalation model reads the document again.
-    const unread: boolean = !escalated && "failure" in verdict && verdict.unread === true;
-    const tier: IntakeModelTier = unread || (call > 0 && "failure" in verdict) ? "escalation" : "standard";
+    const unread: boolean = !reread && "failure" in verdict && verdict.unread === true;
+    const tier: IntakeModelTier =
+      first === "escalation" || unread || (call > 0 && "failure" in verdict) ? "escalation" : "standard";
     escalated ||= tier === "escalation";
+    reread ||= unread;
     ({ document, findings } = await readAgain(
       context,
       documentType,
@@ -327,11 +338,13 @@ async function verifyExtraction(
     if (isAccepted(verdict) && (!best || problemCount(verdict) <= problemCount(best.verdict as Accepted))) {
       best = { verdict, findings };
     }
-    // The same model gives the same answer to the same question. An output that does not
-    // parse still goes to the escalation model.
-    if (tier === "standard" && sameOutput(previous, document) && !("failure" in verdict)) {
+    // A model that repairs its own output and gives it back unchanged gives the same answer
+    // to the same question again. An output of the standard model that does not parse still
+    // goes to the escalation model.
+    if (!unread && tier === previousTier && sameOutput(previous, document) && !("failure" in verdict && tier === "standard")) {
       break;
     }
+    previousTier = tier;
   }
   if ("ignored" in verdict || !best) {
     return { verdict, findings };

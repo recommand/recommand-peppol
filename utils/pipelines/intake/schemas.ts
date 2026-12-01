@@ -97,6 +97,40 @@ function withoutExamples(value: unknown): unknown {
   return value;
 }
 
+/**
+ * The schema with each `quantity` that has a default required, without the default. With
+ * the default, a model could leave the quantity of a line out, and the line got the
+ * default quantity 1 without a finding: Gemini 3.8 Flash left it out of 4 of the 5 lines
+ * of an order. The description says what the default said.
+ */
+function withRequiredQuantities(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(withRequiredQuantities);
+  }
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+  const object = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withRequiredQuantities(item)]));
+  const properties = object.properties as Record<string, Record<string, unknown>> | undefined;
+  const quantity = properties?.quantity;
+  if (!quantity || typeof quantity !== "object" || !("default" in quantity)) {
+    return object;
+  }
+  const { default: fallback, ...rest } = quantity;
+  const required = Array.isArray(object.required) ? object.required : [];
+  return {
+    ...object,
+    required: [...new Set([...required, "quantity"])],
+    properties: {
+      ...properties,
+      quantity: {
+        ...rest,
+        description: `${typeof rest.description === "string" ? `${rest.description} ` : ""}Write ${JSON.stringify(fallback)} only when the document prints no quantity for the line.`,
+      },
+    },
+  };
+}
+
 const cache = new Map<string, JSONSchema7>();
 
 /**
@@ -119,7 +153,7 @@ export function extractionSchema(documentType: AnyDocumentType): JSONSchema7 {
     schemaType: "input",
     componentRefPath: "#/$defs/",
   });
-  const result = withUnitCodes(withoutExamples({
+  const result = withRequiredQuantities(withUnitCodes(withoutExamples({
     type: "object",
     additionalProperties: false,
     required: ["document", "findings", "multipleDocuments"],
@@ -152,7 +186,7 @@ export function extractionSchema(documentType: AnyDocumentType): JSONSchema7 {
       },
     },
     $defs: components ?? {},
-  })) as JSONSchema7;
+  }))) as JSONSchema7;
   cache.set(documentType.key, result);
   return result;
 }
@@ -160,8 +194,11 @@ export function extractionSchema(documentType: AnyDocumentType): JSONSchema7 {
 /** One range of pages in the answer of the split model: a business document, or other pages. */
 export type SplitModelRange = { firstPage: number; lastPage: number; kind: "document" | "other"; description: string };
 
-/** A page whose text is not upright, with the clockwise turn in degrees that makes it upright. */
-export type SplitModelRotation = { page: number; rotation: number };
+/** How the lines of text of a page that is not upright read, as the page is shown. */
+export type TextDirection = "bottom_to_top" | "top_to_bottom" | "upside_down";
+
+/** A page whose text is not upright, with the direction in which its text reads. */
+export type SplitModelRotation = { page: number; textReads: TextDirection };
 
 /** What the split model returns for one PDF. */
 export type SplitOutput = { ranges: SplitModelRange[]; uncertain: boolean; rotatedPages?: SplitModelRotation[] };
@@ -201,13 +238,14 @@ export const SPLIT_SCHEMA: JSONSchema7 = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["page", "rotation"],
+        required: ["page", "textReads"],
         properties: {
           page: { type: "integer", description: "The page, counting from 1." },
-          rotation: {
-            type: "integer",
-            enum: [90, 180, 270],
-            description: "The clockwise turn in degrees that makes the text of the page upright.",
+          textReads: {
+            type: "string",
+            enum: ["bottom_to_top", "top_to_bottom", "upside_down"],
+            description:
+              "How the lines of text read as the page is shown: bottom_to_top when a line starts at the bottom of the page and ends at the top, top_to_bottom when it starts at the top and ends at the bottom, upside_down when the text is upside down.",
           },
         },
       },

@@ -9,15 +9,15 @@
 export const DECISION_MODEL_ID = "typesafe-ai/jev-1.14.0";
 /**
  * The standard model: it splits a PDF, classifies a PDF without a text layer, extracts
- * the document content with structured output, and makes the first repair. It reads
- * every PDF first.
+ * the content of every document but a scan with structured output, and makes the first
+ * repair.
  */
-export const EXTRACTION_MODEL_ID = "anthropic/claude-haiku-5.5";
+export const EXTRACTION_MODEL_ID = "google/gemini-3.8-flash";
 /**
- * The escalation model: stronger and about 20 times more expensive per token than the
- * standard model. It reads a PDF only when the standard model could not: an output that
- * still does not parse after the first repair, or a scan whose lines the standard model
- * was not sure of.
+ * The escalation model: stronger and about 2.7 times more expensive per token than the
+ * standard model. It reads a scan, and another document only when the standard model
+ * could not: an output without lines, an output that still does not parse after the
+ * first repair, or a quantity that the standard model was not sure of.
  */
 //
 // The structured output of a Claude model is a forced call of a JSON tool. Claude Sonnet
@@ -57,7 +57,13 @@ export const AI_GATEWAY_API_KEY = "AI_GATEWAY_API_KEY";
 export const MODEL_CALL_OPTIONS = {
   // The worker retries with backoff, so the SDK does not.
   maxRetries: 0,
-  providerOptions: { gateway: { zeroDataRetention: true } },
+  providerOptions: {
+    gateway: { zeroDataRetention: true },
+    // Gemini thinks at a high level by default: 3000 to 6500 thinking tokens for one order,
+    // which made a call cost more than half of a call of the escalation model. Only a
+    // Google model reads these options.
+    google: { thinkingConfig: { thinkingLevel: "low" } },
+  },
 } as const;
 
 /**
@@ -76,6 +82,7 @@ export function modelCallOptions(purpose: ModelCallPurpose) {
   return {
     ...MODEL_CALL_OPTIONS,
     providerOptions: {
+      ...MODEL_CALL_OPTIONS.providerOptions,
       gateway: { ...MODEL_CALL_OPTIONS.providerOptions.gateway, tags: ["intake", `intake:${purpose}`] },
     },
   };

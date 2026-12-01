@@ -4,10 +4,19 @@ import { type AttemptRecord, recordAttempt } from "@peppol/data/imports/results"
 import type { FileSplit, PageRange, PageRotation, SplitRange } from "@peppol/types/intake";
 import { INTAKE_MODEL_IDS } from "./models/config";
 import { getIntakeLanguageModel, splitWithModel } from "./models/llm";
-import type { SplitOutput } from "./schemas";
+import type { SplitOutput, TextDirection } from "./schemas";
 import { PermanentStageError, withAttempt } from "./stages/attempt";
 
-const ROTATIONS = new Set([90, 180, 270]);
+/**
+ * The clockwise turn that makes text upright that reads in a direction. The model names
+ * the direction, not the turn: Gemini 3.8 Flash found every sideways page, but gave 270
+ * for 90 and 90 for 270 each time; it named the direction correctly each time.
+ */
+const UPRIGHT_TURNS: Record<TextDirection, PageRotation["rotation"]> = {
+  bottom_to_top: 90,
+  upside_down: 180,
+  top_to_bottom: 270,
+};
 
 /**
  * The pages to turn upright from the answer of the model: each page of the PDF once, with
@@ -20,10 +29,10 @@ function rotationsFromOutput(output: SplitOutput, pageCount: number): PageRotati
       Number.isInteger(entry?.page) &&
       entry.page >= 1 &&
       entry.page <= pageCount &&
-      ROTATIONS.has(entry.rotation) &&
+      Object.hasOwn(UPRIGHT_TURNS, entry.textReads) &&
       !rotations.has(entry.page)
     ) {
-      rotations.set(entry.page, { page: entry.page, rotation: entry.rotation as PageRotation["rotation"] });
+      rotations.set(entry.page, { page: entry.page, rotation: UPRIGHT_TURNS[entry.textReads] });
     }
   }
   return [...rotations.values()].sort((a, b) => a.page - b.page);
