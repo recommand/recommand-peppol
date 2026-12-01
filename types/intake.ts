@@ -84,8 +84,11 @@ export type FileProvenance =
   | { kind: "source" }
   | {
       kind: "derived";
-      /** unwrap: the XML embedded in a PDF. excerpt: the pages of one document of a PDF. */
-      operation: "unwrap" | "excerpt";
+      /**
+       * unwrap: the XML embedded in a PDF. excerpt: the pages of one document of a PDF.
+       * extract: the body of an email, taken from its MIME source.
+       */
+      operation: "unwrap" | "excerpt" | "extract";
       inputs: { fileId: string; range: SourceRange }[];
     };
 
@@ -111,7 +114,7 @@ export type FileSplit =
 export type ImportPlanCheckpoint = { splits?: Record<string, FileSplit>; resultIds?: string[] };
 
 /** What a file's bytes are, as far as intake recognises them. */
-export type FileFormat = "pdf" | "ubl" | "cii" | "xml" | "mime";
+export type FileFormat = "pdf" | "ubl" | "cii" | "xml" | "mime" | "xlsx" | "csv" | "html" | "text";
 
 /** How an import arrived: the API request or the email that carried it. */
 export type ImportSource =

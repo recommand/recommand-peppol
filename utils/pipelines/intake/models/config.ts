@@ -59,3 +59,28 @@ export const MODEL_CALL_OPTIONS = {
   maxRetries: 0,
   providerOptions: { gateway: { zeroDataRetention: true } },
 } as const;
+
+/**
+ * The effort of each tier: how long the model thinks before it answers. Claude Haiku 5.5
+ * defaults to medium; the standard model runs at max for now, and costs more output
+ * tokens for it (about four times the thinking on a small question). Measure it against
+ * medium and high on real documents before keeping it. The escalation model keeps its
+ * default (high).
+ */
+export const INTAKE_MODEL_EFFORT: Record<IntakeModelTier, "low" | "medium" | "high" | "xhigh" | "max" | null> = {
+  standard: "max",
+  escalation: null,
+};
+
+/** The options of a call of a language model of a tier: `MODEL_CALL_OPTIONS` with its effort. */
+export function languageModelCallOptions(tier: IntakeModelTier) {
+  const effort = INTAKE_MODEL_EFFORT[tier];
+  return {
+    ...MODEL_CALL_OPTIONS,
+    providerOptions: {
+      ...MODEL_CALL_OPTIONS.providerOptions,
+      // The gateway passes the options of a provider under its own name.
+      ...(effort ? { anthropic: { effort } } : {}),
+    },
+  };
+}

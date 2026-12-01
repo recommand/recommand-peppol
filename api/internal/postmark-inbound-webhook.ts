@@ -3,12 +3,13 @@ import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { describeRoute } from "hono-openapi";
 import { ulid } from "ulid";
 import { z } from "zod";
-import { type ImportFileUpload, sha256Hex } from "@peppol/data/imports/files";
+import { type ImportFileUpload, newImportFileId, sha256Hex } from "@peppol/data/imports/files";
 import { acceptImport, findEmailImport } from "@peppol/data/imports/imports";
 import { kickImportWorker } from "@peppol/data/imports/worker";
 import { findInboundAddressByEmail, type InboundAddress } from "@peppol/data/inbound-addresses";
 import { isUniqueViolation } from "@peppol/utils/db-errors";
-import { detectFileKind, MEDIA_TYPES, xmlFormat, xmlText } from "@peppol/utils/pipelines/intake/file-kind";
+import { attachedEmailParts, bodyUpload, withoutCoverNotes } from "@peppol/utils/pipelines/intake/email";
+import { detectFileKind, fileFormat, MEDIA_TYPES } from "@peppol/utils/pipelines/intake/file-kind";
 import { isAuthorizedPostmarkRequest } from "./postmark-webhook";
 
 // Postmark posts every email sent to the inbound domain here. An address that does not
@@ -33,6 +34,8 @@ const inboundSchema = z
     FromFull: addressSchema.optional(),
     From: z.string().optional(),
     Subject: z.string().optional(),
+    TextBody: z.string().optional(),
+    HtmlBody: z.string().optional(),
     Date: z.string().optional(),
     Headers: z.array(z.object({ Name: z.string(), Value: z.string() })).optional(),
     Attachments: z
@@ -75,35 +78,57 @@ function receivedAt(email: InboundEmail): string | null {
   return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
 }
 
-/** The files to store: the MIME source, and each attachment that is a PDF or XML document. */
-function emailFiles(email: InboundEmail): ImportFileUpload[] {
-  const provenance = { kind: "source" as const };
+/**
+ * The files to store: the MIME source; the body, taken from it (the text of its HTML, else
+ * its plain text; never the HTML, see `bodyUpload`); and each attachment that is a PDF, XML, an xlsx workbook or a CSV
+ * file. An attached email is stored too, with its own body and attachments taken from
+ * it, as an uploaded email is. A body is stored only when no file is a PDF, XML, xlsx or
+ * CSV file: then the order is in the email text (`withoutCoverNotes`). Each file gets its
+ * id here, so the files list in this order.
+ */
+async function emailFiles(email: InboundEmail): Promise<ImportFileUpload[]> {
+  const source = { kind: "source" as const };
   const uploads: ImportFileUpload[] = [];
+  const mimeId = email.RawEmail ? newImportFileId() : null;
   if (email.RawEmail) {
     uploads.push({
+      id: mimeId!,
       filename: "message.eml",
-      mediaType: "message/rfc822",
+      mediaType: MEDIA_TYPES.eml,
       format: "mime",
       bytes: Buffer.from(email.RawEmail, "utf8"),
-      provenance,
+      provenance: source,
     });
+  }
+  const body = bodyUpload(
+    email.HtmlBody,
+    email.TextBody,
+    mimeId ? { kind: "derived", operation: "extract", inputs: [{ fileId: mimeId, range: null }] } : source,
+  );
+  if (body) {
+    uploads.push(body);
   }
   for (const [index, attachment] of (email.Attachments ?? []).entries()) {
     const bytes = Buffer.from(attachment.Content, "base64");
     // What a file is comes from its content, not from the declared content type.
-    const kind = detectFileKind(bytes);
+    const kind = detectFileKind(bytes, { filename: attachment.Name, mediaType: attachment.ContentType });
     if (!kind) {
       continue;
     }
+    const id = newImportFileId();
     uploads.push({
+      id,
       filename: attachment.Name || `attachment-${index + 1}.${kind}`,
       mediaType: MEDIA_TYPES[kind],
-      format: kind === "pdf" ? "pdf" : xmlFormat(xmlText(bytes)),
+      format: fileFormat(kind, bytes),
       bytes,
-      provenance,
+      provenance: source,
     });
+    if (kind === "eml") {
+      uploads.push(...(await attachedEmailParts(bytes, id, 1)));
+    }
   }
-  return uploads;
+  return withoutCoverNotes(uploads);
 }
 
 server.post("/postmark-inbound", describeRoute({ hide: true, security: [] }), async (c) => {
@@ -163,7 +188,7 @@ server.post("/postmark-inbound", describeRoute({ hide: true, security: [] }), as
           providerMessageId: email.MessageID,
           rawSha256: email.RawEmail ? sha256Hex(email.RawEmail) : null,
         },
-        emailFiles(email),
+        await emailFiles(email),
       );
     } catch (error) {
       // The same message delivered twice at the same time: the first one keeps it.

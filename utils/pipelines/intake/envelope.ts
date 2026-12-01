@@ -97,16 +97,18 @@ export async function resultEnvelope(
     };
   }
 
-  // The PDF travels with the content, as an embedded attachment, like a PDF in a
-  // Peppol document.
+  // The PDF, spreadsheet or CSV file travels with the content, as an embedded attachment,
+  // like a PDF in a Peppol document. An email body does not: it is no business file.
+  const spreadsheet = pdfFile.mediaType === MEDIA_TYPES.xlsx || pdfFile.mediaType === MEDIA_TYPES.csv;
+  const original = pdf ?? (spreadsheet ? await context.readFile(pdfFile.id) : null);
   const withPdf =
-    pdf && documentType.pdfGeneration
+    original && documentType.pdfGeneration
       ? documentType.pdfGeneration.attachGeneratedPdf(document, {
           id: pdfFile.filename,
           filename: pdfFile.filename,
-          mimeCode: MEDIA_TYPES.pdf,
-          description: "The PDF the document was extracted from",
-          embeddedDocument: pdf.toString("base64"),
+          mimeCode: pdfFile.mediaType,
+          description: pdf ? "The PDF the document was extracted from" : "The spreadsheet the document was extracted from",
+          embeddedDocument: original.toString("base64"),
           url: null,
         })
       : document;

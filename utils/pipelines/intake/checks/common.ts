@@ -4,6 +4,15 @@ import { namesMatch } from "@peppol/utils/names-match";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { cleanVatNumber } from "@peppol/utils/util";
 
+/**
+ * Whether two company names are the same company: `namesMatch` after the dots and commas
+ * are removed, so that a legal form written as "n.v." matches "NV".
+ */
+export function companyNamesMatch(a: string, b: string) {
+  const plain = (name: string) => name.replace(/[.,]/g, "");
+  return namesMatch(plain(a), plain(b));
+}
+
 export const MISSING_NUMBER = "missing_document_number";
 export const MISSING_SENDER = "missing_sender";
 
@@ -34,7 +43,7 @@ function isCompany(party: Party, company: Pick<Company, "name" | "vatNumber">) {
   if (vatNumber && company.vatNumber && vatNumber === cleanVatNumber(company.vatNumber)) {
     return true;
   }
-  return typeof party.name === "string" && party.name.trim() !== "" && namesMatch(party.name, company.name);
+  return typeof party.name === "string" && party.name.trim() !== "" && companyNamesMatch(party.name, company.name);
 }
 
 /**
@@ -82,7 +91,7 @@ export function receiverCheck(
   company: Pick<Company, "name">,
 ): Finding[] {
   const { receiverName } = documentType.extractCounterparties(document);
-  if (!receiverName || namesMatch(receiverName, company.name)) {
+  if (!receiverName || companyNamesMatch(receiverName, company.name)) {
     return [];
   }
   return [

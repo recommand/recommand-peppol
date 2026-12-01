@@ -77,11 +77,16 @@ async function storeEmbeddedXml(context: ResultContext, filename: string, bytes:
 
 /**
  * Get the structured content of a result: the XML file itself, or the XML a hybrid PDF
- * (Factur-X, ZUGFeRD) embeds. A PDF without recognised XML continues to the AI stages.
+ * (Factur-X, ZUGFeRD) embeds. A PDF without recognised XML, a spreadsheet, a CSV file and an
+ * email body continue to the AI stages.
  */
 export const structuredStage: Stage = {
   name: "structured",
   async run(context) {
+    const mediaType = context.documentFile.mediaType;
+    if (mediaType !== MEDIA_TYPES.xml && mediaType !== MEDIA_TYPES.pdf) {
+      return { checkpoint: { method: null } };
+    }
     const bytes = await context.readFile(context.documentFile.id);
     if (context.documentFile.mediaType === MEDIA_TYPES.xml) {
       if (detectFileKind(bytes) !== "xml") {

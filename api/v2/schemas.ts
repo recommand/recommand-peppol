@@ -87,11 +87,11 @@ export const fileProvenanceSchema = z
   .object({
     kind: z.enum(["source", "derived"]).openapi({
       description:
-        "source: received as it is. derived: obtained from other files, such as the XML embedded in a PDF or the pages of one document of a PDF.",
+        "source: received as it is. derived: obtained from other files, such as the XML embedded in a PDF, the pages of one document of a PDF or the body of an email.",
     }),
-    operation: z.enum(["unwrap", "excerpt"]).optional().openapi({
+    operation: z.enum(["unwrap", "excerpt", "extract"]).optional().openapi({
       description:
-        "How a derived file was obtained. unwrap: a file embedded in another file. excerpt: the pages of one document, copied from a PDF that holds more than one.",
+        "How a derived file was obtained. unwrap: a file embedded in another file. excerpt: the pages of one document, copied from a PDF that holds more than one. extract: the body of an email, taken from its MIME source.",
     }),
     inputs: z.array(fileProvenanceInputSchema).optional().openapi({ description: "The files a derived file was obtained from." }),
   })
@@ -105,7 +105,7 @@ export const fileSchema = z
     mediaType: z.string(),
     size: z.number().int().openapi({ description: "The size in bytes." }),
     sha256: z.string().openapi({ description: "The SHA-256 of the bytes, in lowercase hexadecimal." }),
-    format: z.string().nullable().openapi({ description: "The syntax of the bytes: pdf, ubl, cii, xml or mime." }),
+    format: z.string().nullable().openapi({ description: "The syntax of the bytes: pdf, ubl, cii, xml, mime, xlsx, csv, html or text." }),
     profileId: z.string().nullable(),
     provenance: fileProvenanceSchema,
     createdAt: z.string().openapi({ description: "When the file was stored." }),
