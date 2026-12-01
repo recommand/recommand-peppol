@@ -25,7 +25,12 @@ export type ParsedXml = {
 /** No XML: the result goes the AI path. */
 export type StructuredCheckpoint = ({ method: "parsed" } & ParsedXml) | { method: null };
 
-export type TextCheckpoint = { text: string; pageCount: number; textHash: string };
+/**
+ * The text the models read: the text layer of a PDF, or the text of a spreadsheet or an
+ * email body. `pageCount` is set for a PDF only. `email` is the email that the file came
+ * with, which the models get as context: its headers and its body (see `cover-email.ts`).
+ */
+export type TextCheckpoint = { text: string; pageCount?: number; textHash: string; email?: string };
 
 export type ClassifyCheckpoint = {
   type: string;

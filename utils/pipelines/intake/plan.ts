@@ -13,7 +13,7 @@ import { parseIncomingXml } from "@peppol/utils/pipelines/receiving/parse";
 import { detectDocumentFormat } from "@peppol/utils/type-repository/document-formats";
 import { MAX_FILE_SIZE, MAX_PDF_PAGES } from "./config";
 import { excerptFilename, excerptPdf, PdfExcerptError } from "./excerpt";
-import { detectFileKind, MEDIA_TYPES, xmlText } from "./file-kind";
+import { detectFileKind, MEDIA_TYPES, TEXT_SOURCE_MEDIA_TYPES, xmlText } from "./file-kind";
 import { embedsPdf, isSameMessage, type PairingXml } from "./pairing";
 import { PdfUnreadableError, readPdfTextAndEmbeddedFiles } from "./pdf";
 import { documentRanges, splitPdf, splitRotations } from "./split";
@@ -57,6 +57,10 @@ function pairingXml(xml: string): PairingXml | undefined {
 }
 
 async function inspect(file: ImportFile): Promise<Candidate> {
+  if (TEXT_SOURCE_MEDIA_TYPES.includes(file.mediaType)) {
+    // A spreadsheet, a CSV file or an email body is read in the text stage.
+    return { file, readable: true };
+  }
   const bytes = await readImportFile(file);
   if (file.mediaType === MEDIA_TYPES.xml) {
     if (detectFileKind(bytes) !== "xml") {
@@ -143,6 +147,28 @@ function plannedSourcesOf(candidate: Candidate, split: FileSplit | undefined): P
     : [whole];
 }
 
+const DOCUMENT_MEDIA_TYPES: readonly string[] = [
+  MEDIA_TYPES.pdf,
+  MEDIA_TYPES.xml,
+  MEDIA_TYPES.xlsx,
+  MEDIA_TYPES.csv,
+  MEDIA_TYPES.html,
+  MEDIA_TYPES.text,
+];
+
+/**
+ * The files that can hold a business document: each PDF, XML, xlsx and CSV file and email
+ * body as it came, or taken from an email; not a file that intake made. An email body is
+ * stored only when it is the document (`withoutCoverNotes`).
+ */
+function businessFiles(files: ImportFile[]): ImportFile[] {
+  return files.filter(
+    (file) =>
+      DOCUMENT_MEDIA_TYPES.includes(file.mediaType) &&
+      (file.provenance.kind === "source" || file.provenance.operation === "extract"),
+  );
+}
+
 /**
  * The import-level step: turn the received files into results.
  *
@@ -162,6 +188,9 @@ function plannedSourcesOf(candidate: Candidate, split: FileSplit | undefined): P
  *    against it.
  * 4. Each result of a range gets an excerpt: a derived PDF with only its pages, which the
  *    stages read. The excerpts and the results are stored in one transaction.
+ * 5. An xlsx or CSV file, and an email body, is one result, after the PDFs. An email
+ *    stores its body only when it has no PDF, XML, xlsx or CSV file: else the body is a
+ *    cover note, read as context of the attachments (`cover-email.ts`).
  *
  * Returns the whole-input failure when no file can be read, and `ignored` when there is
  * nothing to process.
@@ -170,11 +199,7 @@ export async function planImport(
   importRow: Import,
   options: { progress?: () => Promise<void> } = {},
 ): Promise<"planned" | "ignored" | Failure> {
-  const files = (await getImportFiles(importRow.id)).filter(
-    (file) =>
-      file.provenance.kind === "source" &&
-      (file.mediaType === MEDIA_TYPES.pdf || file.mediaType === MEDIA_TYPES.xml),
-  );
+  const files = businessFiles(await getImportFiles(importRow.id));
   if (files.length === 0) {
     await savePlannedResults(importRow.id, []);
     return "ignored";
@@ -211,6 +236,7 @@ export async function planImport(
     ...candidates.filter((candidate) => candidate.file.mediaType === MEDIA_TYPES.xml),
     ...pdfFiles.filter((candidate) => candidate.hybrid),
     ...pdfFiles.filter((candidate) => !candidate.hybrid),
+    ...candidates.filter((candidate) => TEXT_SOURCE_MEDIA_TYPES.includes(candidate.file.mediaType)),
   ];
   const sources = ordered.flatMap((candidate) => plannedSourcesOf(candidate, splits[candidate.file.id]));
   const pdfSources = sources.filter((source) => source.candidate.file.mediaType === MEDIA_TYPES.pdf);

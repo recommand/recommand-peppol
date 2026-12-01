@@ -48,7 +48,25 @@ export function normalizeExtractedDocument(value: unknown, key?: string): unknow
   if (!value || typeof value !== "object") {
     return value;
   }
-  return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, normalizeExtractedDocument(item, name)]));
+  const normalized = Object.fromEntries(
+    Object.entries(value).map(([name, item]) => [name, normalizeExtractedDocument(item, name)]),
+  );
+  return key === "standardId" ? withPlainGtin(normalized) : normalized;
+}
+
+/** The ICD scheme of a GTIN (EAN). */
+const GTIN_SCHEME = "0160";
+
+/**
+ * A standard identifier with a GTIN as digits only. A document can print a GTIN with
+ * dots or spaces, such as "5.411781.003350"; the formats require the digits.
+ */
+function withPlainGtin(standardId: Record<string, unknown>) {
+  const { scheme, identifier } = standardId;
+  if (scheme !== GTIN_SCHEME || typeof identifier !== "string" || !/^[\d\s.\-]+$/.test(identifier)) {
+    return standardId;
+  }
+  return { ...standardId, identifier: identifier.replace(/\D/g, "") };
 }
 
 function isEmpty(value: unknown): boolean {

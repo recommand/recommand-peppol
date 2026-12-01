@@ -4,6 +4,7 @@ import type { Import } from "@peppol/data/imports/imports";
 import type { ImportResult } from "@peppol/data/imports/results";
 import {
   buildPdf,
+  buildXlsx,
   fakeDecisionModel,
   fakeLanguageModel,
   forbiddenDecisionModel,
@@ -15,6 +16,7 @@ import {
   sampleDocument,
   UNKNOWN_XML,
 } from "./intake/fixtures";
+import type { XlsxCell } from "./intake/fixtures";
 
 // The stages of document intake against fakes: no database, no storage and no model
 // calls. The database tests cover how the worker runs them.
@@ -74,7 +76,7 @@ const { setIntakeLanguageModelFactory } = await import("@peppol/utils/pipelines/
 const { structuredStage } = await import("@peppol/utils/pipelines/intake/stages/structured");
 const { textStage } = await import("@peppol/utils/pipelines/intake/stages/text");
 const { PermanentStageError, withAttempt } = await import("@peppol/utils/pipelines/intake/stages/attempt");
-const { MAX_FILE_SIZE, MAX_PDF_PAGES } = await import("@peppol/utils/pipelines/intake/config");
+const { MAX_FILE_SIZE, MAX_PDF_PAGES, MAX_SOURCE_TEXT_LENGTH } = await import("@peppol/utils/pipelines/intake/config");
 const { ESCALATION_MODEL_ID, EXTRACTION_MODEL_ID, MAX_REPAIR_CALLS } = await import("@peppol/utils/pipelines/intake/models/config");
 const { PDFDocument } = await import("@cantoo/pdf-lib");
 const { APICallError } = await import("ai");
@@ -125,11 +127,16 @@ function file(id: string, mediaType: string, filename = id): ImportFile {
 /** A result of one file, with its bytes in memory. */
 function context(options: {
   bytes: Buffer | string;
-  mediaType: "application/pdf" | "application/xml";
+  mediaType: string;
+  filename?: string;
   checkpoints?: Checkpoints;
   importRow?: Partial<Import>;
 }): ResultContext & { attempts: unknown[]; progressCalls: number } {
-  const primary = file("file_1", options.mediaType, options.mediaType === "application/pdf" ? "invoice.pdf" : "invoice.xml");
+  const primary = file(
+    "file_1",
+    options.mediaType,
+    options.filename ?? (options.mediaType === "application/pdf" ? "invoice.pdf" : "invoice.xml"),
+  );
   const attempts: unknown[] = [];
   const bytes = Buffer.from(options.bytes);
   const files = new Map([[primary.id, primary]]);
@@ -749,16 +756,25 @@ describe("extraction schema", () => {
 });
 
 /** Run extract and check for a classified PDF, with the given model outputs. */
-async function extractAndCheck(type: string, outputs: unknown[], importRow: Partial<Import> = {}) {
+/** What a result is read from in `extractAndCheck`: a PDF by default. */
+type Source = { bytes: Buffer | string; mediaType: string; filename?: string; text: string };
+
+async function extractAndCheck(
+  type: string,
+  outputs: unknown[],
+  importRow: Partial<Import> = {},
+  source: Source = { bytes: textPdf, mediaType: "application/pdf", text: "" },
+) {
   const model = fakeLanguageModel(...outputs);
   setIntakeLanguageModelFactory(() => model);
   const run = context({
-    bytes: textPdf,
-    mediaType: "application/pdf",
+    bytes: source.bytes,
+    mediaType: source.mediaType,
+    filename: source.filename,
     importRow,
     checkpoints: {
       structured: { method: null },
-      text: { text: "", pageCount: 1, textHash: "h" },
+      text: { text: source.text, ...(source.mediaType === "application/pdf" ? { pageCount: 1 } : {}), textHash: "h" },
       classify: { type, probability: 0.9, probabilities: {}, model: "m" },
     },
   });
@@ -781,6 +797,13 @@ describe("extract and check", () => {
     // The rules of the billing class come with the rules for every type.
     expect(JSON.stringify(call.prompt)).toContain("Use VAT category S only with a rate above 0.");
     expect(call.responseFormat).toMatchObject({ type: "json" });
+  });
+
+  it("runs the standard model at max effort, and the escalation model at its default", async () => {
+    const { languageModelCallOptions } = await import("@peppol/utils/pipelines/intake/models/config");
+    const { model } = await extractAndCheck("invoice", [{ document: invoice.document, findings: [], multipleDocuments: false }]);
+    expect(model.doGenerateCalls[0].providerOptions).toMatchObject({ gateway: { zeroDataRetention: true }, anthropic: { effort: "max" } });
+    expect(languageModelCallOptions("escalation").providerOptions).toEqual({ gateway: { zeroDataRetention: true } });
   });
 
   it("keeps the model's findings, pointing into the document content", async () => {
@@ -1498,6 +1521,169 @@ describe("orders and delivery notes", () => {
       const decoded = sample.documentType.documentSchema.parse(format.decode(xml, processId));
       expect(sample.documentType.extractDocumentNumber(decoded)).toBe(sample.number);
       expect(decoded.lines).toHaveLength(sample.document.lines.length);
+    });
+  });
+});
+
+describe("spreadsheets and email bodies", () => {
+  const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+  const orderWorkbook = (rows: XlsxCell[][]) => buildXlsx([{ name: "Order", rows }]);
+
+  const withText = (text: string) => ({ structured: { method: null }, text: { text, textHash: "h" } }) as Checkpoints;
+
+  it("sends a spreadsheet, a CSV file and an email body to the AI stages without reading them as PDF", async () => {
+    for (const mediaType of [XLSX, "text/csv", "text/html", "text/plain"]) {
+      const run = context({ bytes: "not a pdf", mediaType });
+      run.readFile = async () => {
+        throw new Error("The file must not be read");
+      };
+      expect(await structuredStage.run(run)).toEqual({ checkpoint: { method: null } });
+    }
+  });
+
+  it("reads a spreadsheet as CSV text, without pages", async () => {
+    const xlsx = await orderWorkbook([["Order", "PO-1"], ["A-1", 20]]);
+    const run = context({ bytes: xlsx, mediaType: XLSX, filename: "order.xlsx", checkpoints: { structured: { method: null } } });
+    const outcome = (await textStage.run(run)) as { checkpoint: { text: string; pageCount?: number; textHash: string } };
+    expect(outcome.checkpoint.text).toBe('Sheet "Order":\n```csv\n1,"Order","PO-1"\n2,"A-1","20"\n```');
+    expect(outcome.checkpoint.pageCount).toBeUndefined();
+    expect(outcome.checkpoint.textHash).toBe(realFiles.sha256Hex(outcome.checkpoint.text));
+  });
+
+  it("ignores a file without text, and fails a damaged spreadsheet and a text over the limit", async () => {
+    const run = (bytes: Buffer | string, mediaType: string) => textStage.run(context({ bytes, mediaType, checkpoints: { structured: { method: null } } }));
+    expect(await run(await orderWorkbook([]), XLSX)).toEqual({ ignored: "The file has no content" });
+    expect(await run("   ", "text/plain")).toEqual({ ignored: "The file has no content" });
+    expect(await run(Buffer.from("PK\u0003\u0004 damaged"), XLSX)).toMatchObject({ failure: { code: "file_unreadable" } });
+    expect(await run(`a,b\n${"x".repeat(MAX_SOURCE_TEXT_LENGTH)}\n`, "text/csv")).toMatchObject({
+      failure: { code: "text_limit_exceeded", context: { maxLength: MAX_SOURCE_TEXT_LENGTH } },
+    });
+  });
+
+  it("classifies the text with Jev, without the extraction model", async () => {
+    const fake = fakeDecisionModel(() => ({ order: 0.9, none: 0.1 }));
+    setIntakeDecisionModelFactory(() => fake.model);
+    const model = fakeLanguageModel();
+    setIntakeLanguageModelFactory(() => model);
+    const run = context({
+      bytes: "Order PO-1",
+      mediaType: "text/plain",
+      filename: "body.txt",
+      checkpoints: withText("Order PO-1\n20 x A-1"),
+      importRow: { source: { channel: "email", from: "a@b.example", to: "in@x", subject: "New order", receivedAt: null, authentication: { spf: null, dkim: null } } },
+    });
+    expect(await classifyStage.run(run)).toMatchObject({ checkpoint: { type: "order" } });
+    expect(fake.calls[0].state).toEqual([{ type: "json", value: { filename: "body.txt", subject: "New order", text: "Order PO-1\n20 x A-1" } }]);
+    expect(model.doGenerateCalls).toHaveLength(0);
+  });
+
+  it("gives the extraction model the text of a spreadsheet in place of a PDF", async () => {
+    const text = `Sheet "Invoice":\n\`\`\`csv\n${invoiceViewText(invoice.document, invoice.number).split("\n").map((line, index) => `${index + 1},${line}`).join("\n")}\n\`\`\``;
+    const xlsx = await orderWorkbook([["x"]]);
+    const { outcome, model, run } = await extractAndCheck("invoice", [{ document: invoice.document, findings: [], multipleDocuments: false }], {}, {
+      bytes: xlsx,
+      mediaType: XLSX,
+      filename: "invoice.xlsx",
+      text,
+    });
+    expect(outcome).toMatchObject({ checkpoint: { document: expect.any(Object) } });
+    const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);
+    expect(prompt).not.toContain("application/pdf");
+    expect(prompt).toContain('The document is the spreadsheet \\"invoice.xlsx\\".\\n<document>\\nSheet \\"Invoice\\"');
+    expect(prompt).toContain("The first value of each line is the number of the row in the sheet");
+    // The spreadsheet travels with the published document, as the PDF does.
+    const envelope = await resultEnvelope(run, getDocumentType("invoice")!, (outcome as { checkpoint: { document: unknown } }).checkpoint.document);
+    expect((envelope.document as { attachments: { mimeCode: string; filename: string }[] }).attachments).toEqual([
+      expect.objectContaining({ mimeCode: XLSX, filename: "invoice.xlsx" }),
+    ]);
+  });
+
+  it("names an email body and its subject to the extraction model, and does not attach the body", async () => {
+    const text = invoiceViewText(invoice.document, invoice.number);
+    const { outcome, model, run } = await extractAndCheck(
+      "invoice",
+      [{ document: invoice.document, findings: [], multipleDocuments: false }],
+      { source: { channel: "email", from: "a@b.example", to: "in@x", subject: "Invoice 42", receivedAt: null, authentication: { spf: null, dkim: null } } },
+      { bytes: text, mediaType: "text/plain", filename: "body.txt", text },
+    );
+    expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain('The document is the body of an email with the subject \\"Invoice 42\\".');
+    const envelope = await resultEnvelope(run, getDocumentType("invoice")!, (outcome as { checkpoint: { document: unknown } }).checkpoint.document);
+    expect((envelope.document as { attachments?: unknown[] }).attachments ?? []).toEqual(invoice.document.attachments ?? []);
+  });
+
+  it("gives the email that a file came with to the models, as context of the file", async () => {
+    const eml = Buffer.from(
+      "From: David <david@carry.example>\r\nSubject: VR 2026-10-30.xlsx\r\nContent-Type: text/html\r\n\r\n<p>Voici notre commande pour la semaine prochaine.</p><p>GERON David</p>",
+    );
+    const xlsx = await orderWorkbook([["CARRY"], ["P0000554", "Hamburger", 1]]);
+    const run = context({ bytes: xlsx, mediaType: XLSX, filename: "VR 2026-10-30.xlsx", checkpoints: { structured: { method: null } } });
+    // The body is not stored: the email has a document. It is read from the MIME source.
+    const mime = file("file_eml", "message/rfc822", "message.eml");
+    run.files.set(mime.id, mime);
+    const bytes: Record<string, Buffer> = { file_1: xlsx, file_eml: eml };
+    run.readFile = async (id) => bytes[id];
+
+    const text = (await textStage.run(run)) as { checkpoint: { email: string } };
+    expect(text.checkpoint.email).toBe(
+      "From: David <david@carry.example>\nSubject: VR 2026-10-30.xlsx\n\nVoici notre commande pour la semaine prochaine.\n\nGERON David",
+    );
+    run.checkpoints.text = text.checkpoint as never;
+
+    const fake = fakeDecisionModel(() => ({ order: 0.99 }));
+    setIntakeDecisionModelFactory(() => fake.model);
+    expect(await classifyStage.run(run)).toMatchObject({ checkpoint: { type: "order" } });
+    expect(fake.calls[0].state).toEqual([{ type: "json", value: expect.objectContaining({ email: text.checkpoint.email }) }]);
+
+    const model = fakeLanguageModel({ document: sampleDocument("order").document, findings: [], multipleDocuments: false });
+    setIntakeLanguageModelFactory(() => model);
+    run.checkpoints.classify = { type: "order", probability: 0.99, probabilities: {}, model: "m" };
+    await extractStage.run(run);
+    expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain("The email that the file came with:\\n<email>\\nFrom: David");
+  });
+
+  it("takes as context the email that the document came in: an attached email, also for the pages of its PDF", async () => {
+    const { coverEmail } = await import("@peppol/utils/pipelines/intake/cover-email");
+    const derived = (id: string, mediaType: string, filename: string, from: string, operation: "extract" | "excerpt" = "extract") => ({
+      ...file(id, mediaType, filename),
+      provenance: { kind: "derived" as const, operation, inputs: [{ fileId: from, range: null }] },
+    });
+    const files = [
+      file("file_a_mime", "message/rfc822", "message.eml"),
+      file("file_c_attached", "message/rfc822", "Invoice 42.eml"),
+      derived("file_e_pdf", "application/pdf", "invoice.pdf", "file_c_attached"),
+      derived("file_f_pages", "application/pdf", "invoice-pages-1-2.pdf", "file_e_pdf", "excerpt"),
+      file("file_g_pdf", "application/pdf", "other.pdf"),
+    ];
+    const bytes: Record<string, string> = {
+      file_a_mime: "From: colleague@example.com\r\nSubject: Fwd\r\n\r\nSee the attached mail.",
+      file_c_attached: "From: supplier@example.com\r\nSubject: Invoice 42\r\n\r\nPlease find invoice 42.",
+    };
+    const run = context({ bytes: "", mediaType: "application/pdf" });
+    run.files.clear();
+    for (const added of files) run.files.set(added.id, added);
+    run.readFile = async (id) => Buffer.from(bytes[id] ?? "");
+    run.documentFile = run.files.get("file_f_pages")!;
+    expect(await coverEmail(run)).toBe("From: supplier@example.com\nSubject: Invoice 42\n\nPlease find invoice 42.");
+    // An attachment of the email itself gets the email itself.
+    run.documentFile = run.files.get("file_g_pdf")!;
+    expect(await coverEmail(run)).toBe("From: colleague@example.com\nSubject: Fwd\n\nSee the attached mail.");
+  });
+
+  it("gives no email as context of the body itself", async () => {
+    const run = context({ bytes: "<p>Order PO-1</p>", mediaType: "text/html", filename: "body.html", checkpoints: { structured: { method: null } } });
+    const outcome = (await textStage.run(run)) as { checkpoint: { text: string; textHash: string; email?: string } };
+    expect(outcome.checkpoint).toEqual({ text: "Order PO-1", textHash: realFiles.sha256Hex("Order PO-1") });
+  });
+
+  it("fails a file with more than one document", async () => {
+    const { outcome } = await extractAndCheck("invoice", [{ document: invoice.document, findings: [], multipleDocuments: true }], {}, {
+      bytes: "two invoices",
+      mediaType: "text/csv",
+      text: "two invoices",
+    });
+    expect(outcome).toMatchObject({
+      failure: { code: "multiple_messages_detected", message: "The file contains more than one document. Send each document as a separate file." },
     });
   });
 });

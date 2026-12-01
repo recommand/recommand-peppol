@@ -15,6 +15,7 @@ import {
   repairHint,
 } from "../checks";
 import { MISSING_NUMBER, MISSING_SENDER, minimumEvidence, partiesInPlace } from "../checks/common";
+import { documentInput } from "../document-input";
 import { extractWithModel, getIntakeLanguageModel } from "../models/llm";
 import { type IntakeModelTier, MAX_REPAIR_CALLS } from "../models/config";
 import { type Checkpoints, failure, type ResultContext, type Stage, type StageOutcome } from "../types";
@@ -191,9 +192,9 @@ async function readAgain(
   if (!model) {
     throw new Error(`No ${tier} extraction model is configured`);
   }
-  const pdf = await context.readFile(context.documentFile.id);
+  const input = await documentInput(context);
   const { output } = await withAttempt(context, "check", () =>
-    extractWithModel({ model, pdf, documentType, company: context.company, repair, tier }),
+    extractWithModel({ model, input, documentType, company: context.company, repair, tier }),
   );
   await context.progress();
   return { document: output.document, findings: extractionFindings(output.findings) };

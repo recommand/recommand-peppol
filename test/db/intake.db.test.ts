@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import type { Pool } from "pg";
 import {
   buildPdf,
+  buildXlsx,
   fakeDecisionModel,
   fakeLanguageModel,
   forbiddenDecisionModel,
@@ -63,7 +64,14 @@ function upload(file: Buffer | string, filename: string, request: Record<string,
   return app.request("/api/v2/imports", { method: "POST", body: form, headers: key ? { "Idempotency-Key": key } : {} });
 }
 
-function inboundEmail(options: { messageId: string; to: string; attachments: { name: string; content: Buffer | string; type?: string }[]; subject?: string }) {
+function inboundEmail(options: {
+  messageId: string;
+  to: string;
+  attachments: { name: string; content: Buffer | string; type?: string }[];
+  subject?: string;
+  textBody?: string;
+  htmlBody?: string;
+}) {
   return app.request("/api/v1/internal/postmark-inbound", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-postmark-webhook-secret": "inbound-secret" },
@@ -76,6 +84,8 @@ function inboundEmail(options: { messageId: string; to: string; attachments: { n
       Date: "Mon, 2 Nov 2026 10:00:00 +0100",
       Headers: [{ Name: "Received-SPF", Value: "Pass (sender SPF authorized)" }],
       RawEmail: "From: billing@supplier.example\r\n\r\nbody",
+      TextBody: options.textBody,
+      HtmlBody: options.htmlBody,
       Attachments: options.attachments.map((attachment) => ({
         Name: attachment.name,
         Content: Buffer.from(attachment.content).toString("base64"),
@@ -403,6 +413,130 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       expect(await rows(`SELECT type, ai_processed FROM peppol_transfer_events`)).toEqual([{ type: "api", ai_processed: true }]);
       const [received] = await rows<{ payload: Record<string, unknown> }>(`SELECT payload FROM events WHERE type = 'peppol.document.received.v1'`);
       expect(received.payload).toMatchObject({ docType: type, senderId, processingMethod: "extracted" });
+    });
+
+    it("extracts an uploaded spreadsheet and keeps it with the document, as a PDF is kept", async () => {
+      const decision = fakeDecisionModel(() => ({ invoice: 0.92, none: 0.08 }));
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      const model = fakeLanguageModel({ document: invoice.document, findings: [], multipleDocuments: false });
+      claude.setIntakeLanguageModelFactory(() => model);
+      const xlsx = await buildXlsx([{ name: "Invoice", rows: invoiceViewText(invoice.document, invoice.number).split("\n").map((line) => [line]) }]);
+      const accepted = await (await upload(xlsx, "invoice.xlsx")).json();
+      expect(accepted.files[0]).toMatchObject({ filename: "invoice.xlsx", mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+
+      await drain();
+
+      expect((await imports.getImport(accepted.id))?.status).toBe("completed");
+      const [document] = await rows<{ processing_method: string; parsed: { attachments: { filename: string; mimeCode: string }[] } }>(
+        `SELECT processing_method, parsed FROM peppol_transmitted_documents`,
+      );
+      expect(document.processing_method).toBe("extracted");
+      expect(document.parsed.attachments).toContainEqual(
+        expect.objectContaining({ filename: "invoice.xlsx", mimeCode: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      );
+      expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain('Sheet \\"Invoice\\":');
+      expect(decision.calls[0].state).toEqual([
+        { type: "json", value: expect.objectContaining({ filename: "invoice.xlsx", text: expect.stringContaining(`1,"INVOICE ${invoice.number}"`) }) },
+      ]);
+    });
+
+    /** An email with an HTML body and attachments, as a mail client saves it. */
+    function emlFile(html: string, attachments: { name: string; type: string; content: Buffer | string }[] = []) {
+      return [
+        "From: Central Food <orders@central-food.example>",
+        "Subject: COMMANDE CENTRAL FOOD",
+        "Date: Mon, 14 Sep 2026 09:38:03 +0200",
+        'Content-Type: multipart/mixed; boundary="b"',
+        "",
+        "--b",
+        "Content-Type: text/html; charset=utf-8",
+        "",
+        html,
+        ...attachments.flatMap((attachment) => [
+          "--b",
+          `Content-Type: ${attachment.type}`,
+          `Content-Disposition: attachment; filename="${attachment.name}"`,
+          "Content-Transfer-Encoding: base64",
+          "",
+          Buffer.from(attachment.content).toString("base64"),
+        ]),
+        "--b--",
+        "",
+      ].join("\r\n");
+    }
+
+    it("reads an uploaded email as an inbound email is read: its body, after its sender and subject", async () => {
+      const decision = fakeDecisionModel(() => ({ invoice: 0.9, none: 0.1 }));
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      const model = fakeLanguageModel({ document: invoice.document, findings: [], multipleDocuments: false });
+      claude.setIntakeLanguageModelFactory(() => model);
+      const html = `<p>${invoiceViewText(invoice.document, invoice.number).split("\n").join("</p><p>")}</p>`;
+      const accepted = await (await upload(emlFile(html), "COMMANDE CENTRAL FOOD.eml")).json();
+      await drain();
+
+      expect((await imports.getImport(accepted.id))?.status).toBe("completed");
+      const files = await rows<{ id: string; filename: string; media_type: string; provenance: Record<string, unknown> }>(
+        `SELECT id, filename, media_type, provenance FROM peppol_files ORDER BY id`,
+      );
+      expect(files.map((file) => [file.filename, file.media_type])).toEqual([
+        ["COMMANDE CENTRAL FOOD.eml", "message/rfc822"],
+        ["body.txt", "text/plain"],
+      ]);
+      expect(files[1].provenance).toEqual({ kind: "derived", operation: "extract", inputs: [{ fileId: files[0].id, range: null }] });
+      const [result] = await rows<{ locations: { fileId: string }[] }>(`SELECT locations FROM peppol_import_results`);
+      expect(result.locations[0].fileId).toBe(files[1].id);
+      const text = (decision.calls[0].state[0] as unknown as { value: { text: string } }).value.text;
+      expect(text.startsWith("From: Central Food <orders@central-food.example>\nDate: 2026-09-14T07:38:03.000Z\nSubject: COMMANDE CENTRAL FOOD\n\n")).toBe(true);
+      expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain("Subject: COMMANDE CENTRAL FOOD");
+    });
+
+    it("reads the attachments of an uploaded email, and not its body", async () => {
+      const accepted = await (
+        await upload(emlFile("<p>Please find our invoice attached.</p>", [{ name: "invoice.xml", type: "application/xml", content: invoice.xml }]), "mail.eml")
+      ).json();
+      await drain();
+      expect((await imports.getImport(accepted.id))?.status).toBe("completed");
+      expect(await rows(`SELECT processing_method FROM peppol_transmitted_documents`)).toEqual([{ processing_method: "parsed" }]);
+    });
+
+    it("reads a spreadsheet attached to an uploaded email, with the email as its context", async () => {
+      const decision = fakeDecisionModel(() => ({ order: 0.99, none: 0.01 }));
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      const order = sampleDocument("order");
+      const model = fakeLanguageModel({ document: order.document, findings: [], multipleDocuments: false });
+      claude.setIntakeLanguageModelFactory(() => model);
+      const xlsx = await buildXlsx([
+        {
+          name: "Blad1",
+          rows: [
+            ["CARRY"],
+            ["P0000554", "Hamburger Extra 40x 140g", 1],
+            // The check stage asks for a repair of an order whose total the file does not print.
+            ["Total", (order.document as { totals: { taxInclusiveAmount: string } }).totals.taxInclusiveAmount],
+          ],
+        },
+      ]);
+      const eml = emlFile("<p>Voici notre commande pour la semaine prochaine.</p>", [
+        { name: "VR-Beltaste.xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", content: xlsx },
+      ]);
+      const accepted = await (await upload(eml, "E - Carry (mail).eml")).json();
+      await drain();
+
+      expect((await imports.getImport(accepted.id))?.status).toBe("completed");
+      const [result] = await rows<{ locations: { fileId: string }[] }>(`SELECT locations FROM peppol_import_results`);
+      const [spreadsheet] = await rows<{ id: string }>(`SELECT id FROM peppol_files WHERE filename = 'VR-Beltaste.xlsx'`);
+      expect(result.locations.map((location) => location.fileId)).toEqual([spreadsheet.id]);
+      expect(await rows(`SELECT filename FROM peppol_files ORDER BY id`)).toEqual([{ filename: "E - Carry (mail).eml" }, { filename: "VR-Beltaste.xlsx" }]);
+      const state = decision.calls[0].state[0] as unknown as { value: { email: string; text: string } };
+      expect(state.value.email).toContain("Voici notre commande pour la semaine prochaine.");
+      expect(state.value.text).toContain('2,"P0000554","Hamburger Extra 40x 140g","1"');
+      expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain("Voici notre commande");
+    });
+
+    it("refuses a file that is not PDF, XML, xlsx or CSV", async () => {
+      const response = await upload("just text", "notes.txt");
+      expect(response.status).toBe(415);
+      expect((await upload("a;b\n1;2", "order.csv")).status).toBe(202);
     });
 
     // Some PDFs draw a dash with a glyph whose text is NUL, which PostgreSQL refuses in text and jsonb.
@@ -1134,6 +1268,114 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       const address = await (await createAddress({ enabled: false })).json();
       expect((await inboundEmail({ messageId: "m", to: address.address, attachments: [] })).status).toBe(403);
       expect(await rows(`SELECT id FROM peppol_imports`)).toHaveLength(0);
+    });
+
+    it("reads the body of an email without a business attachment, taken from its MIME source", async () => {
+      const decision = fakeDecisionModel(() => ({ invoice: 0.9, none: 0.1 }));
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      const model = fakeLanguageModel({ document: invoice.document, findings: [], multipleDocuments: false });
+      claude.setIntakeLanguageModelFactory(() => model);
+      const address = await (await createAddress()).json();
+      const html = `<p>${invoiceViewText(invoice.document, invoice.number).split("\n").join("</p><p>")}</p>`;
+      await inboundEmail({
+        messageId: "body-only",
+        to: address.address,
+        textBody: "plain version",
+        htmlBody: html,
+        attachments: [{ name: "logo.png", content: Buffer.from([0x89, 0x50, 0x4e, 0x47]) }],
+      });
+      await drain();
+
+      const files = await rows<{ id: string; filename: string; media_type: string; format: string; provenance: Record<string, unknown> }>(
+        `SELECT id, filename, media_type, format, provenance FROM peppol_files ORDER BY id`,
+      );
+      expect(files.map((file) => file.filename)).toEqual(["message.eml", "body.txt"]);
+      expect(files[1]).toMatchObject({
+        media_type: "text/plain",
+        format: "text",
+        provenance: { kind: "derived", operation: "extract", inputs: [{ fileId: files[0].id, range: null }] },
+      });
+      const [result] = await rows<{ locations: { fileId: string; role: string; range: null }[]; document_id: string | null }>(
+        `SELECT locations, document_id FROM peppol_import_results`,
+      );
+      expect(result.locations).toEqual([{ fileId: files[1].id, role: "primary", range: null }]);
+      expect(result.document_id).toEqual(expect.any(String));
+      const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);
+      expect(prompt).toContain('The document is the body of an email with the subject \\"Your invoice\\".');
+      expect(prompt).toContain(`INVOICE ${invoice.number}`);
+      // The body is no business file: it does not travel with the document.
+      const [document] = await rows<{ parsed: { attachments?: { filename: string }[] } }>(`SELECT parsed FROM peppol_transmitted_documents`);
+      expect((document.parsed.attachments ?? []).map((attachment) => attachment.filename)).not.toContain("body.txt");
+    });
+
+    it("leaves the body alone when the email has a document attached", async () => {
+      const address = await (await createAddress()).json();
+      await inboundEmail({
+        messageId: "with-xml",
+        to: address.address,
+        htmlBody: "<p>Please find our invoice attached.</p>",
+        attachments: [{ name: "invoice.xml", content: invoice.xml }],
+      });
+      await drain();
+      const results = await rows<{ locations: { fileId: string }[] }>(`SELECT locations FROM peppol_import_results`);
+      const [xml] = await rows<{ id: string }>(`SELECT id FROM peppol_files WHERE filename = 'invoice.xml'`);
+      expect(results.map((result) => result.locations[0].fileId)).toEqual([xml.id]);
+      expect(await rows(`SELECT processing_method FROM peppol_transmitted_documents`)).toEqual([{ processing_method: "parsed" }]);
+      expect(await rows(`SELECT filename FROM peppol_files ORDER BY id`)).toEqual([{ filename: "message.eml" }, { filename: "invoice.xml" }]);
+    });
+
+    it("reads the documents of an email that is attached to the email", async () => {
+      const address = await (await createAddress()).json();
+      const attached = [
+        "From: supplier@example.com",
+        "Subject: Invoice",
+        'Content-Type: multipart/mixed; boundary="i"',
+        "",
+        "--i",
+        "Content-Type: text/plain",
+        "",
+        "Please find our invoice.",
+        "--i",
+        "Content-Type: application/xml",
+        'Content-Disposition: attachment; filename="invoice.xml"',
+        "Content-Transfer-Encoding: base64",
+        "",
+        Buffer.from(invoice.xml).toString("base64"),
+        "--i--",
+        "",
+      ].join("\r\n");
+      await inboundEmail({
+        messageId: "forwarded",
+        to: address.address,
+        textBody: "See the attached mail.",
+        attachments: [{ name: "Invoice.eml", content: attached, type: "message/rfc822" }],
+      });
+      await drain();
+
+      const files = await rows<{ id: string; filename: string; provenance: { kind: string; inputs?: { fileId: string }[] } }>(
+        `SELECT id, filename, provenance FROM peppol_files ORDER BY id`,
+      );
+      // The bodies are cover notes: the email has a document, so they are not stored.
+      expect(files.map((file) => file.filename)).toEqual(["message.eml", "Invoice.eml", "invoice.xml"]);
+      expect(files[1].provenance.kind).toBe("source");
+      expect(files[2].provenance.inputs?.[0].fileId).toBe(files[1].id);
+      const [result] = await rows<{ locations: { fileId: string }[] }>(`SELECT locations FROM peppol_import_results`);
+      expect(result.locations[0].fileId).toBe(files[2].id);
+      expect(await rows(`SELECT processing_method FROM peppol_transmitted_documents`)).toEqual([{ processing_method: "parsed" }]);
+    });
+
+    it("imports a CSV attachment that Excel declared as application/vnd.ms-excel", async () => {
+      const decision = fakeDecisionModel(() => ({ invoice: 0.9, none: 0.1 }));
+      jev.setIntakeDecisionModelFactory(() => decision.model);
+      claude.setIntakeLanguageModelFactory(() => fakeLanguageModel({ document: invoice.document, findings: [], multipleDocuments: false }));
+      const address = await (await createAddress()).json();
+      const csv = invoiceViewText(invoice.document, invoice.number).split("\n").map((line) => `"${line}";`).join("\r\n");
+      await inboundEmail({ messageId: "csv", to: address.address, attachments: [{ name: "invoice.csv", content: csv, type: "application/vnd.ms-excel" }] });
+      await drain();
+      expect(await rows(`SELECT filename, media_type, format FROM peppol_files WHERE filename = 'invoice.csv'`)).toEqual([
+        { filename: "invoice.csv", media_type: "text/csv", format: "csv" },
+      ]);
+      expect(await rows(`SELECT status, document_count FROM peppol_imports`)).toEqual([{ status: "completed", document_count: 1 }]);
     });
 
     it("ignores a newsletter and an email without documents", async () => {

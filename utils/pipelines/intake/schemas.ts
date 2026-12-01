@@ -61,7 +61,7 @@ const UNIT_CODE_DESCRIPTION = `The UN/ECE Recommendation 20 or 21 code for the m
   COMMON_UNIT_CODES,
 )
   .map(([code, meaning]) => `${code} = ${meaning}`)
-  .join("; ")}. Another valid code is allowed. Leave it out when the document prints no unit.`;
+  .join("; ")}. Another valid code is allowed. Leave it out only when the document gives no unit for the quantity.`;
 
 /** The schema with the common unit codes in the description of each unitCode. */
 function withUnitCodes(value: unknown): unknown {
@@ -148,7 +148,7 @@ export function extractionSchema(documentType: AnyDocumentType): JSONSchema7 {
       },
       multipleDocuments: {
         type: "boolean",
-        description: "True when the PDF contains more than one business document, for example two invoices.",
+        description: "True when the file contains more than one business document, for example two invoices.",
       },
     },
     $defs: components ?? {},

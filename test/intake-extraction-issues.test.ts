@@ -6,6 +6,7 @@ import {
   minimumEvidenceIssues,
   normalizeExtraction,
 } from "@peppol/utils/pipelines/intake/checks";
+import { companyNamesMatch } from "@peppol/utils/pipelines/intake/checks/common";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { sampleDocument } from "./intake/fixtures";
 
@@ -70,6 +71,35 @@ describe("billing totals", () => {
     const negative = { ...invoice, totals: { ...invoice.totals, taxInclusiveAmount: "-121.00", payableAmount: "-121.00" } };
     expect(codes(negative, undefined, creditNoteType)).toEqual(["negative_credit_note"]);
     expect(codes(invoice, undefined, creditNoteType)).toEqual([]);
+  });
+});
+
+describe("GTIN normalization", () => {
+  it("writes a GTIN with dots or spaces as digits only, and leaves another identifier as it is", () => {
+    const document = {
+      ...invoice,
+      lines: [
+        { ...invoice.lines[0], standardId: { scheme: "0160", identifier: "5.411781.003350" } },
+        { ...invoice.lines[0], standardId: { scheme: "0160", identifier: "5411781 000816" } },
+        { ...invoice.lines[0], standardId: { scheme: "0088", identifier: "54.11" } },
+        { ...invoice.lines[0], standardId: { scheme: "0160", identifier: "ABC-123" } },
+      ],
+    };
+    const normalized = normalizeExtraction(invoiceType, document) as typeof invoice;
+    expect(normalized.lines.map((line: { standardId: { identifier: string } }) => line.standardId.identifier)).toEqual([
+      "5411781003350",
+      "5411781000816",
+      "54.11",
+      "ABC-123",
+    ]);
+  });
+});
+
+describe("companyNamesMatch", () => {
+  it("ignores case, dots and commas, so that a legal form written two ways matches", () => {
+    expect(companyNamesMatch("Beltaste Hamont n.v.", "Beltaste Hamont NV")).toBe(true);
+    expect(companyNamesMatch("ACME, B.V.", "Acme BV")).toBe(true);
+    expect(companyNamesMatch("Other Supplier NV", "Beltaste Hamont NV")).toBe(false);
   });
 });
 

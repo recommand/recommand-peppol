@@ -205,6 +205,11 @@ function printedForms(amount: Decimal): string[] {
     forms.add(`${grouped}.${cents}`);
     forms.add(`${grouped},${cents}`);
     if (cents === "00") forms.add(grouped);
+    // A spreadsheet cell gives a number in full, without the trailing zero its format shows: 1214.5.
+    else if (cents.endsWith("0")) {
+      forms.add(`${grouped}.${cents[0]}`);
+      forms.add(`${grouped},${cents[0]}`);
+    }
   }
   return [...forms];
 }

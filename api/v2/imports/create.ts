@@ -5,7 +5,7 @@ import { ulid } from "ulid";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { createSchema } from "zod-openapi";
-import { getImportFiles, sha256Hex } from "@peppol/data/imports/files";
+import { getImportFiles, type ImportFileUpload, newImportFileId, sha256Hex } from "@peppol/data/imports/files";
 import { acceptImport, findImportByIdempotencyKey, type Import } from "@peppol/data/imports/imports";
 import { kickImportWorker } from "@peppol/data/imports/worker";
 import { getLabel } from "@peppol/data/labels";
@@ -30,7 +30,8 @@ import {
 } from "@peppol/api/v2/shared";
 import { isUniqueViolation } from "@peppol/utils/db-errors";
 import { aiIntakeTypes } from "@peppol/utils/pipelines/intake/document-types";
-import { detectFileKind, MEDIA_TYPES, xmlFormat, xmlText } from "@peppol/utils/pipelines/intake/file-kind";
+import { EmailUnreadableError, emailParts, withoutCoverNotes } from "@peppol/utils/pipelines/intake/email";
+import { type DeclaredFile, detectFileKind, fileFormat, MEDIA_TYPES } from "@peppol/utils/pipelines/intake/file-kind";
 import { MAX_FILE_SIZE, MAX_PDF_PAGES } from "@peppol/utils/pipelines/intake/config";
 import { countPdfPages, PdfUnreadableError } from "@peppol/utils/pipelines/intake/pdf";
 import { ACCEPTED_IMPORT_HEADERS, importActiveUntil, importLocation, TAGS, toImport } from "./shared";
@@ -64,7 +65,11 @@ const importRequestSchema = z
 const uploadBodySchema = createSchema(
   z.object({
     request: importRequestSchema.openapi({ description: "The import request, as JSON." }),
-    file: z.string().openapi({ format: "binary", description: "The PDF or XML file, at most 25 MB." }),
+    file: z.string().openapi({
+      format: "binary",
+      description:
+        "The PDF, XML, xlsx, CSV or email file, at most 25 MB. A CSV file is recognised by its name (.csv) or its media type (text/csv), an email by its name (.eml) or its media type (message/rfc822).",
+    }),
   }),
   { schemaType: "input" },
 ).schema;
@@ -111,18 +116,22 @@ async function readUpload(c: Context) {
 }
 
 /** The checks before acceptance: what the file is, and whether its type can be processed. */
-async function checkFile(bytes: Buffer, type: string | undefined) {
+async function checkFile(bytes: Buffer, declared: DeclaredFile, type: string | undefined) {
   if (bytes.byteLength > MAX_FILE_SIZE) {
     throw new ApiProblem(413, "payload_too_large", `The file is larger than ${MAX_FILE_SIZE / 1024 / 1024} MB.`);
   }
-  const kind = detectFileKind(bytes);
+  const kind = detectFileKind(bytes, declared);
   if (!kind) {
-    throw new ApiProblem(415, "unsupported_media_type", "The file is not a PDF or a well-formed XML document.");
+    throw new ApiProblem(
+      415,
+      "unsupported_media_type",
+      "The file is not a PDF, a well-formed XML document, an xlsx workbook without macros, a CSV file or an email (.eml).",
+    );
+  }
+  if (kind !== "xml" && kind !== "eml" && type && !aiIntakeTypes().some((candidate) => candidate.key === type)) {
+    throw new ApiProblem(422, "extraction_unsupported", `Documents of type ${type} cannot be extracted from ${kind === "pdf" ? "a PDF" : `a ${kind.toUpperCase()} file`}.`);
   }
   if (kind === "pdf") {
-    if (type && !aiIntakeTypes().some((candidate) => candidate.key === type)) {
-      throw new ApiProblem(422, "extraction_unsupported", `Documents of type ${type} cannot be extracted from a PDF.`);
-    }
     try {
       const pages = await countPdfPages(bytes);
       if (pages > MAX_PDF_PAGES) {
@@ -143,7 +152,7 @@ server.post(
     operationId: "createImport",
     summary: "Upload a document",
     description:
-      "Upload one PDF or XML file to be processed into documents in the background. XML in a supported format (UBL, CII), and a PDF with embedded XML (Factur-X, ZUGFeRD), is parsed. For a PDF without XML, the document type is recognised and the content extracted with AI. Each document appears as an incoming document of the company, the same as a document received over Peppol. Follow the import with GET /imports/{id} or the import events, and read its documents and failures at GET /imports/{id}/results.",
+      "Upload one PDF, XML, xlsx, CSV or email (.eml) file to be processed into documents in the background. XML in a supported format (UBL, CII), and a PDF with embedded XML (Factur-X, ZUGFeRD), is parsed. For a PDF without XML, a spreadsheet or a CSV file, the document type is recognised and the content extracted with AI. An email is read as an inbound email is: its PDF, XML, xlsx and CSV attachments, or else its body. Each document appears as an incoming document of the company, the same as a document received over Peppol. Follow the import with GET /imports/{id} or the import events, and read its documents and failures at GET /imports/{id}/results.",
     tags: TAGS,
     parameters: [IDEMPOTENCY_KEY_PARAMETER],
     requestBody: {
@@ -179,7 +188,7 @@ server.post(
     if (request.direction !== "incoming") {
       throw new ApiProblem(422, "unsupported_direction", "Only incoming documents can be imported.");
     }
-    const kind = await checkFile(bytes, request.type);
+    const kind = await checkFile(bytes, { filename: file.name, mediaType: file.type }, request.type);
     for (const [index, labelId] of request.labelIds.entries()) {
       if (!(await getLabel(team.id, labelId))) {
         throw new ApiProblem(422, "label_not_found", `The label ${labelId} does not exist in the team.`, {
@@ -189,6 +198,17 @@ server.post(
     }
     if (!isS3Enabled()) {
       throw new ApiProblem(503, "service_unavailable", "File storage is not available.");
+    }
+
+    const fileId = newImportFileId();
+    let parts: ImportFileUpload[] = [];
+    if (kind === "eml") {
+      try {
+        parts = withoutCoverNotes(await emailParts(bytes, fileId));
+      } catch (error) {
+        if (!(error instanceof EmailUnreadableError)) throw error;
+        throw new ApiProblem(415, "unsupported_media_type", error.message);
+      }
     }
 
     const id = `imp_${ulid()}`;
@@ -210,12 +230,15 @@ server.post(
         },
         [
           {
+            id: fileId,
             filename: file.name || `document.${kind}`,
             mediaType: MEDIA_TYPES[kind],
-            format: kind === "pdf" ? "pdf" : xmlFormat(xmlText(bytes)),
+            format: fileFormat(kind, bytes),
             bytes,
             provenance: { kind: "source" },
           },
+          // The body and attachments of an email, taken from it.
+          ...parts,
         ],
         toImport,
       );

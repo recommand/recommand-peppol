@@ -7,16 +7,18 @@ import { storableText } from "@peppol/utils/storable";
 import { withTimeout } from "@peppol/utils/timeout";
 import { db } from "@recommand/db";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { monotonicFactory } from "ulid";
+import { newImportFileId } from "./file-ids";
+
+export { newImportFileId };
 
 export type ImportFile = typeof files.$inferSelect;
 
-// Monotonic, so the files of an import, stored in one go, list in the order they came in.
-const fileUlid = monotonicFactory();
 export type NewImportFile = typeof files.$inferInsert & { id: string };
 
 /** A file to store for an import: its bytes and what it is. */
 export type ImportFileUpload = {
+  /** Set when another file of the same upload names this file in its provenance. */
+  id?: string;
   filename: string;
   mediaType: string;
   format: FileFormat | null;
@@ -36,7 +38,7 @@ export function sha256Hex(bytes: Uint8Array | string): string {
 export async function uploadImportFile(
   input: ImportFileUpload & { teamId: string; companyId: string; importId: string },
 ): Promise<NewImportFile> {
-  const id = `file_${fileUlid()}`;
+  const id = input.id ?? newImportFileId();
   const s3Key = `${companyDocumentsS3Prefix(input.teamId, input.companyId)}imports/${input.importId}/${id}`;
   await withTimeout(uploadFile(s3Key, input.bytes, { type: input.mediaType }), S3_OPERATION_TIMEOUT_MS, `Upload of ${id}`);
   return {
