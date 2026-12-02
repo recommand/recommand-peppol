@@ -16,9 +16,9 @@ export const BILLING_DOCUMENT_TEMPLATE = `<!DOCTYPE html>
             <p class="text-xs font-semibold tracking-wide uppercase text-slate-500">
               {{documentTypeLabel}}
             </p>
-            <h1 class="mt-1 text-2xl font-semibold tracking-tight">
-              {{#documentNumber}}{{documentNumber}}{{/documentNumber}}{{^documentNumber}}{{documentId}}{{/documentNumber}}
-            </h1>
+            {{#documentNumber}}
+              <h1 class="mt-1 text-2xl font-semibold tracking-tight">{{documentNumber}}</h1>
+            {{/documentNumber}}
             <p class="mt-2 text-xs text-slate-500 space-x-2">
               <span>Issue date: {{issueDate}}</span>
               {{#dueDate}}
