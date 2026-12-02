@@ -24,6 +24,7 @@ import playgroundsServer from "./api/playgrounds";
 import suppliersServer from "@peppol/api/suppliers";
 import teamsServer from "./api/teams/get-team-extension";
 import teamEntitlementsServer from "./api/teams/get-team-entitlements";
+import brandingServer from "./api/teams/branding";
 import customersServer from "@peppol/api/customers";
 import { initializeIntegrationCronJobs } from "./data/integrations/cron";
 import { initializeOffloadCronJobs } from "./data/offload/cron";
@@ -179,6 +180,11 @@ For additional support or questions, don't hesitate to contact our support team.
             "Configure webhook endpoints that receive document and company events in real time.",
         },
         {
+          name: "Branding",
+          description:
+            "Set the name, logo and colours your customers see instead of Recommand's in the flows Recommand runs for you, such as company verification, so they look like part of your own product. Available from the Professional 1000 plan. Where your customers accept terms from Recommand, such as the mandate during verification, Recommand stays named next to them.",
+        },
+        {
           name: "Playgrounds",
           description:
             "Endpoints for working with playgrounds. Playgrounds are used to test the Recommand API without affecting production data or communicating over the Peppol network. A new playground can be created via the Recommand dashboard by clicking the team switcher in the top left, or via the API outlined below. Usage of the playground is free.",
@@ -268,6 +274,7 @@ for (const prefix of ["/peppol/", "/v1/"]) {
   server.route(prefix, reportingServer);
   server.route(prefix, teamsServer);
   server.route(prefix, teamEntitlementsServer);
+  server.route(prefix, brandingServer);
 }
 
 export default server;
