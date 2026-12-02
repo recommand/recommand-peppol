@@ -19,11 +19,13 @@ export type ExtractionOutput = {
  * The unit codes that business documents use most, which the model reads in the
  * description of each unitCode. A model knows what a printed unit means in any language;
  * it needs the codes. A code whose name does not say when to use it gets an explanation:
- * C62 is "unit" in the code list. Another valid code is allowed.
+ * C62 is "unit" in the code list. Another valid code is allowed. A unit that a model
+ * missed gets the printed words: a model once wrote C62 for the column "Couche" of an
+ * order sheet, as it looked for a package code (X...) and LR is none.
  */
 export const COMMON_UNIT_CODES: Record<string, string> = {
   H87: "piece: one counted item",
-  C62: "one: a count without a named unit, such as \"20x\"",
+  C62: "one: a count without a printed unit, such as \"20x\"; never for a printed unit",
   SET: "set",
   PR: "pair",
   DZN: "dozen",
@@ -33,7 +35,7 @@ export const COMMON_UNIT_CODES: Record<string, string> = {
   XBG: "bag or sack",
   XCR: "crate",
   XPX: "pallet",
-  LR: "layer of a pallet",
+  LR: "layer of a pallet (laag, couche, Lage)",
   GRM: "gram",
   KGM: "kilogram",
   TNE: "tonne (1000 kg)",

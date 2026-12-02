@@ -1460,8 +1460,8 @@ describe("orders and delivery notes", () => {
       for (const type of ["order", "invoice", "despatchAdvice"]) {
         const schema = JSON.stringify(extractionSchema(getDocumentType(type)!));
         expect(schema).toContain("XPX = pallet;");
-        expect(schema).toContain("LR = layer of a pallet;");
-        expect(schema).toContain('C62 = one: a count without a named unit, such as \\\"20x\\\"');
+        expect(schema).toContain("LR = layer of a pallet (laag, couche, Lage);");
+        expect(schema).toContain('C62 = one: a count without a printed unit, such as \\\"20x\\\"; never for a printed unit;');
       }
       // Each common code is a valid unit code, with a meaning.
       for (const [code, meaning] of Object.entries(COMMON_UNIT_CODES)) {

@@ -29,6 +29,7 @@ Rules:
 - When a price applies to more than one unit, for example per 1000 kg, put that number of units in baseQuantity.
 - Write unitCode as the UN/ECE code for the meaning of the printed unit, whatever the language of the document. The description of unitCode lists the common codes. Never write the printed word or abbreviation.
 - The unit of a quantity can be printed next to it, in a unit column of the table, or in the header of the quantity column. Use that unit, also when the quantity itself is a bare number. Leave unitCode out only when the document gives no unit for the quantity, for example a bare count in a table without a unit column.
+- A unit need not be a package: a layer, a pallet and a carton are all units, also when their code does not start with X. Write C62 only for a count without a printed unit. When no code fits a printed unit, write the code that comes closest and add an uncertain_value finding.
 - Never calculate a quantity: write a number that the document prints, and take the quantity and the unitCode of a line from the same printed amount.
 - When a line prints a number of packages and also the number of items in them or in one of them, for example "3 cartons (36)" or "12 boxes of 6 pieces", write the number of packages with the unit code of the package. The number of items, also when it is in brackets, is never the quantity: copy it into the note of the line.
 - Write the same unit for the same printed unit on every line of the document.
