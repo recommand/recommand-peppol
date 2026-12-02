@@ -19,7 +19,9 @@ export const OPERATIONAL_DOCUMENT_TEMPLATE = `<!DOCTYPE html>
         <p class="text-xs font-semibold tracking-wide uppercase text-slate-500">
           {{documentTypeLabel}}
         </p>
-        <h1 class="mt-1 text-2xl font-semibold tracking-tight">{{documentNumber}}</h1>
+        {{#documentNumber}}
+          <h1 class="mt-1 text-2xl font-semibold tracking-tight">{{documentNumber}}</h1>
+        {{/documentNumber}}
         {{#status}}
           <p class="mt-2 inline-block rounded px-2 py-0.5 text-xs font-medium {{#isPositive}}bg-green-100 text-green-800{{/isPositive}}{{#isNegative}}bg-red-100 text-red-800{{/isNegative}}{{#isNeutral}}bg-slate-100 text-slate-700{{/isNeutral}}">
             {{label}}

@@ -18,7 +18,7 @@ type Row = { label: string; value: string };
 type OperationalTemplateData = {
   documentId: string;
   documentTypeLabel: string;
-  documentNumber: string;
+  documentNumber: string | null;
   status: { label: string; isPositive: boolean; isNegative: boolean; isNeutral: boolean } | null;
   meta: Row[];
   note: string | null;
@@ -120,11 +120,11 @@ function money(value: string | null | undefined, currency: string) {
   return value ? `${value} ${currency}` : null;
 }
 
-function base(context: DocumentRenderContext, documentNumber: string) {
+function base(context: DocumentRenderContext, documentNumber: string | null | undefined) {
   return {
     documentId: context.documentId,
     documentTypeLabel: context.documentTypeTitle,
-    documentNumber: documentNumber || context.documentId,
+    documentNumber: documentNumber || null,
   };
 }
 
@@ -138,7 +138,7 @@ export function buildOrderTemplateData(
   const totals = order.totals;
   const delivery = order.delivery;
   return {
-    ...base(context, order.orderNumber ?? ""),
+    ...base(context, order.orderNumber),
     status: null,
     meta: rows([
       ["Issue date", order.issueDate],
