@@ -1524,3 +1524,25 @@ No country found.,Geen land gevonden.
 Loading the sending company's details…,De gegevens van het verzendende bedrijf worden geladen…
 The sending company's details could not be loaded: they are added when the document is sent.,De gegevens van het verzendende bedrijf konden niet worden geladen: ze worden aangevuld bij het verzenden.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Het volgende nummer en IBAN voor dit bedrijf konden niet worden geladen: vul ze zelf in.
+Read the mandate you are about to sign on behalf of {0}. It authorises Recommand to send\, receive and register electronic invoices for the company.,Lees het mandaat dat je op het punt staat te ondertekenen namens {0}. Het machtigt Recommand om elektronische facturen voor het bedrijf te verzenden\, te ontvangen en te registreren.
+Sign the mandate that lets Recommand act for {0} on the Peppol network\, then confirm your identity.,Onderteken het mandaat dat Recommand in staat stelt te handelen voor {0} op het Peppol-netwerk\, bevestig vervolgens je identiteit.
+Powered by Recommand,Mogelijk gemaakt door Recommand
+Use your own background colour,Eigen achtergrondkleur gebruiken
+Secondary colour (page background),Secundaire kleur (paginaachtergrond)
+Used as the page background in light and dark mode. Text on it always gets a dark or light colour that is easy to read; cards keep their own background.,Wordt gebruikt als paginaachtergrond in lichte en donkere modus. Tekst erop krijgt altijd een donkere of lichte kleur die goed leesbaar is; kaarten behouden hun eigen achtergrond.
+Used exactly as chosen for buttons\, icons and links.,Wordt exact zoals gekozen gebruikt voor knoppen\, iconen en links.
+Buttons\, icons and links stand out little from the page background in light or dark mode (contrast {0}:1). Aim for at least 3:1.,Knoppen\, iconen en links springen weinig uit tegen de paginaachtergrond in lichte of donkere modus (contrast {0}:1). Streef naar minstens 3:1.
+The secondary colour has too little contrast with the primary colour (contrast {0}:1)\, so buttons\, icons and links stand out little from the background. Aim for at least 3:1.,De secundaire kleur heeft te weinig contrast met de primaire kleur (contrast {0}:1)\, waardoor knoppen\, iconen en links weinig uitspringen tegen de achtergrond. Streef naar minstens 3:1.
+The text colour has too little contrast with the primary colour (contrast {0}:1)\, so text on buttons is hard to read. Aim for at least 4.5:1.,De tekstkleur heeft te weinig contrast met de primaire kleur (contrast {0}:1)\, waardoor tekst op knoppen moeilijk leesbaar is. Streef naar minstens 4.5:1.
+Corners,Hoeken
+How rounded buttons\, input fields and cards are. Round elements\, such as radio buttons\, stay round.,Hoe afgerond knoppen\, invoervelden en kaarten zijn. Ronde elementen\, zoals keuzerondjes\, blijven rond.
+Corner rounding,Afronding van hoeken
+Default rounding,Standaardafronding
+Square at 0\, most rounded at {0} px.,Vierkant bij 0\, het meest afgerond bij {0} px.
+Reset to default,Standaard herstellen
+Font,Lettertype
+Font of the pages,Lettertype van de pagina's
+Default font,Standaardlettertype
+Sans-serif,Schreefloos
+Serif,Schreef
+Used for all text on the pages\, including buttons and input fields. All fonts are openly licensed and served by us.,Wordt gebruikt voor alle tekst op de pagina's\, ook op knoppen en in invoervelden. Alle lettertypes hebben een open licentie en worden door ons aangeboden.

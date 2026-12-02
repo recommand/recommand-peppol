@@ -6,6 +6,7 @@ import { StatusMessage } from "@recommand/components/status-feedback";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { AlertCircle, CheckCircle2, Clock, Loader2, RefreshCw } from "lucide-react";
 import { useTranslation } from "@core/hooks/use-translation";
+import { useVerificationBranding } from "@peppol/components/company-verification/layout";
 
 const client = rc<Companies>("v1");
 
@@ -31,6 +32,7 @@ export function PaymentSection({
     onContinue,
 }: PaymentSectionProps) {
     const { t } = useTranslation();
+    const branding = useVerificationBranding();
     const [isStarting, setIsStarting] = useState(false);
     const [startError, setStartError] = useState<string | null>(null);
 
@@ -73,7 +75,11 @@ export function PaymentSection({
                     {t`To confirm that you act for ${companyName}, pay €0.01 with iDEAL from the company's own business bank account. We compare the name of the account holder with the company's name.`}
                 </p>
                 <p className="border-t pt-3 text-[13px] leading-[18px] text-pretty text-muted-foreground">
-                    {t`This payment only serves to verify the company. It is not a subscription or a charge for our services.`}
+                    {branding
+                        // The payment goes to Recommand, so the bank statement names Recommand
+                        // rather than the partner whose page this looks like.
+                        ? t`This payment goes to Recommand, which runs this verification, and only serves to verify the company. It is not a subscription or a charge for any services.`
+                        : t`This payment only serves to verify the company. It is not a subscription or a charge for our services.`}
                 </p>
             </div>
 

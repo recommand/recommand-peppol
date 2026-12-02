@@ -5,6 +5,16 @@ import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
 import { Button } from "@core/components/ui/button";
 import { Input } from "@core/components/ui/input";
 import { Label } from "@core/components/ui/label";
+import { Slider } from "@core/components/ui/slider";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@core/components/ui/select";
 import { Switch } from "@core/components/ui/switch";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam, useHasPermission } from "@core/hooks/user";
@@ -16,8 +26,17 @@ import { PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlement-ids";
 import {
   BRANDING_DISPLAY_NAME_MAX_LENGTH,
   BRANDING_LOGO_MAX_BYTES,
+  BRANDING_CORNER_RADIUS_MAX,
+  BRANDING_CORNER_RADIUS_MIN,
+  DEFAULT_CORNER_RADIUS,
+  BRANDING_FONTS,
+  isBrandingFontId,
+  type BrandingFontId,
   BRANDING_LOGO_TYPES,
   contrastRatio,
+  MIN_NON_TEXT_CONTRAST,
+  MIN_TEXT_CONTRAST,
+  primaryOnPageContrast,
   normalizeHexColor,
   pickTextColor,
 } from "@peppol/lib/branding";
@@ -30,15 +49,17 @@ import { Link } from "react-router";
 const brandingClient = rc<BrandingApi>("v1");
 const entitlementsClient = rc<GetTeamEntitlements>("v1");
 
-// WCAG AA for normal text.
-const MIN_CONTRAST = 4.5;
 const DEFAULT_PRIMARY_COLOR = "#1d4ed8";
+const DEFAULT_SECONDARY_COLOR = "#f1f5f9";
 
 type Branding = {
   displayName: string | null;
   logoUrl: string | null;
   primaryColor: string | null;
   primaryTextColor: string | null;
+  secondaryColor: string | null;
+  cornerRadius: number | null;
+  fontFamily: BrandingFontId | null;
 };
 
 type Entitlement = { allowed: boolean; message: string | null; actionUrl: string | null };
@@ -49,6 +70,11 @@ type Form = {
   primaryColor: string;
   customTextColor: boolean;
   primaryTextColor: string;
+  useSecondaryColor: boolean;
+  secondaryColor: string;
+  /** In pixels; null keeps the theme's own rounding. */
+  cornerRadius: number | null;
+  fontFamily: BrandingFontId | null;
 };
 
 function toForm(branding: Branding): Form {
@@ -59,6 +85,10 @@ function toForm(branding: Branding): Form {
     customTextColor: branding.primaryTextColor !== null,
     primaryTextColor:
       branding.primaryTextColor ?? pickTextColor(branding.primaryColor ?? DEFAULT_PRIMARY_COLOR),
+    useSecondaryColor: branding.secondaryColor !== null,
+    secondaryColor: branding.secondaryColor ?? DEFAULT_SECONDARY_COLOR,
+    cornerRadius: branding.cornerRadius,
+    fontFamily: branding.fontFamily,
   };
 }
 
@@ -158,14 +188,19 @@ export default function BrandingPage() {
 
   const primaryColor = form?.usePrimaryColor ? normalizeHexColor(form.primaryColor) : null;
   const primaryTextColor = primaryColor && form?.customTextColor ? normalizeHexColor(form.primaryTextColor) : null;
+  const secondaryColor = form?.useSecondaryColor ? normalizeHexColor(form.secondaryColor) : null;
   const colorsValid =
     !form ||
     ((!form.usePrimaryColor || primaryColor !== null) &&
-      (!form.usePrimaryColor || !form.customTextColor || primaryTextColor !== null));
-  const contrast =
-    primaryColor && (!form?.customTextColor || primaryTextColor)
-      ? contrastRatio(primaryColor, primaryTextColor ?? pickTextColor(primaryColor))
-      : null;
+      (!form.usePrimaryColor || !form.customTextColor || primaryTextColor !== null) &&
+      (!form.useSecondaryColor || secondaryColor !== null));
+  // Colours are used exactly as chosen, so the page warns where they contrast too
+  // little instead of adjusting them. Text on buttons needs AA; an automatically
+  // picked text colour always meets it.
+  const textOnPrimary = primaryColor && primaryTextColor ? contrastRatio(primaryColor, primaryTextColor) : null;
+  // Buttons, icons and links in the primary colour should stand out from the
+  // background they sit on: the secondary colour, or the theme's own.
+  const primaryOnPage = primaryColor ? primaryOnPageContrast(primaryColor, secondaryColor) : null;
 
   const handleSave = async () => {
     if (!activeTeam?.id || !form || !colorsValid) return;
@@ -175,6 +210,9 @@ export default function BrandingPage() {
         displayName: form.displayName.trim() || null,
         primaryColor,
         primaryTextColor,
+        secondaryColor,
+        cornerRadius: form.cornerRadius,
+        fontFamily: form.fontFamily,
       },
     });
     const json = await response.json();
@@ -292,7 +330,7 @@ export default function BrandingPage() {
                   disabled={!canEdit}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {t`Shown instead of Recommand in page text, and where no logo is shown.`}
+                  {t`Shown at the top of the page when there is no logo, and as the logo's alternative text.`}
                 </p>
               </SectionCard>
 
@@ -371,7 +409,49 @@ export default function BrandingPage() {
                       onChange={(value) => setForm({ ...form, primaryColor: value })}
                       disabled={!canEdit}
                     />
-                    <div className="flex items-center justify-between gap-4">
+                    <p className="text-xs text-muted-foreground">
+                      {t`Used exactly as chosen for buttons, icons and links.`}
+                    </p>
+                    {!secondaryColor && primaryOnPage !== null && primaryOnPage < MIN_NON_TEXT_CONTRAST && (
+                      <p className="text-xs text-destructive">
+                        {t`Buttons, icons and links stand out little from the page background in light or dark mode (contrast ${primaryOnPage.toFixed(1)}:1). Aim for at least 3:1.`}
+                      </p>
+                    )}
+                  </>
+                )}
+
+                <div className="flex items-center justify-between gap-4 border-t pt-4">
+                  <Label htmlFor="branding-use-secondary">{t`Use your own background colour`}</Label>
+                  <Switch
+                    id="branding-use-secondary"
+                    checked={form.useSecondaryColor}
+                    onCheckedChange={(checked) => setForm({ ...form, useSecondaryColor: checked })}
+                    disabled={!canEdit}
+                  />
+                </div>
+                {form.useSecondaryColor && (
+                  <>
+                    <ColorField
+                      id="branding-secondary-color"
+                      label={t`Secondary colour (page background)`}
+                      value={form.secondaryColor}
+                      onChange={(value) => setForm({ ...form, secondaryColor: value })}
+                      disabled={!canEdit}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t`Used as the page background in light and dark mode. Text on it always gets a dark or light colour that is easy to read; cards keep their own background.`}
+                    </p>
+                    {secondaryColor && primaryOnPage !== null && primaryOnPage < MIN_NON_TEXT_CONTRAST && (
+                      <p className="text-xs text-destructive">
+                        {t`The secondary colour has too little contrast with the primary colour (contrast ${primaryOnPage.toFixed(1)}:1), so buttons, icons and links stand out little from the background. Aim for at least 3:1.`}
+                      </p>
+                    )}
+                  </>
+                )}
+
+                {form.usePrimaryColor && (
+                  <>
+                    <div className="flex items-center justify-between gap-4 border-t pt-4">
                       <Label htmlFor="branding-custom-text">{t`Choose the text colour yourself`}</Label>
                       <Switch
                         id="branding-custom-text"
@@ -400,13 +480,82 @@ export default function BrandingPage() {
                         {t`A dark or light text colour is picked automatically for contrast.`}
                       </p>
                     )}
-                    {contrast !== null && contrast < MIN_CONTRAST && (
+                    {textOnPrimary !== null && textOnPrimary < MIN_TEXT_CONTRAST && (
                       <p className="text-xs text-destructive">
-                        {t`The text is hard to read on this colour (contrast ${contrast.toFixed(1)}:1). Aim for at least 4.5:1.`}
+                        {t`The text colour has too little contrast with the primary colour (contrast ${textOnPrimary.toFixed(1)}:1), so text on buttons is hard to read. Aim for at least 4.5:1.`}
                       </p>
                     )}
                   </>
                 )}
+              </SectionCard>
+
+              <SectionCard title={t`Font`} contentClassName="space-y-2 p-4">
+                <Label htmlFor="branding-font">{t`Font of the pages`}</Label>
+                <Select
+                  value={form.fontFamily ?? "default"}
+                  onValueChange={(value) => setForm({ ...form, fontFamily: isBrandingFontId(value) ? value : null })}
+                  disabled={!canEdit}
+                >
+                  <SelectTrigger id="branding-font" className="w-full sm:w-72">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">{t`Default font`}</SelectItem>
+                    <SelectGroup>
+                      <SelectLabel>{t`Sans-serif`}</SelectLabel>
+                      {BRANDING_FONTS.filter((font) => font.category === "sans-serif").map((font) => (
+                        <SelectItem key={font.id} value={font.id}>
+                          {font.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                    <SelectGroup>
+                      <SelectLabel>{t`Serif`}</SelectLabel>
+                      {BRANDING_FONTS.filter((font) => font.category === "serif").map((font) => (
+                        <SelectItem key={font.id} value={font.id}>
+                          {font.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {t`Used for all text on the pages, including buttons and input fields. All fonts are openly licensed and served by us.`}
+                </p>
+              </SectionCard>
+
+              <SectionCard title={t`Corners`} contentClassName="space-y-3 p-4">
+                <p className="text-xs text-muted-foreground">
+                  {t`How rounded buttons, input fields and cards are. Round elements, such as radio buttons, stay round.`}
+                </p>
+                <div className="flex items-center gap-4">
+                  <span
+                    aria-hidden
+                    className="h-9 w-16 shrink-0 border-2 border-foreground/40 bg-muted"
+                    style={{ borderRadius: `${form.cornerRadius ?? DEFAULT_CORNER_RADIUS}px` }}
+                  />
+                  <Slider
+                    aria-label={t`Corner rounding`}
+                    min={BRANDING_CORNER_RADIUS_MIN}
+                    max={BRANDING_CORNER_RADIUS_MAX}
+                    step={1}
+                    value={[form.cornerRadius ?? DEFAULT_CORNER_RADIUS]}
+                    onValueChange={([value]) => setForm({ ...form, cornerRadius: value })}
+                    disabled={!canEdit}
+                    className="flex-1"
+                  />
+                  <span className="w-14 shrink-0 text-right text-sm tabular-nums">
+                    {form.cornerRadius ?? DEFAULT_CORNER_RADIUS} px
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
+                  <span>{form.cornerRadius === null ? t`Default rounding` : t`Square at 0, most rounded at ${BRANDING_CORNER_RADIUS_MAX} px.`}</span>
+                  {form.cornerRadius !== null && canEdit && (
+                    <Button variant="ghost" size="sm" onClick={() => setForm({ ...form, cornerRadius: null })}>
+                      {t`Reset to default`}
+                    </Button>
+                  )}
+                </div>
               </SectionCard>
 
               {canEdit && (
@@ -416,18 +565,25 @@ export default function BrandingPage() {
               )}
             </div>
 
-            <SectionCard
-              title={t`Preview`}
-              description={t`For example, how the start of the company verification page looks with these settings.`}
-              contentClassName="p-4"
-            >
-              <BrandingPreview
-                displayName={form.displayName.trim() || null}
-                logoUrl={branding.logoUrl}
-                primaryColor={primaryColor}
-                primaryTextColor={primaryTextColor}
-              />
-            </SectionCard>
+            {/* Beside the settings, the preview stays in view while they scroll, and
+                scrolls on its own if it is taller than the window. */}
+            <div className="lg:sticky lg:top-4 lg:max-h-[calc(100svh-2rem)] lg:self-start lg:overflow-y-auto">
+              <SectionCard
+                title={t`Preview`}
+                description={t`For example, how the start of the company verification page looks with these settings.`}
+                contentClassName="p-4"
+              >
+                <BrandingPreview
+                  displayName={form.displayName.trim() || null}
+                  logoUrl={branding.logoUrl}
+                  primaryColor={primaryColor}
+                  primaryTextColor={primaryTextColor}
+                  secondaryColor={secondaryColor}
+                  cornerRadius={form.cornerRadius}
+                  fontFamily={form.fontFamily}
+                />
+              </SectionCard>
+            </div>
           </div>
         </div>
       )}

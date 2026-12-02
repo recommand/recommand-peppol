@@ -3,6 +3,7 @@ import { ButtonLink } from "@core/components/ui/button";
 import { useUser } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
 import { VerificationStatusCard, VerificationStatusPage } from "@peppol/components/company-verification/layout";
+import type { PublicBranding } from "@peppol/lib/branding";
 
 /**
  * Shown for a verification link that support withdrew because an earlier session of
@@ -10,11 +11,11 @@ import { VerificationStatusCard, VerificationStatusPage } from "@peppol/componen
  * session is not linked from here: its link was given to whoever started it, and
  * team members follow the company's verification from their companies overview.
  */
-export function WithdrawnNotice({ companyName }: { companyName: string }) {
+export function WithdrawnNotice({ companyName, branding }: { companyName: string; branding: PublicBranding | null }) {
     const { t } = useTranslation();
     const user = useUser();
     return (
-        <VerificationStatusPage eyebrow={companyName}>
+        <VerificationStatusPage eyebrow={companyName} branding={branding}>
             <VerificationStatusCard
                 state="info"
                 title={t`Verification link withdrawn`}

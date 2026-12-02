@@ -28,6 +28,7 @@ import { MandateSection } from "./mandate-section";
 import { PaymentSection } from "./payment-section";
 import { WithdrawnNotice } from "./withdrawn-notice";
 import { useTranslation } from "@core/hooks/use-translation";
+import type { PublicBranding } from "@peppol/lib/branding";
 import { CountrySpecificFields } from './country-specific-fields';
 import { validateVerificationCountrySpecific, type VerificationCountrySpecific, type VerificationCountryRequirements } from '@peppol/types/verification-country-specific';
 
@@ -66,6 +67,7 @@ type VerificationContext = {
     nameWithoutRepresentatives: "unknown" | "typed";
     isRegisterUnavailable: boolean;
     isPlayground: boolean;
+    branding: PublicBranding | null;
     isPaymentRequired: boolean;
     paymentStatus: string | null;
     isMandateRequired: boolean;
@@ -334,9 +336,10 @@ export default function Page() {
     }
 
     const companyName = context.company.name;
+    const branding = context.branding;
 
     if (context.verificationLog.withdrawn) {
-        return <WithdrawnNotice companyName={companyName} />;
+        return <WithdrawnNotice companyName={companyName} branding={branding} />;
     }
 
     // The identity check was started but not completed. Opening the link again is
@@ -345,7 +348,7 @@ export default function Page() {
     if (context.verificationLog.status === "idVerificationRequested") {
         const representativeName = context.verificationLog.representativeName;
         return (
-            <VerificationStatusPage eyebrow={companyName}>
+            <VerificationStatusPage eyebrow={companyName} branding={branding}>
                 <VerificationStatusCard
                     state="progress"
                     title={t`Complete the identity check`}
@@ -376,7 +379,7 @@ export default function Page() {
     // Asking to verify a company again continues the session already under review.
     if (context.verificationLog.status === "inReview") {
         return (
-            <VerificationStatusPage eyebrow={companyName}>
+            <VerificationStatusPage eyebrow={companyName} branding={branding}>
                 <VerificationStatusCard
                     state="progress"
                     title={t`Verification under review`}
@@ -416,14 +419,17 @@ export default function Page() {
     const representativeName = noRepresentativesFound ? null : `${effectiveFirstName} ${effectiveLastName}`.trim() || null;
 
     return (
-        <VerificationLayout>
+        <VerificationLayout branding={branding}>
             <div className="flex flex-col items-start gap-8 lg:flex-row lg:gap-10 2xl:gap-16">
                 <div className="flex w-full min-w-0 flex-1 flex-col gap-6 [@media(max-height:820px)]:gap-5">
                     <VerificationHeading
                         eyebrow={eyebrow}
                         title={step === "mandate" ? t`Sign the mandate` : t`Company verification`}
                         description={step === "mandate" ? (
-                            t`Read the mandate you are about to sign on behalf of ${companyName}. It authorises us to send, receive and register electronic invoices for the company.`
+                            // The mandate is given to Recommand, so a branded page names it rather than "us".
+                            branding
+                                ? t`Read the mandate you are about to sign on behalf of ${companyName}. It authorises Recommand to send, receive and register electronic invoices for the company.`
+                                : t`Read the mandate you are about to sign on behalf of ${companyName}. It authorises us to send, receive and register electronic invoices for the company.`
                         ) : step === "payment" ? (
                             t`Confirm that you act for ${companyName} with a payment from its bank account, then verify your identity to activate this company on the Peppol network.`
                         ) : context.isPlayground ? (

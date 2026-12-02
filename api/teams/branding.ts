@@ -11,6 +11,9 @@ import {
 } from "@peppol/data/branding";
 import { checkPeppolEntitlement, PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlements";
 import {
+  BRANDING_FONT_IDS,
+  BRANDING_CORNER_RADIUS_MAX,
+  BRANDING_CORNER_RADIUS_MIN,
   BRANDING_DISPLAY_NAME_MAX_LENGTH,
   BRANDING_LOGO_MAX_BYTES,
   BRANDING_LOGO_TYPES,
@@ -57,6 +60,19 @@ const brandingResponse = z
       description:
         "The text colour you chose for text on the primary colour, as `#rrggbb`. Null when a colour is picked automatically.",
       examples: ["#ffffff"],
+    }),
+    secondaryColor: z.string().nullable().openapi({
+      description: "The secondary colour, used as the page background, as `#rrggbb`. Null when the page keeps its own background.",
+      examples: ["#fff7e0"],
+    }),
+    cornerRadius: z.number().int().nullable().openapi({
+      description:
+        "How rounded buttons, inputs and cards are, as a corner size in pixels: 0 for square corners, up to 24. Null keeps the default rounding (10).",
+      examples: [6],
+    }),
+    fontFamily: z.enum(BRANDING_FONT_IDS).nullable().openapi({
+      description: "The font of the pages, from the fixed list of fonts. Null keeps the default font.",
+      examples: ["inter"],
     }),
     effectivePrimaryTextColor: z.string().nullable().openapi({
       description:
@@ -154,6 +170,30 @@ const updateBodySchema = z.object({
       "The colour of text on the primary colour, as `#rrggbb` or `#rgb`. Leave it out or pass null to have a dark or light colour picked for contrast. Ignored without a primary colour.",
     examples: ["#ffffff"],
   }),
+  secondaryColor: hexColorSchema.nullable().optional().openapi({
+    description:
+      "The secondary colour, used as the page background in both light and dark mode, as `#rrggbb` or `#rgb`. Text on it gets a dark or light colour picked for contrast; cards keep their own background. Leave it out or pass null to keep the page's own background.",
+    examples: ["#fff7e0"],
+  }),
+  cornerRadius: z
+    .number()
+    .int()
+    .min(BRANDING_CORNER_RADIUS_MIN)
+    .max(BRANDING_CORNER_RADIUS_MAX)
+    .nullable()
+    .optional()
+    .openapi({
+      description: `How rounded buttons, inputs and cards are, as a corner size in pixels: ${BRANDING_CORNER_RADIUS_MIN} for square corners, up to ${BRANDING_CORNER_RADIUS_MAX}. Leave it out or pass null for the default rounding (10).`,
+      examples: [6],
+    }),
+  fontFamily: z
+    .enum(BRANDING_FONT_IDS)
+    .nullable()
+    .optional()
+    .openapi({
+      description: `The font of the pages, from a fixed list of openly licensed fonts: ${BRANDING_FONT_IDS.map((id) => `\`${id}\``).join(", ")}. Leave it out or pass null for the default font.`,
+      examples: ["inter"],
+    }),
 });
 
 const updateRouteDescription = describeRoute({
@@ -183,6 +223,9 @@ async function updateImplementation(c: UpdateContext) {
       displayName: body.displayName,
       primaryColor: body.primaryColor,
       primaryTextColor: body.primaryTextColor ?? null,
+      secondaryColor: body.secondaryColor ?? null,
+      cornerRadius: body.cornerRadius ?? null,
+      fontFamily: body.fontFamily ?? null,
     });
     return c.json(actionSuccess({ branding }));
   } catch (error) {

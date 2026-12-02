@@ -1,4 +1,5 @@
 import { getCompanyById } from "@peppol/data/companies";
+import { getPublicBranding } from "@peppol/data/branding";
 import { getCompanyVerificationLog, getVerificationFollowUp } from "@peppol/data/company-verification";
 import { Server, type Context } from "@recommand/lib/api";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
@@ -55,6 +56,8 @@ async function _getVerificationStatusImplementation(c: GetVerificationStatusCont
                 : [],
             // Whether the representative signed a mandate in this session.
             mandateSigned: verificationLog.mandateAcceptedAt !== null,
+            // The team's own name, logo and colours, or null to show the page unbranded.
+            branding: await getPublicBranding(company.teamId),
             // Where an old link leads on to, so the page shows the company's
             // verification as it stands instead of stopping at the old outcome.
             followUp: await getVerificationFollowUp(verificationLog, company),

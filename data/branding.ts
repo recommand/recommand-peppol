@@ -3,12 +3,25 @@ import { db } from "@recommand/db";
 import { deleteFile, isS3Enabled, presignUrl, uploadFile } from "@core/lib/s3";
 import { compressImage } from "@core/lib/image";
 import { eq } from "drizzle-orm";
-import { effectiveTextColor } from "@peppol/lib/branding";
+import {
+  effectiveTextColor,
+  isBrandingCornerRadius,
+  isBrandingFontId,
+  type BrandingFontId,
+  type PublicBranding,
+} from "@peppol/lib/branding";
+import { checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlements";
 
 export type BrandingSettings = {
   displayName: string | null;
   primaryColor: string | null;
   primaryTextColor: string | null;
+  /** The page background. */
+  secondaryColor: string | null;
+  /** How rounded buttons, inputs and cards are, in pixels; null for the theme's own. */
+  cornerRadius: number | null;
+  /** One of the fonts in `BRANDING_FONTS`; null for the theme's own. */
+  fontFamily: BrandingFontId | null;
 };
 
 export type TeamBranding = BrandingSettings & {
@@ -40,6 +53,9 @@ function toBranding(row: typeof teamBranding.$inferSelect | undefined): TeamBran
     displayName: row?.displayName ?? null,
     primaryColor,
     primaryTextColor,
+    secondaryColor: row?.secondaryColor ?? null,
+    cornerRadius: isBrandingCornerRadius(row?.cornerRadius) ? row.cornerRadius : null,
+    fontFamily: isBrandingFontId(row?.fontFamily) ? row.fontFamily : null,
     logoUrl:
       row?.logoKey && isBrandingLogoEnabled()
         ? presignUrl(row.logoKey, { expiresIn: LOGO_URL_EXPIRY_SECONDS })
@@ -72,6 +88,9 @@ export async function saveTeamBranding(
     primaryColor: settings.primaryColor,
     // A text colour only means something on a primary colour.
     primaryTextColor: settings.primaryColor ? settings.primaryTextColor : null,
+    secondaryColor: settings.secondaryColor,
+    cornerRadius: settings.cornerRadius,
+    fontFamily: settings.fontFamily,
   };
   const [row] = await db
     .insert(teamBranding)
@@ -136,4 +155,49 @@ export async function removeTeamBrandingLogo(teamId: string): Promise<TeamBrandi
     console.error(`Failed to delete the branding logo of team ${teamId}:`, error);
   });
   return toBranding(row);
+}
+
+/**
+ * The branding a public page shows for a team, or null to show the page as it is
+ * without branding: when the team does not hold the branding entitlement, or has
+ * not set anything. Saved branding is kept when the entitlement lapses, so it comes
+ * back as it was when the entitlement does.
+ *
+ * A failure to look either up shows the page without branding rather than not at
+ * all: branding is never what a page needs in order to work.
+ */
+export async function getPublicBranding(teamId: string): Promise<PublicBranding | null> {
+  try {
+    return await lookUpPublicBranding(teamId);
+  } catch (error) {
+    console.error(`Failed to look up the branding of team ${teamId}:`, error);
+    return null;
+  }
+}
+
+async function lookUpPublicBranding(teamId: string): Promise<PublicBranding | null> {
+  const entitlement = await checkPeppolEntitlementForTeamId(teamId, PEPPOL_ENTITLEMENTS.BRANDING);
+  if (!entitlement.allowed) {
+    return null;
+  }
+  const branding = await getTeamBranding(teamId);
+  if (
+    !branding.displayName &&
+    !branding.logoUrl &&
+    !branding.primaryColor &&
+    !branding.secondaryColor &&
+    branding.cornerRadius === null &&
+    !branding.fontFamily
+  ) {
+    return null;
+  }
+  return {
+    displayName: branding.displayName,
+    logoUrl: branding.logoUrl,
+    primaryColor: branding.primaryColor,
+    primaryTextColor: branding.primaryTextColor,
+    secondaryColor: branding.secondaryColor,
+    cornerRadius: branding.cornerRadius,
+    fontFamily: branding.fontFamily,
+  };
 }
