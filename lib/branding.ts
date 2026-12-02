@@ -10,6 +10,39 @@ export const BRANDING_DISPLAY_NAME_MAX_LENGTH = 100;
 export const BRANDING_LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"] as const;
 export const BRANDING_LOGO_MAX_BYTES = 2 * 1024 * 1024;
 
+/**
+ * How rounded the corners of buttons, inputs and cards are, in pixels: the
+ * theme's `--radius`, from which it derives its smaller and larger corners.
+ * Without one, the theme's own rounding is used. The range keeps cards and
+ * controls in proportion.
+ */
+export const BRANDING_CORNER_RADIUS_MIN = 0;
+export const BRANDING_CORNER_RADIUS_MAX = 24;
+/** The theme's own `--radius` (0.625rem), shown when a team has not set one. */
+export const DEFAULT_CORNER_RADIUS = 10;
+
+export function isBrandingCornerRadius(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= BRANDING_CORNER_RADIUS_MIN &&
+    value <= BRANDING_CORNER_RADIUS_MAX
+  );
+}
+
+/**
+ * The theme's corner sizes for a team's corner size, in pixels, keyed by the class
+ * that uses them (`rounded`, `rounded-sm` and so on). The theme derives them from
+ * `--radius` by adding or subtracting a few pixels, which leaves cards rounded at a
+ * corner size of 0. These scale with it instead, in the proportions the theme has
+ * at its own 10 pixels, so 10 gives exactly the theme's corners and 0 gives square
+ * ones everywhere. Round elements (`rounded-full`) stay round.
+ */
+export function cornerRadiusValues(pixels: number): Record<"rounded" | "sm" | "md" | "lg" | "xl" | "2xl", number> {
+  const scale = (factor: number) => Math.round(pixels * factor);
+  return { rounded: scale(0.4), sm: scale(0.6), md: scale(0.8), lg: pixels, xl: scale(1.4), "2xl": scale(1.6) };
+}
+
 const HEX_COLOR = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /** The text colours picked automatically, for a light and a dark primary colour. */
@@ -66,4 +99,161 @@ export function pickTextColor(background: string): string {
  */
 export function effectiveTextColor(primaryColor: string, textColor: string | null): string {
   return textColor ?? pickTextColor(primaryColor);
+}
+
+/**
+ * The fonts a team can choose from. A fixed list rather than uploads: every font is
+ * under the SIL Open Font License 1.1, which allows embedding it in web pages, and is
+ * served from our own origin (through the `@fontsource-variable` packages) instead of
+ * a third-party font service, so visitors' addresses are not shared with one. Each is
+ * a variable font, so one file covers every weight the pages use.
+ */
+export const BRANDING_FONTS = [
+  { id: "inter", name: "Inter", family: "Inter Variable", category: "sans-serif" },
+  { id: "roboto", name: "Roboto", family: "Roboto Variable", category: "sans-serif" },
+  { id: "open-sans", name: "Open Sans", family: "Open Sans Variable", category: "sans-serif" },
+  { id: "source-sans-3", name: "Source Sans 3", family: "Source Sans 3 Variable", category: "sans-serif" },
+  { id: "montserrat", name: "Montserrat", family: "Montserrat Variable", category: "sans-serif" },
+  { id: "dm-sans", name: "DM Sans", family: "DM Sans Variable", category: "sans-serif" },
+  { id: "nunito", name: "Nunito", family: "Nunito Variable", category: "sans-serif" },
+  { id: "work-sans", name: "Work Sans", family: "Work Sans Variable", category: "sans-serif" },
+  { id: "manrope", name: "Manrope", family: "Manrope Variable", category: "sans-serif" },
+  { id: "plus-jakarta-sans", name: "Plus Jakarta Sans", family: "Plus Jakarta Sans Variable", category: "sans-serif" },
+  { id: "figtree", name: "Figtree", family: "Figtree Variable", category: "sans-serif" },
+  { id: "lora", name: "Lora", family: "Lora Variable", category: "serif" },
+  { id: "source-serif-4", name: "Source Serif 4", family: "Source Serif 4 Variable", category: "serif" },
+  { id: "merriweather", name: "Merriweather", family: "Merriweather Variable", category: "serif" },
+] as const;
+
+export type BrandingFontId = (typeof BRANDING_FONTS)[number]["id"];
+export const BRANDING_FONT_IDS = BRANDING_FONTS.map((font) => font.id) as [BrandingFontId, ...BrandingFontId[]];
+
+export function isBrandingFontId(value: unknown): value is BrandingFontId {
+  return typeof value === "string" && (BRANDING_FONT_IDS as readonly string[]).includes(value);
+}
+
+/**
+ * The CSS `font-family` for a font: the font itself, then system fonts of the same
+ * kind, so text shows straight away and stays readable if the font cannot load.
+ */
+export function brandingFontStack(id: BrandingFontId): string {
+  const font = BRANDING_FONTS.find((candidate) => candidate.id === id)!;
+  const fallback =
+    font.category === "serif"
+      ? 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif'
+      : 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  return `"${font.family}", ${fallback}`;
+}
+
+/**
+ * The branding a team shows its customers, as a public page receives it: only for a
+ * team that holds the branding entitlement and has set something.
+ */
+export type PublicBranding = {
+  displayName: string | null;
+  logoUrl: string | null;
+  primaryColor: string | null;
+  primaryTextColor: string | null;
+  secondaryColor: string | null;
+  /** In pixels. */
+  cornerRadius: number | null;
+  fontFamily: BrandingFontId | null;
+};
+
+/** The page backgrounds of the light and dark theme (`--background`), as hex. */
+export const LIGHT_PAGE_BACKGROUND = "#f7f5f2";
+export const DARK_PAGE_BACKGROUND = "#1d2a1f";
+
+/** WCAG AA for normal text. */
+export const MIN_TEXT_CONTRAST = 4.5;
+/** WCAG non-text contrast, for buttons, icons and links against their background. */
+export const MIN_NON_TEXT_CONTRAST = 3;
+
+/** Mixes a colour with another in sRGB; `amount` 0 keeps `from`, 1 gives `to`. */
+export function mixHexColors(from: string, to: string, amount: number): string {
+  const a = normalizeHexColor(from);
+  const b = normalizeHexColor(to);
+  if (!a || !b) {
+    throw new Error(`Not a hex colour: ${!a ? from : to}`);
+  }
+  const channelAt = (hex: string, index: number) => parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16);
+  return `#${[0, 1, 2]
+    .map((index) => Math.round(channelAt(a, index) + (channelAt(b, index) - channelAt(a, index)) * amount))
+    .map((value) => value.toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+export type BrandingColors = {
+  /** The team's primary colour, exactly as set, for buttons, icons and links. */
+  primary: string | null;
+  /** The text colour on the primary colour: the team's own, or one picked for contrast. */
+  primaryForeground: string | null;
+  /**
+   * The page background in both themes, with the text colours on it, when the team
+   * set a secondary colour. Cards keep their own background and text colours.
+   */
+  page: { background: string; foreground: string; mutedForeground: string } | null;
+};
+
+/**
+ * The text colours on a secondary background: the dark or light one that reads
+ * best for regular text, and a softer one for secondary text that still meets AA,
+ * falling back to the regular one where no softer shade does. These are not
+ * colours the team picks; they only make the page's own text readable on its
+ * background.
+ *
+ * On a few mid-tones neither the usual dark text nor white reaches AA, so pure
+ * black is used there instead. Black or white reaches at least 4.58:1 on any
+ * colour, so page text always meets AA.
+ */
+function pageTextColors(background: string): { foreground: string; mutedForeground: string } {
+  const picked = pickTextColor(background);
+  const foreground =
+    contrastRatio(picked, background) >= MIN_TEXT_CONTRAST
+      ? picked
+      : contrastRatio("#000000", background) >= contrastRatio("#ffffff", background)
+        ? "#000000"
+        : "#ffffff";
+  for (const amount of [0.4, 0.3, 0.2]) {
+    const muted = mixHexColors(foreground, background, amount);
+    if (contrastRatio(muted, background) >= MIN_TEXT_CONTRAST) {
+      return { foreground, mutedForeground: muted };
+    }
+  }
+  return { foreground, mutedForeground: foreground };
+}
+
+/**
+ * The colours a branded page uses. The team's colours are used exactly as set,
+ * in both themes, everywhere: the primary colour for buttons, icons and links, the
+ * text colour on it, and the secondary colour as the page background. They are
+ * never darkened or lightened; the dashboard warns where they contrast too little
+ * instead. Only the page's own text on a secondary background gets a dark or light
+ * colour that reads well.
+ */
+export function brandingColors({
+  primaryColor,
+  primaryTextColor,
+  secondaryColor,
+}: {
+  primaryColor: string | null;
+  primaryTextColor: string | null;
+  secondaryColor: string | null;
+}): BrandingColors {
+  return {
+    primary: primaryColor,
+    primaryForeground: primaryColor ? effectiveTextColor(primaryColor, primaryTextColor) : null,
+    page: secondaryColor ? { background: secondaryColor, ...pageTextColors(secondaryColor) } : null,
+  };
+}
+
+/**
+ * How far the primary colour stands out from the page background: the secondary
+ * colour when set, otherwise the worse of the light and dark theme's background.
+ */
+export function primaryOnPageContrast(primaryColor: string, secondaryColor: string | null): number {
+  return Math.min(
+    contrastRatio(primaryColor, secondaryColor ?? LIGHT_PAGE_BACKGROUND),
+    contrastRatio(primaryColor, secondaryColor ?? DARK_PAGE_BACKGROUND)
+  );
 }

@@ -917,6 +917,13 @@ export const teamBranding = pgTable("peppol_team_branding", {
   primaryColor: text("primary_color"),
   // `#rrggbb` in lower case. Null picks a dark or light text colour automatically.
   primaryTextColor: text("primary_text_color"),
+  // `#rrggbb` in lower case: the page background. Null keeps the theme's own.
+  secondaryColor: text("secondary_color"),
+  // How rounded buttons, inputs and cards are, in pixels (0 to 24). Null keeps the
+  // theme's own rounding.
+  cornerRadius: integer("corner_radius"),
+  // One of the fonts in `BRANDING_FONTS` (lib/branding.ts). Null keeps the theme's own.
+  fontFamily: text("font_family"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: autoUpdateTimestamp(),
 });

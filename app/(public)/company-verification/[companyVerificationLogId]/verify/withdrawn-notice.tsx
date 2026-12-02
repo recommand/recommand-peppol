@@ -4,6 +4,8 @@ import { Button } from "@core/components/ui/button";
 import { useUser } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
 import { StatusHero } from "@recommand/components/status-feedback";
+import { BrandedPage } from "@peppol/components/branded-page";
+import type { PublicBranding } from "@peppol/lib/branding";
 
 /**
  * Shown for a verification link that support withdrew because an earlier session of
@@ -11,11 +13,11 @@ import { StatusHero } from "@recommand/components/status-feedback";
  * session is not linked from here: its link was given to whoever started it, and
  * team members follow the company's verification from their companies overview.
  */
-export function WithdrawnNotice({ companyName }: { companyName: string }) {
+export function WithdrawnNotice({ companyName, branding }: { companyName: string; branding: PublicBranding | null }) {
     const { t } = useTranslation();
     const user = useUser();
     return (
-        <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+        <BrandedPage branding={branding} className="px-4 py-12">
             <div className="w-full max-w-lg space-y-8">
                 <StatusHero
                     tone="info"
@@ -29,6 +31,6 @@ export function WithdrawnNotice({ companyName }: { companyName: string }) {
                     </Button>
                 )}
             </div>
-        </div>
+        </BrandedPage>
     );
 }

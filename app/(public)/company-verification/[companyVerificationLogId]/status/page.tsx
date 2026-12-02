@@ -11,6 +11,8 @@ import { Loader2, AlertCircle, ShieldCheck, XCircle, RefreshCw, Clock, History }
 import { useTranslation } from "@core/hooks/use-translation";
 import { WithdrawnNotice } from "../verify/withdrawn-notice";
 import { ContinueVerificationButton } from "./continue-verification-button";
+import { BrandedPage } from "@peppol/components/branded-page";
+import type { PublicBranding } from "@peppol/lib/branding";
 
 const client = rc<Companies>("v1");
 
@@ -53,6 +55,9 @@ export default function Page() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [isRestarting, setIsRestarting] = useState(false);
     const [restartError, setRestartError] = useState<string | null>(null);
+    // Kept from the first answer: every poll signs the logo URL anew, which would
+    // otherwise reload the logo each time.
+    const [branding, setBranding] = useState<PublicBranding | null | undefined>(undefined);
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const fetchStatus = useCallback(async () => {
@@ -79,7 +84,10 @@ export default function Page() {
                 followUp?: VerificationFollowUp | null;
                 activationPending?: boolean;
                 supportReviewPending?: boolean;
+                branding?: PublicBranding | null;
             };
+
+            setBranding((current) => (current === undefined ? data.branding ?? null : current));
 
             const status = data.status;
 
@@ -141,18 +149,18 @@ export default function Page() {
 
     if (isLoading) {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30">
+            <BrandedPage branding={null}>
                 <div className="text-center space-y-4">
                     <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
                     <p className="text-sm text-muted-foreground">{t`Loading verification status...`}</p>
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
     if (loadError || !statusData) {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4">
+            <BrandedPage branding={null} className="px-4">
                 <div className="w-full max-w-md">
                     <StatusHero
                         tone="error"
@@ -161,19 +169,19 @@ export default function Page() {
                         description={loadError || t`Verification status could not be loaded.`}
                     />
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
     if (statusData.withdrawn) {
-        return <WithdrawnNotice companyName={statusData.companyName} />;
+        return <WithdrawnNotice companyName={statusData.companyName} branding={branding ?? null} />;
     }
 
     const followUp = statusData.followUp ?? null;
 
     if (followUp === "companyVerified") {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+            <BrandedPage branding={branding} className="px-4 py-12">
                 <div className="w-full max-w-lg space-y-8">
                     <StatusHero
                         tone="success"
@@ -184,7 +192,7 @@ export default function Page() {
 
                     <DashboardLink />
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
@@ -192,7 +200,7 @@ export default function Page() {
     // the visitor needs is the way on to the company's verification as it stands.
     if (companyVerificationLogId && (followUp === "continue" || followUp === "startNew")) {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+            <BrandedPage branding={branding} className="px-4 py-12">
                 <div className="w-full max-w-lg space-y-8">
                     <StatusHero
                         tone="info"
@@ -207,13 +215,13 @@ export default function Page() {
 
                     <DashboardLink />
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
     if (statusData.status === "idVerificationRequested") {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+            <BrandedPage branding={branding} className="px-4 py-12">
                 <div className="w-full max-w-lg space-y-8">
                     <StatusHero
                         tone="info"
@@ -263,13 +271,13 @@ export default function Page() {
 
                     <DashboardLink />
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
     if (statusData.status === "inReview") {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+            <BrandedPage branding={branding} className="px-4 py-12">
                 <div className="w-full max-w-lg space-y-8">
                     <StatusHero
                         tone="info"
@@ -296,13 +304,13 @@ export default function Page() {
 
                     <DashboardLink />
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
     if (statusData.status === "verified") {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+            <BrandedPage branding={branding} className="px-4 py-12">
                 <div className="w-full max-w-lg space-y-8">
                     <StatusHero
                         tone="success"
@@ -319,13 +327,13 @@ export default function Page() {
 
                     <DashboardLink />
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
     if (statusData.status === "error") {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+            <BrandedPage branding={branding} className="px-4 py-12">
                 <div className="w-full max-w-lg space-y-8">
                     <StatusHero
                         tone="error"
@@ -342,12 +350,12 @@ export default function Page() {
 
                     <DashboardLink />
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
     return (
-        <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+        <BrandedPage branding={branding} className="px-4 py-12">
             <div className="w-full max-w-lg space-y-8">
                 <StatusHero
                     tone="error"
@@ -381,6 +389,6 @@ export default function Page() {
 
                 <DashboardLink />
             </div>
-        </div>
+        </BrandedPage>
     );
 }

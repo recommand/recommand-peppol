@@ -24,6 +24,11 @@ type MandateSectionProps = {
     signError: string | null;
     onBack: () => void;
     onSign: () => void;
+    /**
+     * Whether the page shows another party's branding. The mandate is given to
+     * Recommand, so it is then named rather than called "us".
+     */
+    isBranded?: boolean;
 };
 
 export function MandateSection({
@@ -37,6 +42,7 @@ export function MandateSection({
     signError,
     onBack,
     onSign,
+    isBranded = false,
 }: MandateSectionProps) {
     const { t, language } = useTranslation();
     const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -89,7 +95,9 @@ export function MandateSection({
                 <CardHeader>
                     <CardTitle className="text-base">{documentTitle}</CardTitle>
                     <CardDescription>
-                        {t`Read the mandate you are about to sign on behalf of ${companyName}. It authorises us to send, receive and register electronic invoices for the company.`}
+                        {isBranded
+                            ? t`Read the mandate you are about to sign on behalf of ${companyName}. It authorises Recommand to send, receive and register electronic invoices for the company.`
+                            : t`Read the mandate you are about to sign on behalf of ${companyName}. It authorises us to send, receive and register electronic invoices for the company.`}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">

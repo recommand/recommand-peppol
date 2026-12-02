@@ -1,4 +1,5 @@
 import { getCompanyById } from "@peppol/data/companies";
+import { getPublicBranding } from "@peppol/data/branding";
 import { getCompanyVerificationLog } from "@peppol/data/company-verification";
 import { listRepresentatives } from "@peppol/data/representative-checks";
 import { requiresArratechKycReview } from "@peppol/data/at/kyc";
@@ -80,6 +81,8 @@ async function _getVerificationContextImplementation(c: GetVerificationContextCo
             // for it; the form asks to try again later.
             isRegisterUnavailable: listed?.registerUnavailable ?? false,
             isPlayground: teamIsPlayground,
+            // The team's own name, logo and colours, or null to show the page unbranded.
+            branding: await getPublicBranding(company.teamId),
             isMandateRequired,
             countryRequirements: getVerificationCountryRequirements(company.country, isMandateRequired, company.isSmpRecipient),
             // The signatory reads the mandate under the name the document

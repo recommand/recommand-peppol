@@ -1000,3 +1000,25 @@ Is your name not on the list? Contact,Votre nom ne figure pas dans la liste ? Co
 For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol address under scheme 0240.,Pour les entreprises luxembourgeoises\, saisissez le matricule à 11 chiffres plutôt que le numéro RCS. Le matricule devient votre adresse Peppol sous le schéma 0240.
 The company register cannot be reached right now\, so we cannot check who represents this company. Please try again in a few minutes.,Le registre des entreprises est actuellement inaccessible\, nous ne pouvons donc pas vérifier qui représente cette entreprise. Veuillez réessayer dans quelques minutes.
 For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol address under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Pour les entreprises andorranes\, saisissez le NRT (p. ex. L712345A). Il devient votre adresse Peppol sous le schéma 9922\, avec le préfixe AD. Laissez le numéro de TVA vide si vos factures ne sont pas soumises à la TVA.
+Read the mandate you are about to sign on behalf of {0}. It authorises Recommand to send\, receive and register electronic invoices for the company.,Lisez le mandat que vous êtes sur le point de signer au nom de {0}. Il autorise Recommand à envoyer\, recevoir et enregistrer des factures électroniques pour l'entreprise.
+Sign the mandate that lets Recommand act for {0} on the Peppol network\, then confirm your identity.,Signez le mandat qui permet à Recommand d'agir pour {0} sur le réseau Peppol\, puis confirmez votre identité.
+Powered by Recommand,Propulsé par Recommand
+Use your own background colour,Utiliser votre propre couleur de fond
+Secondary colour (page background),Couleur secondaire (fond de page)
+Used as the page background in light and dark mode. Text on it always gets a dark or light colour that is easy to read; cards keep their own background.,Utilisée comme fond de page en mode clair et sombre. Le texte qui s'y trouve reçoit toujours une couleur foncée ou claire facile à lire ; les cartes gardent leur propre fond.
+Used exactly as chosen for buttons\, icons and links.,Utilisée exactement telle que choisie pour les boutons\, les icônes et les liens.
+Buttons\, icons and links stand out little from the page background in light or dark mode (contrast {0}:1). Aim for at least 3:1.,Les boutons\, les icônes et les liens se distinguent peu du fond de page en mode clair ou sombre (contraste {0}:1). Visez au moins 3:1.
+The secondary colour has too little contrast with the primary colour (contrast {0}:1)\, so buttons\, icons and links stand out little from the background. Aim for at least 3:1.,La couleur secondaire a trop peu de contraste avec la couleur principale (contraste {0}:1) : les boutons\, les icônes et les liens se distinguent peu du fond. Visez au moins 3:1.
+The text colour has too little contrast with the primary colour (contrast {0}:1)\, so text on buttons is hard to read. Aim for at least 4.5:1.,La couleur du texte a trop peu de contraste avec la couleur principale (contraste {0}:1) : le texte des boutons est difficile à lire. Visez au moins 4.5:1.
+Corners,Coins
+How rounded buttons\, input fields and cards are. Round elements\, such as radio buttons\, stay round.,Le degré d'arrondi des boutons\, des champs de saisie et des cartes. Les éléments ronds\, comme les boutons radio\, restent ronds.
+Corner rounding,Arrondi des coins
+Default rounding,Arrondi par défaut
+Square at 0\, most rounded at {0} px.,Carré à 0\, le plus arrondi à {0} px.
+Reset to default,Rétablir la valeur par défaut
+Font,Police
+Font of the pages,Police des pages
+Default font,Police par défaut
+Sans-serif,Sans empattement
+Serif,Avec empattement
+Used for all text on the pages\, including buttons and input fields. All fonts are openly licensed and served by us.,Utilisée pour tout le texte des pages\, y compris les boutons et les champs de saisie. Toutes les polices sont sous licence libre et servies par nous.

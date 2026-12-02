@@ -9,6 +9,7 @@ import { TEAM_ID, connectTestDatabase, seedTeamAndCompany, testDatabaseUrl } fro
 
 let pool: Pool;
 let branding: typeof import("../../data/branding");
+let entitlements: typeof import("../../lib/entitlements");
 let stored: Map<string, string>;
 let deleted: string[];
 
@@ -32,6 +33,7 @@ describe.skipIf(!testDatabaseUrl)("team branding against PostgreSQL", () => {
       compressImage: async () => ({ data: Buffer.from("webp"), type: "image/webp", ext: "webp" }),
     }));
     branding = await import("../../data/branding");
+    entitlements = await import("../../lib/entitlements");
     await seedTeamAndCompany(pool);
   });
 
@@ -39,6 +41,81 @@ describe.skipIf(!testDatabaseUrl)("team branding against PostgreSQL", () => {
     stored = new Map();
     deleted = [];
     await pool.query("DELETE FROM peppol_team_branding");
+  });
+
+  describe("on public pages", () => {
+    const resolveBranding = (decide: () => Promise<{ allowed: boolean }>) => {
+      entitlements.clearEntitlementResolver();
+      entitlements.registerEntitlementResolver(async (_teamId, entitlementId) =>
+        entitlementId === entitlements.PEPPOL_ENTITLEMENTS.BRANDING ? decide() : { allowed: true }
+      );
+    };
+
+    afterAll(() => {
+      entitlements.clearEntitlementResolver();
+    });
+
+    it("shows the branding of a team that holds the entitlement", async () => {
+      resolveBranding(async () => ({ allowed: true }));
+      await branding.saveTeamBranding(TEAM_ID, { displayName: "Acme", primaryColor: "#1d4ed8", primaryTextColor: null, secondaryColor: null, cornerRadius: null, fontFamily: null });
+      expect(await branding.getPublicBranding(TEAM_ID)).toEqual({
+        displayName: "Acme",
+        logoUrl: null,
+        primaryColor: "#1d4ed8",
+        primaryTextColor: null,
+        secondaryColor: null,
+        cornerRadius: null,
+        fontFamily: null,
+      });
+    });
+
+    it("shows a secondary colour on its own", async () => {
+      resolveBranding(async () => ({ allowed: true }));
+      await branding.saveTeamBranding(TEAM_ID, { displayName: null, primaryColor: null, primaryTextColor: null, secondaryColor: "#fff7e0", cornerRadius: null, fontFamily: null });
+      expect(await branding.getPublicBranding(TEAM_ID)).toEqual({
+        displayName: null,
+        logoUrl: null,
+        primaryColor: null,
+        primaryTextColor: null,
+        secondaryColor: "#fff7e0",
+        cornerRadius: null,
+        fontFamily: null,
+      });
+    });
+
+    it("shows a corner size on its own, square corners included", async () => {
+      resolveBranding(async () => ({ allowed: true }));
+      await branding.saveTeamBranding(TEAM_ID, { displayName: null, primaryColor: null, primaryTextColor: null, secondaryColor: null, cornerRadius: 0, fontFamily: null });
+      expect((await branding.getPublicBranding(TEAM_ID))?.cornerRadius).toBe(0);
+    });
+
+    it("shows a font on its own", async () => {
+      resolveBranding(async () => ({ allowed: true }));
+      await branding.saveTeamBranding(TEAM_ID, { displayName: null, primaryColor: null, primaryTextColor: null, secondaryColor: null, cornerRadius: null, fontFamily: "lora" });
+      expect((await branding.getPublicBranding(TEAM_ID))?.fontFamily).toBe("lora");
+    });
+
+    it("shows nothing for a team without the entitlement, and keeps what it saved", async () => {
+      resolveBranding(async () => ({ allowed: false }));
+      await branding.saveTeamBranding(TEAM_ID, { displayName: "Acme", primaryColor: "#1d4ed8", primaryTextColor: null, secondaryColor: null, cornerRadius: null, fontFamily: null });
+      expect(await branding.getPublicBranding(TEAM_ID)).toBeNull();
+      expect((await branding.getTeamBranding(TEAM_ID)).displayName).toBe("Acme");
+    });
+
+    it("shows nothing for a team that has not set anything", async () => {
+      resolveBranding(async () => ({ allowed: true }));
+      expect(await branding.getPublicBranding(TEAM_ID)).toBeNull();
+      await branding.saveTeamBranding(TEAM_ID, { displayName: null, primaryColor: null, primaryTextColor: null, secondaryColor: null, cornerRadius: null, fontFamily: null });
+      expect(await branding.getPublicBranding(TEAM_ID)).toBeNull();
+    });
+
+    it("shows the page without branding when the entitlement cannot be checked", async () => {
+      resolveBranding(async () => {
+        throw new Error("resolver unavailable");
+      });
+      await branding.saveTeamBranding(TEAM_ID, { displayName: "Acme", primaryColor: null, primaryTextColor: null, secondaryColor: null, cornerRadius: null, fontFamily: null });
+      expect(await branding.getPublicBranding(TEAM_ID)).toBeNull();
+    });
   });
 
   afterAll(async () => {
@@ -50,6 +127,9 @@ describe.skipIf(!testDatabaseUrl)("team branding against PostgreSQL", () => {
       displayName: null,
       primaryColor: null,
       primaryTextColor: null,
+      secondaryColor: null,
+      cornerRadius: null,
+      fontFamily: null,
       logoUrl: null,
       effectivePrimaryTextColor: null,
     });
@@ -60,11 +140,17 @@ describe.skipIf(!testDatabaseUrl)("team branding against PostgreSQL", () => {
       displayName: "Acme Invoicing",
       primaryColor: "#1d4ed8",
       primaryTextColor: null,
+      secondaryColor: "#fff7e0",
+      cornerRadius: null,
+      fontFamily: null,
     });
     expect(saved).toMatchObject({
       displayName: "Acme Invoicing",
       primaryColor: "#1d4ed8",
       primaryTextColor: null,
+      secondaryColor: "#fff7e0",
+      cornerRadius: null,
+      fontFamily: null,
       effectivePrimaryTextColor: "#ffffff",
     });
     expect(await branding.getTeamBranding(TEAM_ID)).toEqual(saved);
@@ -75,13 +161,47 @@ describe.skipIf(!testDatabaseUrl)("team branding against PostgreSQL", () => {
       displayName: "Acme",
       primaryColor: "#facc15",
       primaryTextColor: "#0f172a",
+      secondaryColor: "#fff7e0",
+      cornerRadius: null,
+      fontFamily: null,
     });
     const saved = await branding.saveTeamBranding(TEAM_ID, {
       displayName: null,
       primaryColor: null,
       primaryTextColor: "#0f172a",
+      secondaryColor: null,
+      cornerRadius: null,
+      fontFamily: null,
     });
-    expect(saved).toMatchObject({ displayName: null, primaryColor: null, primaryTextColor: null });
+    expect(saved).toMatchObject({ displayName: null, primaryColor: null, primaryTextColor: null, secondaryColor: null, cornerRadius: null, fontFamily: null });
+  });
+
+  it("stores the corner size, and ignores a stored size out of range", async () => {
+    const saved = await branding.saveTeamBranding(TEAM_ID, {
+      displayName: null,
+      primaryColor: null,
+      primaryTextColor: null,
+      secondaryColor: null,
+      cornerRadius: 20,
+      fontFamily: null,
+    });
+    expect(saved.cornerRadius).toBe(20);
+    await pool.query(`UPDATE peppol_team_branding SET corner_radius = 99 WHERE team_id = $1`, [TEAM_ID]);
+    expect((await branding.getTeamBranding(TEAM_ID)).cornerRadius).toBeNull();
+  });
+
+  it("stores the font, and ignores a stored font that is not on the list", async () => {
+    const saved = await branding.saveTeamBranding(TEAM_ID, {
+      displayName: null,
+      primaryColor: null,
+      primaryTextColor: null,
+      secondaryColor: null,
+      cornerRadius: null,
+      fontFamily: "inter",
+    });
+    expect(saved.fontFamily).toBe("inter");
+    await pool.query(`UPDATE peppol_team_branding SET font_family = 'Comic Sans' WHERE team_id = $1`, [TEAM_ID]);
+    expect((await branding.getTeamBranding(TEAM_ID)).fontFamily).toBeNull();
   });
 
   it("keeps the logo when the name and colours change", async () => {
@@ -90,6 +210,9 @@ describe.skipIf(!testDatabaseUrl)("team branding against PostgreSQL", () => {
       displayName: "Acme",
       primaryColor: null,
       primaryTextColor: null,
+      secondaryColor: null,
+      cornerRadius: null,
+      fontFamily: null,
     });
     expect(saved.logoUrl).toBe(`https://files.test/teams/${TEAM_ID}/branding/logo.webp?signed`);
   });
@@ -126,7 +249,7 @@ describe.skipIf(!testDatabaseUrl)("team branding against PostgreSQL", () => {
 
   it("disappears with its team", async () => {
     await pool.query(`INSERT INTO teams (id, name) VALUES ('team_gone', 'Gone')`);
-    await branding.saveTeamBranding("team_gone", { displayName: "Gone", primaryColor: null, primaryTextColor: null });
+    await branding.saveTeamBranding("team_gone", { displayName: "Gone", primaryColor: null, primaryTextColor: null, secondaryColor: null, cornerRadius: null, fontFamily: null });
     await pool.query(`DELETE FROM teams WHERE id = 'team_gone'`);
     const { rows } = await pool.query(`SELECT 1 FROM peppol_team_branding WHERE team_id = 'team_gone'`);
     expect(rows).toHaveLength(0);
