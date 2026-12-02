@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Tag,
   Workflow,
+  Palette,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useMenuItemActions } from "@core/lib/menu-store";
@@ -162,6 +163,15 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Customers & suppliers`,
       icon: BookUser,
       href: "/customers",
+    });
+
+    registerMenuItem({
+      id: "developer.branding",
+      groupId: "developer",
+      title: t`Branding`,
+      icon: Palette,
+      href: "/branding",
+      order: 3,
     });
 
     registerOnboardingStep({
