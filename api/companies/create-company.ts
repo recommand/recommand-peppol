@@ -4,6 +4,7 @@ import {
     deleteCompany,
 } from "@peppol/data/companies";
 import { createCompanyVerificationLog, getBaseUrlOrThrow } from "@peppol/data/company-verification";
+import { acceptReturnUrl } from "@peppol/data/return-url";
 import { Server, type Context } from "@recommand/lib/api";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { z } from "zod";
@@ -52,6 +53,10 @@ const createCompanyJsonBodySchema = z.object({
     phone: z.string().nullish().transform((val) => val?.trim() === "" ? null : val),
     isSmpRecipient: z.boolean().default(true),
     skipDefaultCompanySetup: z.boolean().default(false).openapi({ description: "If true, the automatic creation of company identifiers and document types will be skipped. You will need to create them afterwards using the company identifier creation endpoint and company document type creation endpoint." }),
+    returnUrl: z.string().optional().openapi({
+        description: "Where to send the company representative once the verification is done: an absolute `https` URL in your own app, without a username or password, up to 2048 characters (`http://localhost` is also accepted for playground teams). When the verification is verified, rejected or ends in an error, the representative is sent there, with `verification_id` and `status` added as query parameters; while it is under review, the status page offers a link back. The page shows the URL's host, so the representative sees where they go. The parameters are a convenience: rely on the `company.verification` webhook for the result. Without a return URL, the representative stays on Recommand's status page.",
+        example: "https://app.example.com/onboarding/company-verified",
+    }),
 });
 
 const createCompanyParamSchemaWithTeamId = z.object({
@@ -94,8 +99,12 @@ async function _createCompanyImplementation(c: CreateCompanyContext) {
     try {
         getBaseUrlOrThrow();
 
+        // Checked before the company is created, so an invalid URL creates nothing.
+        const { returnUrl: requestedReturnUrl, ...companyInput } = c.req.valid("json");
+        const returnUrl = await acceptReturnUrl(c.var.team.id, requestedReturnUrl);
+
         const company = await createCompany({
-            ...c.req.valid("json"),
+            ...companyInput,
             teamId: c.var.team.id,
             enterpriseNumber,
             enterpriseNumberScheme,
@@ -105,6 +114,7 @@ async function _createCompanyImplementation(c: CreateCompanyContext) {
             const { log, verificationUrl } = await createCompanyVerificationLog({
                 teamId: c.var.team.id,
                 companyId: company.id,
+                returnUrl,
             });
             await audit(c, {
                 action: "create",

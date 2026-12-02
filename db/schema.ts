@@ -172,6 +172,9 @@ export const companyVerificationLog = pgTable(
     // Set when support withdrew this session so that an earlier one, which already
     // holds the representative's identity check, stays the company's current session.
     withdrawal: jsonb("withdrawal").$type<VerificationWithdrawal>(),
+    // Where the representative is sent once the verification is done, as the partner
+    // asked when starting it (lib/return-url.ts). Null keeps them on our status page.
+    returnUrl: text("return_url"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

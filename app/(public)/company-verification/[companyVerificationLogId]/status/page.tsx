@@ -11,6 +11,7 @@ import { Loader2, AlertCircle, ShieldCheck, XCircle, RefreshCw, Clock, History }
 import { useTranslation } from "@core/hooks/use-translation";
 import { WithdrawnNotice } from "../verify/withdrawn-notice";
 import { ContinueVerificationButton } from "./continue-verification-button";
+import { AutomaticReturn, ReturnToAppButton } from "./return-to-app";
 import { BrandedPage } from "@peppol/components/branded-page";
 import type { PublicBranding } from "@peppol/lib/branding";
 
@@ -32,6 +33,7 @@ type StatusData = {
     followUp?: VerificationFollowUp | null;
     activationPending?: boolean;
     supportReviewPending?: boolean;
+    returnUrl?: string | null;
 };
 
 function DashboardLink() {
@@ -84,6 +86,7 @@ export default function Page() {
                 followUp?: VerificationFollowUp | null;
                 activationPending?: boolean;
                 supportReviewPending?: boolean;
+                returnUrl?: string | null;
                 branding?: PublicBranding | null;
             };
 
@@ -178,6 +181,7 @@ export default function Page() {
     }
 
     const followUp = statusData.followUp ?? null;
+    const returnUrl = statusData.returnUrl ?? null;
 
     if (followUp === "companyVerified") {
         return (
@@ -302,6 +306,10 @@ export default function Page() {
                         </CardContent>
                     </Card>
 
+                    {returnUrl && companyVerificationLogId && (
+                        <ReturnToAppButton returnUrl={returnUrl} verificationId={companyVerificationLogId} status="inReview" returnsAutomatically={false} />
+                    )}
+
                     <DashboardLink />
                 </div>
             </BrandedPage>
@@ -319,11 +327,23 @@ export default function Page() {
                         description={t`${statusData.companyName} has been successfully verified and is now active on the Peppol network.`}
                     />
 
-                    <StatusMessage
-                        tone="success"
-                        icon={ShieldCheck}
-                        description={t`Identity verification completed successfully. You can close this page.`}
-                    />
+                    {returnUrl && companyVerificationLogId ? (
+                        <>
+                            <StatusMessage tone="success" icon={ShieldCheck}>
+                                <div className="space-y-1.5 text-sm text-pretty text-muted-foreground">
+                                    <p>{t`Identity verification completed successfully.`}</p>
+                                    <p><AutomaticReturn returnUrl={returnUrl} verificationId={companyVerificationLogId} status="verified" /></p>
+                                </div>
+                            </StatusMessage>
+                            <ReturnToAppButton returnUrl={returnUrl} verificationId={companyVerificationLogId} status="verified" returnsAutomatically />
+                        </>
+                    ) : (
+                        <StatusMessage
+                            tone="success"
+                            icon={ShieldCheck}
+                            description={t`Identity verification completed successfully. You can close this page.`}
+                        />
+                    )}
 
                     <DashboardLink />
                 </div>
@@ -343,10 +363,17 @@ export default function Page() {
                     />
 
                     <StatusMessage tone="error" icon={AlertCircle}>
-                        <div className="text-sm text-pretty text-muted-foreground">
-                            {statusData.errorMessage || t`Identity verification may have succeeded, but we could not activate this company on the Peppol network. Please contact support@recommand.eu for assistance.`}
+                        <div className="space-y-1.5 text-sm text-pretty text-muted-foreground">
+                            <p>{statusData.errorMessage || t`Identity verification may have succeeded, but we could not activate this company on the Peppol network. Please contact support@recommand.eu for assistance.`}</p>
+                            {returnUrl && companyVerificationLogId && (
+                                <p><AutomaticReturn returnUrl={returnUrl} verificationId={companyVerificationLogId} status="error" /></p>
+                            )}
                         </div>
                     </StatusMessage>
+
+                    {returnUrl && companyVerificationLogId && (
+                        <ReturnToAppButton returnUrl={returnUrl} verificationId={companyVerificationLogId} status="error" returnsAutomatically />
+                    )}
 
                     <DashboardLink />
                 </div>
@@ -370,6 +397,10 @@ export default function Page() {
 
                         <div className="space-y-3">
                             <ContinueVerificationButton companyVerificationLogId={companyVerificationLogId} followUp="retry" />
+                            {/* No automatic return here: the representative may want to try again first. */}
+                            {returnUrl && (
+                                <ReturnToAppButton returnUrl={returnUrl} verificationId={companyVerificationLogId} status="rejected" returnsAutomatically={false} />
+                            )}
                             <p className="text-center text-xs text-pretty text-muted-foreground">
                                 {t`Questions? Contact`} <a href={`mailto:support@recommand.eu?subject=Company Verification Assistance for ${statusData.companyId}`} className="underline underline-offset-4 hover:text-primary/80">support@recommand.eu</a>.
                             </p>
@@ -377,14 +408,23 @@ export default function Page() {
                     </>
                 ) : (
                     <StatusMessage tone="error" icon={XCircle}>
-                        <div className="text-sm text-pretty text-muted-foreground">
-                            {statusData.errorMessage || (
-                                <>
-                                    {t`Your identity could not be verified. Please contact`} <a href={`mailto:support@recommand.eu?subject=Company Verification Assistance for ${statusData.companyId}`} className="underline underline-offset-4 hover:text-primary/80">support@recommand.eu</a> {t`for assistance.`}
-                                </>
+                        <div className="space-y-1.5 text-sm text-pretty text-muted-foreground">
+                            <p>
+                                {statusData.errorMessage || (
+                                    <>
+                                        {t`Your identity could not be verified. Please contact`} <a href={`mailto:support@recommand.eu?subject=Company Verification Assistance for ${statusData.companyId}`} className="underline underline-offset-4 hover:text-primary/80">support@recommand.eu</a> {t`for assistance.`}
+                                    </>
+                                )}
+                            </p>
+                            {returnUrl && companyVerificationLogId && (
+                                <p><AutomaticReturn returnUrl={returnUrl} verificationId={companyVerificationLogId} status="rejected" /></p>
                             )}
                         </div>
                     </StatusMessage>
+                )}
+
+                {returnUrl && companyVerificationLogId && followUp !== "retry" && (
+                    <ReturnToAppButton returnUrl={returnUrl} verificationId={companyVerificationLogId} status="rejected" returnsAutomatically />
                 )}
 
                 <DashboardLink />
