@@ -20,6 +20,7 @@ import {
 import { useTranslation } from "@core/hooks/use-translation";
 import { WithdrawnNotice } from "../verify/withdrawn-notice";
 import { ContinueVerificationButton } from "./continue-verification-button";
+import { AutomaticReturn, ReturnToAppButton } from "./return-to-app";
 import type { PublicBranding } from "@peppol/lib/branding";
 
 const client = rc<Companies>("v1");
@@ -42,6 +43,7 @@ type StatusData = {
     supportReviewPending?: boolean;
     peppolIdentifiers?: { scheme: string; identifier: string }[];
     mandateSigned?: boolean;
+    returnUrl?: string | null;
 };
 
 function DashboardLink() {
@@ -98,6 +100,7 @@ export default function Page() {
                 supportReviewPending?: boolean;
                 peppolIdentifiers?: { scheme: string; identifier: string }[];
                 mandateSigned?: boolean;
+                returnUrl?: string | null;
                 branding?: PublicBranding | null;
             };
 
@@ -189,6 +192,11 @@ export default function Page() {
 
     const followUp = statusData.followUp ?? null;
     const { companyName, companyId } = statusData;
+    // Where the team that started the verification asked to have the representative
+    // returned to. Only a session's own outcome returns anyone, not an old link.
+    const returnTo = statusData.returnUrl && companyVerificationLogId
+        ? { returnUrl: statusData.returnUrl, verificationId: companyVerificationLogId }
+        : null;
 
     if (followUp === "companyVerified") {
         return (
@@ -270,6 +278,7 @@ export default function Page() {
                             <StatusRow label={<StepLabel shape="half">{t`Peppol network registration`}</StepLabel>} status={<StepStatus>{t`In progress`}</StepStatus>} />
                         </StatusRows>
                         {polling}
+                        {returnTo && <ReturnToAppButton {...returnTo} status="inReview" returnsAutomatically={false} />}
                         <DashboardLink />
                     </VerificationStatusCard>
                 </VerificationStatusPage>
@@ -288,6 +297,7 @@ export default function Page() {
                     <StatusNote>
                         {t`This may take some time. You can safely close this page and check back later. Questions?`} <SupportLink companyId={companyId} />
                     </StatusNote>
+                    {returnTo && <ReturnToAppButton {...returnTo} status="inReview" returnsAutomatically={false} />}
                     <DashboardLink />
                 </VerificationStatusCard>
             </VerificationStatusPage>
@@ -301,7 +311,9 @@ export default function Page() {
                 <VerificationStatusCard
                     state="success"
                     title={t`Verification successful`}
-                    description={t`${companyName} has been successfully verified and is now active on the Peppol network. You can close this page.`}
+                    description={returnTo
+                        ? t`${companyName} has been successfully verified and is now active on the Peppol network.`
+                        : t`${companyName} has been successfully verified and is now active on the Peppol network. You can close this page.`}
                 >
                     {identifiers.length > 0 && (
                         <StatusRows>
@@ -314,6 +326,14 @@ export default function Page() {
                                 />
                             ))}
                         </StatusRows>
+                    )}
+                    {returnTo && (
+                        <>
+                            <StatusNote>
+                                <AutomaticReturn {...returnTo} status="verified" />
+                            </StatusNote>
+                            <ReturnToAppButton {...returnTo} status="verified" returnsAutomatically />
+                        </>
                     )}
                     <DashboardLink />
                 </VerificationStatusCard>
@@ -335,7 +355,14 @@ export default function Page() {
                                 {t`Identity verification may have succeeded, but we could not activate this company on the Peppol network. Please contact`} <SupportLink companyId={companyId} /> {t`for assistance.`}
                             </>
                         )}
+                        {returnTo && (
+                            <>
+                                {" "}
+                                <AutomaticReturn {...returnTo} status="error" />
+                            </>
+                        )}
                     </StatusNote>
+                    {returnTo && <ReturnToAppButton {...returnTo} status="error" returnsAutomatically />}
                     <DashboardLink />
                 </VerificationStatusCard>
             </VerificationStatusPage>
@@ -355,6 +382,8 @@ export default function Page() {
                             {statusData.errorMessage || t`Your identity could not be verified.`} {t`Questions?`} <SupportLink companyId={companyId} />
                         </StatusNote>
                         <ContinueVerificationButton companyVerificationLogId={companyVerificationLogId} followUp="retry" />
+                        {/* No automatic return here: the representative may want to try again first. */}
+                        {returnTo && <ReturnToAppButton {...returnTo} status="rejected" returnsAutomatically={false} />}
                     </>
                 ) : (
                     <StatusNote>
@@ -363,8 +392,15 @@ export default function Page() {
                                 {t`Your identity could not be verified. Please contact`} <SupportLink companyId={companyId} /> {t`for assistance.`}
                             </>
                         )}
+                        {returnTo && (
+                            <>
+                                {" "}
+                                <AutomaticReturn {...returnTo} status="rejected" />
+                            </>
+                        )}
                     </StatusNote>
                 )}
+                {returnTo && followUp !== "retry" && <ReturnToAppButton {...returnTo} status="rejected" returnsAutomatically />}
                 <DashboardLink />
             </VerificationStatusCard>
         </VerificationStatusPage>

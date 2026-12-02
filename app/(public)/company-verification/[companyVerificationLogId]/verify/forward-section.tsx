@@ -47,6 +47,7 @@ export function ForwardSection({ companyVerificationLogId, teamId, companyId, on
             if (logId === null) {
                 const res = await peppolClient[":teamId"]["companies"][":companyId"]["verify"].$post({
                     param: { teamId: teamId!, companyId: companyId! },
+                    json: {},
                 });
                 const json = await res.json();
                 if (!json.success) {
@@ -84,6 +85,7 @@ export function ForwardSection({ companyVerificationLogId, teamId, companyId, on
             if (logId === null) {
                 const res = await peppolClient[":teamId"]["companies"][":companyId"]["verify"].$post({
                     param: { teamId: teamId!, companyId: companyId! },
+                    json: {},
                 });
                 const json = await res.json();
                 if (!json.success) {
