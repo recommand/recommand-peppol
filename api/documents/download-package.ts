@@ -17,12 +17,13 @@ import { describeErrorResponse } from "@core/lib/api-docs";
 import { requireDocumentAccess, requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
 import JSZip from "jszip";
 import { renderDocumentPdf } from "@peppol/utils/document-renderer";
+import { createAttachmentFilenameAllocator } from "@peppol/utils/attachment-filenames";
 
 const server = new Server();
 
 const downloadPackageRouteDescription = describeRoute({
     operationId: "downloadPackage",
-    description: "Download everything stored for one document as a zip: `document.json` with its metadata and parsed contents, `document.xml` with the document as it went over the network, the original payload it was sent as when there was one, and one file per binary attachment. Use `generatePdf` to add a rendered `auto-generated.pdf`, either always or only when the document carries no PDF attachment of its own. The response is `application/zip`, not JSON.",
+    description: "Download everything stored for one document as a zip: `document.json` with its metadata and parsed contents, `document.xml` with the document as it went over the network, the original payload it was sent as when there was one, and one file per binary attachment. Attachments get safe, unique file names in the zip; their original names, chosen by the sender, stay in `document.json`. Never use those as a path. Use `generatePdf` to add a rendered `auto-generated.pdf`, either always or only when the document carries no PDF attachment of its own. The response is `application/zip`, not JSON.",
     summary: "Download Document Package",
     tags: ["Documents"],
     responses: {
@@ -134,13 +135,18 @@ async function _downloadPackageImplementation(c: DownloadPackageContext) {
         // If there are attachments, add them to the zip
         let hasPdfAttachment = false;
         if (attachments) {
+            const attachmentFilename = createAttachmentFilenameAllocator([
+                "document.json",
+                "document.xml",
+                originalPayloadFilename(document.originalPayloadContainerFormat),
+                "auto-generated.pdf",
+            ]);
             for (const attachment of attachments) {
                 const base64 = attachment.embeddedDocument;
                 const mimeCode = attachment.mimeCode;
-                const filename = attachment.filename;
 
-                if (base64 && mimeCode && filename) {
-                    zip.file(filename, Buffer.from(base64, 'base64'));
+                if (base64 && mimeCode) {
+                    zip.file(attachmentFilename(attachment), Buffer.from(base64, 'base64'));
                     if (mimeCode === "application/pdf") {
                         hasPdfAttachment = true;
                     }

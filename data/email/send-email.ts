@@ -5,7 +5,10 @@ import {
   getDocumentFilename,
   type ParsedDocument,
 } from "@peppol/utils/document-filename";
-import { extractDocumentAttachments } from "@peppol/data/email/document-attachments";
+import {
+  documentXmlAttachmentFilename,
+  extractDocumentAttachments,
+} from "@peppol/data/email/document-attachments";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { z } from "zod";
 
@@ -54,14 +57,18 @@ export async function sendDocumentEmail(options: {
     ? `[PLAYGROUND/TEST] ${subject}`
     : subject;
 
-  const attachments = extractDocumentAttachments(options.parsedDocument);
+  const xmlFilename = documentXmlAttachmentFilename(filename);
+  const attachments = extractDocumentAttachments(
+    options.parsedDocument,
+    options.xmlDocument ? [xmlFilename] : [],
+  );
 
   if (options.xmlDocument) {
     const xmlAttachment: Attachment = {
       Content: Buffer.from(options.xmlDocument, "utf-8").toString("base64"),
       ContentID: null,
       ContentType: "application/xml",
-      Name: filename + ".xml",
+      Name: xmlFilename,
     };
     attachments.push(xmlAttachment);
   }
