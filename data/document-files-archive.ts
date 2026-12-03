@@ -4,6 +4,7 @@ import { db } from "@recommand/db";
 import { transmittedDocuments } from "@peppol/db/schema";
 import { renderDocumentPdf } from "@peppol/utils/document-renderer";
 import { resolveDocumentXmlAndAttachments } from "@peppol/data/offload/storage";
+import { createAttachmentFilenameAllocator } from "@peppol/utils/attachment-filenames";
 
 /**
  * A zip with a document's XML, its attachments and, if asked, a rendered PDF.
@@ -33,13 +34,16 @@ export async function buildDocumentFilesArchive(
 
   let hasPdfAttachment = false;
   if (Array.isArray(attachments)) {
+    const attachmentFilename = createAttachmentFilenameAllocator([
+      "document.xml",
+      "auto-generated.pdf",
+    ]);
     for (const attachment of attachments) {
       const base64 = attachment.embeddedDocument;
       const mimeCode = attachment.mimeCode;
-      const filename = attachment.filename;
 
-      if (base64 && mimeCode && filename) {
-        zip.file(filename, Buffer.from(base64, "base64"));
+      if (base64 && mimeCode) {
+        zip.file(attachmentFilename(attachment), Buffer.from(base64, "base64"));
         if (mimeCode === "application/pdf") {
           hasPdfAttachment = true;
         }

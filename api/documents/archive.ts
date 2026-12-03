@@ -4,11 +4,11 @@ import type { PublicTransmittedDocumentWithLabels } from "@peppol/data/transmitt
 import {
   hydrateDocumentParsedAttachments,
   originalPayloadFilename,
-  originalPayloadFilenameWithBase,
   resolveDocumentOriginalPayload,
   resolveDocumentXml,
   resolveDocumentXmlAndAttachments,
 } from "@peppol/data/offload/storage";
+import { createAttachmentFilenameAllocator } from "@peppol/utils/attachment-filenames";
 import { S3_REQUEST_CONCURRENCY, mapWithConcurrency } from "@peppol/utils/concurrency";
 
 export async function buildDocumentsArchive(
@@ -72,13 +72,18 @@ export async function buildDocumentsArchive(
     let hasPdfAttachment = false;
 
     if (attachments) {
+      const attachmentFilename = createAttachmentFilenameAllocator([
+        "document.json",
+        "document.xml",
+        originalPayloadFilename(document.originalPayloadContainerFormat),
+        "auto-generated.pdf",
+      ]);
       for (const attachment of attachments) {
         const base64 = attachment.embeddedDocument;
         const mimeCode = attachment.mimeCode;
-        const filename = attachment.filename;
 
-        if (base64 && mimeCode && filename) {
-          folder.file(filename, Buffer.from(base64, "base64"));
+        if (base64 && mimeCode) {
+          folder.file(attachmentFilename(attachment), Buffer.from(base64, "base64"));
 
           if (mimeCode === "application/pdf") {
             hasPdfAttachment = true;

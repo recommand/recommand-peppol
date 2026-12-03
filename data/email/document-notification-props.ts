@@ -2,7 +2,10 @@ import { checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/li
 import type { DocumentIncomingNotificationProps } from "@peppol/emails/document-incoming-notification";
 import type { DocumentOutgoingNotificationProps } from "@peppol/emails/document-outgoing-notification";
 import { getCompanyById } from "@peppol/data/companies";
-import { extractDocumentAttachments } from "@peppol/data/email/document-attachments";
+import {
+  documentXmlAttachmentFilename,
+  extractDocumentAttachments,
+} from "@peppol/data/email/document-attachments";
 import { labels, transmittedDocuments } from "@peppol/db/schema";
 import { UNNAMED_PARTY } from "@peppol/utils/type-repository/document-types/constants";
 import { resolveDocumentParsedWithAttachments, resolveDocumentXml } from "@peppol/data/offload/storage";
@@ -233,17 +236,23 @@ async function buildDocumentNotificationAttachmentParts(options: {
   includeDocumentJson: boolean;
   direction: "incoming" | "outgoing";
 }) {
-  const embeddedAttachments = extractDocumentAttachments(options.parsedDocument);
   const documentType = getDocumentType(options.type);
-  const filename = documentType && options.parsedDocument
-    ? documentType.generateFilename(options.parsedDocument)
-    : "document";
+  const xmlFilename = documentXmlAttachmentFilename(
+    documentType && options.parsedDocument
+      ? documentType.generateFilename(options.parsedDocument)
+      : "document"
+  );
+  const embeddedAttachments = extractDocumentAttachments(options.parsedDocument, [
+    xmlFilename,
+    "auto-generated.pdf",
+    "document.json",
+  ]);
   const xmlAttachment = options.xmlDocument
     ? {
         Content: Buffer.from(options.xmlDocument, "utf-8").toString("base64"),
         ContentID: null,
         ContentType: "application/xml",
-        Name: filename + ".xml",
+        Name: xmlFilename,
       }
     : null;
 
