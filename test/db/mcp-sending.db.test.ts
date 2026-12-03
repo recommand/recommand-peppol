@@ -77,7 +77,7 @@ const callTool = async (name: string, args: Record<string, unknown>, as = sender
 
 /** How many send requests the metrics counted with an outcome, as the API's are counted. */
 const countedSends = async (outcome: string, status: string) => {
-  const { registry } = await import("../../utils/metrics");
+  const { registry } = await import("@core/lib/metrics");
   const series = `peppol_send_document_requests_total{network="production",outcome="${outcome}",status="${status}"} `;
 
   return Number(registry.render().split("\n").find((line) => line.startsWith(series))?.slice(series.length) ?? 0);

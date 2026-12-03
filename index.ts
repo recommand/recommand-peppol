@@ -44,7 +44,6 @@ import { oauth2SecurityScheme } from "@core/lib/oauth/security-scheme";
 import { registerPeppolEventTypes } from "./lib/event-types";
 import "./lib/permissions";
 import "./mcp";
-import { initializeMetricsServer } from "./utils/metrics";
 
 export let logger: Logger;
 
@@ -248,8 +247,6 @@ export function start() {
   initializeDeliveryReconciliationCron(logger);
   initializeEmailDeliveryReconciliationCron(logger);
   initializeDeletedNorwegianOrganisationsCron(logger);
-
-  initializeMetricsServer(logger);
 }
 
 for (const prefix of ["/peppol/", "/v1/"]) {
