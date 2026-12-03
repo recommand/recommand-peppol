@@ -869,6 +869,13 @@
       "when": 1796208846872,
       "tag": "20261202105406_team_branding_font_family",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796216299851,
+      "tag": "20261202125819_verification_return_url",
+      "breakpoints": true
     }
   ]
 }

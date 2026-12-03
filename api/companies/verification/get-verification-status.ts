@@ -43,6 +43,7 @@ async function _getVerificationStatusImplementation(c: GetVerificationStatusCont
         // used, but nobody was refused: support withdrew it because an earlier session
         // already held the identity check. The page says so instead of showing a refusal.
         const withdrawn = verificationLog.withdrawal !== null;
+        const followUp = await getVerificationFollowUp(verificationLog, company);
         return c.json(actionSuccess({
             status: verificationLog.status,
             withdrawn,
@@ -53,7 +54,11 @@ async function _getVerificationStatusImplementation(c: GetVerificationStatusCont
             branding: await getPublicBranding(company.teamId),
             // Where an old link leads on to, so the page shows the company's
             // verification as it stands instead of stopping at the old outcome.
-            followUp: await getVerificationFollowUp(verificationLog, company),
+            followUp,
+            // Where the team asked to send the representative once this session is
+            // done. Only for a session that still stands on its own: an old link that
+            // leads on to another session, or a withdrawn one, does not return them.
+            returnUrl: !withdrawn && (followUp === null || followUp === "retry") ? verificationLog.returnUrl : null,
             ...getArratechVerificationProgress(verificationLog.arratechOnboarding, verificationLog.status),
         }));
     } catch (error) {

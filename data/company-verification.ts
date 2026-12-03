@@ -302,6 +302,16 @@ export function canContinueVerificationSession(
 }
 
 /**
+ * Where a session sends the representative once it is done. `returnUrl` is one the
+ * caller passes, already checked (lib/return-url.ts): it is stored on the session it
+ * starts or continues, replacing an earlier one, since the caller knows where its
+ * user is now. Without one, a continued session keeps its own, and a new session
+ * takes `inheritedReturnUrl`: the one of the session it follows on from, so a
+ * representative who starts again from an old link still returns to the partner.
+ */
+export type SessionReturnUrl = { returnUrl?: string; inheritedReturnUrl?: string | null };
+
+/**
  * Continues the company's current session when it can be continued, or starts a new
  * one recording the company as it reads now. Customer and support requests share it,
  * so both treat changed company details the same way. Runs in the caller's
@@ -310,10 +320,19 @@ export function canContinueVerificationSession(
 export async function continueOrStartVerificationSession(
   tx: Transaction,
   company: Company,
-  session: CompanyVerificationLog | undefined
+  session: CompanyVerificationLog | undefined,
+  { returnUrl, inheritedReturnUrl }: SessionReturnUrl = {}
 ): Promise<{ log: CompanyVerificationLog; created: boolean }> {
   if (canContinueVerificationSession(session, company)) {
-    return { log: session, created: false };
+    if (returnUrl === undefined || returnUrl === session.returnUrl) {
+      return { log: session, created: false };
+    }
+    const [updated] = await tx
+      .update(companyVerificationLog)
+      .set({ returnUrl })
+      .where(eq(companyVerificationLog.id, session.id))
+      .returning();
+    return { log: updated, created: false };
   }
   const log = await tx
     .insert(companyVerificationLog)
@@ -325,6 +344,7 @@ export async function continueOrStartVerificationSession(
       postalCode: company.postalCode,
       city: company.city,
       country: company.country,
+      returnUrl: returnUrl ?? inheritedReturnUrl ?? null,
     })
     .returning()
     .then((rows) => rows[0]);
@@ -334,10 +354,12 @@ export async function continueOrStartVerificationSession(
 export async function createCompanyVerificationLog({
   teamId,
   companyId,
+  returnUrl,
+  inheritedReturnUrl,
 }: {
   teamId: string;
   companyId: string;
-}): Promise<{ log: CompanyVerificationLog; verificationUrl: string; created: boolean }> {
+} & SessionReturnUrl): Promise<{ log: CompanyVerificationLog; verificationUrl: string; created: boolean }> {
   const baseUrl = getBaseUrlOrThrow();
 
   const company = await getCompany(teamId, companyId);
@@ -356,7 +378,10 @@ export async function createCompanyVerificationLog({
     if (!current || current.teamId !== teamId) {
       throw new UserFacingError("Company not found");
     }
-    return continueOrStartVerificationSession(tx, current, await getCurrentVerificationSession(companyId, tx));
+    return continueOrStartVerificationSession(tx, current, await getCurrentVerificationSession(companyId, tx), {
+      returnUrl,
+      inheritedReturnUrl,
+    });
   });
 
   const verificationUrl = `${baseUrl}/company-verification/${log.id}/verify`;
@@ -413,7 +438,11 @@ export async function continueVerificationFromSession(
   if (followUp !== "continue" && followUp !== "startNew" && followUp !== "retry") {
     throw new UserFacingError("This verification cannot be continued.");
   }
-  return await createCompanyVerificationLog({ teamId: company.teamId, companyId: company.id });
+  return await createCompanyVerificationLog({
+    teamId: company.teamId,
+    companyId: company.id,
+    inheritedReturnUrl: log.returnUrl,
+  });
 }
 
 /**

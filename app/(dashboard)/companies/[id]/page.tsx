@@ -243,6 +243,7 @@ export default function CompanyDetailPage() {
           teamId: activeTeam.id,
           companyId: company.id,
         },
+        json: {},
       });
 
       const json = await response.json();

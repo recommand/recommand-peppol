@@ -175,7 +175,7 @@ server.post(
           teamId: company.teamId,
           companyName: company.name,
           reason: result.errorMessage,
-          verificationUrl: result.errorMessage ? await createRetryVerificationUrl(company) : null,
+          verificationUrl: result.errorMessage ? await createRetryVerificationUrl(company, companyVerificationLogRecord.returnUrl) : null,
         });
       }
 
@@ -197,11 +197,19 @@ server.post(
 /**
  * A new session for the company, so a team told why its verification was declined
  * can verify again straight from the email. Without one the email still goes out,
- * pointing them to support instead.
+ * pointing them to support instead. The new session keeps the declined one's return
+ * URL, so the representative still lands back in the partner's app.
  */
-async function createRetryVerificationUrl(company: { id: string; teamId: string }): Promise<string | null> {
+async function createRetryVerificationUrl(
+  company: { id: string; teamId: string },
+  returnUrl: string | null
+): Promise<string | null> {
   try {
-    const { verificationUrl } = await createCompanyVerificationLog({ teamId: company.teamId, companyId: company.id });
+    const { verificationUrl } = await createCompanyVerificationLog({
+      teamId: company.teamId,
+      companyId: company.id,
+      inheritedReturnUrl: returnUrl,
+    });
     return verificationUrl;
   } catch (error) {
     console.error(`Could not create a new verification session for company ${company.id}:`, error);
