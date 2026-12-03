@@ -900,6 +900,34 @@ export const transmittedDocumentLabels = pgTable(
   ]
 );
 
+// The name, logo and colours a team shows its customers instead of Recommand's,
+// in every flow we run for the team, such as company verification. Edited by the
+// team itself, so it is kept apart from `peppol_team_extensions`, which holds
+// settings Recommand controls. Branding is only shown while the team holds the
+// branding entitlement; it is kept when the entitlement lapses, so it comes back
+// unchanged. Settings that belong to one flow live with that flow, not here.
+export const teamBranding = pgTable("peppol_team_branding", {
+  teamId: text("team_id")
+    .primaryKey()
+    .references(() => teams.id, { onDelete: "cascade" }),
+  displayName: text("display_name"),
+  // S3 key of the logo, served through a presigned URL.
+  logoKey: text("logo_key"),
+  // `#rrggbb` in lower case.
+  primaryColor: text("primary_color"),
+  // `#rrggbb` in lower case. Null picks a dark or light text colour automatically.
+  primaryTextColor: text("primary_text_color"),
+  // `#rrggbb` in lower case: the page background. Null keeps the theme's own.
+  secondaryColor: text("secondary_color"),
+  // How rounded buttons, inputs and cards are, in pixels (0 to 24). Null keeps the
+  // theme's own rounding.
+  cornerRadius: integer("corner_radius"),
+  // One of the fonts in `BRANDING_FONTS` (lib/branding.ts). Null keeps the theme's own.
+  fontFamily: text("font_family"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: autoUpdateTimestamp(),
+});
+
 export const teamExtensions = pgTable("peppol_team_extensions", {
   id: text("id")
     .primaryKey()

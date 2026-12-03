@@ -17,6 +17,8 @@ import { WithdrawnNotice } from "./withdrawn-notice";
 import { useTranslation } from "@core/hooks/use-translation";
 import { CountrySpecificFields } from './country-specific-fields';
 import { validateVerificationCountrySpecific, type VerificationCountrySpecific, type VerificationCountryRequirements } from '@peppol/types/verification-country-specific';
+import { BrandedPage } from "@peppol/components/branded-page";
+import type { PublicBranding } from "@peppol/lib/branding";
 
 const client = rc<Companies>("v1");
 const VERIFICATION_ALREADY_SUBMITTED_ERROR = "This verification has already been submitted.";
@@ -50,6 +52,7 @@ type VerificationContext = {
     nameWithoutRepresentatives: "unknown" | "typed";
     isRegisterUnavailable: boolean;
     isPlayground: boolean;
+    branding: PublicBranding | null;
     isMandateRequired: boolean;
     mandateTitle: string | null;
     countryRequirements: VerificationCountryRequirements;
@@ -249,18 +252,18 @@ export default function Page() {
 
     if (isLoading) {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30">
+            <BrandedPage branding={null}>
                 <div className="text-center space-y-4">
                     <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
                     <p className="text-sm text-muted-foreground">{t`Loading verification...`}</p>
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
     if (loadError || !context) {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4">
+            <BrandedPage branding={null} className="px-4">
                 <div className="w-full max-w-md">
                     <StatusHero
                         tone="error"
@@ -269,14 +272,15 @@ export default function Page() {
                         description={loadError || t`Verification data could not be loaded.`}
                     />
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
     const companyName = context.company.name;
+    const branding = context.branding;
 
     if (context.verificationLog.withdrawn) {
-        return <WithdrawnNotice companyName={companyName} />;
+        return <WithdrawnNotice companyName={companyName} branding={branding} />;
     }
 
     // The identity check was started but not completed. Opening the link again is
@@ -285,7 +289,7 @@ export default function Page() {
     if (context.verificationLog.status === "idVerificationRequested") {
         const representativeName = context.verificationLog.representativeName;
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+            <BrandedPage branding={branding} className="px-4 py-12">
                 <div className="w-full max-w-lg space-y-8">
                     <StatusHero
                         tone="info"
@@ -324,14 +328,14 @@ export default function Page() {
 
                     <ForwardSection companyVerificationLogId={companyVerificationLogId!} />
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
     // Asking to verify a company again continues the session already under review.
     if (context.verificationLog.status === "inReview") {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+            <BrandedPage branding={branding} className="px-4 py-12">
                 <div className="w-full max-w-lg space-y-8">
                     <StatusHero
                         tone="info"
@@ -352,7 +356,7 @@ export default function Page() {
                         </Button>
                     )}
                 </div>
-            </div>
+            </BrandedPage>
         );
     }
 
@@ -363,7 +367,7 @@ export default function Page() {
     }
 
     return (
-        <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
+        <BrandedPage branding={branding} className="px-4 py-12">
             <div className="w-full max-w-lg space-y-8">
                 <div className="text-center space-y-2">
                     <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 mb-2">
@@ -378,7 +382,9 @@ export default function Page() {
                     </h1>
                     <p className="text-sm text-muted-foreground max-w-sm mx-auto text-balance">
                         {step === "mandate" ? (
-                            t`Sign the mandate that lets us act for ${companyName} on the Peppol network, then confirm your identity.`
+                            branding
+                                ? t`Sign the mandate that lets Recommand act for ${companyName} on the Peppol network, then confirm your identity.`
+                                : t`Sign the mandate that lets us act for ${companyName} on the Peppol network, then confirm your identity.`
                         ) : context.isPlayground ? (
                             t`Choose the simulated verification outcome for ${companyName} in this playground environment.`
                         ) : (
@@ -457,6 +463,7 @@ export default function Page() {
                         signError={submitError}
                         onBack={() => setStep("details")}
                         onSign={() => void handleSubmit(true)}
+                        isBranded={branding !== null}
                     />
                 ) : (
                     <>
@@ -617,6 +624,6 @@ export default function Page() {
                     </>
                 )}
             </div>
-        </div>
+        </BrandedPage>
     );
 }

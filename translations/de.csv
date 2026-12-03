@@ -1000,3 +1000,25 @@ Is your name not on the list? Contact,Steht Ihr Name nicht auf der Liste? Wenden
 For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol address under scheme 0240.,Geben Sie für luxemburgische Unternehmen die elfstellige Matrikelnummer ein\, nicht die RCS-Nummer. Die Matrikelnummer wird Ihre Peppol-Adresse unter Schema 0240.
 The company register cannot be reached right now\, so we cannot check who represents this company. Please try again in a few minutes.,Das Unternehmensregister ist derzeit nicht erreichbar\, daher können wir nicht prüfen\, wer dieses Unternehmen vertritt. Bitte versuchen Sie es in einigen Minuten erneut.
 For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol address under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Geben Sie für andorranische Unternehmen die NRT ein (z. B. L712345A). Sie wird mit dem Präfix AD Ihre Peppol-Adresse unter Schema 9922. Lassen Sie die USt-IdNr. leer\, wenn Ihre Rechnungen nicht der Umsatzsteuer unterliegen.
+Read the mandate you are about to sign on behalf of {0}. It authorises Recommand to send\, receive and register electronic invoices for the company.,Lesen Sie das Mandat\, das Sie im Namen von {0} unterzeichnen werden. Es ermächtigt Recommand\, elektronische Rechnungen für das Unternehmen zu senden\, zu empfangen und zu registrieren.
+Sign the mandate that lets Recommand act for {0} on the Peppol network\, then confirm your identity.,Unterzeichnen Sie das Mandat\, das Recommand berechtigt\, für {0} im Peppol-Netzwerk zu handeln\, und bestätigen Sie anschließend Ihre Identität.
+Powered by Recommand,Bereitgestellt von Recommand
+Use your own background colour,Eigene Hintergrundfarbe verwenden
+Secondary colour (page background),Sekundärfarbe (Seitenhintergrund)
+Used as the page background in light and dark mode. Text on it always gets a dark or light colour that is easy to read; cards keep their own background.,Wird im hellen und dunklen Modus als Seitenhintergrund verwendet. Text darauf erhält immer eine dunkle oder helle\, gut lesbare Farbe; Karten behalten ihren eigenen Hintergrund.
+Used exactly as chosen for buttons\, icons and links.,Wird genau wie gewählt für Schaltflächen\, Symbole und Links verwendet.
+Buttons\, icons and links stand out little from the page background in light or dark mode (contrast {0}:1). Aim for at least 3:1.,Schaltflächen\, Symbole und Links heben sich im hellen oder dunklen Modus kaum vom Seitenhintergrund ab (Kontrast {0}:1). Streben Sie mindestens 3:1 an.
+The secondary colour has too little contrast with the primary colour (contrast {0}:1)\, so buttons\, icons and links stand out little from the background. Aim for at least 3:1.,Die Sekundärfarbe hat zu wenig Kontrast zur Primärfarbe (Kontrast {0}:1)\, daher heben sich Schaltflächen\, Symbole und Links kaum vom Hintergrund ab. Streben Sie mindestens 3:1 an.
+The text colour has too little contrast with the primary colour (contrast {0}:1)\, so text on buttons is hard to read. Aim for at least 4.5:1.,Die Textfarbe hat zu wenig Kontrast zur Primärfarbe (Kontrast {0}:1)\, daher ist Text auf Schaltflächen schwer lesbar. Streben Sie mindestens 4.5:1 an.
+Corners,Ecken
+How rounded buttons\, input fields and cards are. Round elements\, such as radio buttons\, stay round.,Wie abgerundet Schaltflächen\, Eingabefelder und Karten sind. Runde Elemente wie Optionsfelder bleiben rund.
+Corner rounding,Eckenrundung
+Default rounding,Standardrundung
+Square at 0\, most rounded at {0} px.,Eckig bei 0\, am stärksten abgerundet bei {0} px.
+Reset to default,Auf Standard zurücksetzen
+Font,Schriftart
+Font of the pages,Schriftart der Seiten
+Default font,Standardschriftart
+Sans-serif,Serifenlos
+Serif,Serifen
+Used for all text on the pages\, including buttons and input fields. All fonts are openly licensed and served by us.,Wird für den gesamten Text der Seiten verwendet\, auch für Schaltflächen und Eingabefelder. Alle Schriftarten sind frei lizenziert und werden von uns bereitgestellt.

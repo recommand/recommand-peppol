@@ -841,6 +841,34 @@
       "when": 1795451499475,
       "tag": "20261123163139_andorra",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796199947760,
+      "tag": "20261202082547_team_branding",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1796206704740,
+      "tag": "20261202101824_team_branding_secondary_color",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1796208326529,
+      "tag": "20261202104526_team_branding_corner_radius",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796208846872,
+      "tag": "20261202105406_team_branding_font_family",
+      "breakpoints": true
     }
   ]
 }

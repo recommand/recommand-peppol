@@ -8,6 +8,7 @@ import {
   Database,
   Truck,
   Users,
+  Palette,
 } from "lucide-react";
 import { useMenuItemActions } from "@core/lib/menu-store";
 import { useOnboardingActions } from "@core/lib/onboarding-store";
@@ -68,6 +69,13 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Customers`,
       icon: Users,
       href: "/customers",
+    });
+
+    registerMenuItem({
+      id: "user.branding",
+      title: t`Branding`,
+      icon: Palette,
+      href: "/branding",
     });
 
     registerMenuItem({

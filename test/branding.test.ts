@@ -1,0 +1,212 @@
+import { describe, expect, it } from "bun:test";
+import {
+  BRANDING_FONTS,
+  BRANDING_FONT_IDS,
+  brandingFontStack,
+  isBrandingFontId,
+  BRANDING_CORNER_RADIUS_MAX,
+  BRANDING_CORNER_RADIUS_MIN,
+  cornerRadiusValues,
+  DARK_PAGE_BACKGROUND,
+  DARK_TEXT_COLOR,
+  LIGHT_PAGE_BACKGROUND,
+  LIGHT_TEXT_COLOR,
+  MIN_TEXT_CONTRAST,
+  brandingColors,
+  contrastRatio,
+  effectiveTextColor,
+  isBrandingCornerRadius,
+  mixHexColors,
+  normalizeHexColor,
+  pickTextColor,
+  primaryOnPageContrast,
+} from "@peppol/lib/branding";
+
+describe("normalizeHexColor", () => {
+  it.each([
+    ["#1D4ED8", "#1d4ed8"],
+    ["1d4ed8", "#1d4ed8"],
+    ["#fff", "#ffffff"],
+    ["abc", "#aabbcc"],
+    ["  #000000  ", "#000000"],
+  ])("reads %p as %p", (input, expected) => {
+    expect(normalizeHexColor(input)).toBe(expected);
+  });
+
+  it.each(["", "#", "#12345", "#1234567", "#ggg", "blue", "rgb(0,0,0)", "#ffff"])("refuses %p", (input) => {
+    expect(normalizeHexColor(input)).toBeNull();
+  });
+});
+
+describe("contrastRatio", () => {
+  it("is 21 for black on white and 1 for a colour on itself", () => {
+    expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
+    expect(contrastRatio("#1d4ed8", "#1d4ed8")).toBeCloseTo(1, 5);
+  });
+
+  it("does not depend on the order of the colours", () => {
+    expect(contrastRatio("#1d4ed8", "#ffffff")).toBeCloseTo(contrastRatio("#ffffff", "#1d4ed8"), 10);
+  });
+
+  it("matches the WCAG reference for #777777 on white", () => {
+    expect(contrastRatio("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
+  });
+});
+
+describe("pickTextColor", () => {
+  it.each(["#000000", "#1d4ed8", "#7c3aed", "#b91c1c", "#0f172a"])("picks light text on dark %p", (background) => {
+    expect(pickTextColor(background)).toBe(LIGHT_TEXT_COLOR);
+  });
+
+  it.each(["#ffffff", "#facc15", "#a3e635", "#e2e8f0", "#fde68a"])("picks dark text on light %p", (background) => {
+    expect(pickTextColor(background)).toBe(DARK_TEXT_COLOR);
+  });
+
+  it("always reaches at least WCAG AA large-text contrast", () => {
+    for (let value = 0; value <= 255; value += 15) {
+      const hex = value.toString(16).padStart(2, "0");
+      for (const background of [`#${hex}${hex}${hex}`, `#${hex}0000`, `#00${hex}00`, `#0000${hex}`]) {
+        expect(contrastRatio(background, pickTextColor(background))).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+});
+
+describe("effectiveTextColor", () => {
+  it("keeps the team's own text colour", () => {
+    expect(effectiveTextColor("#1d4ed8", "#fde68a")).toBe("#fde68a");
+  });
+
+  it("picks one without it", () => {
+    expect(effectiveTextColor("#1d4ed8", null)).toBe(LIGHT_TEXT_COLOR);
+  });
+});
+
+describe("mixHexColors", () => {
+  it("keeps the first colour at 0 and gives the second at 1", () => {
+    expect(mixHexColors("#1d4ed8", "#ffffff", 0)).toBe("#1d4ed8");
+    expect(mixHexColors("#1d4ed8", "#ffffff", 1)).toBe("#ffffff");
+  });
+
+  it("mixes each channel", () => {
+    expect(mixHexColors("#000000", "#ffffff", 0.5)).toBe("#808080");
+  });
+});
+
+const colors = (primaryColor: string | null, primaryTextColor: string | null = null, secondaryColor: string | null = null) =>
+  brandingColors({ primaryColor, primaryTextColor, secondaryColor });
+
+describe("brandingColors", () => {
+  it("uses every picked colour exactly as set, whatever the combination", () => {
+    const samples = ["#ffc225", "#1e3a8a", "#0891b2", "#000000", "#ffffff", "#7c3aed", "#fde68a"];
+    for (const primary of samples) {
+      for (const text of [null, ...samples]) {
+        for (const secondary of [null, ...samples]) {
+          const result = colors(primary, text, secondary);
+          expect(result.primary).toBe(primary);
+          if (text) expect(result.primaryForeground).toBe(text);
+          if (secondary) expect(result.page!.background).toBe(secondary);
+        }
+      }
+    }
+  });
+
+  it("picks a readable text colour on the primary colour when none is chosen", () => {
+    expect(colors("#7c3aed").primaryForeground).toBe(pickTextColor("#7c3aed"));
+    expect(colors("#ffc225").primaryForeground).toBe(pickTextColor("#ffc225"));
+  });
+
+  it("has no primary colours without a primary colour", () => {
+    expect(colors(null)).toEqual({ primary: null, primaryForeground: null, page: null });
+  });
+});
+
+describe("brandingColors with a secondary colour", () => {
+  it("uses it as the background, with dark text on a light one and light text on a dark one", () => {
+    expect(colors(null, null, "#fff7e0").page).toMatchObject({ background: "#fff7e0", foreground: DARK_TEXT_COLOR });
+    expect(colors(null, null, "#1e1b4b").page).toMatchObject({ background: "#1e1b4b", foreground: LIGHT_TEXT_COLOR });
+  });
+
+  it("keeps the page's own text readable on any background", () => {
+    for (let value = 0; value <= 255; value += 17) {
+      const hex = value.toString(16).padStart(2, "0");
+      for (const background of [`#${hex}${hex}${hex}`, `#${hex}0000`, `#00${hex}00`, `#0000${hex}`, `#ff${hex}00`]) {
+        const { page } = colors(null, null, background);
+        expect(contrastRatio(page!.foreground, background)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+        expect(contrastRatio(page!.mutedForeground, background)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+      }
+    }
+  });
+
+  it("softens secondary text where that stays readable", () => {
+    const { page } = colors(null, null, "#ffffff");
+    expect(page!.mutedForeground).not.toBe(page!.foreground);
+  });
+});
+
+describe("primaryOnPageContrast", () => {
+  it("compares with the secondary colour when set", () => {
+    expect(primaryOnPageContrast("#ffc225", "#fff7e0")).toBeCloseTo(contrastRatio("#ffc225", "#fff7e0"), 5);
+  });
+
+  it("takes the worse of both themes without one", () => {
+    expect(primaryOnPageContrast("#1e3a8a", null)).toBeCloseTo(contrastRatio("#1e3a8a", DARK_PAGE_BACKGROUND), 5);
+  });
+});
+
+describe("isBrandingCornerRadius", () => {
+  it.each([0, 1, 10, 24])("accepts %p", (value) => {
+    expect(isBrandingCornerRadius(value)).toBe(true);
+  });
+
+  it.each([-1, 25, 2.5, "10", null, undefined, Number.NaN])("refuses %p", (value) => {
+    expect(isBrandingCornerRadius(value)).toBe(false);
+  });
+
+  it("covers 0 to 24 pixels", () => {
+    expect([BRANDING_CORNER_RADIUS_MIN, BRANDING_CORNER_RADIUS_MAX]).toEqual([0, 24]);
+  });
+});
+
+describe("cornerRadiusValues", () => {
+  it("gives exactly the theme's corners at its own 10 pixels", () => {
+    expect(cornerRadiusValues(10)).toEqual({ rounded: 4, sm: 6, md: 8, lg: 10, xl: 14, "2xl": 16 });
+  });
+
+  it("is square everywhere at 0", () => {
+    expect(Object.values(cornerRadiusValues(0)).every((value) => value === 0)).toBe(true);
+  });
+
+  it("scales up in proportion", () => {
+    expect(cornerRadiusValues(24)).toEqual({ rounded: 10, sm: 14, md: 19, lg: 24, xl: 34, "2xl": 38 });
+  });
+});
+
+describe("branding fonts", () => {
+  it("has unique ids and names", () => {
+    expect(new Set(BRANDING_FONT_IDS).size).toBe(BRANDING_FONTS.length);
+    expect(new Set(BRANDING_FONTS.map((font) => font.family)).size).toBe(BRANDING_FONTS.length);
+  });
+
+  it("accepts the ids on the list only", () => {
+    expect(isBrandingFontId("inter")).toBe(true);
+    for (const value of ["Inter", "comic-sans", "", null, 3]) {
+      expect(isBrandingFontId(value)).toBe(false);
+    }
+  });
+
+  it("puts the font first, then system fonts of the same kind", () => {
+    expect(brandingFontStack("inter")).toMatch(/^"Inter Variable", ui-sans-serif,.*sans-serif$/);
+    expect(brandingFontStack("lora")).toMatch(/^"Lora Variable", ui-serif,.*serif$/);
+  });
+
+  it("names each font exactly as its package registers it", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const { createRequire } = await import("node:module");
+    const require = createRequire(import.meta.url);
+    for (const font of BRANDING_FONTS) {
+      const css = await readFile(require.resolve(`@fontsource-variable/${font.id}/wght.css`), "utf-8");
+      expect(css).toContain(`font-family: '${font.family}'`);
+    }
+  });
+});

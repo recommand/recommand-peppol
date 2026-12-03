@@ -1,0 +1,1 @@
+ALTER TABLE "peppol_team_branding" ADD COLUMN "corner_radius" integer;
