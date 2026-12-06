@@ -11,6 +11,7 @@ import {
   type ElmaParticipantForm,
 } from "./client";
 import { getElmaProcessCatalogue, mapDocumentTypesToElmaProcesses } from "./processes";
+import { lookUpSmpUrl } from "@peppol/data/recipient";
 
 // ELMA as the SMP of a company. ELMA registers Norwegian organisation numbers (ICD
 // 0192) only; the identifier policy keeps other schemes off companies on ELMA. The
@@ -41,13 +42,87 @@ function namesOtherProvider(participant: ElmaParticipant, client: ElmaClient): b
   return !!participant.provider?.identifier && participant.provider.identifier !== client.serviceProviderId;
 }
 
+/** The host name of the SMP the SML points the participant to, or null when it points nowhere or gives no answer. */
+export type FindPublishingSmpHost = (participant: string, network: { useTestNetwork: boolean }) => Promise<string | null>;
+
+const findPublishingSmpHost: FindPublishingSmpHost = async (participant, { useTestNetwork }) => {
+  const lookup = await lookUpSmpUrl({ recipientAddress: participant, useTestNetwork });
+  return lookup.status === "found" ? new URL(lookup.smpUrl).hostname : null;
+};
+
+/** Whether the host is one of ELMA's own SMPs (smp.elma-smp.no, test-smp.elma-smp.no). */
+function isElmaHost(host: string): boolean {
+  return host === "elma-smp.no" || host.endsWith(".elma-smp.no");
+}
+
 /**
  * Makes ELMA publish the participant for the given processes under our service
  * provider: adds it when ELMA does not know it, updates it when it is ours, and
  * takes it over with ELMA's transfer between service providers when another
  * provider registered it. The processes replace whatever the participant had.
+ *
+ * A refusal from ELMA becomes a UserFacingError. ELMA cannot register a participant
+ * that the SML already points to another SMP, and its answer need not say so, so the
+ * SML is asked which SMP that is.
  */
 export async function publishParticipant({
+  client,
+  organisationNumber,
+  name,
+  form,
+  useTestNetwork,
+  findSmpHost = findPublishingSmpHost,
+}: {
+  client: ElmaClient;
+  organisationNumber: string;
+  name: string;
+  form: ElmaParticipantForm;
+  useTestNetwork: boolean;
+  findSmpHost?: FindPublishingSmpHost;
+}): Promise<PublishOutcome> {
+  try {
+    return await addUpdateOrTransfer({ client, organisationNumber, name, form });
+  } catch (error) {
+    if (!(error instanceof ElmaApiError)) {
+      throw error;
+    }
+    console.error(`ELMA refused to publish ${ELMA_ICD}:${organisationNumber}`, error);
+    throw new UserFacingError(await explainRefusal({ error, organisationNumber, useTestNetwork, findSmpHost }));
+  }
+}
+
+async function explainRefusal({
+  error,
+  organisationNumber,
+  useTestNetwork,
+  findSmpHost,
+}: {
+  error: ElmaApiError;
+  organisationNumber: string;
+  useTestNetwork: boolean;
+  findSmpHost: FindPublishingSmpHost;
+}): Promise<string> {
+  const participant = `${ELMA_ICD}:${organisationNumber}`;
+  if (error.status >= 500) {
+    return `ELMA, the Norwegian receiver register, could not process the registration of ${participant}. Try again later, or contact support@recommand.eu.`;
+  }
+  let host: string | null = null;
+  try {
+    host = await findSmpHost(participant, { useTestNetwork });
+  } catch (lookupError) {
+    console.error(`Could not look up ${participant} in the SML`, lookupError);
+  }
+  if (host && !isElmaHost(host)) {
+    const network = useTestNetwork ? "Peppol test network" : "Peppol network";
+    const nextStep = useTestNetwork
+      ? "Use an organisation number that is not registered on the test network yet, or ask the provider that registered it to remove that registration."
+      : "Ask the provider that registered it to remove that registration, then try again.";
+    return `${participant} is already registered on the ${network} through another SMP (${host}), so it cannot be registered in ELMA, the Norwegian receiver register. ${nextStep} Contact support@recommand.eu if you are unsure how to proceed.`;
+  }
+  return `ELMA, the Norwegian receiver register, did not accept the registration of ${participant}. Contact support@recommand.eu.`;
+}
+
+async function addUpdateOrTransfer({
   client,
   organisationNumber,
   name,
@@ -151,6 +226,7 @@ async function registerCompanyIdentifier({
     organisationNumber: identifier.identifier,
     name: company.name,
     form: await formFor(client, company, documentTypes, useTestNetwork),
+    useTestNetwork,
   });
 }
 
