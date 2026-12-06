@@ -3,6 +3,7 @@ import "zod-openapi/extend";
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 import { frenchInvoicingCdarDocumentType } from "@peppol/utils/type-repository/document-types/frenchInvoicingCdar";
 import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { invoiceResponseDocumentType } from "@peppol/utils/type-repository/document-types/invoiceResponse";
 import { messageLevelResponseDocumentType } from "@peppol/utils/type-repository/document-types/messageLevelResponse";
 import { selfBillingCreditNoteDocumentType } from "@peppol/utils/type-repository/document-types/selfBillingCreditNote";
 import { selfBillingInvoiceDocumentType } from "@peppol/utils/type-repository/document-types/selfBillingInvoice";
@@ -13,6 +14,7 @@ export const DocumentType = {
   SELF_BILLING_INVOICE: "selfBillingInvoice",
   SELF_BILLING_CREDIT_NOTE: "selfBillingCreditNote",
   MESSAGE_LEVEL_RESPONSE: "messageLevelResponse",
+  INVOICE_RESPONSE: "invoiceResponse",
   FRENCH_INVOICING_CDAR: "frenchInvoicingCdar",
   XML: "xml",
 } as const;
@@ -24,6 +26,7 @@ export const documentTypeSchema = z
     DocumentType.SELF_BILLING_INVOICE,
     DocumentType.SELF_BILLING_CREDIT_NOTE,
     DocumentType.MESSAGE_LEVEL_RESPONSE,
+    DocumentType.INVOICE_RESPONSE,
     DocumentType.FRENCH_INVOICING_CDAR,
     DocumentType.XML,
   ])
@@ -61,6 +64,7 @@ const documentRequestTypes = {
   [DocumentType.SELF_BILLING_INVOICE]: selfBillingInvoiceDocumentType,
   [DocumentType.SELF_BILLING_CREDIT_NOTE]: selfBillingCreditNoteDocumentType,
   [DocumentType.MESSAGE_LEVEL_RESPONSE]: messageLevelResponseDocumentType,
+  [DocumentType.INVOICE_RESPONSE]: invoiceResponseDocumentType,
   [DocumentType.FRENCH_INVOICING_CDAR]: frenchInvoicingCdarDocumentType,
   [DocumentType.XML]: { sendSchema: sendXmlSchema, translatableTitle: "XML" },
 } as const satisfies Record<

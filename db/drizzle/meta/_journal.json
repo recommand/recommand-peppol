@@ -841,6 +841,13 @@
       "when": 1795451499475,
       "tag": "20261123163139_andorra",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796588653627,
+      "tag": "20261206202413_invoice_response_document_type",
+      "breakpoints": true
     }
   ]
 }

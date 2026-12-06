@@ -7,7 +7,10 @@ import {
 import { selfDeclaredDocTypeId } from "@peppol/utils/type-repository/document-formats/xml-detection";
 import { assertDocTypeIdMatchesXml } from "./doctype-consistency";
 import { SendingFailure } from "./errors";
-import { assertProcessIdMatchesDocument } from "./process-id-consistency";
+import {
+  assertProcessIdMatchesDocument,
+  declaredProcessIdAmong,
+} from "./process-id-consistency";
 import type { PreparedDocument, SendingInput } from "./types";
 
 export function prepareXmlDocument(input: SendingInput): PreparedDocument {
@@ -54,9 +57,13 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
 
   let processId = input.processId;
   if (!processId && format) {
-    processId = parsed
-      ? resolveFormatProcessId(format, parsed)
-      : format.supportedProcessIds[0];
+    processId =
+      (format.supportedProcessIds.length > 1
+        ? declaredProcessIdAmong(xml, format.supportedProcessIds)
+        : undefined) ??
+      (parsed
+        ? resolveFormatProcessId(format, parsed)
+        : format.supportedProcessIds[0]);
   }
   if (!processId) {
     throw new SendingFailure(

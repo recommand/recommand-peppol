@@ -5,6 +5,7 @@ import { selfBillingInvoiceDocumentType } from "./selfBillingInvoice";
 import { selfBillingCreditNoteDocumentType } from "./selfBillingCreditNote";
 import { messageLevelResponseDocumentType } from "./messageLevelResponse";
 import { frenchInvoicingCdarDocumentType } from "./frenchInvoicingCdar";
+import { invoiceResponseDocumentType } from "./invoiceResponse";
 import { frenchB2CSalesReportDocumentType } from "./frenchB2CSalesReport";
 import { frenchB2CPaymentReportDocumentType } from "./frenchB2CPaymentReport";
 import { frenchB2BiInvoiceReportDocumentType } from "./frenchB2BiInvoiceReport";
@@ -23,6 +24,7 @@ export const documentTypes = [
   selfBillingInvoiceDocumentType,
   selfBillingCreditNoteDocumentType,
   messageLevelResponseDocumentType,
+  invoiceResponseDocumentType,
   frenchInvoicingCdarDocumentType,
   frenchB2CSalesReportDocumentType,
   frenchB2CPaymentReportDocumentType,

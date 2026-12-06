@@ -5,6 +5,7 @@ import { selfBillingCreditNoteSchema } from "@peppol/utils/parsing/self-billing-
 import { selfBillingInvoiceSchema } from "@peppol/utils/parsing/self-billing-invoice/schemas";
 import { creditNoteSchema } from "@peppol/utils/parsing/creditnote/schemas";
 import { messageLevelResponseSchema } from "@peppol/utils/parsing/message-level-response/schemas";
+import { invoiceResponseSchema } from "@peppol/utils/parsing/invoice-response/schemas";
 import { franceCdarSchema } from "@peppol/utils/parsing/france-cdar/schemas";
 import { frenchB2CReportSchema } from "@peppol/utils/parsing/b2c-reporting/france";
 import { storedFrenchB2BiReportSchema } from "@peppol/utils/parsing/b2bi-reporting/france";
@@ -186,6 +187,7 @@ export const transmittedDocumentResponse = z.object({
         selfBillingInvoiceSchema,
         selfBillingCreditNoteSchema,
         messageLevelResponseSchema,
+        invoiceResponseSchema,
         franceCdarSchema,
         frenchB2CReportSchema,
         // The stored shape, which reads back reports filed before the invoicing
