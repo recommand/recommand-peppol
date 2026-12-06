@@ -9,6 +9,8 @@ import { getReceivingCapability } from "@peppol/utils/type-repository/receiving-
 // The adapter is tested through an injected fetch; the database is never reached.
 mock.module("@recommand/db", () => ({ db: {} }));
 const { contactFor, publishParticipant } = await import("@peppol/data/elma/smp");
+type FindPublishingSmpHost = import("@peppol/data/elma/smp").FindPublishingSmpHost;
+const { UserFacingError } = await import("@peppol/utils/util");
 
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "elma", name), "utf8"));
 
@@ -154,8 +156,8 @@ describe("the ELMA client", () => {
 
 describe("publishing a participant in ELMA", () => {
   const form = { processes: [{ identifier: BILLING_UBL }], contact: { name: "NORDLYS HANDEL AS", email: "post@nordlys.example" } };
-  const publish = (client: ReturnType<typeof fakeElma>["client"]) =>
-    publishParticipant({ client, organisationNumber: "923609016", name: "NORDLYS HANDEL AS", form });
+  const publish = (client: ReturnType<typeof fakeElma>["client"], findSmpHost: FindPublishingSmpHost = async () => null) =>
+    publishParticipant({ client, organisationNumber: "923609016", name: "NORDLYS HANDEL AS", form, useTestNetwork: true, findSmpHost });
 
   it("adds a participant ELMA does not know, with the fields AddParticipantFormDTO requires", async () => {
     const { client, calls } = fakeElma({ "POST /api/participants": () => json(fixture("participant-ours.json"), 201) });
@@ -236,8 +238,39 @@ describe("publishing a participant in ELMA", () => {
 
   it("does not take over on an unrelated add failure", async () => {
     const { client, calls } = fakeElma({ "POST /api/participants": () => new Response("Invalid ICD", { status: 400 }) });
-    await expect(publish(client)).rejects.toBeInstanceOf(ElmaApiError);
+    await expect(publish(client)).rejects.toThrow("ELMA, the Norwegian receiver register, did not accept the registration of 0192:923609016");
     expect(calls.some((call) => call.path.includes("/transfer/"))).toBe(false);
+  });
+
+  it("names the other SMP when the SML already points the participant there", async () => {
+    const { client } = fakeElma({ "POST /api/participants": () => new Response("SML registration failed", { status: 400 }) });
+    const findSmpHost = mock(async () => "smp.other-provider.example");
+    const error = await publish(client, findSmpHost).catch((error) => error);
+    expect(error).toBeInstanceOf(UserFacingError);
+    expect(error.message).toStartWith(
+      "0192:923609016 is already registered on the Peppol test network through another SMP (smp.other-provider.example)"
+    );
+    expect(findSmpHost).toHaveBeenCalledWith("0192:923609016", { useTestNetwork: true });
+  });
+
+  it("does not blame another SMP when the SML points to ELMA itself", async () => {
+    const { client } = fakeElma({ "POST /api/participants": () => new Response("Bad request", { status: 400 }) });
+    await expect(publish(client, async () => "test-smp.elma-smp.no")).rejects.toThrow("did not accept the registration of 0192:923609016");
+  });
+
+  it("still explains the refusal when the SML lookup fails", async () => {
+    const { client } = fakeElma({ "POST /api/participants": () => new Response("Bad request", { status: 400 }) });
+    const findSmpHost = async () => {
+      throw new Error("DNS timeout");
+    };
+    await expect(publish(client, findSmpHost)).rejects.toThrow("did not accept the registration of 0192:923609016");
+  });
+
+  it("asks to try again later when ELMA fails on its side, without asking the SML", async () => {
+    const { client } = fakeElma({ "POST /api/participants": () => new Response("Internal Server Error", { status: 503 }) });
+    const findSmpHost = mock(async () => "smp.other-provider.example");
+    await expect(publish(client, findSmpHost)).rejects.toThrow("could not process the registration of 0192:923609016. Try again later");
+    expect(findSmpHost).not.toHaveBeenCalled();
   });
 });
 
