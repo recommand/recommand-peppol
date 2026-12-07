@@ -12,11 +12,18 @@ import { assertIdentifiersRegistrable } from "@peppol/data/identifier-registrati
 import { shouldRegisterWithSmp } from "@peppol/utils/playground";
 import { UserFacingError } from "@peppol/utils/util";
 import { getSmpProviderDescriptor, type SmpProviderId } from "./descriptors";
+import { ParticipantClaimedInSmlError } from "./errors";
 
 // Every company is registered on one SMP, recorded in companies.smpProvider and chosen
 // from its country when it is created. This module routes registrations to that
 // SMP's adapter. What differs between SMPs beyond how they register is described in
 // ./descriptors.
+
+// A move takes the participant off its old SMP and registers it on the new one right
+// away, but the new SMP may refuse it until the SML has dropped the old entry. The
+// move tries again for this long before it puts the company back.
+const SML_RELEASE_RETRY_MS = 15_000;
+const SML_RELEASE_ATTEMPTS = 12;
 
 type MinimalCompanyIdentifier = {
   scheme: string;
@@ -64,6 +71,7 @@ export type SmpRoutingDependencies = {
   /** Whether the company is published on its SMP now, and on which network. */
   loadRegistrationState(companyId: string): Promise<{ registered: boolean; useTestNetwork: boolean }>;
   setSmpProvider(companyId: string, provider: SmpProviderId): Promise<void>;
+  wait(milliseconds: number): Promise<void>;
 };
 
 export function createSmpRouting(dependencies: SmpRoutingDependencies) {
@@ -171,9 +179,11 @@ export function createSmpRouting(dependencies: SmpRoutingDependencies) {
      *
      * Between the two steps the participant is in neither SMP. The SML entry of the
      * old SMP is removed first, because the new SMP cannot claim a participant the
-     * SML still points elsewhere, and the new entry follows as soon as the new SMP
-     * publishes it. Moves between SMPs that support migration keys should use those
-     * instead (see participant-migrations).
+     * SML still points elsewhere. A new SMP that checks the SML itself keeps refusing
+     * the participant until the removal is visible to it, so the registration is
+     * tried again for a few minutes before the move is undone. Moves between SMPs
+     * that support migration keys should use those instead (see
+     * participant-migrations).
      */
     async moveCompanyToSmpProvider({ companyId, to }: { companyId: string; to: SmpProviderId }): Promise<"moved" | "unchanged"> {
       const { company, adapter: from } = await route(companyId);
@@ -199,7 +209,17 @@ export function createSmpRouting(dependencies: SmpRoutingDependencies) {
       await from.unregisterCompanyRegistrations({ companyId, useTestNetwork });
       await dependencies.setSmpProvider(companyId, to);
       try {
-        await dependencies.adapters[to].upsertCompanyRegistrations({ companyId, useTestNetwork });
+        for (let attempt = 1; ; attempt++) {
+          try {
+            await dependencies.adapters[to].upsertCompanyRegistrations({ companyId, useTestNetwork });
+            break;
+          } catch (error) {
+            if (!(error instanceof ParticipantClaimedInSmlError) || attempt >= SML_RELEASE_ATTEMPTS) {
+              throw error;
+            }
+            await dependencies.wait(SML_RELEASE_RETRY_MS);
+          }
+        }
       } catch (error) {
         try {
           await dependencies.adapters[to].unregisterCompanyRegistrations({ companyId, useTestNetwork });
@@ -211,6 +231,12 @@ export function createSmpRouting(dependencies: SmpRoutingDependencies) {
           await from.upsertCompanyRegistrations({ companyId, useTestNetwork });
         } catch (restoreError) {
           console.error(`Failed to restore company ${companyId} on ${company.smpProvider} after moving it failed:`, restoreError);
+        }
+        if (error instanceof ParticipantClaimedInSmlError) {
+          const minutes = Math.round(((SML_RELEASE_ATTEMPTS - 1) * SML_RELEASE_RETRY_MS) / 60_000);
+          throw new UserFacingError(
+            `The SML still pointed the company to ${company.smpProvider} ${minutes} minutes after it was taken off, so ${to} did not register it. The company is back on ${company.smpProvider}; try the move again later.`
+          );
         }
         throw error;
       }
@@ -251,6 +277,7 @@ const routing = createSmpRouting({
   setSmpProvider: async (companyId, provider) => {
     await db.update(companies).set({ smpProvider: provider }).where(eq(companies.id, companyId));
   },
+  wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 });
 
 export const upsertCompanyRegistrations = routing.upsertCompanyRegistrations;

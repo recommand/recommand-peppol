@@ -5,6 +5,7 @@ import { smpProviderDescriptors, type SmpProviderId } from "@peppol/data/smp-pro
 import { assertIdentifiersRegistrable } from "@peppol/data/identifier-registration-checks";
 import { assertNorwegianOrganisationsRegistrable } from "@peppol/data/bronnoysund/organisation-check";
 import type { CompanyDocumentType } from "@peppol/data/company-document-types";
+import { ParticipantClaimedInSmlError } from "@peppol/data/smp-providers/errors";
 
 // Routing is tested through injected adapters; the database is never reached.
 mock.module("@recommand/db", () => ({ db: {} }));
@@ -77,14 +78,20 @@ function fakeRouting(company: { smpProvider: SmpProviderId; isSmpRecipient: bool
   registered?: boolean;
   identifiers?: { scheme: string; identifier: string }[];
   failOn?: string;
+  /** How many times ELMA refuses the company because the SML still names the old SMP. */
+  claimedInSml?: number;
   checkIdentifiers?: Dependencies["checkIdentifiers"];
 } = {}) {
   const calls: string[] = [];
   const state = { ...company };
+  let claimedInSml = options.claimedInSml ?? 0;
   const adapter = (id: SmpProviderId) => {
     const record = (name: string) => async () => {
       calls.push(`${id}.${name}`);
       if (options.failOn === `${id}.${name}`) throw new Error(`${id} refused`);
+      if (`${id}.${name}` === "elma-smp-no.upsertCompanyRegistrations" && claimedInSml-- > 0) {
+        throw new ParticipantClaimedInSmlError("still claimed by the old SMP");
+      }
     };
     return {
       upsertCompanyRegistrations: record("upsertCompanyRegistrations"),
@@ -110,6 +117,9 @@ function fakeRouting(company: { smpProvider: SmpProviderId; isSmpRecipient: bool
     setSmpProvider: async (_companyId, provider) => {
       calls.push(`set ${provider}`);
       state.smpProvider = provider;
+    },
+    wait: async (milliseconds) => {
+      calls.push(`wait ${milliseconds}`);
     },
   };
   return { routing: createSmpRouting(dependencies), calls, state };
@@ -169,6 +179,33 @@ describe("moving a company to another SMP", () => {
       "set recommand-smp1",
       "recommand-smp1.upsertCompanyRegistrations",
     ]);
+    expect(state.smpProvider).toBe("recommand-smp1");
+  });
+
+  it("waits and tries again while the SML still names the old SMP", async () => {
+    const { routing, calls, state } = fakeRouting({ smpProvider: "recommand-smp1", isSmpRecipient: true }, { claimedInSml: 2 });
+    expect(await routing.moveCompanyToSmpProvider({ companyId: "c_no", to: "elma-smp-no" })).toBe("moved");
+    expect(calls).toEqual([
+      "check 0192:923609016",
+      "recommand-smp1.unregisterCompanyRegistrations",
+      "set elma-smp-no",
+      "elma-smp-no.upsertCompanyRegistrations",
+      "wait 15000",
+      "elma-smp-no.upsertCompanyRegistrations",
+      "wait 15000",
+      "elma-smp-no.upsertCompanyRegistrations",
+    ]);
+    expect(state.smpProvider).toBe("elma-smp-no");
+  });
+
+  it("puts the company back when the SML keeps naming the old SMP", async () => {
+    const { routing, calls, state } = fakeRouting({ smpProvider: "recommand-smp1", isSmpRecipient: true }, { claimedInSml: 100 });
+    await expect(routing.moveCompanyToSmpProvider({ companyId: "c_no", to: "elma-smp-no" })).rejects.toThrow(
+      "The company is back on recommand-smp1; try the move again later."
+    );
+    expect(calls.filter((call) => call === "elma-smp-no.upsertCompanyRegistrations")).toHaveLength(12);
+    expect(calls.filter((call) => call.startsWith("wait"))).toHaveLength(11);
+    expect(calls.slice(-3)).toEqual(["elma-smp-no.unregisterCompanyRegistrations", "set recommand-smp1", "recommand-smp1.upsertCompanyRegistrations"]);
     expect(state.smpProvider).toBe("recommand-smp1");
   });
 
