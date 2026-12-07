@@ -810,7 +810,7 @@ function buildInvoiceResponseTemplateData(
         : null,
     }];
   };
-  const status = parsed.responseCode;
+  const status = parsed.status;
   const clarifications = parsed.clarifications.map((clarification) => ({
     typeLabel:
       clarification.type === "reason" ? "Reason"

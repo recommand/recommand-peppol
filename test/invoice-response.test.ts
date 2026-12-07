@@ -68,7 +68,7 @@ function sendRequest(document: Record<string, unknown>) {
     recipient: SELLER_ADDRESS,
     documentType: "invoiceResponse",
     document: {
-      responseCode: "accepted",
+      status: "accepted",
       documentReference: { id: "INV-2026-0042", documentTypeCode: "380" },
       receiver: { name: "Seller Company" },
       ...document,
@@ -88,7 +88,7 @@ describe("reading an invoice response", () => {
     for (const profileId of [PROCESS_ID, BILLING_WITH_RESPONSE]) {
       const xml = invoiceResponseXml({ profileId });
       expect(detectDocumentFormat(xml)?.key).toBe("peppol-ubl-invoice-response");
-      expect(parseInvoiceResponseFromXML(xml).responseCode).toBe("accepted");
+      expect(parseInvoiceResponseFromXML(xml).status).toBe("accepted");
     }
   });
 
@@ -103,7 +103,7 @@ describe("reading an invoice response", () => {
   it("reads every status", () => {
     for (const { key, code } of INVOICE_RESPONSE_STATUSES) {
       const parsed = parseInvoiceResponseFromXML(invoiceResponseXml({ responseCode: code }));
-      expect(parsed.responseCode).toBe(key);
+      expect(parsed.status).toBe(key);
     }
   });
 
@@ -113,7 +113,7 @@ describe("reading an invoice response", () => {
       issueDate: "2026-03-20",
       issueTime: null,
       note: null,
-      responseCode: "accepted",
+      status: "accepted",
       effectiveDate: null,
       clarifications: [],
       documentReference: {
@@ -210,7 +210,7 @@ describe("reading an invoice response", () => {
       }),
     );
 
-    expect(parsed.responseCode).toBe("paid");
+    expect(parsed.status).toBe("paid");
     expect(parsed.clarifications[0]).toMatchObject({
       type: "reason",
       code: "partially_paid",
@@ -299,7 +299,7 @@ describe("receiving an invoice response", () => {
     expect(received.type).toBe("invoiceResponse");
     expect(received.parsedDocument).toMatchObject({
       invoiceResponseNumber: "RESPONSE-7",
-      responseCode: "in_process",
+      status: "in_process",
       documentReference: { id: "INV-2026-0042" },
     });
     expect(received.xmlDocument).toBe(xml);
@@ -315,7 +315,7 @@ describe("receiving an invoice response", () => {
 describe("sending an invoice response", () => {
   it("writes the document from JSON, with the addresses of the transmission", async () => {
     const request = sendRequest({
-      responseCode: "under_query",
+      status: "under_query",
       clarifications: [
         {
           type: "reason",
@@ -344,7 +344,7 @@ describe("sending an invoice response", () => {
     expect(prepared.xml).toContain('<cbc:StatusReasonCode listID="OPStatusReason">REF</cbc:StatusReasonCode>');
     expect(prepared.xml).toContain('<cbc:StatusReasonCode listID="OPStatusAction">PIN</cbc:StatusReasonCode>');
     expect(prepared.parsed).toMatchObject({
-      responseCode: "under_query",
+      status: "under_query",
       documentReference: { id: "INV-2026-0042", documentTypeCode: "380" },
       sender: {
         name: "Buyer Company",
@@ -381,7 +381,7 @@ describe("sending an invoice response", () => {
     expect(prepared.type).toBe("invoiceResponse");
     expect(prepared.docTypeId).toBe(peppolUblInvoiceResponseFormat.docTypeId);
     expect(prepared.processId).toBe(PROCESS_ID);
-    expect(prepared.parsed).toMatchObject({ invoiceResponseNumber: "RESPONSE-7", responseCode: "acknowledged" });
+    expect(prepared.parsed).toMatchObject({ invoiceResponseNumber: "RESPONSE-7", status: "acknowledged" });
   });
 
   it("sends XML over the process the document declares", () => {
@@ -404,7 +404,7 @@ describe("sending an invoice response", () => {
       documentType: "invoiceResponse",
       processId: BILLING_WITH_RESPONSE,
       document: {
-        responseCode: "accepted",
+        status: "accepted",
         documentReference: { id: "INV-2026-0042", documentTypeCode: "380" },
         receiver: { name: "Seller Company" },
       },
@@ -438,7 +438,7 @@ describe("sending an invoice response", () => {
     const result = sendDocumentSchema.safeParse({
       recipient: SELLER_ADDRESS,
       documentType: "invoiceResponse",
-      document: { responseCode: "accepted" },
+      document: { status: "accepted" },
     });
 
     expect(Object.keys(issues(result))).toEqual([
@@ -448,13 +448,13 @@ describe("sending an invoice response", () => {
   });
 
   it("refuses a query, a conditional acceptance or a rejection without a clarification", () => {
-    for (const responseCode of ["under_query", "conditionally_accepted", "rejected"]) {
-      expect(issues(sendRequest({ responseCode }))).toEqual({
-        "document.clarifications": `The status ${responseCode} needs at least one clarification.`,
+    for (const status of ["under_query", "conditionally_accepted", "rejected"]) {
+      expect(issues(sendRequest({ status }))).toEqual({
+        "document.clarifications": `The status ${status} needs at least one clarification.`,
       });
     }
-    for (const responseCode of ["acknowledged", "in_process", "accepted", "paid"]) {
-      expect(sendRequest({ responseCode }).success).toBe(true);
+    for (const status of ["acknowledged", "in_process", "accepted", "paid"]) {
+      expect(sendRequest({ status }).success).toBe(true);
     }
   });
 
@@ -463,22 +463,22 @@ describe("sending an invoice response", () => {
       { type: "reason", code: "partially_paid", description: "400.00 EUR of 1000.00 EUR was paid." },
     ];
 
-    expect(issues(sendRequest({ responseCode: "accepted", clarifications }))).toEqual({
+    expect(issues(sendRequest({ status: "accepted", clarifications }))).toEqual({
       "document.clarifications.0.code":
         "The reason partially_paid is only allowed with the status paid.",
     });
-    expect(sendRequest({ responseCode: "paid", clarifications }).success).toBe(true);
+    expect(sendRequest({ status: "paid", clarifications }).success).toBe(true);
   });
 
   it("refuses a partial payment or the code other without a description", () => {
     expect(
-      issues(sendRequest({ responseCode: "paid", clarifications: [{ type: "reason", code: "partially_paid" }] })),
+      issues(sendRequest({ status: "paid", clarifications: [{ type: "reason", code: "partially_paid" }] })),
     ).toEqual({
       "document.clarifications.0.description":
         "The reason partially_paid needs a description.",
     });
     expect(
-      issues(sendRequest({ responseCode: "rejected", clarifications: [{ type: "action", code: "other", description: " " }] })),
+      issues(sendRequest({ status: "rejected", clarifications: [{ type: "action", code: "other", description: " " }] })),
     ).toEqual({
       "document.clarifications.0.description": "The code other needs a description.",
     });
@@ -486,7 +486,7 @@ describe("sending an invoice response", () => {
 
   it("refuses a code that belongs to the other list", () => {
     const result = sendRequest({
-      responseCode: "rejected",
+      status: "rejected",
       clarifications: [{ type: "action", code: "references_incorrect" }],
     });
 

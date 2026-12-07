@@ -99,7 +99,7 @@ export function invoiceResponseToXML({
             "cac:ReceiverParty": exchangingParty(invoiceResponse.receiver, recipientAddress),
             "cac:DocumentResponse": {
                 "cac:Response": {
-                    "cbc:ResponseCode": getInvoiceResponseStatusCodeByKey(invoiceResponse.responseCode),
+                    "cbc:ResponseCode": getInvoiceResponseStatusCodeByKey(invoiceResponse.status),
                     ...(invoiceResponse.effectiveDate && { "cbc:EffectiveDate": invoiceResponse.effectiveDate }),
                     ...(invoiceResponse.clarifications.length > 0 && {
                         "cac:Status": invoiceResponse.clarifications.map((clarification) => ({

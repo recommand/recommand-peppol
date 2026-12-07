@@ -109,7 +109,7 @@ export const invoiceResponseSchema = z.object({
     issueDate: z.string().date().openapi({ examples: ["2024-03-20"] }),
     issueTime: z.string().nullish().openapi({ examples: ["13:34:32"] }),
     note: z.string().nullish().openapi({ description: "A free text note about the response." }),
-    responseCode: invoiceResponseStatusSchema,
+    status: invoiceResponseStatusSchema,
     effectiveDate: z.string().date().nullish().openapi({
         description: "The date the invoice got this status.",
         examples: ["2024-03-20"],
@@ -190,13 +190,13 @@ export const sendInvoiceResponseSchema = invoiceResponseSchema.extend({
         description: "The party that sent the invoice. Its Peppol address is the `recipient` of the request.",
     }),
 }).superRefine((response, ctx) => {
-    const { clarifications, responseCode } = response;
+    const { clarifications, status } = response;
     // PEPPOL-T111-R001
-    if (STATUSES_REQUIRING_CLARIFICATION.includes(responseCode) && clarifications.length === 0) {
+    if (STATUSES_REQUIRING_CLARIFICATION.includes(status) && clarifications.length === 0) {
         ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ["clarifications"],
-            message: `The status ${responseCode} needs at least one clarification.`,
+            message: `The status ${status} needs at least one clarification.`,
         });
     }
     clarifications.forEach((clarification, index) => {
@@ -204,7 +204,7 @@ export const sendInvoiceResponseSchema = invoiceResponseSchema.extend({
         const isPartialPayment = clarification.type === "reason" && clarification.code === "partially_paid";
         // PEPPOL-T111-R005. The published test for this rule never fails, so a
         // validator does not catch it.
-        if (isPartialPayment && responseCode !== "paid") {
+        if (isPartialPayment && status !== "paid") {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 path: ["clarifications", index, "code"],

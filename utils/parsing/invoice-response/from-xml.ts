@@ -81,7 +81,7 @@ export function parseInvoiceResponseFromXML(xml: string): InvoiceResponse {
         issueDate: parseDate(invoiceResponse.IssueDate),
         issueTime: getNullableTextContent(invoiceResponse.IssueTime),
         note: getNullableTextContent(asArray(invoiceResponse.Note)[0]),
-        responseCode: getInvoiceResponseStatusKeyByCode(getTextContent(response.ResponseCode)),
+        status: getInvoiceResponseStatusKeyByCode(getTextContent(response.ResponseCode)),
         effectiveDate: parseDate(response.EffectiveDate),
         clarifications: asArray(response.Status).map((status) => {
             const code = getNullableTextContent(status?.StatusReasonCode);
