@@ -36,7 +36,7 @@ export const peppolUblInvoiceResponseFormat: DocumentFormat<
   detectDocumentType: () => invoiceResponseDocumentType,
 
   isFormat: (document) =>
-    ublCustomizationId(document.ApplicationResponse).trim().startsWith(customizationId),
+    ublCustomizationId(document.ApplicationResponse) === customizationId,
 };
 
 export default peppolUblInvoiceResponseFormat;

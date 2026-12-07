@@ -21,6 +21,11 @@ import { FRANCE_B2BI_REPORT_TEMPLATE } from "@peppol/templates/france-b2bi-repor
 import { FRANCE_B2C_REPORT_TEMPLATE } from "@peppol/templates/france-b2c-report";
 import { renderTailwindTemplate } from "@peppol/utils/tailwind-pdf";
 import { Decimal } from "decimal.js";
+import {
+  findInvoiceResponseClarification,
+  findInvoiceResponseStatus,
+  getInvoiceResponseStatusCodeByKey,
+} from "@peppol/utils/invoice-responses";
 
 export type ParsedBillingDocument =
   | import("@peppol/utils/parsing/invoice/schemas").Invoice
@@ -767,47 +772,19 @@ export async function renderMessageLevelResponse<F extends "html" | "pdf">(
   );
 }
 
-const INVOICE_RESPONSE_CODE_LABELS: Record<string, string> = {
-  AB: "Message acknowledgement",
-  IP: "In process",
-  UQ: "Under query",
-  CA: "Conditionally accepted",
-  RE: "Rejected",
-  AP: "Accepted",
-  PD: "Paid",
-};
-
-const INVOICE_RESPONSE_REASON_LABELS: Record<string, string> = {
-  NON: "No issue",
-  REF: "References incorrect",
-  LEG: "Legal information incorrect",
-  REC: "Receiver unknown",
-  QUA: "Item quality insufficient",
-  DEL: "Delivery issues",
-  PRI: "Prices incorrect",
-  QTY: "Quantity incorrect",
-  ITM: "Items incorrect",
-  PAY: "Payment terms incorrect",
-  UNR: "Not recognized",
-  FIN: "Finance incorrect",
-  PPD: "Partially paid",
-  OTH: "Other",
-};
-
-const INVOICE_RESPONSE_ACTION_LABELS: Record<string, string> = {
-  NOA: "No action required",
-  PIN: "Provide information",
-  NIN: "Issue new invoice",
-  CNF: "Credit fully",
-  CNP: "Credit partially",
-  CNA: "Credit the amount",
-  OTH: "Other",
-};
-
 // UNCL1001, the codes EN 16931 reads as a credit note; every other one is an invoice.
 const CREDIT_NOTE_TYPE_CODES = new Set([
   "81", "83", "261", "262", "296", "308", "381", "396", "420", "458", "532",
 ]);
+
+// The code as the document carries it, with its name when its list has one.
+function clarificationCode(clarification: InvoiceResponse["clarifications"][number]) {
+  if (!clarification.code) return { code: null, codeLabel: "" };
+  const entry = clarification.type
+    ? findInvoiceResponseClarification(clarification.type, clarification.code)
+    : undefined;
+  return { code: entry?.code ?? clarification.code, codeLabel: entry?.name ?? "" };
+}
 
 function buildInvoiceResponseTemplateData(
   parsed: InvoiceResponse,
@@ -833,18 +810,13 @@ function buildInvoiceResponseTemplateData(
         : null,
     }];
   };
-  const code = parsed.responseCode;
+  const status = parsed.responseCode;
   const clarifications = parsed.clarifications.map((clarification) => ({
     typeLabel:
       clarification.type === "reason" ? "Reason"
       : clarification.type === "action" ? "Action"
       : null,
-    code: clarification.code ?? null,
-    codeLabel: clarification.code
-      ? (clarification.type === "action"
-          ? INVOICE_RESPONSE_ACTION_LABELS
-          : INVOICE_RESPONSE_REASON_LABELS)[clarification.code] ?? ""
-      : "",
+    ...clarificationCode(clarification),
     description: clarification.description ?? null,
     conditions: clarification.conditions.map((condition) => ({
       attributeId: condition.attributeId,
@@ -856,17 +828,17 @@ function buildInvoiceResponseTemplateData(
     documentId: context.documentId,
     documentType: context.type,
     documentTypeLabel: context.documentTypeTitle,
-    responseId: parsed.id,
+    responseId: parsed.invoiceResponseNumber,
     issueDate: parsed.issueDate,
     issueTime: parsed.issueTime ?? null,
     note: parsed.note ?? null,
-    responseCode: code,
-    responseCodeLabel: INVOICE_RESPONSE_CODE_LABELS[code] ?? code,
+    responseCode: getInvoiceResponseStatusCodeByKey(status),
+    responseCodeLabel: findInvoiceResponseStatus(status)?.name ?? status,
     effectiveDate: parsed.effectiveDate ?? null,
-    isPositive: code === "AP" || code === "PD",
-    isNegative: code === "RE",
-    isPending: code === "UQ" || code === "CA",
-    isNeutral: code === "AB" || code === "IP",
+    isPositive: status === "accepted" || status === "paid",
+    isNegative: status === "rejected",
+    isPending: status === "under_query" || status === "conditionally_accepted",
+    isNeutral: status === "acknowledged" || status === "in_process",
     referenceLabel:
       CREDIT_NOTE_TYPE_CODES.has(parsed.documentReference.documentTypeCode.trim())
         ? "Credit note"

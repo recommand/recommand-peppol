@@ -1,6 +1,10 @@
 import { XMLBuilder } from "fast-xml-parser";
 import type { XmlProfile } from "@peppol/utils/parsing/xml-profile";
 import { parsePeppolAddress } from "../peppol-address";
+import {
+    getInvoiceResponseClarificationCodeByKey,
+    getInvoiceResponseStatusCodeByKey,
+} from "@peppol/utils/invoice-responses";
 import type { InvoiceResponse } from "./schemas";
 
 const builder = new XMLBuilder({
@@ -84,7 +88,7 @@ export function invoiceResponseToXML({
             "@_xmlns:cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
             "cbc:CustomizationID": profile.customizationId,
             "cbc:ProfileID": profile.processId,
-            "cbc:ID": invoiceResponse.id,
+            "cbc:ID": invoiceResponse.invoiceResponseNumber,
             "cbc:IssueDate": invoiceResponse.issueDate,
             ...(invoiceResponse.issueTime && { "cbc:IssueTime": invoiceResponse.issueTime }),
             ...(invoiceResponse.note && { "cbc:Note": invoiceResponse.note }),
@@ -95,14 +99,14 @@ export function invoiceResponseToXML({
             "cac:ReceiverParty": exchangingParty(invoiceResponse.receiver, recipientAddress),
             "cac:DocumentResponse": {
                 "cac:Response": {
-                    "cbc:ResponseCode": invoiceResponse.responseCode,
+                    "cbc:ResponseCode": getInvoiceResponseStatusCodeByKey(invoiceResponse.responseCode),
                     ...(invoiceResponse.effectiveDate && { "cbc:EffectiveDate": invoiceResponse.effectiveDate }),
                     ...(invoiceResponse.clarifications.length > 0 && {
                         "cac:Status": invoiceResponse.clarifications.map((clarification) => ({
                             ...(clarification.code && clarification.type && {
                                 "cbc:StatusReasonCode": {
                                     "@_listID": CLARIFICATION_LIST_IDS[clarification.type],
-                                    "#text": clarification.code,
+                                    "#text": getInvoiceResponseClarificationCodeByKey(clarification.type, clarification.code),
                                 },
                             }),
                             ...(clarification.description && { "cbc:StatusReason": clarification.description }),

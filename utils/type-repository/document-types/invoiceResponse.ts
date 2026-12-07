@@ -6,6 +6,7 @@ import {
 } from "@peppol/utils/parsing/invoice-response/schemas";
 import { getDocumentTypeTitle } from "@peppol/lib/client/document-type-labels";
 import type { DocumentType } from "./types";
+import { normalize } from "./normalize";
 
 export const invoiceResponseDocumentType: DocumentType<
   typeof sendInvoiceResponseSchema,
@@ -21,7 +22,7 @@ export const invoiceResponseDocumentType: DocumentType<
     const invoiceResponse = sendInvoiceResponseSchema.parse(data.document);
     return {
       ...invoiceResponse,
-      id: invoiceResponse.id || Bun.randomUUIDv7(),
+      invoiceResponseNumber: normalize(invoiceResponse.invoiceResponseNumber) ?? Bun.randomUUIDv7(),
       issueDate:
         invoiceResponse.issueDate ??
         formatISO(new Date(), { representation: "date" }),
@@ -46,34 +47,39 @@ export const invoiceResponseDocumentType: DocumentType<
   email: {
     isEmailDeliverySupported: false,
     areEmailNotificationsSupported: true,
-    extractDocumentDetails: (document) => ({
-      // The invoice the response answers is what its reader looks for.
-      documentNumber: document.documentReference.id,
-      amount: undefined,
-      currency: undefined,
-      senderName: document.sender.name,
-      receiverName: document.receiver.name,
-    }),
+    extractDocumentDetails: (document) => {
+      const { senderName, receiverName } =
+        invoiceResponseDocumentType.extractCounterparties(document);
+      return {
+        // The invoice the response answers is what its reader looks for.
+        documentNumber: normalize(document.documentReference.id) ?? undefined,
+        amount: undefined,
+        currency: undefined,
+        senderName: senderName ?? undefined,
+        receiverName: receiverName ?? undefined,
+      };
+    },
   },
 
   extractCounterparties: (document) => ({
-    senderName: document.sender.name,
-    receiverName: document.receiver.name,
+    senderName: normalize(document.sender.name),
+    receiverName: normalize(document.receiver.name),
   }),
 
   extractSearchableText: (document) =>
     [
-      document.id,
+      document.invoiceResponseNumber,
       document.documentReference.id,
       document.sender.name,
       document.receiver.name,
       document.seller?.name,
       document.buyer?.name,
     ]
+      .map((part) => part?.trim())
       .filter(Boolean)
       .join(" "),
 
-  extractDocumentNumber: (document) => document.id,
+  extractDocumentNumber: (document) => normalize(document.invoiceResponseNumber),
 };
 
 export default invoiceResponseDocumentType;

@@ -1,5 +1,9 @@
 import { XMLParser } from "fast-xml-parser";
 import { getNullableTextContent, getTextContent } from "../xml-helpers";
+import {
+    getInvoiceResponseClarificationKeyByCode,
+    getInvoiceResponseStatusKeyByCode,
+} from "@peppol/utils/invoice-responses";
 import { invoiceResponseSchema, type InvoiceResponse } from "./schemas";
 
 const CLARIFICATION_TYPES: Record<string, "reason" | "action"> = {
@@ -73,19 +77,20 @@ export function parseInvoiceResponseFromXML(xml: string): InvoiceResponse {
     const { Response: response, DocumentReference: reference } = documentResponse;
 
     return invoiceResponseSchema.parse({
-        id: getTextContent(invoiceResponse.ID),
+        invoiceResponseNumber: getTextContent(invoiceResponse.ID),
         issueDate: parseDate(invoiceResponse.IssueDate),
         issueTime: getNullableTextContent(invoiceResponse.IssueTime),
         note: getNullableTextContent(asArray(invoiceResponse.Note)[0]),
-        responseCode: getTextContent(response.ResponseCode),
+        responseCode: getInvoiceResponseStatusKeyByCode(getTextContent(response.ResponseCode)),
         effectiveDate: parseDate(response.EffectiveDate),
         clarifications: asArray(response.Status).map((status) => {
             const code = getNullableTextContent(status?.StatusReasonCode);
+            const type = code
+                ? CLARIFICATION_TYPES[getTextContent(status.StatusReasonCode["@_listID"])] ?? null
+                : null;
             return {
-                type: code
-                    ? CLARIFICATION_TYPES[getTextContent(status.StatusReasonCode["@_listID"])] ?? null
-                    : null,
-                code,
+                type,
+                code: code ? getInvoiceResponseClarificationKeyByCode(type, code) : null,
                 description: getNullableTextContent(status?.StatusReason),
                 conditions: asArray(status?.Condition).map((condition) => ({
                     attributeId: getTextContent(condition?.AttributeID),
