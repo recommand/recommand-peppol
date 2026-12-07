@@ -23,18 +23,18 @@ const partyIdentifierSchema = z.object({
         examples: ["0208"],
     }),
     identifier: z.string().min(1).openapi({ examples: ["0123456789"] }),
-});
+}).openapi({ ref: "InvoiceResponsePartyIdentifier" });
 
 const contactSchema = z.object({
     name: z.string().nullish().openapi({ examples: ["Invoice processing department"] }),
     phone: z.string().nullish().openapi({ examples: ["+32 2 123 45 67"] }),
     email: z.string().nullish().openapi({ examples: ["invoices@example.com"] }),
-});
+}).openapi({ ref: "InvoiceResponseContact" });
 
 const electronicAddressSchema = z.object({
     scheme: z.string().openapi({ examples: ["0208"] }),
     identifier: z.string().openapi({ examples: ["0123456789"] }),
-});
+}).openapi({ ref: "InvoiceResponseElectronicAddress" });
 
 const exchangingPartySchema = z.object({
     name: z.string().openapi({
@@ -54,7 +54,7 @@ const invoicePartySchema = z.object({
     partyIdentifier: partyIdentifierSchema.nullish().openapi({
         description: "An identifier of the party, such as a company number or a GLN.",
     }),
-});
+}).openapi({ ref: "InvoiceResponseInvoiceParty" });
 
 const conditionSchema = z.object({
     attributeId: z.string().min(1).openapi({
@@ -65,7 +65,7 @@ const conditionSchema = z.object({
         description: "The value the buyer expects for that business term.",
         examples: ["BE0123456789"],
     }),
-});
+}).openapi({ ref: "InvoiceResponseCondition" });
 
 const clarificationSchema = z.object({
     type: z.enum(["reason", "action"]).nullish().openapi({
@@ -85,6 +85,7 @@ const clarificationSchema = z.object({
         description: "The parts of the invoice the clarification is about, each with the value the buyer expects.",
     }),
 });
+const receivedClarificationSchema = clarificationSchema.openapi({ ref: "InvoiceResponseClarification" });
 
 const documentReferenceSchema = z.object({
     id: z.string().min(1).openapi({
@@ -114,18 +115,21 @@ export const invoiceResponseSchema = z.object({
         description: "The date the invoice got this status.",
         examples: ["2024-03-20"],
     }),
-    clarifications: z.array(clarificationSchema).default([]).openapi({
+    clarifications: z.array(receivedClarificationSchema).default([]).openapi({
         description: "Why the invoice has this status and what the buyer asks the seller to do.",
     }),
     documentReference: documentReferenceSchema.openapi({
+        ref: "InvoiceResponseDocumentReference",
         description: "The invoice or credit note the response answers. A response answers exactly one document.",
     }),
     sender: exchangingPartySchema.extend({
         contact: contactSchema.nullish().openapi({ description: "Who the seller can contact about the response." }),
     }).openapi({
+        ref: "InvoiceResponseSender",
         description: "The party that sends the response: the buyer, or a service provider that processes invoices for the buyer.",
     }),
     receiver: exchangingPartySchema.openapi({
+        ref: "InvoiceResponseReceiver",
         description: "The party that sent the invoice: the seller, or a service provider acting for the seller.",
     }),
     seller: invoicePartySchema.nullish().openapi({
@@ -140,11 +144,11 @@ const sendClarificationSchema = z.discriminatedUnion("type", [
     clarificationSchema.extend({
         type: z.literal("reason"),
         code: z.enum(keysOf(INVOICE_RESPONSE_REASONS)),
-    }),
+    }).openapi({ ref: "SendInvoiceResponseReason" }),
     clarificationSchema.extend({
         type: z.literal("action"),
         code: z.enum(keysOf(INVOICE_RESPONSE_ACTIONS)),
-    }),
+    }).openapi({ ref: "SendInvoiceResponseAction" }),
 ]);
 
 const sendExchangingPartySchema = exchangingPartySchema.omit({ electronicAddress: true });
@@ -167,6 +171,7 @@ export const sendInvoiceResponseSchema = invoiceResponseSchema.extend({
             examples: ["380"],
         }),
     }).openapi({
+        ref: "SendInvoiceResponseDocumentReference",
         description: "The invoice or credit note the response answers. A response answers exactly one document.",
     }),
     clarifications: z.array(sendClarificationSchema).default([]).openapi({
@@ -178,7 +183,7 @@ export const sendInvoiceResponseSchema = invoiceResponseSchema.extend({
             description: "The registered name of the sending party. If not provided, the name of the company is used.",
         }),
         contact: contactSchema.nullish().openapi({ description: "Who the seller can contact about the response." }),
-    }).nullish().openapi({
+    }).openapi({ ref: "SendInvoiceResponseSender" }).nullish().openapi({
         description: "The party that sends the response. Its Peppol address is the one of the company you send from.",
     }),
     receiver: sendExchangingPartySchema.extend({
@@ -187,6 +192,7 @@ export const sendInvoiceResponseSchema = invoiceResponseSchema.extend({
             examples: ["Seller Company"],
         }),
     }).openapi({
+        ref: "SendInvoiceResponseReceiver",
         description: "The party that sent the invoice. Its Peppol address is the `recipient` of the request.",
     }),
 }).superRefine((response, ctx) => {
