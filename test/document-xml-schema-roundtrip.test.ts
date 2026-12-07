@@ -16,6 +16,7 @@ import {
   calculateTotals,
   calculateVat,
 } from "../utils/parsing/invoice/calculations";
+import { invoiceResponseSchema } from "../utils/parsing/invoice-response/schemas";
 import { messageLevelResponseSchema } from "../utils/parsing/message-level-response/schemas";
 import { franceCdarSchema } from "../utils/parsing/france-cdar/schemas";
 import {
@@ -37,6 +38,7 @@ const schemasByType = {
   selfBillingCreditNote: selfBillingCreditNoteSchema,
   messageLevelResponse: messageLevelResponseSchema,
   frenchInvoicingCdar: franceCdarSchema,
+  invoiceResponse: invoiceResponseSchema,
   // Reporting types are filed as data and have no XML representation, so they are
   // deliberately outside this roundtrip.
 } satisfies Record<
@@ -60,6 +62,7 @@ function valueForPath(path: string[]): unknown {
     field === "issueDate" ||
     field === "invoiceIssueDate" ||
     field === "dueDate" ||
+    field === "effectiveDate" ||
     field === "startDate" ||
     field === "endDate" ||
     field === "date"
@@ -199,8 +202,16 @@ function generatedDocumentFor(type: ParsedOrUnknownDocumentType): ParsedDocument
     delete franceCdarSample.reason;
     delete franceCdarSample.reasonNote;
   }
+  if (type === "invoiceResponse") {
+    // The addresses are written from the transmission, not from the document.
+    const invoiceResponseSample = sample as Record<string, any>;
+    const [senderScheme, senderIdentifier] = senderAddress.split(":");
+    const [recipientScheme, recipientIdentifier] = recipientAddress.split(":");
+    invoiceResponseSample.sender.electronicAddress = { scheme: senderScheme, identifier: senderIdentifier };
+    invoiceResponseSample.receiver.electronicAddress = { scheme: recipientScheme, identifier: recipientIdentifier };
+  }
   const generated = schema.parse(sample) as ParsedDocument;
-  if (type === "messageLevelResponse" || type === "frenchInvoicingCdar") return generated;
+  if (!("lines" in generated)) return generated;
   return schema.parse(normalizeBillingDocument(generated as BillingDocument)) as ParsedDocument;
 }
 

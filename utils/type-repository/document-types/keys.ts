@@ -7,6 +7,7 @@ export const BILLING_DOCUMENT_TYPE_KEYS = [
 
 export const TRANSACTION_MESSAGING_DOCUMENT_TYPE_KEYS = [
   "messageLevelResponse",
+  "invoiceResponse",
   "frenchInvoicingCdar",
 ] as const;
 

@@ -43,7 +43,7 @@ const cdar = (statusCode: string) => {
 
 describe("Document billing", () => {
   it("charges business documents and reports", () => {
-    for (const type of ["invoice", "creditNote", "selfBillingInvoice", "frenchB2CSalesReport", "frenchB2BiInvoiceReport"] as const) {
+    for (const type of ["invoice", "creditNote", "selfBillingInvoice", "invoiceResponse", "frenchB2CSalesReport", "frenchB2BiInvoiceReport"] as const) {
       expect(isBillableDocument(type, null)).toBe(true);
     }
   });
