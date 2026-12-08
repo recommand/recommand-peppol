@@ -306,24 +306,23 @@ export default function Page() {
       breadcrumbs={[listCrumb, { label: isNew ? t`New rule` : (rule?.name ?? "") }]}
       title={title}
       description={description}
-      buttons={[
-        ...(!isNew
-          ? [
-              <ConfirmDialog
-                key="delete"
-                title={t`Delete rule`}
-                description={t`Are you sure you want to delete this rule? This action cannot be undone.`}
-                confirmButtonText={t`Delete`}
-                onConfirm={deleteRule}
-                trigger={<Button variant="outline">{t`Delete`}</Button>}
-              />,
-            ]
-          : []),
-        <Button key="save" onClick={save} disabled={isSaving || !loaded}>
-          {isSaving && <Loader2 className="animate-spin" />}
-          {t`Save rule`}
-        </Button>,
-      ]}
+      controls={
+        <>
+          {!isNew && (
+            <ConfirmDialog
+              title={t`Delete rule`}
+              description={t`Are you sure you want to delete this rule? This action cannot be undone.`}
+              confirmButtonText={t`Delete`}
+              onConfirm={deleteRule}
+              trigger={<Button variant="outline">{t`Delete`}</Button>}
+            />
+          )}
+          <Button onClick={save} disabled={isSaving || !loaded}>
+            {isSaving && <Loader2 className="animate-spin" />}
+            {t`Save rule`}
+          </Button>
+        </>
+      }
       mainClassName="pt-6"
     >
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
