@@ -17,13 +17,14 @@ const companiesClient = rc<Companies>("peppol");
 interface CompanySelectorProps {
   value: string;
   onChange: (value: string) => void;
+  id?: string;
 }
 
-export function CompanySelector({ value, onChange }: CompanySelectorProps) {
+export function CompanySelector({ value, onChange, id }: CompanySelectorProps) {
   const { t } = useTranslation();
-  const [companies, setCompanies] = useState<{ id: string; name: string }[]>(
-    []
-  );
+  const [companies, setCompanies] = useState<
+    { id: string; name: string; peppolAddress: string | null }[]
+  >([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasAutoSelected, setHasAutoSelected] = useState(false);
   const activeTeam = useActiveTeam();
@@ -49,9 +50,18 @@ export function CompanySelector({ value, onChange }: CompanySelectorProps) {
           setCompanies([]);
         } else {
           const companiesList = json.companies.map(
-            (company: { id: string; name: string }) => ({
+            (company: {
+              id: string;
+              name: string;
+              enterpriseNumber: string | null;
+              enterpriseNumberScheme: string | null;
+            }) => ({
               id: company.id,
               name: company.name,
+              peppolAddress:
+                company.enterpriseNumberScheme && company.enterpriseNumber
+                  ? `${company.enterpriseNumberScheme}:${company.enterpriseNumber}`
+                  : null,
             })
           );
           setCompanies(companiesList);
@@ -73,6 +83,8 @@ export function CompanySelector({ value, onChange }: CompanySelectorProps) {
       setHasAutoSelected(true);
     }
   }, [companies, hasAutoSelected, onChange]);
+
+  const selectedCompany = companies.find((company) => company.id === value);
 
   if (isLoading) {
     return (
@@ -110,13 +122,31 @@ export function CompanySelector({ value, onChange }: CompanySelectorProps) {
         }
       }}
     >
-      <SelectTrigger>
-        <SelectValue placeholder={t`Select a company`} />
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue placeholder={t`Select a company`}>
+          {selectedCompany && (
+            <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+              <span className="truncate">{selectedCompany.name}</span>
+              {selectedCompany.peppolAddress && (
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                  {selectedCompany.peppolAddress}
+                </span>
+              )}
+            </span>
+          )}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {companies.map((company) => (
           <SelectItem key={company.id} value={company.id}>
-            {company.name}
+            <span className="flex w-full items-center justify-between gap-3">
+              <span>{company.name}</span>
+              {company.peppolAddress && (
+                <span className="font-mono text-xs text-muted-foreground">
+                  {company.peppolAddress}
+                </span>
+              )}
+            </span>
           </SelectItem>
         ))}
       </SelectContent>

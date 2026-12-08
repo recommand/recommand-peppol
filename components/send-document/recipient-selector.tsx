@@ -1,65 +1,141 @@
 import { Input } from "@core/components/ui/input";
-import { useEffect, useState } from "react";
-import { Info } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@core/components/ui/tooltip";
+import { StatusLabel } from "@core/components/ui/status-pixel";
+import { useActiveTeam } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
+import type { Recipients } from "@peppol/api/recipients";
+import { rc } from "@recommand/lib/client";
+import { useEffect, useState } from "react";
+
+const client = rc<Recipients>("peppol");
+
+type Lookup =
+  | { state: "idle" }
+  | { state: "loading" }
+  | { state: "unregistered" }
+  | { state: "registered"; name: string | null; accepts: boolean };
 
 interface RecipientSelectorProps {
   value: string;
   onChange: (value: string) => void;
   optional?: boolean;
+  /** The kind of document being sent, to say whether the recipient accepts it. */
+  documentKind?: "invoice" | "creditNote" | "selfBilling" | null;
+  id?: string;
 }
 
+const PEPPOL_ADDRESS = /^\d{4}:\S+$/;
+
+/**
+ * The recipient's Peppol address. Under it, once it looks like an address, the
+ * result of looking it up on the network: who it is and whether it receives
+ * this kind of document.
+ */
 export function RecipientSelector({
   value,
   onChange,
   optional = false,
+  documentKind = null,
+  id,
 }: RecipientSelectorProps) {
   const { t } = useTranslation();
-  const [inputValue, setInputValue] = useState(value);
+  const activeTeam = useActiveTeam();
+  const [lookup, setLookup] = useState<Lookup>({ state: "idle" });
+  const address = value.trim();
 
   useEffect(() => {
-    setInputValue(value);
-  }, [value]);
+    if (!activeTeam?.id || !PEPPOL_ADDRESS.test(address)) {
+      setLookup({ state: "idle" });
+      return;
+    }
+    let cancelled = false;
+    setLookup({ state: "loading" });
+    const handle = window.setTimeout(async () => {
+      try {
+        const response = await client[":teamId"]["verifyRecipient"].$post({
+          param: { teamId: activeTeam.id },
+          json: { peppolAddress: address, includeBusinessCard: true },
+        });
+        const json = (await response.json()) as {
+          success: boolean;
+          isValid?: boolean;
+          companyName?: string | null;
+          supportedDocuments?: { docTypeId: string }[];
+        };
+        if (cancelled) return;
+        if (!json.success || !json.isValid) {
+          setLookup({ state: "unregistered" });
+          return;
+        }
+        const docTypeIds = (json.supportedDocuments ?? []).map((document) => document.docTypeId);
+        setLookup({
+          state: "registered",
+          name: json.companyName ?? null,
+          accepts: documentKind === null || docTypeIds.some((docTypeId) => accepts(docTypeId, documentKind)),
+        });
+      } catch {
+        if (!cancelled) setLookup({ state: "idle" });
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [activeTeam?.id, address, documentKind]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newValue = e.target.value;
-    setInputValue(newValue);
-    onChange(newValue);
-  };
+  const kindLabel =
+    documentKind === "creditNote"
+      ? t`credit notes`
+      : documentKind === "selfBilling"
+        ? t`self-billing documents`
+        : t`invoices`;
 
   return (
-    <div className="space-y-2">
-      <div className="relative">
-        <Input
-          value={inputValue}
-          onChange={handleInputChange}
-          placeholder="0208:1234567894"
-          required={!optional}
-        />
-        <Tooltip>
-          <TooltipTrigger render={<button
-              type="button"
-              className="absolute right-2 top-1/2 -translate-y-1/2" />}>
-              <Info className="h-4 w-4 text-muted-foreground" />
-            </TooltipTrigger>
-          <TooltipContent className="max-w-xs">
-            <p className="text-sm">
-              {t`Enter the recipient's Peppol ID. Format: [scheme]:[identifier]`}
-            </p>
-            <p className="text-sm mt-2">
-              {t`E.g. 0208:[Belgian Enterprise Number]`}
-            </p>
-            <p className="text-sm mt-2">
-              {t`Leave empty to send via email only.`}
-            </p>
-          </TooltipContent>
-        </Tooltip>
+    <div className="flex flex-col gap-2">
+      <Input
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="0208:1234567894"
+        className="font-mono"
+        required={!optional}
+      />
+      <div className="min-h-4 text-xs">
+        {lookup.state === "loading" && (
+          <span className="text-muted-foreground">{t`Looking up the recipient…`}</span>
+        )}
+        {lookup.state === "registered" && (
+          <StatusLabel
+            tone={lookup.accepts ? "positive" : "attention"}
+            className="text-xs font-normal"
+          >
+            {[
+              lookup.name,
+              lookup.accepts
+                ? t`registered, accepts ${kindLabel}`
+                : t`registered, does not accept ${kindLabel}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </StatusLabel>
+        )}
+        {lookup.state === "unregistered" && (
+          <StatusLabel tone="attention" className="text-xs font-normal">
+            {t`Not registered on the Peppol network`}
+          </StatusLabel>
+        )}
+        {lookup.state === "idle" && optional && !address && (
+          <span className="text-muted-foreground">{t`Leave empty to send by email only.`}</span>
+        )}
       </div>
     </div>
   );
+}
+
+function accepts(docTypeId: string, kind: "invoice" | "creditNote" | "selfBilling") {
+  const selfBilling = docTypeId.includes("selfbilling");
+  if (kind === "selfBilling") return selfBilling;
+  if (selfBilling) return false;
+  return kind === "creditNote"
+    ? docTypeId.includes("CreditNote-2::CreditNote")
+    : docTypeId.includes("Invoice-2::Invoice");
 }

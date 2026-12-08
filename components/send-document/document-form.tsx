@@ -5,14 +5,17 @@ import {
   useRef,
   useState,
   type Dispatch,
+  type ReactNode,
   type SetStateAction,
 } from "react";
 import { Button } from "@core/components/ui/button";
 import { Label } from "@core/components/ui/label";
 import { toast } from "@core/components/ui/sonner";
+import { StatusLabel } from "@core/components/ui/status-pixel";
 import { rc } from "@recommand/lib/client";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
 import type { SendDocument as SendDocumentAPI } from "@peppol/api/send-document";
+import type { GenerateDocument } from "@peppol/api/generate-document";
 import { DocumentType } from "@peppol/utils/parsing/send-document";
 import { InvoiceForm } from "./invoice-form";
 import { CreditNoteForm } from "./credit-note-form";
@@ -20,10 +23,11 @@ import { XmlForm } from "./xml-form";
 import { RecipientSelector } from "./recipient-selector";
 import { CompanySelector } from "./company-selector";
 import { EmailOptions } from "./email-options";
-import { Loader2, Send } from "lucide-react";
+import { AttachmentsEditor } from "./attachments-editor";
+import { FieldLabel, FormRow } from "./form-row";
+import { Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { Card } from "@core/components/ui/card";
 import { Switch } from "@core/components/ui/switch";
 import { Input } from "@core/components/ui/input";
 import {
@@ -34,12 +38,6 @@ import { useActiveTeam } from "@core/hooks/user";
 import type { Customers } from "@peppol/api/customers";
 import type { Party } from "@peppol/utils/parsing/invoice/schemas";
 import { Combobox } from "@core/components/ui/combobox";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@core/components/ui/collapsible";
-import { ChevronDown } from "lucide-react";
 import { PartyForm } from "./party-form";
 import { useTranslation } from "@core/hooks/use-translation";
 import {
@@ -50,7 +48,20 @@ import {
 } from "./document-updates";
 
 const client = rc<SendDocumentAPI>("peppol");
+const generateClient = rc<GenerateDocument>("peppol");
 const customersClient = rc<Customers>("v1");
+
+/** What the API answered to the last send or validation, for the API panel. */
+export type ApiResponse = {
+  status: number;
+  durationMs: number;
+  body: unknown;
+};
+
+type Outcome =
+  | { kind: "validated" }
+  | { kind: "failed"; message: string }
+  | null;
 
 interface DocumentFormProps {
   type: "invoice" | "creditNote" | "xml";
@@ -59,7 +70,9 @@ interface DocumentFormProps {
   onFormChange: Dispatch<SetStateAction<Partial<SendDocument>>>;
   selectedCompanyId: string;
   onCompanyChange: (companyId: string) => void;
-  mode: "billing" | "developer";
+  onResponse?: (response: ApiResponse) => void;
+  /** Shown above the parties, such as the choice of self-billing document. */
+  header?: ReactNode;
 }
 
 export function DocumentForm({
@@ -68,7 +81,8 @@ export function DocumentForm({
   onFormChange,
   selectedCompanyId,
   onCompanyChange,
-  mode,
+  onResponse,
+  header,
 }: DocumentFormProps) {
   const { t } = useTranslation();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -92,9 +106,6 @@ export function DocumentForm({
     }>
   >([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
-  const [isCounterpartyOpen, setIsCounterpartyOpen] = useState(
-    mode === "developer"
-  );
 
   const getAutoPdfFilename = (): string | null => {
     const docType = formData.documentType;
@@ -283,10 +294,6 @@ export function DocumentForm({
     }
   }, [selectedCustomer, formData.recipient, onFormChange]);
 
-  useEffect(() => {
-    setIsCounterpartyOpen(mode === "developer");
-  }, [mode, selectedCustomerId, selectedCompanyId, formData.documentType]);
-
   const handleXmlChange = (xml: string) => {
     onFormChange((prev) => ({ ...prev, document: xml }) as Partial<SendDocument>);
   };
@@ -321,6 +328,67 @@ export function DocumentForm({
         ...(nextFilename ? { filename: nextFilename } : {}),
       },
     }));
+  };
+
+  const [isValidating, setIsValidating] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+
+  // A change to the document makes an earlier validation stale.
+  useEffect(() => {
+    setOutcome(null);
+  }, [formData]);
+
+  const documentKind: "invoice" | "creditNote" | "selfBilling" | null =
+    formData.documentType === DocumentType.INVOICE
+      ? "invoice"
+      : formData.documentType === DocumentType.CREDIT_NOTE
+        ? "creditNote"
+        : formData.documentType === DocumentType.SELF_BILLING_INVOICE ||
+            formData.documentType === DocumentType.SELF_BILLING_CREDIT_NOTE
+          ? "selfBilling"
+          : null;
+
+  const timed = async <T,>(request: () => Promise<Response & { json(): Promise<T> }>) => {
+    const startedAt = performance.now();
+    const response = await request();
+    const json = await response.json();
+    onResponse?.({
+      status: response.status,
+      durationMs: Math.round(performance.now() - startedAt),
+      body: json,
+    });
+    return json;
+  };
+
+  const handleValidate = async () => {
+    if (!selectedCompanyId) {
+      toast.error(t`Please select a company`);
+      return;
+    }
+    setIsValidating(true);
+    try {
+      // Generating writes and validates the document exactly as sending does,
+      // without sending or storing it. It takes no email options.
+      const { email: _email, ...payload } = {
+        ...formData,
+        recipient: formData.recipient?.trim() || null,
+      };
+      const json: any = await timed(() =>
+        generateClient[":companyId"]["generate"].$post({
+          param: { companyId: selectedCompanyId },
+          json: payload as any,
+        }) as any
+      );
+      setOutcome(
+        json.success
+          ? { kind: "validated" }
+          : { kind: "failed", message: stringifyActionFailure(json.errors) }
+      );
+    } catch {
+      setOutcome({ kind: "failed", message: t`The document could not be validated` });
+    } finally {
+      setIsValidating(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -366,15 +434,17 @@ export function DocumentForm({
         recipient: formData.recipient?.trim() || null,
       } as SendDocument;
 
-      const response = await client[":companyId"]["sendDocument"].$post({
-        param: { companyId: selectedCompanyId },
-        json: payload,
-      });
-
-      const json = await response.json();
+      const json: any = await timed(() =>
+        client[":companyId"]["sendDocument"].$post({
+          param: { companyId: selectedCompanyId },
+          json: payload,
+        }) as any
+      );
 
       if (!json.success) {
-        toast.error(stringifyActionFailure(json.errors));
+        const message = stringifyActionFailure(json.errors);
+        setOutcome({ kind: "failed", message });
+        toast.error(message);
       } else {
         toast.success(
           <div className="flex flex-col gap-1">
@@ -390,8 +460,11 @@ export function DocumentForm({
           </div>
         );
 
-        // Navigate to transmitted documents page
-        navigate("/transmitted-documents");
+        navigate(
+          json.id
+            ? `/documents?document=${json.id}`
+            : "/documents"
+        );
       }
     } catch (error) {
       console.error("Error sending document:", error);
@@ -401,137 +474,167 @@ export function DocumentForm({
     }
   };
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+  const documentDraft = (formData.document as DocumentDraft) || {};
+  const attachments = Array.isArray(documentDraft.attachments)
+    ? documentDraft.attachments
+    : [];
+  const pdfEnabled = formData.pdfGeneration?.enabled === true;
+
+  const counterpartyRow = counterpartyKey && (
+    <FormRow
+      title={counterpartyLabel}
+      summary={counterpartyParty?.name || t`Not filled in`}
+    >
       <div className="space-y-4">
         <div>
-          <Label htmlFor="company">{t`Sending Company *`}</Label>
+          <Label htmlFor="customer">{t`Fill in from a customer`}</Label>
+          <Combobox
+            value={selectedCustomerId}
+            onValueChange={setSelectedCustomerId}
+            options={customers.map((c) => ({
+              value: c.id,
+              label: c.vatNumber ? `${c.name} - ${c.vatNumber}` : c.name,
+            }))}
+            placeholder={t`Select a customer...`}
+            searchPlaceholder={t`Search customers...`}
+            emptyText={t`No customers found.`}
+            disabled={!activeTeam?.id}
+          />
+        </div>
+        <PartyForm
+          party={counterpartyParty || {}}
+          onChange={handleCounterpartyChange as any}
+          required
+          disabled={false}
+        />
+      </div>
+    </FormRow>
+  );
+
+  const attachmentsSummary = [
+    pdfEnabled ? t`Generated PDF included` : null,
+    attachments.length > 0 ? t`${attachments.length} attached` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ") || t`None`;
+
+  const attachmentsRow = type !== "xml" && (
+    <FormRow title={t`Attachments`} summary={attachmentsSummary}>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-1">
+            <Label htmlFor="pdf-generation-enabled">
+              {t`Include generated PDF`}
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              {t`Generates a PDF of the document and embeds it as an attachment.`}
+            </p>
+          </div>
+          <Switch
+            id="pdf-generation-enabled"
+            checked={pdfEnabled}
+            onCheckedChange={handlePdfGenerationToggle}
+          />
+        </div>
+        {pdfEnabled && (
+          <div className="space-y-2">
+            <Label htmlFor="pdf-generation-filename">{t`PDF filename`}</Label>
+            <Input
+              id="pdf-generation-filename"
+              value={formData.pdfGeneration?.filename ?? ""}
+              onChange={(e) => handlePdfFilenameChange(e.target.value)}
+              placeholder={getAutoPdfFilename() ?? "document.pdf"}
+            />
+          </div>
+        )}
+        <AttachmentsEditor
+          attachments={attachments}
+          onChange={(next) => updateDocument(setDocumentField("attachments", next))}
+        />
+      </div>
+    </FormRow>
+  );
+
+  const deliverySummary = !formData.email
+    ? t`Peppol only`
+    : !formData.recipient?.trim()
+      ? t`Email only`
+      : formData.email.when === "always"
+        ? t`Peppol and email`
+        : t`Email only if Peppol fails`;
+
+  const deliveryRow = (
+    <FormRow title={t`Delivery options`} summary={deliverySummary}>
+      <EmailOptions
+        value={formData.email}
+        onChange={handleEmailOptionsChange}
+        suggestedEmail={selectedCustomer?.email}
+      />
+    </FormRow>
+  );
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-6">
+      {header}
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <FieldLabel htmlFor="company">{t`From`}</FieldLabel>
           <CompanySelector
+            id="company"
             value={selectedCompanyId}
             onChange={onCompanyChange}
           />
         </div>
-
-        <Card className="p-4">
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="customer">{t`Customer`}</Label>
-              <Combobox
-                value={selectedCustomerId}
-                onValueChange={setSelectedCustomerId}
-                options={customers.map((c) => ({
-                  value: c.id,
-                  label: c.vatNumber ? `${c.name} - ${c.vatNumber}` : c.name,
-                }))}
-                placeholder={t`Select a customer...`}
-                searchPlaceholder={t`Search customers...`}
-                emptyText={t`No customers found.`}
-                disabled={!activeTeam?.id}
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="recipient">{t`Recipient Peppol ID`}</Label>
-              <RecipientSelector
-                value={formData.recipient || ""}
-                onChange={handleRecipientChange}
-                optional
-              />
-            </div>
-
-            {counterpartyKey && (
-              <Collapsible
-                open={isCounterpartyOpen}
-                onOpenChange={setIsCounterpartyOpen}
-              >
-                <CollapsibleTrigger className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary">
-                  <span>{counterpartyLabel}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 transition-transform ${isCounterpartyOpen ? "rotate-180" : ""}`}
-                  />
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pt-4">
-                  <PartyForm
-                    party={counterpartyParty || {}}
-                    onChange={handleCounterpartyChange as any}
-                    required
-                    disabled={false}
-                  />
-                </CollapsibleContent>
-              </Collapsible>
-            )}
-          </div>
-        </Card>
-
-        <EmailOptions
-          value={formData.email}
-          onChange={handleEmailOptionsChange}
-          suggestedEmail={selectedCustomer?.email}
-        />
-
-        {type !== "xml" && (
-          <Card className="p-4">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <Label htmlFor="pdf-generation-enabled">
-                    {t`Include generated PDF`}
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    {t`Generates a PDF of the document and embeds it as an attachment.`}
-                  </p>
-                </div>
-                <Switch
-                  id="pdf-generation-enabled"
-                  checked={formData.pdfGeneration?.enabled === true}
-                  onCheckedChange={handlePdfGenerationToggle}
-                />
-              </div>
-
-              {mode === "developer" && formData.pdfGeneration?.enabled && (
-                <div className="space-y-2">
-                  <Label htmlFor="pdf-generation-filename">{t`PDF filename`}</Label>
-                  <Input
-                    id="pdf-generation-filename"
-                    value={formData.pdfGeneration.filename ?? ""}
-                    onChange={(e) => handlePdfFilenameChange(e.target.value)}
-                    placeholder={getAutoPdfFilename() ?? "document.pdf"}
-                  />
-                </div>
-              )}
-            </div>
-          </Card>
-        )}
+        <div>
+          <FieldLabel htmlFor="recipient">{t`To · Peppol ID`}</FieldLabel>
+          <RecipientSelector
+            id="recipient"
+            value={formData.recipient || ""}
+            onChange={handleRecipientChange}
+            documentKind={documentKind}
+            optional
+          />
+        </div>
       </div>
 
-      <div className="border-t pt-6">
-        {type === "invoice" && (
-          <InvoiceForm
-            document={(formData.document as DocumentDraft) || {}}
-            onChange={updateDocument}
-            companyId={selectedCompanyId}
-            isSelfBilling={
-              formData.documentType === DocumentType.SELF_BILLING_INVOICE
-            }
-            customerParty={customerParty}
-            mode={mode}
-            groupedCounterpartyKey={counterpartyKey}
-          />
-        )}
-        {type === "creditNote" && (
-          <CreditNoteForm
-            document={(formData.document as DocumentDraft) || {}}
-            onChange={updateDocument}
-            companyId={selectedCompanyId}
-            isSelfBilling={
-              formData.documentType === DocumentType.SELF_BILLING_CREDIT_NOTE
-            }
-            customerParty={customerParty}
-            mode={mode}
-            groupedCounterpartyKey={counterpartyKey}
-          />
-        )}
-        {type === "xml" && (
+      {type === "invoice" && (
+        <InvoiceForm
+          document={documentDraft}
+          onChange={updateDocument}
+          companyId={selectedCompanyId}
+          isSelfBilling={
+            formData.documentType === DocumentType.SELF_BILLING_INVOICE
+          }
+          customerParty={customerParty}
+          rowsBefore={counterpartyRow}
+          rowsAfter={
+            <>
+              {attachmentsRow}
+              {deliveryRow}
+            </>
+          }
+        />
+      )}
+      {type === "creditNote" && (
+        <CreditNoteForm
+          document={documentDraft}
+          onChange={updateDocument}
+          companyId={selectedCompanyId}
+          isSelfBilling={
+            formData.documentType === DocumentType.SELF_BILLING_CREDIT_NOTE
+          }
+          customerParty={customerParty}
+          rowsBefore={counterpartyRow}
+          rowsAfter={
+            <>
+              {attachmentsRow}
+              {deliveryRow}
+            </>
+          }
+        />
+      )}
+      {type === "xml" && (
+        <>
           <XmlForm
             document={(formData.document as string) || ""}
             onChange={handleXmlChange}
@@ -544,30 +647,45 @@ export function DocumentForm({
               onFormChange((prev) => ({ ...prev, processId: id }))
             }
           />
-        )}
-      </div>
+          <div className="border-t">{deliveryRow}</div>
+        </>
+      )}
 
-      <div className="flex justify-end gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => navigate("/transmitted-documents")}
-        >
-          {t`Cancel`}
-        </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {t`Sending...`}
-            </>
-          ) : (
-            <>
-              <Send className="mr-2 h-4 w-4" />
-              {t`Send Document`}
-            </>
+      <div className="sticky bottom-0 z-10 -mx-gutter mt-auto flex items-center justify-between gap-4 bg-background px-gutter py-4">
+        <div className="min-w-0 text-xs">
+          {outcome?.kind === "validated" && (
+            <StatusLabel tone="positive" className="text-xs font-normal">
+              {t`Validated against the Peppol rules · no issues`}
+            </StatusLabel>
           )}
-        </Button>
+          {outcome?.kind === "failed" && (
+            <StatusLabel tone="attention" className="line-clamp-2 text-xs font-normal">
+              {outcome.message}
+            </StatusLabel>
+          )}
+          {!outcome && (
+            <span className="text-muted-foreground">
+              {t`Not validated yet`}
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {type !== "xml" && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleValidate}
+              disabled={isValidating || isSubmitting}
+            >
+              {isValidating && <Loader2 className="animate-spin" />}
+              {t`Validate only`}
+            </Button>
+          )}
+          <Button type="submit" disabled={isSubmitting || isValidating}>
+            {isSubmitting && <Loader2 className="animate-spin" />}
+            {t`Send document`}
+          </Button>
+        </div>
       </div>
     </form>
   );

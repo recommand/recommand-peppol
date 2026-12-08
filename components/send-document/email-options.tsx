@@ -12,7 +12,6 @@ import {
 } from "@core/components/ui/select";
 import { Button } from "@core/components/ui/button";
 import { Plus, Trash2, Mail } from "lucide-react";
-import { Card } from "@core/components/ui/card";
 import {
   Collapsible,
   CollapsibleContent,
@@ -146,7 +145,7 @@ export function EmailOptions({
   };
 
   return (
-    <Card className="p-4">
+    <div>
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -254,6 +253,6 @@ export function EmailOptions({
           </Collapsible>
         )}
       </div>
-    </Card>
+    </div>
   );
 }

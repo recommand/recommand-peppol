@@ -1,27 +1,17 @@
 import { PageTemplate } from "@core/components/page-template";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@core/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { useState } from "react";
-import { DocumentForm } from "../../../components/send-document/document-form";
-import { ApiPreview } from "../../../components/send-document/api-preview";
-import { DocumentPreview } from "../../../components/send-document/document-preview";
-import { Card } from "@core/components/ui/card";
-import { Switch } from "@core/components/ui/switch";
-import { Label } from "@core/components/ui/label";
+import { DocumentForm, type ApiResponse } from "../../../components/send-document/document-form";
+import { ApiPanel } from "../../../components/send-document/api-panel";
 import { DocumentType } from "@peppol/utils/parsing/send-document";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
-import { useLocalStorageState } from "@peppol/utils/react-hooks";
 import { rc } from "@recommand/lib/client";
 import type { PreviewDocument as PreviewDocumentApi } from "@peppol/api/preview-document";
 import { useEffect, useMemo } from "react";
 import { useActiveTeam } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
-import type { TranslationFunction } from "@core/lib/translations";
+
+type Kind = "invoice" | "creditNote" | "selfBilling" | "xml";
 
 function getFormType(documentType: string): "invoice" | "creditNote" | "xml" {
   switch (documentType) {
@@ -38,21 +28,29 @@ function getFormType(documentType: string): "invoice" | "creditNote" | "xml" {
   }
 }
 
-function getDocumentDescription(documentType: string, t: TranslationFunction): string {
+function getKind(documentType: string): Kind {
   switch (documentType) {
-    case DocumentType.INVOICE:
-      return t`Fill in the invoice details including buyer information, line items, and payment terms.`;
     case DocumentType.CREDIT_NOTE:
-      return t`Create a credit note for refunds, adjustments, or corrections to previous invoices.`;
+      return "creditNote";
     case DocumentType.SELF_BILLING_INVOICE:
-      return t`Create a self billing invoice where the buyer issues the invoice on behalf of the seller.`;
     case DocumentType.SELF_BILLING_CREDIT_NOTE:
-      return t`Create a self billing credit note for adjustments or corrections in a self billing flow.`;
+      return "selfBilling";
     case DocumentType.XML:
-      return t`Upload or paste a raw UBL XML document that complies with Peppol standards.`;
+      return "xml";
     default:
-      return t`Complete the form below to create your document.`;
+      return "invoice";
   }
+}
+
+function emptyForm(): Partial<SendDocument> {
+  return {
+    documentType: DocumentType.INVOICE,
+    recipient: "",
+    document: {
+      invoiceNumber: "",
+      lines: [],
+    } as any,
+  };
 }
 
 export default function SendDocumentPage() {
@@ -61,29 +59,11 @@ export default function SendDocumentPage() {
   const [documentType, setDocumentType] = useState<string>(
     DocumentType.INVOICE
   );
-  const [formData, setFormData] = useState<Partial<SendDocument>>({
-    documentType: DocumentType.INVOICE,
-    recipient: "",
-    document: {
-      invoiceNumber: "",
-      lines: [],
-    } as any,
-  });
+  const [formData, setFormData] = useState<Partial<SendDocument>>(emptyForm);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
-  const legacyKey = "peppol.sendDocument.showApiPreview";
-  const legacyValueRaw =
-    typeof window !== "undefined"
-      ? window.localStorage.getItem(legacyKey)
-      : null;
-  const legacyValue =
-    legacyValueRaw !== null ? (JSON.parse(legacyValueRaw) as boolean) : null;
-
-  const [developerMode, setDeveloperMode] = useLocalStorageState<boolean>(
-    "peppol.sendDocument.developerMode",
-    legacyValue ?? false
-  );
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [, setIsPreviewLoading] = useState(false);
+  const [lastResponse, setLastResponse] = useState<ApiResponse | null>(null);
 
   const client = useMemo(() => rc<PreviewDocumentApi>("peppol"), []);
 
@@ -95,16 +75,10 @@ export default function SendDocumentPage() {
     setFormTeamId(activeTeam?.id);
     setDocumentType(DocumentType.INVOICE);
     setSelectedCompanyId("");
-    setFormData({
-      documentType: DocumentType.INVOICE,
-      recipient: "",
-      document: {
-        invoiceNumber: "",
-        lines: [],
-      } as any,
-    });
+    setFormData(emptyForm());
     setPreviewHtml(null);
     setIsPreviewLoading(false);
+    setLastResponse(null);
   }
 
   const handleDocumentTypeChange = (value: string) => {
@@ -129,13 +103,21 @@ export default function SendDocumentPage() {
     }));
   };
 
-  useEffect(() => {
-    if (developerMode) {
-      setPreviewHtml(null);
-      setIsPreviewLoading(false);
-      return;
-    }
+  const kind = getKind(documentType);
+  const handleKindChange = (next: Kind) => {
+    if (next === kind) return;
+    handleDocumentTypeChange(
+      next === "creditNote"
+        ? DocumentType.CREDIT_NOTE
+        : next === "selfBilling"
+          ? DocumentType.SELF_BILLING_INVOICE
+          : next === "xml"
+            ? DocumentType.XML
+            : DocumentType.INVOICE
+    );
+  };
 
+  useEffect(() => {
     if (!selectedCompanyId) {
       setPreviewHtml(null);
       setIsPreviewLoading(false);
@@ -255,128 +237,56 @@ export default function SendDocumentPage() {
     return () => {
       window.clearTimeout(handle);
     };
-  }, [client, developerMode, formData, selectedCompanyId]);
+  }, [client, formData, selectedCompanyId]);
 
   return (
     <PageTemplate
-      breadcrumbs={[{ label: "Peppol" }, { label: t`Send document` }]}
-      description={t`Send invoices and credit notes through the Peppol network.`}
-      buttons={[
-        <div key="developer-mode" className="flex items-center gap-2">
-          <Switch
-            id="developer-mode"
-            checked={developerMode}
-            onCheckedChange={setDeveloperMode}
-          />
-          <Label htmlFor="developer-mode" className="text-sm">
-            {t`Developer`}
-          </Label>
-        </div>,
+      breadcrumbs={[
+        { label: t`Documents`, href: "/documents" },
+        { label: t`Send document` },
       ]}
+      description={t`Fields map 1:1 to the API request.`}
+      controls={
+        <Tabs value={kind} onValueChange={(value) => handleKindChange(value as Kind)}>
+          <TabsList>
+            <TabsTrigger value="invoice">{t`Invoice`}</TabsTrigger>
+            <TabsTrigger value="creditNote">{t`Credit note`}</TabsTrigger>
+            <TabsTrigger value="selfBilling">{t`Self-billing`}</TabsTrigger>
+            <TabsTrigger value="xml">{t`Raw XML`}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      }
+      mainClassName="flex flex-col pt-6 pb-0"
+      asideClassName="w-[min(520px,44%)] border-l-0"
+      aside={
+        <ApiPanel
+          formData={formData}
+          companyId={selectedCompanyId}
+          response={lastResponse}
+          previewHtml={previewHtml}
+          showPreview={kind !== "xml"}
+        />
+      }
     >
-      <div
-        className={`grid gap-6 ${developerMode ? "lg:grid-cols-2" : "lg:grid-cols-2"}`}
-      >
-        <div className="space-y-6">
-          {/* Document Type Selection */}
-          <Card className="p-6">
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-lg font-semibold">{t`Document Type`}</h3>
-                <p className="text-sm text-muted-foreground">
-                  {t`Choose the type of document you want to send`}
-                </p>
-              </div>
-              <Select
-                value={documentType}
-                onValueChange={handleDocumentTypeChange}
-              >
-                <SelectTrigger id="documentType" className="px-4 py-6">
-                  <SelectValue placeholder={t`Select document type`} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={DocumentType.INVOICE}>
-                    <div className="flex flex-col py-1">
-                      <span className="font-medium">{t`Invoice`}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {t`Standard billing document`}
-                      </span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value={DocumentType.CREDIT_NOTE}>
-                    <div className="flex flex-col py-1">
-                      <span className="font-medium">{t`Credit Note`}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {t`Refund or adjustment document`}
-                      </span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value={DocumentType.SELF_BILLING_INVOICE}>
-                    <div className="flex flex-col py-1">
-                      <span className="font-medium">{t`Self Billing Invoice`}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {t`Self billing invoice`}
-                      </span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value={DocumentType.SELF_BILLING_CREDIT_NOTE}>
-                    <div className="flex flex-col py-1">
-                      <span className="font-medium">
-                        {t`Self Billing Credit Note`}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {t`Self billing credit note`}
-                      </span>
-                    </div>
-                  </SelectItem>
-                  {developerMode && (
-                    <SelectItem value={DocumentType.XML}>
-                      <div className="flex flex-col py-1">
-                        <span className="font-medium">{t`Raw XML`}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {t`Custom UBL document`}
-                        </span>
-                      </div>
-                    </SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-          </Card>
-
-          {/* Document Details */}
-          <Card className="p-6">
-            <div className="space-y-4">
-              <div className="border-b pb-4">
-                <h3 className="text-lg font-semibold">{t`Document Details`}</h3>
-                <p className="text-sm text-muted-foreground">
-                  {getDocumentDescription(documentType, t)}
-                </p>
-              </div>
-              <DocumentForm
-                key={activeTeam?.id ?? "no-team"}
-                type={getFormType(documentType)}
-                formData={formData}
-                onFormChange={setFormData}
-                selectedCompanyId={selectedCompanyId}
-                onCompanyChange={setSelectedCompanyId}
-                mode={developerMode ? "developer" : "billing"}
-              />
-            </div>
-          </Card>
-        </div>
-
-        <div className="space-y-6">
-          {developerMode ? (
-            <ApiPreview formData={formData} companyId={selectedCompanyId} />
-          ) : (
-            <DocumentPreview
-              html={previewHtml}
-              emptyText={t`Fill in the company, recipient, and required invoice fields to see a preview.`}
-            />
-          )}
-        </div>
-      </div>
+      <DocumentForm
+        key={activeTeam?.id ?? "no-team"}
+        type={getFormType(documentType)}
+        formData={formData}
+        onFormChange={setFormData}
+        selectedCompanyId={selectedCompanyId}
+        onCompanyChange={setSelectedCompanyId}
+        onResponse={setLastResponse}
+        header={
+          kind === "selfBilling" && (
+            <Tabs value={documentType} onValueChange={(value) => handleDocumentTypeChange(String(value))}>
+              <TabsList>
+                <TabsTrigger value={DocumentType.SELF_BILLING_INVOICE}>{t`Self-billing invoice`}</TabsTrigger>
+                <TabsTrigger value={DocumentType.SELF_BILLING_CREDIT_NOTE}>{t`Self-billing credit note`}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )
+        }
+      />
     </PageTemplate>
   );
 }
