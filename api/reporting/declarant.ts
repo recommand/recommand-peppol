@@ -40,13 +40,13 @@ const server = new Server();
 const vatRegimeSchema = zodFrVatRegimes.openapi({
   description:
     "A French VAT regime: `REEL_NORMAL_MENSUEL` (régime réel normal), `REEL_SIMPLIFIE` (régime réel simplifié) or `FRANCHISE_EN_BASE` (franchise en base de TVA).",
-  ref: "FrenchVatRegime",
+  ref: "FrenchVATRegime",
 });
 
 const vatExigibilitySchema = zodFrVatExigibilities.openapi({
   description:
     "When VAT becomes due: `ENCAISSEMENTS` (on payment, typical for services) or `DEBITS` (on invoicing, typical for goods).",
-  ref: "FrenchVatExigibility",
+  ref: "FrenchVATExigibility",
 });
 
 export const frenchReportingDeclarantResponse = z
