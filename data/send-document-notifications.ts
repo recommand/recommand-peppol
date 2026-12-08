@@ -30,7 +30,7 @@ import { getCompanyNotificationT } from "@peppol/data/notification-language";
 
 function getDocumentUrl(transmittedDocumentId: string) {
   const baseUrl = (process.env.BASE_URL ?? "https://app.recommand.eu").replace(/\/$/, "");
-  return `${baseUrl}/transmitted-documents/${transmittedDocumentId}`;
+  return `${baseUrl}/documents/${transmittedDocumentId}`;
 }
 
 /** What happened to the notification for one configured address. */

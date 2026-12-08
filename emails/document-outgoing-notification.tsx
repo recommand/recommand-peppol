@@ -118,7 +118,7 @@ DocumentOutgoingNotification.PreviewProps = {
   documentNumber: "INV-2024-001",
   amount: "1,250.00",
   currency: "EUR",
-  documentUrl: "https://app.recommand.eu/transmitted-documents/doc_123",
+  documentUrl: "https://app.recommand.eu/documents/doc_123",
 } as DocumentOutgoingNotificationProps;
 
 export default DocumentOutgoingNotification;

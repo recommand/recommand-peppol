@@ -66,7 +66,7 @@ export async function buildIncomingDocumentNotificationProps(
     documentNumber,
     amount,
     currency,
-    documentUrl: `${getAppBaseUrl()}/transmitted-documents/${document.id}`,
+    documentUrl: `${getAppBaseUrl()}/documents/${document.id}`,
   };
 }
 
@@ -106,7 +106,7 @@ export async function buildOutgoingDocumentNotificationProps(
     documentNumber,
     amount,
     currency,
-    documentUrl: `${getAppBaseUrl()}/transmitted-documents/${document.id}`,
+    documentUrl: `${getAppBaseUrl()}/documents/${document.id}`,
     channel: getDocumentType(document.type)?.class === "reporting" ? "reporting" : "peppol",
   };
 }
@@ -165,7 +165,7 @@ export async function buildDocumentLabelNotificationProps(event: EventEnvelope) 
       getDocumentType(document?.type ?? payload?.docType ?? "")
         ?.translatableTitle ?? "Document",
     documentNumber,
-    documentUrl: `${getAppBaseUrl()}/transmitted-documents/${event.aggregateId}`,
+    documentUrl: `${getAppBaseUrl()}/documents/${event.aggregateId}`,
   };
 }
 
