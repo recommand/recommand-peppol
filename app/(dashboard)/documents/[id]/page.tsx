@@ -3,7 +3,7 @@ import { rc } from "@recommand/lib/client";
 import type { TransmittedDocuments } from "@peppol/api/documents";
 import type { Labels } from "@peppol/api/labels";
 import { useActiveTeam } from "@core/hooks/user";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
 import { StatusPixel } from "@core/components/ui/status-pixel";
 import { cn } from "@core/lib/utils";
+import { DetailItem, DetailList, DetailSection } from "@core/components/detail-list";
 import type {
   TransmittedDocument,
   TransmittedDocumentWithoutBody,
@@ -508,9 +509,9 @@ export default function DocumentDetailPage() {
         </div>
 
         <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-[calc(var(--spacing-topbar)+1.5rem)] xl:self-start">
-          <Section title={t`Details`}>
-            <dl className="flex flex-col gap-2">
-              <Detail label={t`Document ID`} mono>
+          <DetailSection title={t`Details`}>
+            <DetailList>
+              <DetailItem label={t`Document ID`} mono>
                 <button
                   type="button"
                   className="inline-flex max-w-full items-center gap-1.5 hover:text-muted-foreground"
@@ -523,41 +524,41 @@ export default function DocumentDetailPage() {
                   <span className="truncate">{doc.id}</span>
                   <Copy className="size-3.5 shrink-0 text-muted-foreground" />
                 </button>
-              </Detail>
-              <Detail label={t`Type`}>{typeLabel}</Detail>
-              <Detail label={t`Sender`} mono>
+              </DetailItem>
+              <DetailItem label={t`Type`}>{typeLabel}</DetailItem>
+              <DetailItem label={t`Sender`} mono>
                 {doc.senderId}
-              </Detail>
-              <Detail label={t`Recipient`} mono>
+              </DetailItem>
+              <DetailItem label={t`Recipient`} mono>
                 {doc.receiverId ?? doc.emailRecipients?.join(", ") ?? "—"}
-              </Detail>
-              <Detail label={t`Created`}>{dateTime(new Date(doc.createdAt))}</Detail>
-              {doc.readAt && <Detail label={t`Read`}>{dateTime(new Date(doc.readAt))}</Detail>}
+              </DetailItem>
+              <DetailItem label={t`Created`}>{dateTime(new Date(doc.createdAt))}</DetailItem>
+              {doc.readAt && <DetailItem label={t`Read`}>{dateTime(new Date(doc.readAt))}</DetailItem>}
               {doc.peppolMessageId && (
-                <Detail label={t`AS4 message ID`} mono>
+                <DetailItem label={t`AS4 message ID`} mono>
                   {doc.peppolMessageId}
-                </Detail>
+                </DetailItem>
               )}
               {doc.peppolConversationId && (
-                <Detail label={t`Conversation ID`} mono>
+                <DetailItem label={t`Conversation ID`} mono>
                   {doc.peppolConversationId}
-                </Detail>
+                </DetailItem>
               )}
               {doc.envelopeId && (
-                <Detail label={t`Envelope ID`} mono>
+                <DetailItem label={t`Envelope ID`} mono>
                   {doc.envelopeId}
-                </Detail>
+                </DetailItem>
               )}
-              {doc.countryC1 && <Detail label={t`Country (C1)`}>{doc.countryC1}</Detail>}
+              {doc.countryC1 && <DetailItem label={t`Country (C1)`}>{doc.countryC1}</DetailItem>}
               {doc.reporting && (
-                <Detail label={t`Reporting`}>
+                <DetailItem label={t`Reporting`}>
                   <FrenchReportingStatusBadge reporting={doc.reporting} />
-                </Detail>
+                </DetailItem>
               )}
-            </dl>
-          </Section>
+            </DetailList>
+          </DetailSection>
 
-          <Section title={t`Labels`}>
+          <DetailSection title={t`Labels`}>
             <div className="flex flex-wrap gap-1.5">
               {(doc.labels ?? []).map((label) => (
                 <span key={label.id} className="inline-flex items-center gap-1.5 rounded-sm bg-accent px-2 py-1 text-xs">
@@ -584,9 +585,9 @@ export default function DocumentDetailPage() {
                 }
               />
             </div>
-          </Section>
+          </DetailSection>
 
-          <Section title={t`Transport evidence`}>
+          <DetailSection title={t`Transport evidence`}>
             <ul className="flex flex-col rounded-lg border">
               {evidence.map((item) => (
                 <li key={item.file} className="border-b last:border-b-0">
@@ -612,10 +613,10 @@ export default function DocumentDetailPage() {
                 {t`Download evidence ZIP`}
               </AsyncButton>
             </div>
-          </Section>
+          </DetailSection>
 
           {relatedDocuments.length > 0 && (
-            <Section title={t`Related documents`}>
+            <DetailSection title={t`Related documents`}>
               <ul className="flex flex-col">
                 {relatedDocuments.map((related) => {
                   const relatedNumber = getDocumentSummary(related).number ?? (related.parsed as any)?.id ?? related.id;
@@ -634,34 +635,11 @@ export default function DocumentDetailPage() {
                   );
                 })}
               </ul>
-            </Section>
+            </DetailSection>
           )}
         </aside>
       </div>
     </PageTemplate>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Detail({ label, mono, children }: { label: string; mono?: boolean; children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="shrink-0 text-sm text-muted-foreground">{label}</dt>
-      <dd
-        className={cn("min-w-0 truncate text-right", mono ? "font-mono text-xs" : "text-sm")}
-        title={typeof children === "string" ? children : undefined}
-      >
-        {children}
-      </dd>
-    </div>
   );
 }
 
