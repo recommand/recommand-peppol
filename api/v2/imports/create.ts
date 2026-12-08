@@ -47,7 +47,8 @@ const importRequestSchema = z
         "The document type the file must contain. A file recognised as another type fails with type_mismatch. Omit it to accept every supported type.",
     }),
     direction: documentDirectionSchema.default("incoming").openapi({
-      description: "Whether the company received or issued the document. Only incoming is supported.",
+      description:
+        "Whether the company received the document (incoming) or issued it (outgoing). Default incoming. An outgoing document is recorded as a document of the company; it is not sent.",
     }),
     metadata: z
       .record(z.string().min(1).max(64), z.string().max(1024))
@@ -152,7 +153,7 @@ server.post(
     operationId: "createImport",
     summary: "Upload a document",
     description:
-      "Upload one PDF, XML, xlsx, CSV or email (.eml) file to be processed into documents in the background. XML in a supported format (UBL, CII), and a PDF with embedded XML (Factur-X, ZUGFeRD), is parsed. For a PDF without XML, a spreadsheet or a CSV file, the document type is recognised and the content extracted with AI. An email is read as an inbound email is: its PDF, XML, xlsx and CSV attachments, or else its body. Each document appears as an incoming document of the company, the same as a document received over Peppol. Follow the import with GET /imports/{id} or the import events, and read its documents and failures at GET /imports/{id}/results.",
+      "Upload one PDF, XML, xlsx, CSV or email (.eml) file to be processed into documents in the background. XML in a supported format (UBL, CII), and a PDF with embedded XML (Factur-X, ZUGFeRD), is parsed. For a PDF without XML, a spreadsheet or a CSV file, the document type is recognised and the content extracted with AI. An email is read as an inbound email is: its PDF, XML, xlsx and CSV attachments, or else its body. Each document appears as an incoming or outgoing document of the company, the same as a document exchanged over Peppol; an outgoing import is recorded without sending. Follow the import with GET /imports/{id} or the import events, and read its documents and failures at GET /imports/{id}/results.",
     tags: TAGS,
     parameters: [IDEMPOTENCY_KEY_PARAMETER],
     requestBody: {
@@ -185,9 +186,6 @@ server.post(
     }
 
     await requireTransactions(team);
-    if (request.direction !== "incoming") {
-      throw new ApiProblem(422, "unsupported_direction", "Only incoming documents can be imported.");
-    }
     const kind = await checkFile(bytes, { filename: file.name, mediaType: file.type }, request.type);
     for (const [index, labelId] of request.labelIds.entries()) {
       if (!(await getLabel(team.id, labelId))) {

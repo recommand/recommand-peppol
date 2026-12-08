@@ -13,7 +13,7 @@ import { negativeQuantityIssues } from "./intake-helpers";
 // How AI intake reads an order from a PDF. The buyer issues it, and prices, VAT and
 // totals are optional: the checks of the amounts apply only to what the order states.
 const ORDER_INSTRUCTIONS = [
-  "The buyer issues the order. Put the party that orders in buyer, and the party that the order is placed with, which supplies the goods or services, in seller. The company that received the document is usually the seller.",
+  "The buyer issues the order. Put the party that orders in buyer, and the party that the order is placed with, which supplies the goods or services, in seller.",
   "Put the order number of the buyer in orderNumber. Put the number of a quotation of the seller in quotationReference, and the order number of the seller, when the order repeats it, in salesOrderReference. Many order forms have no order number: then leave orderNumber out.",
   "An order form can print many articles, of which the buyer orders only some. Make a line only for an article with a quantity in the column for the quantity to order. A row whose quantity is empty, \"/\", \"-\" or 0, or that is struck through, is not ordered. A column of stock, sales statistics or earlier orders is not a quantity to order.",
   "Leave orderType out, unless the order says that it is a blanket, call-off, consignment or cross-docking order.",
@@ -35,7 +35,7 @@ export const orderDocumentType: DocumentType<typeof sendOrderSchema, typeof orde
       "The buyer orders goods or services from the seller: a purchase order, \"bestelbon\", \"bon de commande\" or \"Bestellung\". Also a blanket or call-off order (\"blokorder\", \"raamorder\", \"commande cadre\", \"Rahmenauftrag\"), and an order form or article list on which the buyer marks the quantities to deliver, also by hand and also when it prints prices, discounts or deal terms. It asks for a delivery and does not ask for payment. Not an order confirmation, which the seller sends to the buyer.",
     instructions: ORDER_INSTRUCTIONS,
     optionalDocumentNumber: true,
-    // The company receives an order from its customer, so the company is the seller.
+    // The buyer sends an order and the seller receives it.
     parties: { sender: "buyer", receiver: "seller" },
     reconcile: reconcileBaseQuantities,
     issues: (document, context) => [

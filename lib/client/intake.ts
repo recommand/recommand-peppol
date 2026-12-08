@@ -19,6 +19,7 @@ export type Import = {
   id: string;
   revision: number;
   companyId: string;
+  direction: "incoming" | "outgoing";
   status: ImportStatus;
   createdAt: string;
   updatedAt: string;

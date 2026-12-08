@@ -1,5 +1,5 @@
 import type { Company } from "@peppol/data/companies";
-import type { Finding, Issue } from "@peppol/types/intake";
+import type { DocumentDirection, Finding, Issue } from "@peppol/types/intake";
 import { namesMatch } from "@peppol/utils/names-match";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { cleanVatNumber } from "@peppol/utils/util";
@@ -48,49 +48,67 @@ function isCompany(party: Party, company: Pick<Company, "name" | "vatNumber">) {
 
 /**
  * The document with its parties in place. A model can swap the two parties of a type
- * (`aiIntake.parties`): it then names the company that received the document as the
- * party that sent it. When the sending party is the company and the receiving party is
- * another party, the two are swapped, with a finding.
+ * (`aiIntake.parties`): it then names the company in the counterparty's role instead of
+ * its own (receiver for incoming, sender for outgoing). When the company is only in the
+ * opposite role, the two parties are swapped, with a finding.
  */
 export function partiesInPlace(
   documentType: AnyDocumentType,
   document: unknown,
   company: Pick<Company, "name" | "vatNumber">,
+  direction: DocumentDirection = "incoming",
 ): { document: unknown; findings: Finding[] } {
   const parties = documentType.aiIntake?.parties;
   if (!parties || !isParty(document)) {
     return { document, findings: [] };
   }
   const fields = document as Record<string, unknown>;
-  const [sender, receiver] = [fields[parties.sender], fields[parties.receiver]];
-  if (!isParty(sender) || !isParty(receiver) || !isCompany(sender, company) || isCompany(receiver, company)) {
+  const [expectedOwn, expectedOther] =
+    direction === "outgoing" ? [parties.sender, parties.receiver] : [parties.receiver, parties.sender];
+  const [own, other] = [fields[expectedOwn], fields[expectedOther]];
+  if (!isParty(own) || !isParty(other) || !isCompany(other, company) || isCompany(own, company)) {
     return { document, findings: [] };
   }
+  const verb = direction === "outgoing" ? "issued" : "received";
   return {
-    document: { ...fields, [parties.sender]: receiver, [parties.receiver]: sender },
+    document: { ...fields, [expectedOwn]: other, [expectedOther]: own },
     findings: [
       {
         code: "corrected_value",
         severity: "info",
         scope: "extraction",
-        message: `The ${parties.sender} and the ${parties.receiver} are swapped: ${company.name} received the document, so it is the ${parties.receiver}.`,
-        pointer: `/content/${parties.sender}`,
+        message: `The ${parties.sender} and the ${parties.receiver} are swapped: ${company.name} ${verb} the document, so it is the ${expectedOwn}.`,
+        pointer: `/content/${expectedOther}`,
       },
     ],
   };
 }
 
 /**
- * The receiver the document names must be the company that received it. For a
- * self-billing document the buyer is the sender, which the type's counterparties take
- * care of.
+ * The party on the company's side must be the company: the receiver for an incoming
+ * document, or the sender for an outgoing document. For self-billing and orders, the
+ * type's `extractCounterparties` already maps sender and receiver to the right roles.
  */
-export function receiverCheck(
+export function partyCheck(
   documentType: AnyDocumentType,
   document: unknown,
   company: Pick<Company, "name">,
+  direction: DocumentDirection = "incoming",
 ): Finding[] {
-  const { receiverName } = documentType.extractCounterparties(document);
+  const { senderName, receiverName } = documentType.extractCounterparties(document);
+  if (direction === "outgoing") {
+    if (!senderName || companyNamesMatch(senderName, company.name)) {
+      return [];
+    }
+    return [
+      {
+        code: "sender_mismatch",
+        severity: "warning",
+        scope: "business",
+        message: `The document is issued by ${senderName}, not by ${company.name}.`,
+      },
+    ];
+  }
   if (!receiverName || companyNamesMatch(receiverName, company.name)) {
     return [];
   }

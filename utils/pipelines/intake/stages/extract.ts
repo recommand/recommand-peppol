@@ -39,7 +39,15 @@ export const extractStage: Stage = {
     const input = await documentInput(context);
     const call = { stage: "extract", purpose: "extract", model: INTAKE_MODEL_IDS[tier] } as const;
     const { output, model: modelId } = await withAttempt(context, call, () =>
-      extractWithModel({ model, input, documentType, company: context.company, purpose: "extract", tier }),
+      extractWithModel({
+        model,
+        input,
+        documentType,
+        company: context.company,
+        direction: context.importRow.direction,
+        purpose: "extract",
+        tier,
+      }),
     );
     if (output.multipleDocuments) {
       return {

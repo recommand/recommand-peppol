@@ -13,7 +13,7 @@ import { findSupplierByVatAndPeppolId } from "@peppol/data/suppliers";
 import { recordUsageEvents, usageEventId } from "@peppol/data/usage";
 import { validateXmlDocument } from "@peppol/data/validation/client";
 import { transmittedDocuments } from "@peppol/db/schema";
-import type { Finding, ProcessingMethod } from "@peppol/types/intake";
+import type { DocumentDirection, Finding, ProcessingMethod } from "@peppol/types/intake";
 import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
 import type { Invoice } from "@peppol/utils/parsing/invoice/schemas";
 import type { RecordedIncomingDocument } from "@peppol/utils/pipelines/receiving/types";
@@ -42,6 +42,7 @@ export type IncomingDocumentSource =
     }
   | {
       channel: "email" | "api";
+      direction?: DocumentDirection;
       importId: string;
       processingMethod: ProcessingMethod;
       findings: Finding[];
@@ -128,6 +129,7 @@ export async function prepareIncomingDocumentRecord(
 
   const peppol = source.channel === "peppol" ? source : null;
   const intake = source.channel === "peppol" ? null : source;
+  const direction: DocumentDirection = intake?.direction ?? "incoming";
   return {
     input,
     row: {
@@ -135,7 +137,7 @@ export async function prepareIncomingDocumentRecord(
       teamId: company.teamId,
       companyId: company.id,
       createdAt,
-      direction: "incoming",
+      direction,
       senderId: source.senderId,
       receiverId: source.receiverId,
       docTypeId: source.docTypeId,
@@ -182,6 +184,7 @@ export async function insertIncomingDocumentRecord(
   await tx.insert(transmittedDocuments).values(row);
 
   const intake = source.channel === "peppol" ? null : source;
+  const direction: DocumentDirection = row.direction;
   // A team without access to its documents still receives them, so nothing sent to
   // it is lost, but no event announces them, then or later.
   const documentAccess = await checkPeppolEntitlementForTeamId(
@@ -189,36 +192,51 @@ export async function insertIncomingDocumentRecord(
     PEPPOL_ENTITLEMENTS.DOCUMENT_ACCESS,
   );
   if (documentAccess.allowed) {
-    await publishEvent("peppol.document.received.v1", {
-      teamId: company.teamId,
-      streamId: company.id,
-      aggregateType: "peppol.document",
-      aggregateId: row.id,
-      idempotencyKey: `peppol.document.received:${row.id}`,
-      payload: {
-        companyId: company.id,
-        docType: received.type,
-        senderId: source.senderId,
-        receiverId: source.receiverId,
-        peppolMessageId: row.peppolMessageId ?? null,
-        peppolConversationId: row.peppolConversationId ?? null,
-        envelopeId: row.envelopeId ?? null,
-        countryC1: source.countryC1,
-        ...(intake
-          ? {
-              channel: intake.channel,
-              importId: intake.importId,
-              processingMethod: intake.processingMethod,
-            }
-          : {}),
-      },
-      data: {
-        direction: "incoming",
-        parsed: received.parsedDocument ?? null,
-        xml: received.xmlDocument ?? null,
-      },
-      tx,
-    });
+    const commonPayload = {
+      companyId: company.id,
+      docType: received.type,
+      senderId: source.senderId,
+      receiverId: source.receiverId,
+      peppolMessageId: row.peppolMessageId ?? null,
+      peppolConversationId: row.peppolConversationId ?? null,
+      envelopeId: row.envelopeId ?? null,
+      countryC1: source.countryC1,
+      ...(intake
+        ? {
+            channel: intake.channel,
+            importId: intake.importId,
+            processingMethod: intake.processingMethod,
+          }
+        : {}),
+    };
+    const data = {
+      direction,
+      parsed: received.parsedDocument ?? null,
+      xml: received.xmlDocument ?? null,
+    };
+    if (direction === "outgoing") {
+      await publishEvent("peppol.document.sent.v1", {
+        teamId: company.teamId,
+        streamId: company.id,
+        aggregateType: "peppol.document",
+        aggregateId: row.id,
+        idempotencyKey: `peppol.document.sent:${row.id}`,
+        payload: { ...commonPayload, deliveryStatus: null },
+        data,
+        tx,
+      });
+    } else {
+      await publishEvent("peppol.document.received.v1", {
+        teamId: company.teamId,
+        streamId: company.id,
+        aggregateType: "peppol.document",
+        aggregateId: row.id,
+        idempotencyKey: `peppol.document.received:${row.id}`,
+        payload: commonPayload,
+        data,
+        tx,
+      });
+    }
   }
 
   // Transport receipts and platform-level lifecycle statuses are not charged; see
@@ -230,12 +248,12 @@ export async function insertIncomingDocumentRecord(
         {
           id: usageEventId({
             transmittedDocumentId: row.id,
-            direction: "incoming",
+            direction,
             channel: source.channel,
           }),
           teamId: company.teamId,
           companyId: company.id,
-          direction: "incoming",
+          direction,
           type: source.channel,
           // Only a document a model read is priced as AI processing; XML, embedded
           // in a PDF or not, is parsed without one.

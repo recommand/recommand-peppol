@@ -1101,3 +1101,5 @@ Order,Commande
 Order Response,Confirmation de commande
 Despatch Advice,Bon de livraison
 For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol address under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Pour les entreprises andorranes\, saisissez le NRT (p. ex. L712345A). Il devient votre adresse Peppol sous le schéma 9922\, avec le préfixe AD. Laissez le numéro de TVA vide si vos factures ne sont pas soumises à la TVA.
+Sent or made by the company,Envoyé ou établi par l'entreprise
+An outgoing document is recorded as a document of the company. It is not sent.,Un document sortant est enregistré comme un document de l'entreprise. Il n'est pas envoyé.

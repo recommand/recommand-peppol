@@ -191,6 +191,10 @@ export default function ImportDetailPage() {
                 <ImportStatusLabel status={importRow.status} />
               </div>
               <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">{t`Direction`}</span>
+                <span>{importRow.direction === "outgoing" ? t`Outgoing` : t`Incoming`}</span>
+              </div>
+              <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">{t`Received`}</span>
                 <span>{new Date(importRow.createdAt).toLocaleString()}</span>
               </div>

@@ -160,6 +160,7 @@ function context(options: {
       teamId: "team_1",
       companyId: "cmp_1",
       channel: "api",
+      direction: "incoming",
       expectedType: null,
       acceptedTypes: null,
       source: { channel: "api", requestId: "req_1" },
@@ -1554,6 +1555,60 @@ describe("orders and delivery notes", () => {
       expect(model.doGenerateCalls).toHaveLength(1 + MAX_REPAIR_CALLS);
       expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(
         `The name of the party that sends the document is missing. Read it from the document. ${RECEIVING_COMPANY.name} received the document, so it is not the sender.`,
+      );
+    });
+
+    it("keeps the company as buyer on an outgoing order, swaps when reversed, and sets the outgoing envelope", async () => {
+      const ownOrder = { ...order.document, buyer: order.document.seller, seller: order.document.buyer };
+      const { outcome, model, run } = await extractAndCheck("order", [output(ownOrder)], { direction: "outgoing" });
+      expect(model.doGenerateCalls).toHaveLength(1);
+      expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain(`The document was issued by ${RECEIVING_COMPANY.name}`);
+      expect(checked(outcome).document.buyer.name).toBe(RECEIVING_COMPANY.name);
+      expect(checked(outcome).document.seller.name).toBe(order.document.buyer.name);
+      expect(checked(outcome).findings).toEqual([]);
+
+      const envelope = await resultEnvelope(run, order.documentType, checked(outcome).document);
+      expect(envelope.senderId).toBe("0000:0000");
+      expect(envelope.receiverId).toBe("0208:0123456749");
+
+      // If the model puts the company as seller on an outgoing order, partiesInPlace swaps them back.
+      const reversed = await extractAndCheck("order", [output(order.document)], { direction: "outgoing" });
+      expect(checked(reversed.outcome).document.buyer.name).toBe(RECEIVING_COMPANY.name);
+      expect(checked(reversed.outcome).document.seller.name).toBe(order.document.buyer.name);
+      expect(checked(reversed.outcome).findings).toEqual([
+        {
+          code: "corrected_value",
+          severity: "info",
+          scope: "extraction",
+          message: `The buyer and the seller are swapped: ${RECEIVING_COMPANY.name} issued the document, so it is the buyer.`,
+          pointer: "/content/seller",
+        },
+      ]);
+    });
+
+    it("reports sender_mismatch on an outgoing document issued by another company", async () => {
+      const { outcome } = await extractAndCheck("invoice", [output(invoice.document)], { direction: "outgoing" });
+      expect(checked(outcome).findings).toEqual([
+        {
+          code: "sender_mismatch",
+          severity: "warning",
+          scope: "business",
+          message: `The document is issued by ${invoice.document.seller.name}, not by ${RECEIVING_COMPANY.name}.`,
+        },
+      ]);
+    });
+
+    it("tells the model the company is the sender when an outgoing order misses its buyer", async () => {
+      const document = { ...order.document, buyer: { ...order.document.seller, name: "" }, seller: order.document.buyer };
+      const { outcome, model } = await extractAndCheck(
+        "order",
+        [output(document), output(document), output(document)],
+        { direction: "outgoing" },
+        { bytes: textPdf, mediaType: "application/pdf", text: "PURCHASE ORDER" },
+      );
+      expect(outcome).toMatchObject({ failure: { code: "insufficient_evidence", issues: [{ code: "missing_sender" }] } });
+      expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain(
+        `The name of the party that sends the document is missing. Read it from the document. ${RECEIVING_COMPANY.name} issued the document, so it is the sender.`,
       );
     });
   });

@@ -228,7 +228,7 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       const accepted = await response.json();
       expect(response.headers.get("Location")).toBe(`/api/v2/imports/${accepted.id}`);
       expect(response.headers.get("X-Request-Id")).toStartWith("req_");
-      expect(accepted).toMatchObject({ status: "queued", revision: 1, companyId: COMPANY_ID, resultCounts: { documents: 0, failed: 0 }, error: null });
+      expect(accepted).toMatchObject({ status: "queued", revision: 1, companyId: COMPANY_ID, direction: "incoming", resultCounts: { documents: 0, failed: 0 }, error: null });
       expect(accepted.source).toMatchObject({ channel: "api", requestId: response.headers.get("X-Request-Id") });
       expect(accepted.files).toEqual([{ id: expect.stringMatching(/^file_/), filename: "invoice.xml", mediaType: "application/xml", size: Buffer.byteLength(invoice.xml) }]);
 
@@ -347,11 +347,47 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       expect((await upload(invoice.xml, "invoice.xml", { companyId: "cmp_other" })).status).toBe(404);
       expect((await upload(invoice.xml, "invoice.xml", { companyId: "cmp_missing" })).status).toBe(404);
       expect((await upload("plain text", "notes.txt")).status).toBe(415);
-      expect(await (await upload(invoice.xml, "invoice.xml", { direction: "outgoing" })).json()).toMatchObject({ code: "unsupported_direction" });
       expect(await (await upload(buildPdf({ pages: ["x"] }), "a.pdf", { type: "messageLevelResponse" })).json()).toMatchObject({ code: "extraction_unsupported" });
       expect(await (await upload(invoice.xml, "invoice.xml", { labelIds: ["lbl_missing"] })).json()).toMatchObject({ code: "label_not_found" });
       expect(await (await upload(invoice.xml, "invoice.xml", { unexpected: true })).json()).toMatchObject({ code: "invalid_request" });
       expect(await rows(`SELECT id FROM peppol_imports`)).toHaveLength(0);
+    });
+
+    it("turns an outgoing upload into an outgoing document without sending or notifications", async () => {
+      const response = await upload(invoice.xml, "sales-invoice.xml", { direction: "outgoing" });
+      expect(response.status).toBe(202);
+      const accepted = await response.json();
+      expect(accepted).toMatchObject({ direction: "outgoing", status: "queued" });
+
+      await drain();
+
+      const finished = await (await app.request(`/api/v2/imports/${accepted.id}`)).json();
+      expect(finished).toMatchObject({ direction: "outgoing", status: "completed", resultCounts: { documents: 1, failed: 0 } });
+      const [document] = await rows(
+        `SELECT direction, type, source_channel, import_id, processing_method, sent_over_peppol FROM peppol_transmitted_documents`,
+      );
+      expect(document).toMatchObject({
+        direction: "outgoing",
+        type: "invoice",
+        source_channel: "api",
+        import_id: accepted.id,
+        processing_method: "parsed",
+        sent_over_peppol: false,
+      });
+      expect(await rows(`SELECT type, direction, ai_processed FROM peppol_transfer_events`)).toEqual([
+        { type: "api", direction: "outgoing", ai_processed: false },
+      ]);
+      expect(notifications).toHaveLength(0);
+      const [sent] = await rows<{ payload: Record<string, unknown>; data: Record<string, unknown> }>(
+        `SELECT payload, data FROM events WHERE type = 'peppol.document.sent.v1'`,
+      );
+      expect(sent.payload).toMatchObject({
+        deliveryStatus: null,
+        channel: "api",
+        importId: accepted.id,
+        processingMethod: "parsed",
+      });
+      expect(sent.data).toMatchObject({ direction: "outgoing" });
     });
 
     it("extracts a PDF with the models and bills it as AI processed", async () => {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import "zod-openapi/extend";
+import { documentDirectionSchema } from "@peppol/api/documents/shared";
 import { importStatuses, inboundAddressStatuses } from "@peppol/types/intake";
 import { intakeTypeKeys } from "@peppol/utils/pipelines/intake/document-types";
 
@@ -162,6 +163,7 @@ export const importSchema = z
     id: z.string(),
     revision: z.number().int().openapi({ description: "Increases with every change of the import." }),
     companyId: z.string(),
+    direction: documentDirectionSchema,
     status: importStatusSchema,
     createdAt: z.string(),
     updatedAt: z.string(),

@@ -1,5 +1,6 @@
 import { generateText, jsonSchema, type LanguageModel, Output } from "ai";
 import type { Company } from "@peppol/data/companies";
+import type { DocumentDirection } from "@peppol/types/intake";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { typeInstructions } from "../checks";
 import { EXTRACTION_FINDING_CODES, type ExtractionOutput, extractionSchema, SPLIT_SCHEMA, type SplitOutput } from "../schemas";
@@ -54,9 +55,12 @@ function classificationInstructions(options: { label: string; description?: stri
 
 export type ModelOutput<T> = { output: T; usage: ModelUsage; model: string };
 
-/** Context about the receiving company, so the model can tell the parties apart. */
-function receivingCompanyContext(company: Pick<Company, "name" | "vatNumber">) {
-  return `The document was received by ${company.name}${company.vatNumber ? ` (VAT number ${company.vatNumber})` : ""}.`;
+/** Context about the company, so the model can tell the parties apart. */
+function companyContext(company: Pick<Company, "name" | "vatNumber">, direction: DocumentDirection) {
+  const vat = company.vatNumber ? ` (VAT number ${company.vatNumber})` : "";
+  return direction === "outgoing"
+    ? `The document was issued by ${company.name}${vat}.`
+    : `The document was received by ${company.name}${vat}.`;
 }
 
 /**
@@ -97,13 +101,23 @@ export async function extractWithModel(options: {
   input: DocumentInput;
   documentType: AnyDocumentType;
   company: Pick<Company, "name" | "vatNumber">;
+  direction?: DocumentDirection;
   repair?: { previous: unknown; issues: string[] };
   /** The tier of `model`, which the output names. */
   tier?: IntakeModelTier;
   /** What the call is for: the first reading, a repair, or a new reading by the escalation model. */
   purpose?: Extract<ModelCallPurpose, "extract" | "repair" | "reread">;
 }): Promise<ModelOutput<ExtractionOutput>> {
-  const { model, input, documentType, company, repair, tier = "standard", purpose = repair ? "repair" : "extract" } = options;
+  const {
+    model,
+    input,
+    documentType,
+    company,
+    direction = "incoming",
+    repair,
+    tier = "standard",
+    purpose = repair ? "repair" : "extract",
+  } = options;
   const result = await generateText({
     model,
     output: Output.object({ schema: jsonSchema<ExtractionOutput>(extractionSchema(documentType)) }),
@@ -113,7 +127,7 @@ export async function extractWithModel(options: {
         role: "user",
         content: [
           ...documentContent(input),
-          { type: "text", text: receivingCompanyContext(company) },
+          { type: "text", text: companyContext(company, direction) },
         ],
       },
       ...(repair

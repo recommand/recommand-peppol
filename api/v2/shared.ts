@@ -34,7 +34,6 @@ const TITLES: Record<string, string> = {
   import_in_progress: "Import in progress",
   payload_too_large: "Payload too large",
   unsupported_media_type: "Unsupported media type",
-  unsupported_direction: "Unsupported direction",
   extraction_unsupported: "Extraction not supported",
   page_limit_exceeded: "Too many pages",
   label_not_found: "Label not found",

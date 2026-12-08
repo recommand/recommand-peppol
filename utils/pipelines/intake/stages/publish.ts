@@ -38,6 +38,7 @@ async function publish(context: ResultContext): Promise<StageOutcome> {
     skipBilling: team?.isPlayground ?? false,
     source: {
       channel: importRow.channel,
+      direction: importRow.direction,
       importId: importRow.id,
       processingMethod: processingMethodOf(checkpoints),
       findings: check.findings,
@@ -45,7 +46,7 @@ async function publish(context: ResultContext): Promise<StageOutcome> {
       receiverId,
       docTypeId: envelope.docTypeId,
       processId: envelope.processId,
-      countryC1: sender?.country || company.country,
+      countryC1: importRow.direction === "outgoing" ? company.country : sender?.country || company.country,
     },
   });
 
@@ -64,13 +65,15 @@ async function publish(context: ResultContext): Promise<StageOutcome> {
       console.error(`Failed to assign label ${labelId} to document ${documentId}:`, error);
     }
   }
-  await runIncomingDocumentFollowUps({
-    documentId,
-    received,
-    company,
-    senderId,
-    isPlayground: team?.isPlayground ?? false,
-  });
+  if (importRow.direction === "incoming") {
+    await runIncomingDocumentFollowUps({
+      documentId,
+      received,
+      company,
+      senderId,
+      isPlayground: team?.isPlayground ?? false,
+    });
+  }
   return { published: documentId };
 }
 

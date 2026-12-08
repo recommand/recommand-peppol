@@ -37,6 +37,7 @@ export function UploadImportDialog({ companies, defaultCompanyId, onUploaded }: 
   const [open, setOpen] = useState(false);
   const [companyId, setCompanyId] = useState<string | null>(defaultCompanyId);
   const [type, setType] = useState<string>(DETECT);
+  const [direction, setDirection] = useState<"incoming" | "outgoing">("incoming");
   const [file, setFile] = useState<File | null>(null);
   const selectedCompanyId = companyId ?? defaultCompanyId;
 
@@ -46,7 +47,7 @@ export function UploadImportDialog({ companies, defaultCompanyId, onUploaded }: 
       return;
     }
     const body = new FormData();
-    const request = { companyId: selectedCompanyId, ...(type === DETECT ? {} : { type }) };
+    const request = { companyId: selectedCompanyId, direction, ...(type === DETECT ? {} : { type }) };
     body.append("request", new Blob([JSON.stringify(request)], { type: "application/json" }));
     body.append("file", file);
     try {
@@ -112,6 +113,21 @@ export function UploadImportDialog({ companies, defaultCompanyId, onUploaded }: 
             </Select>
             <FieldDescription>
               {t`With a type, a file that contains another type of document fails instead of being processed.`}
+            </FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel>{t`Direction`}</FieldLabel>
+            <Select<"incoming" | "outgoing"> value={direction} onValueChange={setDirection}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="incoming">{t`Received`}</SelectItem>
+                <SelectItem value="outgoing">{t`Sent or made by the company`}</SelectItem>
+              </SelectContent>
+            </Select>
+            <FieldDescription>
+              {t`An outgoing document is recorded as a document of the company. It is not sent.`}
             </FieldDescription>
           </Field>
           <Field>

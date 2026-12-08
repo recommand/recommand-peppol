@@ -40,6 +40,7 @@ export function toImport(row: Import, files: ImportFile[]): z.infer<typeof impor
     id: row.id,
     revision: row.revision,
     companyId: row.companyId,
+    direction: row.direction,
     status: row.status,
     createdAt: recordedAt,
     updatedAt: row.updatedAt.toISOString(),
