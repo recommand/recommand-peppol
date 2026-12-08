@@ -448,12 +448,7 @@ export default function Page() {
           ? t`Send events to your systems by webhook or email · ${rules.length} rules, ${enabledCount} enabled`
           : t`Send events to your systems by webhook or email.`
       }
-      buttons={[
-        <Button key="new" onClick={() => navigate("/webhooks/new")}>
-          <Plus />
-          {t`New rule`}
-        </Button>,
-      ]}
+      controls={<Button onClick={() => navigate("/webhooks/new")}>{t`New rule`}</Button>}
     >
       {isLoading ? (
         <div className="flex items-center justify-center py-8">

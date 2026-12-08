@@ -171,6 +171,7 @@ export default function Page() {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [totalPages, setTotalPages] = useState(0);
+  const [totalDocuments, setTotalDocuments] = useState(0);
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
   const [labels, setLabels] = useState<Label[]>([]);
   const activeTeam = useActiveTeam();
@@ -277,6 +278,7 @@ export default function Page() {
           }))
         );
         setTotalPages(json.pagination.totalPages);
+        setTotalDocuments(json.pagination.total);
       }
     } catch (error) {
       console.error("Error fetching documents:", error);
@@ -1048,6 +1050,7 @@ export default function Page() {
     onGlobalFilterChange: setGlobalFilter,
     onPaginationChange,
     pageCount: totalPages,
+    rowCount: totalDocuments,
     manualPagination: true,
     manualFiltering: true,
   });
@@ -1129,7 +1132,7 @@ export default function Page() {
           ? t`Everything your ${companyCount} companies sent and received over Peppol and email.`
           : t`Everything your company sent and received over Peppol and email.`
       }
-      buttons={[
+      controls={[
         <Button
           key="export"
           variant="outline"
@@ -1345,7 +1348,7 @@ export default function Page() {
               },
             })}
           />
-          <DataTablePagination table={table} />
+          <DataTablePagination table={table} variant="compact" />
         </>
       )}
       <ExportDocumentsDialog

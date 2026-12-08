@@ -330,11 +330,7 @@ export default function Page() {
     <PageTemplate
       breadcrumbs={[{ label: t`Automation` }, { label: t`Labels` }]}
       description={t`Tag documents for your own workflow · assign them in Console or through the API`}
-      buttons={[
-        <Button key="new-label" onClick={() => setOpenLabel("new")}>
-          {t`New label`}
-        </Button>,
-      ]}
+      controls={<Button onClick={() => setOpenLabel("new")}>{t`New label`}</Button>}
       aside={isLargeScreen ? panel : undefined}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -388,7 +384,7 @@ export default function Page() {
               onClick: () => setOpenLabel(row.original.id === openLabelId ? null : row.original.id),
             })}
           />
-          {visibleLabels.length > paginationState.pageSize && <DataTablePagination table={table} />}
+          {visibleLabels.length > paginationState.pageSize && <DataTablePagination table={table} variant="compact" />}
         </>
       )}
 
