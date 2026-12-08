@@ -52,6 +52,28 @@ export function isFranceBillingProcessId(processId: string): boolean {
     || processId === FRANCE_NON_REGULATED_PROCESS_ID;
 }
 
+/**
+ * A received French invoice or credit note states its billing mode, but whether it is
+ * inside the French e-invoicing perimeter is told by the process it travelled over
+ * only. The decoded document takes its business process from there, so a document
+ * received over the non-regulated process is not read as regulated. A document without
+ * a French process, such as one read outside a Peppol transport, keeps what it has.
+ */
+export function withFranceBusinessProcess<
+  Document extends { countrySpecific?: { businessProcess?: FranceBillingBusinessProcess } | null },
+>(document: Document, processId: string | null | undefined): Document {
+  if (!document.countrySpecific || !processId || !isFranceBillingProcessId(processId)) {
+    return document;
+  }
+  return {
+    ...document,
+    countrySpecific: {
+      ...document.countrySpecific,
+      businessProcess: processId === FRANCE_REGULATED_PROCESS_ID ? "REGULATED" : "NON_REGULATED",
+    },
+  };
+}
+
 export function getFranceBillingProcessId(
   businessProcess: FranceBillingBusinessProcess,
 ): string {

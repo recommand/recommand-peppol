@@ -7,6 +7,7 @@ import {
   assertFranceBillingProcessId,
   FRANCE_EXTENDED_CUSTOMIZATION_ID,
   isFranceExtendedCustomizationId,
+  withFranceBusinessProcess,
 } from "./france-process";
 
 const docTypeId =
@@ -52,8 +53,11 @@ export const ublFranceExtendedCreditnoteFormat: DocumentFormat<
     });
   },
 
-  decode: (raw) =>
-    parseFrenchRegulatedCreditNoteFromUBL(typeof raw === "string" ? raw : raw.toString("utf8")),
+  decode: (raw, processId) =>
+    withFranceBusinessProcess(
+      parseFrenchRegulatedCreditNoteFromUBL(typeof raw === "string" ? raw : raw.toString("utf8")),
+      processId,
+    ),
 
   detectDocumentType: () => creditNoteDocumentType,
 
