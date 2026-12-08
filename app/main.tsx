@@ -54,15 +54,15 @@ export default function Main({ children }: { children: React.ReactNode }) {
       goodPractice: [
         {
           title: t`One key per system`,
-          description: t`Revoke one integration without touching the others.`,
+          description: t`Revoke one integration without touching the others. API activity shows which key did what.`,
         },
         {
           title: t`Test in the playground`,
           description: t`Playground keys only reach your playground team and never the Peppol network.`,
         },
         {
-          title: t`Rotate keys`,
-          description: t`Create a new key, move the integration over, then revoke the old one.`,
+          title: t`Unused for 90 days`,
+          description: t`Administrators get a reminder to revoke keys nobody uses any more.`,
         },
       ],
     } satisfies ApiKeysUIConfig);
