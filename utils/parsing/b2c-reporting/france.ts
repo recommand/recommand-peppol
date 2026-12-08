@@ -40,7 +40,7 @@ const frenchB2CSalesVatSchema = z
     }),
   })
   .openapi({
-    ref: "FrenchB2CSalesVatBreakdown",
+    ref: "FrenchB2CSalesVATBreakdown",
     description: "Daily sales totals for one VAT rate.",
   });
 
@@ -57,7 +57,7 @@ const frenchB2CPaymentVatSchema = z
     }),
   })
   .openapi({
-    ref: "FrenchB2CPaymentVatBreakdown",
+    ref: "FrenchB2CPaymentVATBreakdown",
     description: "Daily received payment total for one VAT rate.",
   });
 
