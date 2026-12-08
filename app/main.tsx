@@ -22,9 +22,12 @@ import { TeamEnvironment } from "@peppol/components/team-environment";
 import type { Team } from "@core/data/teams";
 import { API_KEYS_UI_CONFIG, type ApiKeysUIConfig } from "@core/lib/api-keys-ui-config";
 import { SETTINGS_UI_CONFIG, type SettingsUIConfig } from "@core/lib/settings-ui-config";
+import { AUTH_ASIDE_UI_CONFIG, type AuthAsideUIConfig } from "@core/lib/auth-ui-config";
 import AddPlayground from "./add-playground";
 import PlaygroundUI from "./playground-ui";
 import { useTranslation } from "@core/hooks/use-translation";
+
+const loginArtwork = new URL("./assets/login-undercurrent.png", import.meta.url).href;
 
 export default function Main({ children }: { children: React.ReactNode }) {
   const { registerMenuItem, registerMenuGroup } = useMenuItemActions();
@@ -47,6 +50,13 @@ export default function Main({ children }: { children: React.ReactNode }) {
 
     // The API keys page in terms of this app: the team's environment, an
     // endpoint to try a key on, and what to keep in mind.
+    setUIConfig(AUTH_ASIDE_UI_CONFIG, {
+      imageSrc: loginArtwork,
+      links: [
+        { label: t`Docs`, href: "https://docs.recommand.eu", external: true },
+        { label: t`Privacy`, href: "https://recommand.eu/en/legal/privacy" },
+      ],
+    } satisfies AuthAsideUIConfig);
     setUIConfig(SETTINGS_UI_CONFIG, {
       deleteTeamHint: t`Only possible without companies`,
     } satisfies SettingsUIConfig);
