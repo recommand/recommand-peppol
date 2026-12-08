@@ -22,6 +22,7 @@ import { ButtonLink } from "@core/components/ui/button";
 import CompanyOnboarding from "@peppol/components/onboarding/company";
 import { TeamEnvironment } from "@peppol/components/team-environment";
 import type { Team } from "@core/data/teams";
+import { API_KEYS_UI_CONFIG, type ApiKeysUIConfig } from "@core/lib/api-keys-ui-config";
 import AddPlayground from "./add-playground";
 import PlaygroundUI from "./playground-ui";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -44,6 +45,27 @@ export default function Main({ children }: { children: React.ReactNode }) {
     setUIConfig("team-switcher.meta", (team: Team, place: "sidebar" | "panel") => (
       <TeamEnvironment team={team} place={place} />
     ));
+
+    // The API keys page in terms of this app: the team's environment, an
+    // endpoint to try a key on, and what to keep in mind.
+    setUIConfig(API_KEYS_UI_CONFIG, {
+      team: (team) => <TeamEnvironment team={team} place="inline" />,
+      tryItPath: "/api/v1/companies",
+      goodPractice: [
+        {
+          title: t`One key per system`,
+          description: t`Revoke one integration without touching the others.`,
+        },
+        {
+          title: t`Test in the playground`,
+          description: t`Playground keys only reach your playground team and never the Peppol network.`,
+        },
+        {
+          title: t`Rotate keys`,
+          description: t`Create a new key, move the integration over, then revoke the old one.`,
+        },
+      ],
+    } satisfies ApiKeysUIConfig);
   }, [setUIConfig, t]);
 
   useEffect(() => {

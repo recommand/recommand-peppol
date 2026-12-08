@@ -7,14 +7,15 @@ import { useEffect, useState } from "react";
 /**
  * Whether a team works on production or is a playground, shown under its name
  * in the team switcher. In the sidebar it is a small caps label with a status
- * pixel: filled for production, outlined for a playground.
+ * pixel: filled for production, outlined for a playground. `inline` is the
+ * same in running text or a table cell.
  */
 export function TeamEnvironment({
   team,
   place,
 }: {
   team: Team;
-  place: "sidebar" | "panel";
+  place: "sidebar" | "panel" | "inline";
 }) {
   const { t } = useTranslation();
   const [playground, setPlayground] = useState<boolean | null>(null);
@@ -36,6 +37,15 @@ export function TeamEnvironment({
 
   if (place === "panel") {
     return <span className="text-xs text-muted-foreground">{label}</span>;
+  }
+
+  if (place === "inline") {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground/80">
+        <StatusPixel tone="positive" shape={playground ? "outline" : "filled"} />
+        {label}
+      </span>
+    );
   }
 
   return (
