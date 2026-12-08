@@ -8,7 +8,7 @@ import { getTeamExtension } from "./teams";
 import { createCompanyDocumentType } from "./company-document-types";
 import { assertIdentifiersFreeForRecipient, canUpsertCompanyIdentifier, createCompanyIdentifier } from "./company-identifiers";
 import { COUNTRIES, getCountrySupportLevel } from "@peppol/utils/countries";
-import { shouldRegisterWithSmp } from "@peppol/utils/playground";
+import { shouldRegisterWithSmp, shouldUnregisterOnDelete } from "@peppol/utils/playground";
 import { createVerificationSession, getDiditWorkflowId, type VerificationExpectedDetails } from "./didit/client";
 import { getCompanyVerificationLog, revokeOpenCompanyVerificationSessions } from "./company-verification";
 import { companyDocumentsS3Prefix } from "./offload/storage";
@@ -666,7 +666,7 @@ export async function deleteCompany({
   const teamExtension = await getTeamExtension(teamId);
   const isPlaygroundTeam = teamExtension?.isPlayground ?? false;
   const useTestNetwork = teamExtension?.useTestNetwork ?? false;
-  if (shouldRegisterWithSmp({ isPlayground: isPlaygroundTeam, useTestNetwork, isSmpRecipient: company.isSmpRecipient, isVerified: company.isVerified, verificationRequirements: teamExtension?.verificationRequirements ?? undefined, smpProvider: company.smpProvider })) {
+  if (shouldUnregisterOnDelete({ isPlayground: isPlaygroundTeam, useTestNetwork, isSmpRecipient: company.isSmpRecipient, isVerified: company.isVerified, verificationRequirements: teamExtension?.verificationRequirements ?? undefined, smpProvider: company.smpProvider })) {
     await unregisterCompanyRegistrations({ companyId, useTestNetwork });
   }
 
