@@ -15,6 +15,7 @@ import {
   arratechFailure,
 } from "@peppol/data/deliveries";
 import { receivingPipeline } from "@peppol/utils/pipelines/receiving";
+import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
 
 const server = new Server();
 
@@ -299,20 +300,35 @@ server.post(
         return c.json(actionFailure("Failed to download business document"), 502);
       }
 
-      await receivingPipeline({
-        senderId: payload.senderId,
-        receiverId: payload.receiverId,
-        docTypeId: payload.docTypeId,
-        processId: payload.processId,
-        countryC1: payload.senderCountry ?? "",
-        body: document.body,
-        contentType: document.contentType,
-        useTestNetwork,
-        sbdhInstanceIdentifier: payload.docInstanceId ?? null,
-        as4MessageId: null,
-        as4ConversationId: null,
-        apTransactionId: payload.id,
-      });
+      // Arratech has delivered this document and has nowhere else to put it, so a
+      // receipt we cannot complete is never answered as a bad request: that could end
+      // the provider's retries and lose the document. It is answered as a server error
+      // instead, and we are alerted, whatever the cause (an unknown company included).
+      try {
+        await receivingPipeline({
+          senderId: payload.senderId,
+          receiverId: payload.receiverId,
+          docTypeId: payload.docTypeId,
+          processId: payload.processId,
+          countryC1: payload.senderCountry ?? "",
+          body: document.body,
+          contentType: document.contentType,
+          useTestNetwork,
+          sbdhInstanceIdentifier: payload.docInstanceId ?? null,
+          as4MessageId: null,
+          as4ConversationId: null,
+          apTransactionId: payload.id,
+        });
+      } catch (error) {
+        console.error("Failed to receive Arratech transaction:", payload.id, error);
+        sendSystemAlert(
+          "Arratech Receipt Failed",
+          `Could not receive transaction ${payload.id} for ${payload.receiverId} (${useTestNetwork ? "test network" : "production"}). ` +
+            `Arratech retries the webhook; if every attempt fails, the document is still at Arratech and needs investigating. Error:\`\`\`\n${error}\n\`\`\``,
+          "error"
+        );
+        return c.json(actionFailure("Failed to receive the document"), 500);
+      }
 
       return c.json(actionSuccess(), 200);
     } catch (error) {

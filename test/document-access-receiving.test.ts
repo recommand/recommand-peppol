@@ -6,16 +6,16 @@ import type { ExtendedTeam } from "@peppol/data/teams";
 // is lost, but no event announces them.
 
 const stored: { id: string }[] = [];
-mock.module("@recommand/db", () => ({
-  db: {
-    insert: () => ({
-      values: (values: { id: string }) => {
-        stored.push(values);
-        return { returning: async () => [{ id: values.id }] };
-      },
-    }),
-  },
-}));
+const fakeDb = {
+  insert: () => ({
+    values: (values: { id: string }) => {
+      stored.push(values);
+      return { returning: async () => [{ id: values.id }] };
+    },
+  }),
+  transaction: async <T>(work: (tx: unknown) => Promise<T>) => work(fakeDb),
+};
+mock.module("@recommand/db", () => ({ db: fakeDb }));
 const companies = await import("@peppol/data/companies");
 const teams = await import("@peppol/data/teams");
 const preparing = await import("@peppol/utils/pipelines/receiving/prepare-document");

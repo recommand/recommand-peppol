@@ -120,78 +120,86 @@ export async function receivingPipeline(
     }
   }
 
-  const transmittedDocument = await db
-    .insert(transmittedDocuments)
-    .values({
-      id: transmittedDocumentId,
-      teamId: company.teamId,
-      companyId: company.id,
-      createdAt: transmittedDocumentCreatedAt,
-      direction: "incoming",
-      senderId,
-      receiverId,
-      docTypeId,
-      processId,
-      countryC1: options.countryC1,
-      accessPointProvider: company.accessPointProvider,
-      smpProvider: company.smpProvider,
-      xml: received.xmlDocument,
-      xmlLocation: "db",
-      attachmentsLocation: parsedHasAttachments(parsedDocument) ? "db" : "none",
-      originalPayloadLocation,
-      originalPayloadContainerFormat,
-      s3KeyPrefix,
-      peppolMessageId: options.as4MessageId ?? null,
-      peppolConversationId: options.as4ConversationId ?? null,
-      envelopeId: options.sbdhInstanceIdentifier ?? null,
-      apTransactionId: options.apTransactionId ?? null,
-      type,
-      parsed: parsedDocument,
-      validation,
-      ...counterparties,
-      documentNumber,
-      searchText,
-    })
-    .returning({ id: transmittedDocuments.id })
-    .then((rows) => rows[0]);
-
-  if (documentAccess.allowed) {
-    await publishEvent("peppol.document.received.v1", {
-      teamId: company.teamId,
-      aggregateType: "peppol.document",
-      aggregateId: transmittedDocument.id,
-      idempotencyKey: `peppol.document.received:${transmittedDocument.id}`,
-      payload: {
+  // The document, its event and its usage are recorded together. A receipt that
+  // fails halfway leaves nothing behind, so the provider's retry processes it from
+  // the start instead of finding a document whose event or usage never followed.
+  const transmittedDocument = await db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(transmittedDocuments)
+      .values({
+        id: transmittedDocumentId,
+        teamId: company.teamId,
         companyId: company.id,
-        docType: type,
+        createdAt: transmittedDocumentCreatedAt,
+        direction: "incoming",
         senderId,
         receiverId,
+        docTypeId,
+        processId,
+        countryC1: options.countryC1,
+        accessPointProvider: company.accessPointProvider,
+        smpProvider: company.smpProvider,
+        xml: received.xmlDocument,
+        xmlLocation: "db",
+        attachmentsLocation: parsedHasAttachments(parsedDocument) ? "db" : "none",
+        originalPayloadLocation,
+        originalPayloadContainerFormat,
+        s3KeyPrefix,
         peppolMessageId: options.as4MessageId ?? null,
         peppolConversationId: options.as4ConversationId ?? null,
         envelopeId: options.sbdhInstanceIdentifier ?? null,
-        countryC1: options.countryC1,
-      },
-    });
-  }
+        apTransactionId: options.apTransactionId ?? null,
+        type,
+        parsed: parsedDocument,
+        validation,
+        ...counterparties,
+        documentNumber,
+        searchText,
+      })
+      .returning({ id: transmittedDocuments.id })
+      .then((rows) => rows[0]);
 
-  // Transport receipts and platform-level lifecycle statuses are not charged; see
-  // isBillableDocument for the rule. The detected type decides, so a lifecycle
-  // status we could not read is not charged as an unknown business document.
-  if (!options.skipBilling && isBillableDocument(received.probableType, parsedDocument)) {
-    await recordUsageEvents([
-      {
-        id: usageEventId({
-          transmittedDocumentId: transmittedDocument.id,
-          direction: "incoming",
-          channel: "peppol",
-        }),
+    if (documentAccess.allowed) {
+      await publishEvent("peppol.document.received.v1", {
         teamId: company.teamId,
-        companyId: company.id,
-        direction: "incoming",
-        transmittedDocumentId: transmittedDocument.id,
-      },
-    ]);
-  }
+        aggregateType: "peppol.document",
+        aggregateId: inserted.id,
+        idempotencyKey: `peppol.document.received:${inserted.id}`,
+        tx,
+        payload: {
+          companyId: company.id,
+          docType: type,
+          senderId,
+          receiverId,
+          peppolMessageId: options.as4MessageId ?? null,
+          peppolConversationId: options.as4ConversationId ?? null,
+          envelopeId: options.sbdhInstanceIdentifier ?? null,
+          countryC1: options.countryC1,
+        },
+      });
+    }
+
+    // Transport receipts and platform-level lifecycle statuses are not charged; see
+    // isBillableDocument for the rule. The detected type decides, so a lifecycle
+    // status we could not read is not charged as an unknown business document.
+    if (!options.skipBilling && isBillableDocument(received.probableType, parsedDocument)) {
+      await recordUsageEvents([
+        {
+          id: usageEventId({
+            transmittedDocumentId: inserted.id,
+            direction: "incoming",
+            channel: "peppol",
+          }),
+          teamId: company.teamId,
+          companyId: company.id,
+          direction: "incoming",
+          transmittedDocumentId: inserted.id,
+        },
+      ], tx);
+    }
+
+    return inserted;
+  });
 
   if (parsedDocument && (type === "invoice" || type === "creditNote")) {
     try {
