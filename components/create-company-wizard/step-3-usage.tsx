@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@core/components/ui/button";
 import { Send, Download, ArrowLeftRight } from "lucide-react";
 import { useTranslation } from "@core/hooks/use-translation";
+import { cn } from "@core/lib/utils";
 
 type UsageOption = "send" | "receive" | "both";
 
@@ -52,18 +53,17 @@ export function Step3Usage({ isSmpRecipient, onNext, onBack }: Step3Props) {
                         key={value}
                         type="button"
                         onClick={() => setSelected(value)}
-                        className={`w-full text-left p-4 rounded-lg border-2 transition-colors ${
-                            selected === value
-                                ? "border-primary bg-primary/5"
-                                : "border-border hover:border-primary/40"
-                        }`}
+                        className={cn(
+                            "w-full rounded-lg border px-4 py-3 text-left transition-colors",
+                            selected === value ? "border-primary bg-active" : "hover:bg-accent"
+                        )}
                     >
                         <div className="flex items-start gap-3">
-                            <div className={`mt-0.5 rounded-full p-1.5 ${selected === value ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+                            <div className={cn("mt-0.5 rounded-full p-1.5", selected === value ? "bg-background text-primary" : "bg-muted text-muted-foreground")}>
                                 <Icon className="h-4 w-4" />
                             </div>
                             <div>
-                                <div className="font-medium text-sm">{label}</div>
+                                <div className="text-sm font-medium">{label}</div>
                                 <div className="text-xs text-muted-foreground mt-0.5 text-balance">{description}</div>
                             </div>
                         </div>
