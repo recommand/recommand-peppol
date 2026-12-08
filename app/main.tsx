@@ -187,6 +187,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       scope: "team",
       title: t`Set up your first company`,
       description: t`Companies are the legal entities you send or receive Peppol documents for.`,
+      summary: t`The legal entity you send and receive for`,
       render: ({ onComplete }) => {
         return <CompanyOnboarding onComplete={onComplete} />;
       },
