@@ -183,6 +183,9 @@ export default function ImportDetailPage() {
               <DetailItem label={t`Status`}>
                 <ImportStatusLabel status={importRow.status} />
               </DetailItem>
+              <DetailItem label={t`Direction`}>
+                {importRow.direction === "outgoing" ? t`Outgoing` : t`Incoming`}
+              </DetailItem>
               <DetailItem label={t`Received`}>
                 <DateTime value={importRow.createdAt} format="dateTime" />
               </DetailItem>

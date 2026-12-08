@@ -35,19 +35,23 @@ export type ResultEnvelope = {
 /** The address of a party that has none: the address the send path uses for an unknown recipient. */
 const UNKNOWN_ADDRESS = "0000:0000";
 
-/**
- * The party that sent the document: the party the document type names as its sender.
- * Read from the document itself, so it holds for self-billing, where the buyer sends.
- */
-function sendingParty(documentType: AnyDocumentType, document: unknown): Party | null {
-  const senderName = documentType.extractCounterparties(document).senderName;
-  if (!senderName || !document || typeof document !== "object") {
+/** Find the party object on `document` matching `name`. */
+function partyByName(document: unknown, name: string | null): Party | null {
+  if (!name || !document || typeof document !== "object") {
     return null;
   }
   const parties = Object.values(document).filter(
     (value): value is Party => !!value && typeof value === "object" && "name" in value,
   );
-  return parties.find((party) => party.name?.trim() === senderName.trim()) ?? null;
+  return parties.find((party) => party.name?.trim() === name.trim()) ?? null;
+}
+
+/**
+ * Electronic address of a party from its VAT/enterprise number, or its first party
+ * identifier with a scheme (e.g. the despatch party of a despatch advice).
+ */
+function partyAddress(party: Party | null): string | null {
+  return partyElectronicAddress(party) ?? partyElectronicAddress(identifiedParty(party?.partyIdentifiers));
 }
 
 async function companyAddress(companyId: string): Promise<string | null> {
@@ -71,13 +75,13 @@ export async function resultEnvelope(
   documentType: AnyDocumentType,
   document: unknown,
 ): Promise<ResultEnvelope> {
-  const sender = sendingParty(documentType, document);
-  // A party that a type identifies by party identifiers alone, such as the despatch
-  // party of a despatch advice, has its address in its first identifier with a scheme.
-  const senderId =
-    partyElectronicAddress(sender) ?? partyElectronicAddress(identifiedParty(sender?.partyIdentifiers)) ?? UNKNOWN_ADDRESS;
+  const { senderName, receiverName } = documentType.extractCounterparties(document);
+  const sender = partyByName(document, senderName);
+  const outgoing = context.importRow.direction === "outgoing";
   // The Peppol column keeps only a registered identifier of the company.
-  const receiverId = await companyAddress(context.company.id);
+  const ownAddress = await companyAddress(context.company.id);
+  const senderId = outgoing ? ownAddress ?? UNKNOWN_ADDRESS : partyAddress(sender) ?? UNKNOWN_ADDRESS;
+  const receiverId = outgoing ? partyAddress(partyByName(document, receiverName)) : ownAddress;
   const envelope = { sender, senderId, receiverId };
 
   const structured = context.checkpoints.structured;

@@ -4,6 +4,8 @@
 
 export const importChannels = ["api", "email"] as const;
 
+export type DocumentDirection = "incoming" | "outgoing";
+
 export const importStatuses = [
   "queued",
   "processing",

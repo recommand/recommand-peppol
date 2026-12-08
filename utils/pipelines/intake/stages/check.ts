@@ -142,19 +142,20 @@ async function verify(context: ResultContext, documentType: AnyDocumentType, can
       unread: parsed.error.issues.some(isRequiredListMissing),
     };
   }
-  const placed = partiesInPlace(documentType, parsed.data, context.company);
+  const direction = context.importRow.direction;
+  const placed = partiesInPlace(documentType, parsed.data, context.company, direction);
   const missing = minimumEvidenceIssues(documentType, placed.document);
   if (missing.length > 0) {
     // A sender that the model did not read is a misreading, which a repair can correct:
     // the document prints who sent it. Another missing value is not repaired.
     const senderOnly = missing.every((issue) => issue.code === MISSING_SENDER);
+    const senderHint =
+      direction === "outgoing"
+        ? `document: The name of the party that sends the document is missing. Read it from the document. ${context.company.name} issued the document, so it is the sender.`
+        : `document: The name of the party that sends the document is missing. Read it from the document. ${context.company.name} received the document, so it is not the sender.`;
     return {
       failure: { ...failure("insufficient_evidence", "The document does not show enough to identify it."), issues: missing },
-      repairHints: senderOnly
-        ? [
-            `document: The name of the party that sends the document is missing. Read it from the document. ${context.company.name} received the document, so it is not the sender.`,
-          ]
-        : null,
+      repairHints: senderOnly ? [senderHint] : null,
     };
   }
   if (await sameAsParsedXml(context, documentType, placed.document)) {
@@ -196,7 +197,16 @@ async function readAgain(
   const input = await documentInput(context);
   const purpose = repair ? "repair" : "reread";
   const { output } = await withAttempt(context, { stage: "check", purpose, model: INTAKE_MODEL_IDS[tier] }, () =>
-    extractWithModel({ model, input, documentType, company: context.company, repair, tier, purpose }),
+    extractWithModel({
+      model,
+      input,
+      documentType,
+      company: context.company,
+      direction: context.importRow.direction,
+      repair,
+      tier,
+      purpose,
+    }),
   );
   await context.progress();
   return { document: output.document, findings: extractionFindings(output.findings) };
@@ -377,7 +387,7 @@ async function check(context: ResultContext): Promise<StageOutcome> {
     return {
       checkpoint: {
         document: parsed.document,
-        findings: checkFindings(documentType, parsed.document, context.company),
+        findings: checkFindings(documentType, parsed.document, context.company, context.importRow.direction),
       },
     };
   }
@@ -403,7 +413,7 @@ async function check(context: ResultContext): Promise<StageOutcome> {
         ...verdict.corrections,
         ...verdict.issues.map(issueFinding),
         ...ambiguousDateFindings(verdict.document, context.checkpoints.text?.text, findings),
-        ...checkFindings(documentType, verdict.document, context.company),
+        ...checkFindings(documentType, verdict.document, context.company, context.importRow.direction),
       ],
     },
   };

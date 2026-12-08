@@ -1,8 +1,8 @@
 import type { Company } from "@peppol/data/companies";
-import type { Discrepancy, Finding, Issue } from "@peppol/types/intake";
+import type { Discrepancy, DocumentDirection, Finding, Issue } from "@peppol/types/intake";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { isUnitCode, normalizeExtractedDocument, withoutEmptyObjects } from "../normalize";
-import { minimumEvidence, receiverCheck } from "./common";
+import { minimumEvidence, partyCheck } from "./common";
 
 export { ambiguousDateFindings } from "./dates";
 
@@ -91,9 +91,10 @@ export function checkFindings(
   documentType: AnyDocumentType,
   document: unknown,
   company: Pick<Company, "name">,
+  direction: DocumentDirection = "incoming",
 ): Finding[] {
   return [
-    ...receiverCheck(documentType, document, company),
+    ...partyCheck(documentType, document, company, direction),
     ...discrepancies(documentType, document).map(
       (discrepancy): Finding => ({
         code: "inconsistent_amounts",

@@ -28,15 +28,20 @@ export function UploadImportDialog({ companies, defaultCompanyId, onUploaded }: 
     [DETECT]: t`Detect automatically`,
     ...Object.fromEntries(pdfTypes.map(({ key }) => [key, getDocumentTypeLabel(t, key)])),
   };
+  const directionLabels = {
+    incoming: t`Received`,
+    outgoing: t`Sent or made by the company`,
+  };
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [type, setType] = useState<string>(DETECT);
+  const [direction, setDirection] = useState<"incoming" | "outgoing">("incoming");
   const [file, setFile] = useState<File | null>(null);
   const selectedCompanyId = companyId ?? defaultCompanyId;
 
   const upload = async () => {
     if (!selectedCompanyId || !file) return false;
     const body = new FormData();
-    const request = { companyId: selectedCompanyId, ...(type === DETECT ? {} : { type }) };
+    const request = { companyId: selectedCompanyId, direction, ...(type === DETECT ? {} : { type }) };
     body.append("request", new Blob([JSON.stringify(request)], { type: "application/json" }));
     body.append("file", file);
     const created = await v2Request<Import>("/imports", {
@@ -51,6 +56,7 @@ export function UploadImportDialog({ companies, defaultCompanyId, onUploaded }: 
   const reset = () => {
     setCompanyId(null);
     setType(DETECT);
+    setDirection("incoming");
     setFile(null);
   };
 
@@ -102,6 +108,21 @@ export function UploadImportDialog({ companies, defaultCompanyId, onUploaded }: 
           </Select>
           <FieldDescription>
             {t`With a type, a file that contains another type of document fails instead of being processed.`}
+          </FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="import-direction">{t`Direction`}</FieldLabel>
+          <Select value={direction} onValueChange={(next) => setDirection(next ?? "incoming")} items={directionLabels}>
+            <SelectTrigger id="import-direction" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="incoming">{directionLabels.incoming}</SelectItem>
+              <SelectItem value="outgoing">{directionLabels.outgoing}</SelectItem>
+            </SelectContent>
+          </Select>
+          <FieldDescription>
+            {t`An outgoing document is recorded as a document of the company. It is not sent.`}
           </FieldDescription>
         </Field>
         <Field>

@@ -137,8 +137,11 @@ const documentSentPayloadSchema = z.object({
   envelopeId: z.string().nullable().optional(),
   countryC1: z.string(),
   // Where the document stood when it was recorded: delivered when the receipt came
-  // with the send, pending when the access point confirms later, null for a report.
+  // with the send, pending when the access point confirms later, null for a report or an outgoing import.
   deliveryStatus: z.enum(deliveryStatuses).nullable().optional(),
+  channel: z.enum(documentSourceChannels).optional(),
+  importId: z.string().optional(),
+  processingMethod: z.enum(processingMethods).optional(),
 });
 
 // Point-in-time snapshot stored alongside document events, so consumers read
