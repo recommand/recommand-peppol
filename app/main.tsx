@@ -10,8 +10,6 @@ import {
   ListChecks,
   Network,
   Tag,
-  Truck,
-  Users,
   Webhook,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -167,22 +165,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       groupId: "legacy",
       title: t`Customers & suppliers`,
       icon: Database,
-    });
-
-    registerMenuItem({
-      id: "legacy.supporting-data.customers",
-      groupId: "legacy",
-      title: t`Customers`,
-      icon: Users,
       href: "/customers",
-    });
-
-    registerMenuItem({
-      id: "legacy.supporting-data.suppliers",
-      groupId: "legacy",
-      title: t`Suppliers`,
-      icon: Truck,
-      href: "/suppliers",
     });
 
     registerOnboardingStep({
