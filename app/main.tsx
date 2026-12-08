@@ -21,6 +21,7 @@ import CompanyOnboarding from "@peppol/components/onboarding/company";
 import { TeamEnvironment } from "@peppol/components/team-environment";
 import type { Team } from "@core/data/teams";
 import { API_KEYS_UI_CONFIG, type ApiKeysUIConfig } from "@core/lib/api-keys-ui-config";
+import { SETTINGS_UI_CONFIG, type SettingsUIConfig } from "@core/lib/settings-ui-config";
 import AddPlayground from "./add-playground";
 import PlaygroundUI from "./playground-ui";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -46,6 +47,9 @@ export default function Main({ children }: { children: React.ReactNode }) {
 
     // The API keys page in terms of this app: the team's environment, an
     // endpoint to try a key on, and what to keep in mind.
+    setUIConfig(SETTINGS_UI_CONFIG, {
+      deleteTeamHint: t`Only possible without companies`,
+    } satisfies SettingsUIConfig);
     setUIConfig(API_KEYS_UI_CONFIG, {
       team: (team) => <TeamEnvironment team={team} place="inline" />,
       tryItPath: "/api/v1/companies",
