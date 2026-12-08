@@ -222,8 +222,10 @@ export function CompanySidePanel({
               [t`failed`, data.counts?.failed],
             ] as const
           ).map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-0.5">
-              <span className="text-3xl font-semibold tracking-tight tabular-nums">
+            // Every block is as wide as four digits and a thousands separator
+            // in the figure's size, so the three line up whatever their values.
+            <div key={label} className="flex w-[5.5ch] shrink-0 flex-col gap-0.5 text-3xl">
+              <span className="font-semibold tracking-tight tabular-nums">
                 {value === undefined ? "–" : value.toLocaleString(language)}
               </span>
               <span className="text-xs text-muted-foreground">{label}</span>
