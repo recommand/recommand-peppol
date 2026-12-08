@@ -1,39 +1,67 @@
 import React, { useEffect } from "react";
 import {
+  Activity,
+  BookOpen,
   Building,
-  History,
-  Webhook,
-  Send,
-  Tag,
   Database,
+  FileText,
+  FlaskConical,
+  LayoutDashboard,
+  ListChecks,
+  Network,
+  Tag,
   Truck,
   Users,
+  Webhook,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useMenuItemActions } from "@core/lib/menu-store";
 import { useOnboardingActions } from "@core/lib/onboarding-store";
+import { useUIConfigActions } from "@core/lib/ui-config-store";
+import { ButtonLink } from "@core/components/ui/button";
 import CompanyOnboarding from "@peppol/components/onboarding/company";
+import { TeamEnvironment } from "@peppol/components/team-environment";
+import type { Team } from "@core/data/teams";
 import AddPlayground from "./add-playground";
 import PlaygroundUI from "./playground-ui";
 import { useTranslation } from "@core/hooks/use-translation";
 
 export default function Main({ children }: { children: React.ReactNode }) {
-  const { registerMenuItem } = useMenuItemActions();
+  const { registerMenuItem, registerMenuGroup } = useMenuItemActions();
   const { registerOnboardingStep } = useOnboardingActions();
+  const { setUIConfig } = useUIConfigActions();
   const { t } = useTranslation();
 
   useEffect(() => {
+    // Sending is the app's main action, so it sits in the top bar of every
+    // page rather than in the navigation.
+    setUIConfig(
+      "topbar.actions",
+      <ButtonLink render={<Link to="/send-document" />}>{t`Send document`}</ButtonLink>,
+    );
+
+    // Under each team's name: production or playground.
+    setUIConfig("team-switcher.meta", (team: Team, place: "sidebar" | "panel") => (
+      <TeamEnvironment team={team} place={place} />
+    ));
+  }, [setUIConfig, t]);
+
+  useEffect(() => {
+    // The main items come first, before analytics and the groups.
     registerMenuItem({
-      id: "main.send",
-      title: t`Send document`,
-      icon: Send,
-      href: "/send-document",
+      id: "main.overview",
+      title: t`Overview`,
+      icon: LayoutDashboard,
+      href: "/",
+      order: -30,
     });
 
     registerMenuItem({
       id: "main.history",
-      title: t`Sent and received`,
-      icon: History,
-      href: "/transmitted-documents",
+      title: t`Documents`,
+      icon: FileText,
+      href: "/documents",
+      order: -20,
     });
 
     registerMenuItem({
@@ -41,40 +69,98 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Companies`,
       icon: Building,
       href: "/companies",
+      order: -10,
+    });
+
+    // Core registers the developer group at order 20, with the API keys.
+    registerMenuGroup({ id: "automation", title: t`Automation`, order: 10 });
+    registerMenuGroup({ id: "legacy", title: t`Legacy`, order: 30 });
+
+    registerMenuItem({
+      id: "automation.webhooks",
+      groupId: "automation",
+      title: t`Rules and webhooks`,
+      icon: Webhook,
+      href: "/webhooks",
+      order: 0,
     });
 
     registerMenuItem({
-      id: "main.labels",
+      id: "automation.labels",
+      groupId: "automation",
       title: t`Labels`,
       icon: Tag,
       href: "/labels",
+      order: 1,
     });
 
     registerMenuItem({
-      id: "main.supporting-data",
-      title: t`Supporting data`,
+      id: "automation.delivery-log",
+      groupId: "automation",
+      title: t`Delivery log`,
+      icon: ListChecks,
+      href: "/delivery-log",
+      order: 2,
+    });
+
+    registerMenuItem({
+      id: "developer.api-activity",
+      groupId: "developer",
+      title: t`API activity`,
+      icon: Activity,
+      href: "/api-activity",
+      order: 1,
+    });
+
+    registerMenuItem({
+      id: "developer.network-tools",
+      groupId: "developer",
+      title: t`Network tools`,
+      icon: Network,
+      href: "/network-tools",
+      order: 2,
+    });
+
+    registerMenuItem({
+      id: "developer.playground",
+      groupId: "developer",
+      title: t`Playground`,
+      icon: FlaskConical,
+      href: "/playground",
+      order: 3,
+    });
+
+    registerMenuItem({
+      id: "developer.docs",
+      groupId: "developer",
+      title: t`Docs`,
+      icon: BookOpen,
+      href: "https://recommand.eu/docs",
+      external: true,
+      order: 4,
+    });
+
+    registerMenuItem({
+      id: "legacy.supporting-data",
+      groupId: "legacy",
+      title: t`Customers & suppliers`,
       icon: Database,
     });
 
     registerMenuItem({
-      id: "main.supporting-data.suppliers",
-      title: t`Suppliers`,
-      icon: Truck,
-      href: "/suppliers",
-    });
-
-    registerMenuItem({
-      id: "main.supporting-data.customers",
+      id: "legacy.supporting-data.customers",
+      groupId: "legacy",
       title: t`Customers`,
       icon: Users,
       href: "/customers",
     });
 
     registerMenuItem({
-      id: "user.api.webhooks",
-      title: t`Webhooks and rules`,
-      icon: Webhook,
-      href: "/webhooks",
+      id: "legacy.supporting-data.suppliers",
+      groupId: "legacy",
+      title: t`Suppliers`,
+      icon: Truck,
+      href: "/suppliers",
     });
 
     registerOnboardingStep({
@@ -86,7 +172,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
         return <CompanyOnboarding onComplete={onComplete} />;
       },
     });
-  }, [registerMenuItem, registerOnboardingStep, t]);
+  }, [registerMenuItem, registerMenuGroup, registerOnboardingStep, t]);
 
   return (
     <>
