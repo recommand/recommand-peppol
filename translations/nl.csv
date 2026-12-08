@@ -1000,3 +1000,16 @@ Is your name not on the list? Contact,Staat je naam niet in de lijst? Neem conta
 For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol address under scheme 0240.,Vul voor Luxemburgse bedrijven het matricule van 11 cijfers in\, niet het RCS-nummer. Het matricule wordt je Peppol-adres onder schema 0240.
 The company register cannot be reached right now\, so we cannot check who represents this company. Please try again in a few minutes.,Het ondernemingsregister is op dit moment niet bereikbaar\, waardoor we niet kunnen nagaan wie dit bedrijf vertegenwoordigt. Probeer het over enkele minuten opnieuw.
 For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol address under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Vul voor Andorrese bedrijven het NRT in (bv. L712345A). Het wordt je Peppol-adres onder schema 9922\, met het prefix AD. Laat het btw-nummer leeg als je facturen niet aan btw onderworpen zijn.
+Pay €0.01 from the company's bank account,Betaal € 0\,01 vanaf de bankrekening van het bedrijf
+To confirm that you act for {0}\, pay €0.01 with iDEAL from the company's own business bank account. We compare the name of the account holder with the company's name.,Betaal € 0\,01 met iDEAL vanaf de eigen zakelijke bankrekening van het bedrijf om te bevestigen dat je namens {0} handelt. We vergelijken de naam van de rekeninghouder met de bedrijfsnaam.
+This payment only serves to verify the company. It is not a subscription or a charge for our services.,Deze betaling dient alleen om het bedrijf te verifiëren. Het is geen abonnement en geen betaling voor onze diensten.
+Can you not pay from a business account in the company's name\, for example because you are a sole proprietor with a personal account? Then continue without paying. Our team will verify the company manually\, which can take a little longer.,Kun je niet betalen vanaf een zakelijke rekening op naam van het bedrijf\, bijvoorbeeld omdat je een eenmanszaak hebt met een privérekening? Ga dan verder zonder te betalen. Ons team verifieert het bedrijf dan handmatig\, wat iets langer kan duren.
+We received your payment.,We hebben je betaling ontvangen.
+We are waiting for your bank to confirm the payment. This usually takes a few seconds.,We wachten tot je bank de betaling bevestigt. Dit duurt meestal enkele seconden.
+The payment was not completed. You can try again\, or continue without paying.,De betaling is niet voltooid. Je kunt het opnieuw proberen of verdergaan zonder te betalen.
+Pay again with iDEAL,Opnieuw betalen met iDEAL
+Pay €0.01 with iDEAL,Betaal € 0\,01 met iDEAL
+Check the payment again,Betaling opnieuw controleren
+Continue without paying,Verdergaan zonder te betalen
+Confirm that you act for {0} with a payment from its bank account\, then verify your identity to activate this company on the Peppol network.,Bevestig met een betaling vanaf de bankrekening van {0} dat je namens het bedrijf handelt en verifieer daarna je identiteit om het te activeren op het Peppol-netwerk.
+The payment has not been completed yet. You can continue paying\, or continue without paying.,De betaling is nog niet voltooid. Je kunt verder betalen of verdergaan zonder te betalen.

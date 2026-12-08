@@ -24,6 +24,7 @@ const authority = (signature: string, procuration: string): SigningAuthority => 
 
 const soleOrBoard = authority("signatur-sole-and-joint.json", "prokura-sole.json");
 const name = (firstName: string, lastName: string) => ({ firstName, lastName });
+const session = { verificationPayment: null };
 
 describe("reading signing authority from Enhetsregisteret", () => {
   it("reads both the signature and the procuration lookup", async () => {
@@ -117,6 +118,7 @@ describe("the representative of a Norwegian company", () => {
         if (signingAuthority instanceof Error) throw signingAuthority;
         return signingAuthority;
       },
+      checkVatNumber: async () => { throw new Error("must not be called"); },
     };
     return { deps, lookups };
   }
@@ -177,30 +179,30 @@ describe("the representative of a Norwegian company", () => {
   describe("after the identity check", () => {
     it("verifies the daglig leder and the chair", async () => {
       const { deps } = dependencies(soleOrBoard);
-      expect(await findRepresentativeReview(company, name("Ingrid", "Berg"), deps)).toBeNull();
-      expect(await findRepresentativeReview(company, name("Kari", "Nordmann"), deps)).toBeNull();
+      expect(await findRepresentativeReview(company, name("Ingrid", "Berg"), session, deps)).toBeNull();
+      expect(await findRepresentativeReview(company, name("Kari", "Nordmann"), session, deps)).toBeNull();
     });
 
     it("holds an ordinary board member who may only sign jointly for support", async () => {
       const { deps } = dependencies(soleOrBoard);
-      expect(await findRepresentativeReview(company, name("Ola", "Hansen"), deps)).toBe(
+      expect(await findRepresentativeReview(company, name("Ola", "Hansen"), session, deps)).toBe(
         "They may only sign jointly with others (Styret i fellesskap)."
       );
     });
 
     it("holds a case the register cannot decide", async () => {
       const { deps } = dependencies(authority("signatur-not-available.json", "prokura-not-available.json"));
-      expect(await findRepresentativeReview(company, name("Ingrid", "Berg"), deps)).toContain("could not be confirmed");
+      expect(await findRepresentativeReview(company, name("Ingrid", "Berg"), session, deps)).toContain("could not be confirmed");
     });
 
     it("holds someone the register no longer lists", async () => {
       const { deps } = dependencies(soleOrBoard);
-      expect(await findRepresentativeReview(company, name("Nils", "Dahl"), deps)).toContain("not listed");
+      expect(await findRepresentativeReview(company, name("Nils", "Dahl"), session, deps)).toContain("not listed");
     });
 
     it("holds the session while the register is unreachable", async () => {
       const { deps } = dependencies(new BronnoysundUnavailableError("down"));
-      expect(await findRepresentativeReview(company, name("Ingrid", "Berg"), deps)).toContain("could not be reached");
+      expect(await findRepresentativeReview(company, name("Ingrid", "Berg"), session, deps)).toContain("could not be reached");
     });
   });
 });
@@ -218,6 +220,7 @@ describe("the representative check per country", () => {
         return { representatives } as any;
       },
       fetchSigningAuthority: async () => { throw new Error("must not be called"); },
+      checkVatNumber: async () => { throw new Error("must not be called"); },
     } satisfies Dependencies;
     return { deps, lookups, maxAges };
   }
@@ -244,7 +247,7 @@ describe("the representative check per country", () => {
   it("holds nothing after the identity check outside Norway", async () => {
     const { deps } = belgianDependencies([]);
     deps.getEnterpriseData = async () => { throw new Error("must not be called"); };
-    expect(await findRepresentativeReview(belgian, name("Els", "Maes"), deps)).toBeNull();
+    expect(await findRepresentativeReview(belgian, name("Els", "Maes"), session, deps)).toBeNull();
   });
 
   it("offers the Belgian representatives, and an unknown name when the register lists none", async () => {
@@ -258,13 +261,13 @@ describe("the representative check per country", () => {
 
   it("offers no list for a country without a register", async () => {
     const { deps } = belgianDependencies([]);
-    expect(await listRepresentatives({ ...belgian, country: "NL" }, deps)).toBeNull();
+    expect(await listRepresentatives({ ...belgian, country: "DE" }, deps)).toBeNull();
   });
 
   it("checks nothing for a country without a register check", async () => {
     const { deps } = belgianDependencies([]);
     deps.getEnterpriseData = async () => { throw new Error("must not be called"); };
-    const dutch = { ...belgian, country: "NL", enterpriseNumber: "12345678" };
-    expect(await checkRepresentative(dutch, name("Els", "Maes"), deps)).toEqual(name("Els", "Maes"));
+    const german = { ...belgian, country: "DE", enterpriseNumber: "HRB 12345" };
+    expect(await checkRepresentative(german, name("Els", "Maes"), deps)).toEqual(name("Els", "Maes"));
   });
 });

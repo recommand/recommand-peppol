@@ -1,5 +1,6 @@
 import type { ArratechOnboarding } from "@peppol/data/at/kyc-onboarding-state";
 import type { VerificationCountrySpecific } from '@peppol/types/verification-country-specific';
+import type { VerificationPayment } from "@peppol/data/verification-payment";
 import { teams } from "@core/db/schema";
 import {
   timestamp,
@@ -172,6 +173,9 @@ export const companyVerificationLog = pgTable(
     // Set when support withdrew this session so that an earlier one, which already
     // holds the representative's identity check, stays the company's current session.
     withdrawal: jsonb("withdrawal").$type<VerificationWithdrawal>(),
+    // The €0.01 iDEAL payment by which a Dutch company shows that the representative
+    // can pay from its bank account; see data/verification-payment.ts.
+    verificationPayment: jsonb("verification_payment").$type<VerificationPayment>(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

@@ -8,8 +8,9 @@ import restartIdVerificationServer, { type RestartIdVerification } from "./resta
 import forwardVerificationServer, { type ForwardVerification } from "./forward-verification";
 import getMandateDraftServer, { type GetMandateDraft } from "./get-mandate-draft";
 import continueVerificationServer, { type ContinueVerification } from "./continue-verification";
+import startVerificationPaymentServer, { type StartVerificationPayment } from "./start-verification-payment";
 
-export type CompanyVerification = GetVerificationContext | GetVerificationStatus | SubmitIdentityForm | SubmitPlaygroundVerification | RestartIdVerification | ForwardVerification | GetMandateDraft | ContinueVerification;
+export type CompanyVerification = GetVerificationContext | GetVerificationStatus | SubmitIdentityForm | SubmitPlaygroundVerification | RestartIdVerification | ForwardVerification | GetMandateDraft | ContinueVerification | StartVerificationPayment;
 
 const server = new Server();
 server.route("/", getVerificationContextServer);
@@ -20,4 +21,5 @@ server.route("/", restartIdVerificationServer);
 server.route("/", forwardVerificationServer);
 server.route("/", getMandateDraftServer);
 server.route("/", continueVerificationServer);
+server.route("/", startVerificationPaymentServer);
 export default server;

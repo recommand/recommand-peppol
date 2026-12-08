@@ -11,6 +11,7 @@ import previewDocumentServer from "./api/preview-document";
 import generateDocumentServer from "./api/generate-document";
 import receiveDocumentServer from "./api/internal/receive-document";
 import diditWebhookServer from "./api/internal/didit-webhook";
+import mollieVerificationWebhookServer from "./api/internal/mollie-verification-webhook";
 import arratechWebhookServer from "./api/internal/arratech-webhook";
 import postmarkWebhookServer from "./api/internal/postmark-webhook";
 import transmittedDocumentsServer from "./api/documents";
@@ -254,6 +255,7 @@ for (const prefix of ["/peppol/", "/v1/"]) {
   server.route(prefix, receivingCapabilitiesServer);
   server.route(prefix + "internal/", receiveDocumentServer);
   server.route(prefix + "internal/", diditWebhookServer);
+  server.route(prefix + "internal/", mollieVerificationWebhookServer);
   server.route(prefix + "internal/", arratechWebhookServer);
   server.route(prefix + "internal/", postmarkWebhookServer);
 

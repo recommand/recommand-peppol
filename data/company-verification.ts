@@ -19,6 +19,8 @@ import { getCurrentVerificationSession } from "./current-verification-session";
 import { sessionMatchesCompany } from "./at/kyc-onboarding-state";
 import { namesMatch } from "@peppol/utils/names-match";
 import { checkRepresentative, findRepresentativeReview, notifySupportOfRepresentativeReview } from "./representative-checks";
+import { refreshVerificationPayment } from "./verification-payment";
+import { getDiditWorkflowId } from "./didit/client";
 
 export type CompanyVerificationLog = typeof companyVerificationLog.$inferSelect;
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -418,11 +420,12 @@ export async function continueVerificationFromSession(
 
 /**
  * After a successful identity check, holds the session for support when the
- * company's register does not confirm that the representative may act for the
- * company alone. The session goes to inReview with the reason in its error message,
- * where support finds it and decides it with complete-verification. Support is
- * told once per reason, however often the identity provider reports the result.
- * Resolves to whether the session is held.
+ * company's register, or for a Dutch company its verification payment, does not
+ * confirm that the representative may act for the company alone. The session goes
+ * to inReview with the reason in its error message, where support finds it and
+ * decides it with complete-verification. Support is told once per reason, however
+ * often the identity provider reports the result. Resolves to whether the session
+ * is held.
  */
 export async function holdVerificationForRepresentativeReview(
   {
@@ -437,10 +440,17 @@ export async function holdVerificationForRepresentativeReview(
   dependencies: {
     findReview: typeof findRepresentativeReview;
     notifySupport: typeof notifySupportOfRepresentativeReview;
-  } = { findReview: findRepresentativeReview, notifySupport: notifySupportOfRepresentativeReview }
+    refreshPayment: (log: CompanyVerificationLog) => ReturnType<typeof refreshVerificationPayment>;
+  } = {
+    findReview: findRepresentativeReview,
+    notifySupport: notifySupportOfRepresentativeReview,
+    refreshPayment: (log) => refreshVerificationPayment(log),
+  }
 ): Promise<boolean> {
   const representative = { firstName: log.firstName ?? "", lastName: log.lastName ?? "" };
-  const finding = await dependencies.findReview(company, representative);
+  // Mollie's webhook may not have brought a payment's outcome yet.
+  const payment = await dependencies.refreshPayment(log);
+  const finding = await dependencies.findReview(company, representative, { verificationPayment: payment });
   if (!finding) {
     return false;
   }
@@ -464,6 +474,7 @@ export async function holdVerificationForRepresentativeReview(
       sessionId: log.id,
       representativeName: `${representative.firstName} ${representative.lastName}`,
       finding,
+      payment,
     });
   }
   return true;
@@ -495,6 +506,8 @@ export async function submitIdentityForm(
 
   // Who may act for the company, where its country's register says so.
   const { firstName: effectiveFirstName, lastName: effectiveLastName } = await checkRepresentative(company, { firstName, lastName });
+  // A missing workflow setting fails here, before the session is claimed.
+  getDiditWorkflowId(company.country);
 
   return submitVerificationIdentity({
     company,
