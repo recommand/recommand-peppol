@@ -119,7 +119,7 @@ export function CompanyPeppolStatusLabel({ status, className }: { status: Compan
   const labels = useCompanyPeppolStatusLabels();
   if (status === "unverified") {
     return (
-      <StatusLabel shape="outline" tone="attention" className={className}>
+      <StatusLabel shape="outline" tone="normal" className={className}>
         {labels.unverified}
       </StatusLabel>
     );

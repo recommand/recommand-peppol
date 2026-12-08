@@ -208,7 +208,7 @@ export default function Page() {
       meta: { label: t`Company` },
       cell: ({ row }) => (
         <div className="flex min-w-0 flex-col">
-          <Link to={`/companies/${row.original.id}`} className="truncate hover:underline">
+          <Link to={`/companies/${row.original.id}`} className="truncate font-medium hover:underline">
             {row.original.name}
           </Link>
           <span className="truncate font-mono text-xs text-muted-foreground">
@@ -227,7 +227,7 @@ export default function Page() {
         if (identifiers === undefined) return <span className="text-muted-foreground">…</span>;
         const schemes = [...new Set(identifiers.map((identifier) => identifier.scheme))];
         return (
-          <span className="font-mono text-xs">{schemes.length > 0 ? schemes.join(" · ") : "—"}</span>
+          <span className="font-mono text-xs text-foreground/80">{schemes.length > 0 ? schemes.join(" · ") : "—"}</span>
         );
       },
     },
@@ -253,7 +253,7 @@ export default function Page() {
       cell: ({ row }) => {
         const count = documentCounts[row.original.id];
         return (
-          <div className="text-right tabular-nums">
+          <div className="text-right text-xs tabular-nums">
             {count === undefined ? <span className="text-muted-foreground">…</span> : count.toLocaleString(language)}
           </div>
         );
@@ -318,7 +318,7 @@ export default function Page() {
         />
       ),
     },
-    ...(countryOptions.length > 1 ? [{ id: "country", title: t`Country`, options: countryOptions }] : []),
+    ...(countryOptions.length > 0 ? [{ id: "country", title: t`Country`, options: countryOptions }] : []),
   ];
 
   const openCompany = companies.find((company) => company.id === openCompanyId);
@@ -332,11 +332,7 @@ export default function Page() {
     <PageTemplate
       breadcrumbs={[{ label: t`Companies` }]}
       description={isLoading ? t`Add all companies for which you want to send or receive Peppol documents.` : summary}
-      buttons={[
-        <Button key="add-company" onClick={() => navigate("/companies/new")}>
-          {t`Add company`}
-        </Button>,
-      ]}
+      controls={<Button onClick={() => navigate("/companies/new")}>{t`Add company`}</Button>}
       aside={
         openCompany &&
         activeTeam && (
@@ -380,7 +376,7 @@ export default function Page() {
               },
             })}
           />
-          <DataTablePagination table={table} />
+          <DataTablePagination table={table} variant="compact" />
         </>
       )}
     </PageTemplate>
