@@ -71,6 +71,7 @@ describe.skipIf(!testDatabaseUrl)("holding a verification for a review of the re
         notifySupport: async (review) => {
           notified.push(`${review.sessionId}: ${review.finding}`);
         },
+        refreshPayment: async (log) => log.verificationPayment,
       }
     );
   }

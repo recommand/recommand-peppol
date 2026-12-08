@@ -848,6 +848,13 @@
       "when": 1796588653627,
       "tag": "20261206202413_invoice_response_document_type",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1796733746712,
+      "tag": "20261208124226_verification_payment",
+      "breakpoints": true
     }
   ]
 }

@@ -1,10 +1,13 @@
 import { getEnterpriseData } from "../cbe-public-search/client";
 import { fetchSigningAuthority } from "../bronnoysund/signing-authority";
+import { checkVatNumber } from "../vies/client";
 import { belgianRepresentativeCheck } from "./belgium";
+import { dutchRepresentativeCheck } from "./netherlands";
 import { norwegianRepresentativeCheck } from "./norway";
 import { UserFacingError } from "@peppol/utils/util";
 import type {
   CheckedCompany,
+  CheckedSession,
   CountryRepresentativeCheck,
   ListedRepresentative,
   ManualReview,
@@ -23,6 +26,10 @@ import type {
 //   register cannot settle on its own is held for support instead of verified. The
 //   identity is proven by then, so support only decides on the authority.
 //
+// Without a register that names who may sign, the check after the identity check
+// needs another link between the person and the company: for the Netherlands, the
+// €0.01 iDEAL payment from the company's bank account.
+//
 // Countries without a register check rely on the identity check alone.
 
 export type { ListedRepresentative, RepresentativeCheckDependencies } from "./shared";
@@ -30,12 +37,14 @@ export { NORWEGIAN_JOINT_SIGNATURE_POLICY, type JointSignaturePolicy } from "./n
 
 const representativeChecks: Partial<Record<string, CountryRepresentativeCheck>> = {
   BE: belgianRepresentativeCheck,
+  NL: dutchRepresentativeCheck,
   NO: norwegianRepresentativeCheck,
 };
 
 const defaultDependencies: RepresentativeCheckDependencies = {
   getEnterpriseData,
   fetchSigningAuthority: (organisationNumber) => fetchSigningAuthority(organisationNumber),
+  checkVatNumber: (vatNumber) => checkVatNumber(vatNumber),
 };
 
 /**
@@ -80,16 +89,26 @@ export async function listRepresentatives(
 }
 
 /**
- * After a successful identity check: why the verification has to wait for support,
- * or null when it can be verified.
+ * Whether the company's country checks its representative against a register that
+ * needs the company's enterprise number, which then has to be filled in first.
+ */
+export function representativeCheckNeedsEnterpriseNumber(company: CheckedCompany): boolean {
+  const check = representativeChecks[company.country];
+  return !!check && !check.withoutEnterpriseNumber;
+}
+
+/**
+ * After a successful identity check of the session: why the verification has to wait
+ * for support, or null when it can be verified.
  */
 export async function findRepresentativeReview(
   company: CheckedCompany,
   name: RepresentativeName,
+  session: CheckedSession,
   dependencies: RepresentativeCheckDependencies = defaultDependencies
 ): Promise<string | null> {
   const afterIdentity = representativeChecks[company.country]?.afterIdentity;
-  return afterIdentity ? await afterIdentity(company, name, dependencies) : null;
+  return afterIdentity ? await afterIdentity(company, name, dependencies, session) : null;
 }
 
 /** Tells support about a verification held for review, the way the company's country does. */
