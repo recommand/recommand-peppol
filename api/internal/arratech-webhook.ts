@@ -9,6 +9,7 @@ import { transmittedDocuments } from "@peppol/db/schema";
 import { UserFacingError } from "@peppol/utils/util";
 import { downloadBusinessDocument } from "@peppol/data/at/ap";
 import { getArratechConfig } from "@peppol/data/at/client";
+import { findCompanyByPeppolId } from "@peppol/data/companies";
 import { recordProviderSentTransaction } from "@peppol/data/provider-sent";
 import {
   applyProviderDeliveryReport,
@@ -25,12 +26,21 @@ const SENT_EVENT_TYPE = "transaction.sent";
 // or delivery. Neither of the events above is emitted for it, so this one is what
 // tells us a send did not arrive.
 const SEND_FAILED_EVENT_TYPE = "transaction.send_failed";
+// Reported for an inbound transaction the provider accepted from the network but could
+// not process. No transaction.received follows, so without it the document's failure
+// is invisible to us while its sender believes it was delivered.
+const RECEIVE_FAILED_EVENT_TYPE = "transaction.receive_failed";
 
 const PROCESSED_EVENT_TYPES: ReadonlySet<string> = new Set([
   RECEIVED_EVENT_TYPE,
   SENT_EVENT_TYPE,
   SEND_FAILED_EVENT_TYPE,
+  RECEIVE_FAILED_EVENT_TYPE,
 ]);
+
+// The provider's category for an inbound document it had already received. The
+// earlier copy was processed, so nothing is missing and nobody needs to act.
+const DUPLICATE_CATEGORY = "DUPLICATE";
 
 // The provider's customer-facing error for a failed transaction. Present on a failure
 // event only when the provider has details, and omitted rather than null otherwise.
@@ -49,6 +59,9 @@ const failedTransactionPayloadSchema = z.object({
   transactionStatus: z.string().optional(),
   apId: z.string().optional(),
   docInstanceId: z.string().optional(),
+  senderId: z.string().optional(),
+  receiverId: z.string().optional(),
+  docTypeId: z.string().optional(),
   serviceError: serviceErrorSchema.optional(),
 });
 
@@ -116,6 +129,52 @@ async function findTransmittedDocument(
     .then((rows) => rows[0]);
 }
 
+type FailedTransaction = z.infer<typeof failedTransactionPayloadSchema>;
+
+/**
+ * An inbound document the provider could not process never reaches us, so the failure
+ * is reported to support against the company it was addressed to. It is not stored as
+ * a document and no customer event is published: there is no document to point at,
+ * and whether the provider can still hand it over is not known.
+ */
+async function reportReceiveFailure(
+  failed: FailedTransaction,
+  useTestNetwork: boolean
+): Promise<{ message: string }> {
+  if (await findTransmittedDocument(failed.id, "incoming")) {
+    console.log("Arratech reported a receive failure for a transaction we received:", failed.id);
+    return { message: "Already received" };
+  }
+
+  const error = failed.serviceError;
+  console.warn("Arratech could not receive transaction:", failed.id, failed.receiverId ?? "no receiver", error ?? "no details");
+  if (error?.category === DUPLICATE_CATEGORY) {
+    return { message: "Duplicate" };
+  }
+
+  const company = failed.receiverId
+    ? await findCompanyByPeppolId({
+        peppolId: failed.receiverId,
+        useTestNetwork,
+        requireSmpRecipient: false,
+      }).catch(() => undefined)
+    : undefined;
+  const receiver = company
+    ? `${company.name} (company ${company.id}, team ${company.teamId})`
+    : failed.receiverId
+      ? `${failed.receiverId}, which is not one of our companies`
+      : "an unreported receiver";
+  sendSystemAlert(
+    "Arratech Receive Failed",
+    `Arratech could not process inbound transaction ${failed.id} for ${receiver} ` +
+      `(${useTestNetwork ? "test network" : "production"}), so the document never reached us. ` +
+      `Sender: ${failed.senderId ?? "not reported"}. Document type: ${failed.docTypeId ?? "not reported"}. ` +
+      (error ? `Error ${error.code} (${error.category}): ${error.message}` : "No error details were reported."),
+    "error"
+  );
+  return { message: "Receive failure reported" };
+}
+
 server.post(
   "/arratech",
   describeRoute({ hide: true, security: [] }),
@@ -162,7 +221,7 @@ server.post(
         return c.json(actionSuccess({ message: "Event type not processed" }), 200);
       }
 
-      if (eventType === SEND_FAILED_EVENT_TYPE) {
+      if (eventType === SEND_FAILED_EVENT_TYPE || eventType === RECEIVE_FAILED_EVENT_TYPE) {
         const failedResult = failedTransactionPayloadSchema.safeParse(parseResult.data.payload);
         if (!failedResult.success) {
           console.error("Invalid failed transaction payload:", failedResult.error);
@@ -193,6 +252,10 @@ server.post(
             "- ARRATECH_WEBHOOK_SECRET and ARRATECH_TEST_WEBHOOK_SECRET must be different values"
           );
           return c.json(actionFailure("Ambiguous webhook network"), 400);
+        }
+
+        if (eventType === RECEIVE_FAILED_EVENT_TYPE) {
+          return c.json(actionSuccess(await reportReceiveFailure(failed, useTestNetwork)), 200);
         }
 
         // The transaction had been accepted, so its delivery is pending; this report

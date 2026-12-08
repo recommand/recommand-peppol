@@ -11,6 +11,8 @@ const reports: unknown[] = [];
 const sent: unknown[] = [];
 let sentOutcome = "sent-by-us";
 const alerts: string[] = [];
+const alertMessages: string[] = [];
+let receivingCompany: { id: string; teamId: string; name: string } | undefined;
 let storedIncoming: { id: string }[] = [];
 let downloaded: { body: string; contentType: string } | null = null;
 let receive: (options: unknown) => Promise<void> = async () => {};
@@ -49,10 +51,12 @@ mock.module("@peppol/utils/pipelines/receiving", () => ({
   receivingPipeline: (options: unknown) => receive(options),
 }));
 mock.module("@peppol/utils/system-notifications/telegram", () => ({
-  sendSystemAlert: (title: string) => {
+  sendSystemAlert: (title: string, message: string) => {
     alerts.push(title);
+    alertMessages.push(message);
   },
 }));
+mock.module("@peppol/data/companies", () => ({ findCompanyByPeppolId: async () => receivingCompany }));
 
 const { default: server } = await import("../../api/internal/arratech-webhook");
 
@@ -88,6 +92,8 @@ beforeEach(() => {
   sent.length = 0;
   sentOutcome = "sent-by-us";
   alerts.length = 0;
+  alertMessages.length = 0;
+  receivingCompany = undefined;
   storedIncoming = [];
   downloaded = null;
   receive = async () => {};
@@ -185,8 +191,8 @@ describe("transaction.send_failed", () => {
 });
 
 describe("other transaction events", () => {
-  it("still ignores event types it does not handle, including inbound failures", async () => {
-    for (const eventType of ["transaction.receive_failed", "mls.received", "webhooks.test"]) {
+  it("still ignores event types it does not handle", async () => {
+    for (const eventType of ["mls.received", "webhooks.test"]) {
       const result = await post(event(failedPayload, eventType), productionSecret);
       expect(result.status).toBe(200);
       expect(result.body.message).toBe("Event type not processed");
@@ -312,5 +318,60 @@ describe("transaction.received", () => {
     expect(result.status).toBe(200);
     expect(result.body.message).toBe("Already processed");
     expect(received).toBe(0);
+  });
+});
+
+describe("transaction.receive_failed", () => {
+  const receiveFailed = {
+    id: "tx-7",
+    transactionStatus: "FAILED",
+    createdAt: "2026-12-08T10:00:00Z",
+    apId: productionAp,
+    senderId: "0208:0123456789",
+    receiverId: "0225:987654321",
+    docTypeId: "doc-type",
+    serviceError: { code: "TXE-1004", message: "The document failed validation.", category: "VALIDATION_ERROR" },
+  };
+
+  it("alerts support against the company the document was addressed to", async () => {
+    receivingCompany = { id: "c_fr", teamId: "team_fr", name: "Exemple SARL" };
+
+    const result = await post(event(receiveFailed, "transaction.receive_failed"), productionSecret);
+
+    expect(result.status).toBe(200);
+    expect(alerts).toEqual(["Arratech Receive Failed"]);
+    expect(alertMessages[0]).toContain("Exemple SARL (company c_fr, team team_fr)");
+    expect(alertMessages[0]).toContain("TXE-1004 (VALIDATION_ERROR)");
+    expect(reports).toEqual([]);
+  });
+
+  it("alerts for a minimal report without addressing or details, on the network of the signature", async () => {
+    const result = await post(
+      event({ id: "tx-8", transactionStatus: "FAILED", createdAt: "2026-12-08T10:00:00Z" }, "transaction.receive_failed"),
+      testSecret
+    );
+
+    expect(result.status).toBe(200);
+    expect(alertMessages[0]).toContain("an unreported receiver (test network)");
+    expect(alertMessages[0]).toContain("No error details were reported.");
+  });
+
+  it("does not alert for a duplicate of a document already received", async () => {
+    const duplicate = { ...receiveFailed, serviceError: { code: "TXE-1011", message: "Already received", category: "DUPLICATE" } };
+
+    const result = await post(event(duplicate, "transaction.receive_failed"), productionSecret);
+
+    expect(result.status).toBe(200);
+    expect(result.body.message).toBe("Duplicate");
+    expect(alerts).toEqual([]);
+  });
+
+  it("does not alert when the transaction's document was received after all", async () => {
+    storedIncoming = [{ id: "doc_7" }];
+
+    const result = await post(event(receiveFailed, "transaction.receive_failed"), productionSecret);
+
+    expect(result.body.message).toBe("Already received");
+    expect(alerts).toEqual([]);
   });
 });
