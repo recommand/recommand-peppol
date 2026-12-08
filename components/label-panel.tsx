@@ -155,7 +155,7 @@ export function LabelPanel({
                   const event = ruleEvent(rule.eventType);
                   return (
                     <DetailItem key={rule.id} label={t`Rule`}>
-                      <Link to="/webhooks" className="hover:underline">
+                      <Link to={`/webhooks/${rule.id}`} className="hover:underline">
                         {event ? `${rule.name} · ${event}` : rule.name}
                       </Link>
                       {!rule.enabled && <span className="text-muted-foreground"> · {t`disabled`}</span>}
