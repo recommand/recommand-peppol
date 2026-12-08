@@ -1,84 +1,106 @@
 import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import type { Labels } from "@peppol/api/labels";
-import { useEffect, useState, useCallback } from "react";
+import type { TransmittedDocuments } from "@peppol/api/documents";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { DataTable } from "@core/components/data-table";
+import { DataTablePagination } from "@core/components/data-table/pagination";
 import {
   type ColumnDef,
   getCoreRowModel,
-  getSortedRowModel,
-  getFilteredRowModel,
   getPaginationRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import type { SortingState } from "@tanstack/react-table";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { Button } from "@core/components/ui/button";
+import { Input } from "@core/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
+import { Sheet, SheetContent } from "@core/components/ui/sheet";
 import { toast } from "@core/components/ui/sonner";
+import { FilterTabs } from "@core/components/filter-tabs";
+import { InfoStrip } from "@core/components/info-strip";
+import { requestJson } from "@core/components/rules/rules-api";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam } from "@core/hooks/user";
-import { Trash2, Loader2, Pencil, Copy } from "lucide-react";
-import { ColumnHeader } from "@core/components/data-table/column-header";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@core/components/ui/dialog";
-import { LabelForm } from "../../../components/label-form";
-import type { Label, LabelFormData } from "../../../types/label";
-import { defaultLabelFormData } from "../../../types/label";
-import { DataTableToolbar } from "@core/components/data-table/toolbar";
-import { DataTablePagination } from "@core/components/data-table/pagination";
-import { AsyncButton } from "@core/components/async-button";
 import { useTranslation } from "@core/hooks/use-translation";
+import { cn } from "@core/lib/utils";
+import { Loader2 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import type { Label, LabelFormData } from "@peppol/types/label";
+import { defaultLabelFormData } from "@peppol/types/label";
+import { LabelPanel, type LabelRuleUsage } from "@peppol/components/label-panel";
+import { useLabelColorPresets } from "@peppol/components/label-form";
 
 const client = rc<Labels>("v1");
+const documentsClient = rc<TransmittedDocuments>("peppol");
 
-const handleApiResponse = async (
-  response: Pick<Response, "json">,
-  successMessage: string
-) => {
-  const json = await response.json();
-  if (!json.success) {
-    toast.error(stringifyActionFailure(json.errors));
-    throw new Error(stringifyActionFailure(json.errors));
-  } else {
-    toast.success(successMessage);
-  }
-  return json;
-};
+const TABS = ["all", "external"] as const;
+type Tab = (typeof TABS)[number];
+const SORTS = ["documents", "name", "created"] as const;
+type Sort = (typeof SORTS)[number];
 
-const createColumn = (key: keyof Label, title: string, emptyValue: string): ColumnDef<Label> => ({
-  accessorKey: key,
-  header: ({ column }) => <ColumnHeader column={column} title={title} />,
-  meta: { label: title },
-  cell: ({ row }) => (row.getValue(key) as string) ?? emptyValue,
-  enableGlobalFilter: true,
-});
+type RuleCondition = { match?: Record<string, { eq?: unknown; in?: unknown[] }> } | null;
+type RuleResponse = LabelRuleUsage & { condition: RuleCondition };
+
+/** Whether a rule's condition names the label, by its ID or its external ID. */
+function ruleUsesLabel(rule: RuleResponse, label: Label) {
+  const match = rule.condition?.match ?? {};
+  const names = (field: string, value: string | null) => {
+    const operator = match[field];
+    if (!operator || value === null) return false;
+    return operator.eq === value || (Array.isArray(operator.in) && operator.in.includes(value));
+  };
+  return names("payload.labelId", label.id) || names("payload.labelExternalId", label.externalId);
+}
+
+const LG_QUERY = "(min-width: 1024px)";
+function useIsLargeScreen() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(LG_QUERY);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(LG_QUERY).matches,
+    () => true
+  );
+}
 
 export default function Page() {
-  const { t } = useTranslation();
-  const {
-    columnVisibility,
-    setColumnVisibility,
-    paginationState,
-    onPaginationChange,
-  } = useDataTableState({
+  const { t, language } = useTranslation();
+  const activeTeam = useActiveTeam();
+  const isLargeScreen = useIsLargeScreen();
+  const presets = useLabelColorPresets();
+  const defaultColorHex = presets[0]?.hex ?? defaultLabelFormData.colorHex;
+  const { paginationState, onPaginationChange } = useDataTableState({
     tableId: "labels",
-    defaultLimit: 10,
+    defaultLimit: 25,
   });
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openLabelId = searchParams.get("label");
+  const setOpenLabel = useCallback(
+    (value: string | null) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === null) next.delete("label");
+          else next.set("label", value);
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
 
   const [labels, setLabels] = useState<Label[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const [globalFilter, setGlobalFilter] = useState("");
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [dialogMode, setDialogMode] = useState<"create" | "edit">("create");
-  const [formData, setFormData] = useState<LabelFormData>(defaultLabelFormData);
-  const [editingLabel, setEditingLabel] = useState<Label | null>(null);
-  const activeTeam = useActiveTeam();
+  const [documentCounts, setDocumentCounts] = useState<Record<string, number>>({});
+  const [rules, setRules] = useState<RuleResponse[]>([]);
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<Tab>("all");
+  const [sort, setSort] = useState<Sort>("documents");
 
   const fetchLabels = useCallback(async () => {
     if (!activeTeam?.id) {
@@ -86,15 +108,12 @@ export default function Page() {
       setIsLoading(false);
       return;
     }
-
     try {
       const response = await client[":teamId"]["labels"].$get({
         param: { teamId: activeTeam.id },
       });
       const json = await response.json();
-
       if (!json.success || !Array.isArray(json.labels)) {
-        console.error("Invalid API response format:", json);
         toast.error(t`Failed to load labels`);
         setLabels([]);
       } else {
@@ -113,234 +132,292 @@ export default function Page() {
     fetchLabels();
   }, [fetchLabels]);
 
-  const handleLabelSubmit = async () => {
+  const labelIds = useMemo(() => labels.map((label) => label.id).join(","), [labels]);
+
+  useEffect(() => {
+    if (!activeTeam?.id || !labelIds) return;
+    let cancelled = false;
+    Promise.all(
+      labelIds.split(",").map(async (labelId) => {
+        try {
+          const response = await documentsClient[":teamId"]["documents"].$get({
+            param: { teamId: activeTeam.id },
+            query: { labelId, page: 1, limit: 1, excludeAttachments: true },
+          });
+          const json = await response.json();
+          return json.success ? ([labelId, json.pagination.total] as const) : null;
+        } catch {
+          return null;
+        }
+      })
+    ).then((results) => {
+      if (cancelled) return;
+      setDocumentCounts(Object.fromEntries(results.filter((result) => result !== null)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTeam?.id, labelIds]);
+
+  useEffect(() => {
+    if (!activeTeam?.id) return;
+    let cancelled = false;
+    requestJson(`/${activeTeam.id}/rules`)
+      .then((json) => {
+        if (!cancelled && json?.success && Array.isArray(json.rules)) setRules(json.rules);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTeam?.id]);
+
+  const visibleLabels = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const filtered = labels.filter(
+      (label) =>
+        (tab === "all" || label.externalId) &&
+        (!query ||
+          label.name.toLowerCase().includes(query) ||
+          (label.externalId ?? "").toLowerCase().includes(query))
+    );
+    const byName = (a: Label, b: Label) => a.name.localeCompare(b.name, language);
+    return filtered.sort((a, b) => {
+      if (sort === "documents") {
+        return (documentCounts[b.id] ?? -1) - (documentCounts[a.id] ?? -1) || byName(a, b);
+      }
+      if (sort === "created") return b.createdAt.localeCompare(a.createdAt);
+      return byName(a, b);
+    });
+  }, [labels, search, tab, sort, documentCounts, language]);
+
+  const handleSave = async (label: Label | null, data: LabelFormData) => {
     if (!activeTeam?.id) {
       toast.error(t`No active team selected`);
-      return;
+      return false;
     }
-
     try {
-      if (dialogMode === "create") {
-        const response = await client[":teamId"]["labels"].$post({
-          param: { teamId: activeTeam.id },
-          json: formData,
-        });
-
-        const json = await handleApiResponse(
-          response,
-          t`Label created successfully`
-        );
-        setLabels((prev) => [...prev, json.label]);
-      } else if (editingLabel) {
-        const response = await client[":teamId"]["labels"][":labelId"].$put({
-          param: {
-            teamId: activeTeam.id,
-            labelId: editingLabel.id,
-          },
-          json: formData,
-        });
-
-        const json = await handleApiResponse(
-          response,
-          t`Label updated successfully`
-        );
-        setLabels((prev) =>
-          prev.map((label) =>
-            label.id === editingLabel.id ? json.label : label
-          )
-        );
+      const response = label
+        ? await client[":teamId"]["labels"][":labelId"].$put({
+            param: { teamId: activeTeam.id, labelId: label.id },
+            json: data,
+          })
+        : await client[":teamId"]["labels"].$post({
+            param: { teamId: activeTeam.id },
+            json: data,
+          });
+      const json = await response.json();
+      if (!json.success) {
+        toast.error(stringifyActionFailure(json.errors));
+        return false;
       }
-
-      setFormData(defaultLabelFormData);
-      setEditingLabel(null);
-      setIsDialogOpen(false);
+      const saved = json.label as Label;
+      if (label) {
+        setLabels((prev) => prev.map((entry) => (entry.id === label.id ? saved : entry)));
+        toast.success(t`Label updated successfully`);
+      } else {
+        setLabels((prev) => [...prev, saved]);
+        toast.success(t`Label created successfully`);
+        setOpenLabel(saved.id);
+      }
+      return true;
     } catch (error) {
-      console.error("Error submitting label:", error);
+      console.error("Error saving label:", error);
+      toast.error(t`Failed to save label`);
+      return false;
     }
   };
 
-  const handleDeleteLabel = async (id: string) => {
+  const handleDelete = async (label: Label) => {
     if (!activeTeam?.id) return;
-
     try {
       const response = await client[":teamId"]["labels"][":labelId"].$delete({
-        param: {
-          teamId: activeTeam.id,
-          labelId: id,
-        },
+        param: { teamId: activeTeam.id, labelId: label.id },
       });
-      await handleApiResponse(response, t`Label deleted successfully`);
-      fetchLabels();
+      const json = await response.json();
+      if (!json.success) {
+        toast.error(stringifyActionFailure(json.errors));
+        return;
+      }
+      toast.success(t`Label deleted successfully`);
+      setLabels((prev) => prev.filter((entry) => entry.id !== label.id));
+      setOpenLabel(null);
     } catch (error) {
       console.error("Error deleting label:", error);
+      toast.error(t`Failed to delete label`);
     }
-  };
-
-  const openEditDialog = (label: Label) => {
-    setEditingLabel(label);
-    setFormData({
-      name: label.name,
-      colorHex: label.colorHex,
-      externalId: label.externalId,
-    });
-    setDialogMode("edit");
-    setIsDialogOpen(true);
   };
 
   const columns: ColumnDef<Label>[] = [
     {
-      accessorKey: "id",
-      header: ({ column }) => <ColumnHeader column={column} title={t`ID`} />,
-      meta: { label: t`ID` },
-      cell: ({ row }) => {
-        const id = row.getValue("id") as string;
-        return (
-          <div className="flex items-center gap-2">
-            <button
-              className="font-mono text-xs hover:underline cursor-pointer"
-              onClick={() => openEditDialog(row.original)}
-            >
-              {id.slice(0, 6)}...{id.slice(-6)}
-            </button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                navigator.clipboard.writeText(id);
-                toast.success(t`Label ID copied to clipboard`);
-              }}
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
-          </div>
-        );
-      },
-      enableGlobalFilter: true,
+      id: "name",
+      header: t`Label`,
+      cell: ({ row }) => (
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="size-2.5 shrink-0" style={{ backgroundColor: row.original.colorHex }} />
+          <span className="truncate font-medium">{row.original.name}</span>
+        </div>
+      ),
     },
     {
-      accessorKey: "name",
-      header: ({ column }) => <ColumnHeader column={column} title={t`Name`} />,
-      meta: { label: t`Name` },
-      enableGlobalFilter: true,
+      id: "externalId",
+      header: t`External ID`,
+      cell: ({ row }) =>
+        row.original.externalId ? (
+          <span className="font-mono text-xs text-foreground/80">{row.original.externalId}</span>
+        ) : (
+          <span className="text-xs text-muted-foreground">{t`not set`}</span>
+        ),
     },
     {
-      accessorKey: "colorHex",
-      header: ({ column }) => <ColumnHeader column={column} title={t`Color`} />,
-      meta: { label: t`Color` },
+      id: "documents",
+      header: () => <div className="text-right">{t`Documents`}</div>,
+      meta: { cellClassName: "text-right" },
+      size: 140,
       cell: ({ row }) => {
-        const colorHex = row.getValue("colorHex") as string;
+        const count = documentCounts[row.original.id];
         return (
-          <div className="flex items-center gap-2">
-            <div
-              className="w-4 h-4 rounded border border-border"
-              style={{ backgroundColor: colorHex }}
-            />
-            <span className="font-mono text-xs">{colorHex}</span>
-          </div>
-        );
-      },
-      enableGlobalFilter: true,
-    },
-    createColumn("externalId", t`External ID`, t`N/A`),
-    {
-      id: "actions",
-      header: "",
-      size: 100,
-      cell: ({ row }) => {
-        const id = row.original.id;
-        if (!id) return null;
-
-        return (
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => openEditDialog(row.original)}
-              title={t`Edit`}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <AsyncButton
-              variant="ghost-destructive"
-              size="icon"
-              onClick={async () => await handleDeleteLabel(id)}
-              title={t`Delete`}
-            >
-              <Trash2 className="h-4 w-4" />
-            </AsyncButton>
-          </div>
+          <span className="text-xs tabular-nums">
+            {count === undefined ? "—" : count.toLocaleString(language)}
+          </span>
         );
       },
     },
   ];
 
   const table = useReactTable({
-    data: labels,
+    data: visibleLabels,
     columns,
+    getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    onSortingChange: setSorting,
-    onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange,
-    state: {
-      sorting,
-      globalFilter,
-      columnVisibility,
-      pagination: paginationState,
-    },
-    onGlobalFilterChange: setGlobalFilter,
+    autoResetPageIndex: false,
+    state: { pagination: paginationState },
   });
+
+  const isCreating = openLabelId === "new";
+  const openLabel = isCreating ? null : (labels.find((label) => label.id === openLabelId) ?? null);
+  const panel =
+    isCreating || openLabel ? (
+      <LabelPanel
+        key={openLabelId}
+        label={openLabel}
+        defaultColorHex={defaultColorHex}
+        documentCount={openLabel ? documentCounts[openLabel.id] : undefined}
+        rules={openLabel ? rules.filter((rule) => ruleUsesLabel(rule, openLabel)) : []}
+        onClose={() => setOpenLabel(null)}
+        onSave={(data) => handleSave(openLabel, data)}
+        onDelete={() => (openLabel ? handleDelete(openLabel) : Promise.resolve())}
+      />
+    ) : null;
+
+  const tabOptions = [
+    { value: "all" as const, label: t`All`, count: labels.length },
+    {
+      value: "external" as const,
+      label: t`With external ID`,
+      count: labels.filter((label) => label.externalId).length,
+    },
+  ];
+  const sortLabels: Record<Sort, string> = {
+    documents: t`documents`,
+    name: t`name`,
+    created: t`newest`,
+  };
 
   return (
     <PageTemplate
-      breadcrumbs={[{ label: "Peppol" }, { label: t`Labels` }]}
-      description={t`Manage labels for organizing and categorizing your data.`}
+      breadcrumbs={[{ label: t`Automation` }, { label: t`Labels` }]}
+      description={t`Tag documents for your own workflow · assign them in Console or through the API`}
       buttons={[
-        <Dialog
-          key="create-label-dialog"
-          open={isDialogOpen}
-          onOpenChange={setIsDialogOpen}
-        >
-          <DialogTrigger render={<Button
-              onClick={() => {
-                setDialogMode("create");
-                setFormData(defaultLabelFormData);
-                setEditingLabel(null);
-              }} />}>
-              {t`Create Label`}
-            </DialogTrigger>
-          <DialogContent className="sm:max-w-[600px]">
-            <DialogHeader>
-              <DialogTitle>
-                {dialogMode === "create" ? t`Create New Label` : t`Edit Label`}
-              </DialogTitle>
-            </DialogHeader>
-            <LabelForm
-              label={formData}
-              onChange={(data) => setFormData(data as LabelFormData)}
-              onSubmit={async () => await handleLabelSubmit()}
-              onCancel={() => setIsDialogOpen(false)}
-              isEditing={dialogMode === "edit"}
-            />
-          </DialogContent>
-        </Dialog>,
+        <Button key="new-label" onClick={() => setOpenLabel("new")}>
+          {t`New label`}
+        </Button>,
       ]}
+      aside={isLargeScreen ? panel : undefined}
     >
-      <div className="space-y-6">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <DataTableToolbar table={table} enableGlobalSearch />
-            <DataTable columns={columns} table={table} />
-            <DataTablePagination table={table} />
-          </div>
-        )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            onPaginationChange({ pageIndex: 0, pageSize: paginationState.pageSize });
+          }}
+          placeholder={t`Label name or external ID`}
+          className="w-full sm:w-[250px]"
+          aria-label={t`Search labels`}
+        />
+        <FilterTabs
+          value={tab}
+          onValueChange={(next) => {
+            setTab(next);
+            onPaginationChange({ pageIndex: 0, pageSize: paginationState.pageSize });
+          }}
+          options={tabOptions}
+        />
+        <Select value={sort} onValueChange={(next) => setSort(next as Sort)} items={sortLabels}>
+          <SelectTrigger aria-label={t`Sort labels`}>
+            <span className="text-muted-foreground">{t`Sort:`}</span>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORTS.map((option) => (
+              <SelectItem key={option} value={option}>
+                {sortLabels[option]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : (
+        <>
+          <DataTable
+            columns={columns}
+            table={table}
+            arrangement="edge"
+            rowClassName={(row) =>
+              cn("cursor-pointer", row.original.id === openLabelId && "bg-active hover:bg-active")
+            }
+            rowProps={(row) => ({
+              onClick: () => setOpenLabel(row.original.id === openLabelId ? null : row.original.id),
+            })}
+          />
+          {visibleLabels.length > paginationState.pageSize && <DataTablePagination table={table} />}
+        </>
+      )}
+
+      <InfoStrip
+        className="mt-4"
+        title={t`How labels fit in`}
+        items={[
+          {
+            title: t`Team-wide`,
+            description: t`Every company in this team shares the same set of labels.`,
+          },
+          {
+            title: t`Filter documents`,
+            description: t`Use them in Documents and in the documents API to build queues.`,
+          },
+          {
+            title: t`Trigger rules`,
+            description: t`document.label.assigned and .unassigned can call a webhook or send an email.`,
+          },
+        ]}
+      />
+
+      {!isLargeScreen && (
+        <Sheet open={Boolean(panel)} onOpenChange={(open) => !open && setOpenLabel(null)}>
+          <SheetContent showCloseButton={false} className="overflow-y-auto p-0">
+            {panel}
+          </SheetContent>
+        </Sheet>
+      )}
     </PageTemplate>
   );
 }
