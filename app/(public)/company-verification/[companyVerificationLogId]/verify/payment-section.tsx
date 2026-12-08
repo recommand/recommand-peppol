@@ -77,7 +77,6 @@ export function PaymentSection({
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm text-muted-foreground">
                     <p>{t`This payment only serves to verify the company. It is not a subscription or a charge for our services.`}</p>
-                    <p>{t`Can you not pay from a business account in the company's name, for example because you are a sole proprietor with a personal account? Then continue without paying. Our team will verify the company manually, which can take a little longer.`}</p>
                 </CardContent>
             </Card>
 
