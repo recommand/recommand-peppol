@@ -1652,14 +1652,11 @@ describe("orders and delivery notes", () => {
       expect(checked(outcome).findings).toEqual([]);
     });
 
-    it("fails a line without an article number, and tells the model not to invent one", async () => {
+    it("keeps a line without an article number, as a paper delivery note prints it, without a repair", async () => {
       const line = { ...despatchAdvice.document.lines[0], sellersId: null, standardId: null };
-      const withoutArticle = output({ ...despatchAdvice.document, lines: [line] });
-      const { outcome, model } = await extractAndCheck("despatchAdvice", [withoutArticle, withoutArticle, withoutArticle, withoutArticle]);
-      expect(outcome).toMatchObject({
-        failure: { code: "extraction_invalid", issues: [expect.objectContaining({ pointer: "/content/lines/0" })] },
-      });
-      expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain("never add a value that the document does not print");
+      const { outcome, model } = await extractAndCheck("despatchAdvice", [output({ ...despatchAdvice.document, lines: [line] })]);
+      expect(model.doGenerateCalls).toHaveLength(1);
+      expect(checked(outcome).document.lines[0]).toMatchObject({ sellersId: null, standardId: null });
     });
 
     it("fails a delivery note without the name of its despatch party, which issued it, after the repairs", async () => {
