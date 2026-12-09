@@ -15,6 +15,7 @@ export function companyNamesMatch(a: string, b: string) {
 
 export const MISSING_NUMBER = "missing_document_number";
 export const MISSING_SENDER = "missing_sender";
+export const MISSING_PAYABLE_AMOUNT = "missing_payable_amount";
 
 /**
  * Every type must name its sender, and its number unless the type lets a document have

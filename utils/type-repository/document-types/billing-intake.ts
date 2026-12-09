@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import { MISSING_PAYABLE_AMOUNT } from "@peppol/utils/pipelines/intake/checks/common";
 import type { Finding, Issue } from "@peppol/types/intake";
 import { computedLineAmount, lineAmountTolerance } from "@peppol/utils/parsing/invoice/consistency";
 import type { DocumentLine } from "@peppol/utils/parsing/invoice/schemas";
@@ -39,6 +40,7 @@ const BILLING_INSTRUCTIONS = [
   "Always fill the VAT breakdown, also when the document charges no VAT: one entry per VAT category and rate, with its taxable amount.",
   "Line prices and line amounts are without VAT. When the lines show prices with VAT only, derive the amounts without VAT from the printed totals without VAT, or from the printed VAT rate, so that the lines add up to the printed total without VAT, and add an uncertain_value finding.",
   "Copy each total that the document prints as it is printed. Never replace a printed total with the sum of the lines as you read them: when they differ, a line is read wrongly.",
+  "Always fill totals with taxExclusiveAmount, taxInclusiveAmount and payableAmount: the totals are never calculated for you. A document that prints a single total, such as \"Total\", \"Totaal\" or \"Total factura\", and charges no VAT, has that amount as the total without VAT, the total with VAT and the amount to pay.",
   "Put a charge printed outside the lines, such as shipping, handling or a payment fee, in surcharges, with its VAT category and rate (reasonCode FC for freight). Put a discount printed outside the lines in discounts.",
   "When the document says that it is already paid, for example \"paid with\", \"betaald met\", \"payé par\", by card, by Bancontact or through a marketplace, write the paid amount in totals.paidAmount and the amount still to pay in totals.payableAmount, often 0. An amount that will be debited or collected later is not paid yet. Always fill totals.payableAmount: the total with VAT minus the paid amount.",
   "Set paymentMeans to how the amount is or will be paid. When it is paid or collected by card, by direct debit or through a marketplace, bank details in the letterhead or footer are not a payment instruction: leave that bank account out.",
@@ -99,7 +101,7 @@ function billingMinimumEvidence(document: unknown): Issue[] {
   if (decimal(totals?.payableAmount) ?? decimal(totals?.taxInclusiveAmount)) {
     return [];
   }
-  return [{ code: "missing_payable_amount", message: "The payable amount is missing.", pointer: "/totals/payableAmount" }];
+  return [{ code: MISSING_PAYABLE_AMOUNT, message: "The payable amount is missing.", pointer: "/totals/payableAmount" }];
 }
 
 /** The numbers of units a price is commonly printed for: per unit, per 10, per 100 kg, per ton. */

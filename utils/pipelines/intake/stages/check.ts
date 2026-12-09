@@ -14,7 +14,7 @@ import {
   reconcileExtraction,
   repairHint,
 } from "../checks";
-import { MISSING_NUMBER, MISSING_SENDER, minimumEvidence, partiesInPlace } from "../checks/common";
+import { MISSING_NUMBER, MISSING_PAYABLE_AMOUNT, MISSING_SENDER, minimumEvidence, partiesInPlace } from "../checks/common";
 import { documentInput, isScan, readingTier } from "../document-input";
 import { MEDIA_TYPES } from "../file-kind";
 import { extractWithModel, getIntakeLanguageModel } from "../models/llm";
@@ -112,9 +112,9 @@ function isRequiredListMissing(issue: z.ZodIssue) {
 /**
  * What an extracted document is worth: it must parse with the type's schema and show
  * the minimum evidence, or it cannot be published. `repairHints` tell the model what to
- * correct; a document without its number or another minimum value is not repaired,
- * because the model must not invent values. A missing sender is repaired: the document
- * prints who sent it. A document whose values contradict each other can be published,
+ * correct; a document without its number is not repaired, because the model must not
+ * invent one. A missing sender or amount to pay is repaired: the document prints who sent
+ * it and what it asks to pay. A document whose values contradict each other can be published,
  * but it is first sent back to the model with its discrepancies. Parties that the model
  * swapped are put in place first (`partiesInPlace`).
  */
@@ -146,16 +146,21 @@ async function verify(context: ResultContext, documentType: AnyDocumentType, can
   const placed = partiesInPlace(documentType, parsed.data, context.company, direction);
   const missing = minimumEvidenceIssues(documentType, placed.document);
   if (missing.length > 0) {
-    // A sender that the model did not read is a misreading, which a repair can correct:
-    // the document prints who sent it. Another missing value is not repaired.
-    const senderOnly = missing.every((issue) => issue.code === MISSING_SENDER);
-    const senderHint =
-      direction === "outgoing"
-        ? `document: The name of the party that sends the document is missing. Read it from the document. ${context.company.name} issued the document, so it is the sender.`
-        : `document: The name of the party that sends the document is missing. Read it from the document. ${context.company.name} received the document, so it is not the sender.`;
+    // A sender or an amount to pay that the model did not read is a misreading, which a
+    // repair can correct: the document prints who sent it and its total. Another missing
+    // value is not repaired.
+    const hints: Record<string, string> = {
+      [MISSING_SENDER]:
+        direction === "outgoing"
+          ? `document: The name of the party that sends the document is missing. Read it from the document. ${context.company.name} issued the document, so it is the sender.`
+          : `document: The name of the party that sends the document is missing. Read it from the document. ${context.company.name} received the document, so it is not the sender.`,
+      [MISSING_PAYABLE_AMOUNT]:
+        "totals: The totals are missing. Copy the totals that the document prints: the total without VAT in taxExclusiveAmount, the total with VAT in taxInclusiveAmount and the amount to pay in payableAmount. A single printed total of a document without VAT is all three. Never add up the lines for them.",
+    };
+    const repairable = missing.every((issue) => hints[issue.code]);
     return {
       failure: { ...failure("insufficient_evidence", "The document does not show enough to identify it."), issues: missing },
-      repairHints: senderOnly ? [senderHint] : null,
+      repairHints: repairable ? [...new Set(missing.map((issue) => hints[issue.code]!))] : null,
     };
   }
   if (await sameAsParsedXml(context, documentType, placed.document)) {

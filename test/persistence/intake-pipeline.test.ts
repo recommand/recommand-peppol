@@ -1132,11 +1132,24 @@ describe("extract and check", () => {
     expect(model.doGenerateCalls).toHaveLength(1);
   });
 
-  it("fails empty totals as missing evidence, without a repair", async () => {
+  it("asks the model to copy the printed totals when they are missing, and publishes the repair", async () => {
+    const { totals: _totals, ...withoutTotals } = invoice.document;
+    const { outcome, model } = await extractAndCheck("invoice", [
+      { document: withoutTotals, findings: [], multipleDocuments: false },
+      { document: invoice.document, findings: [], multipleDocuments: false },
+    ]);
+    const document = (outcome as { checkpoint: { document: Record<string, any> } }).checkpoint.document;
+    expect(document.totals.payableAmount).toBe(invoice.document.totals.payableAmount);
+    expect(model.doGenerateCalls).toHaveLength(2);
+    expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain("totals: The totals are missing. Copy the totals that the document prints");
+  });
+
+  it("fails empty totals as missing evidence after the repairs", async () => {
     const document = { ...invoice.document, totals: { taxExclusiveAmount: "", taxInclusiveAmount: null, payableAmount: null } };
-    const { outcome, model } = await extractAndCheck("invoice", [{ document, findings: [], multipleDocuments: false }]);
+    const empty = { document, findings: [], multipleDocuments: false };
+    const { outcome, model } = await extractAndCheck("invoice", [empty, empty, empty, empty]);
     expect(outcome).toMatchObject({ failure: { code: "insufficient_evidence", issues: [{ code: "missing_payable_amount" }] } });
-    expect(model.doGenerateCalls).toHaveLength(1);
+    expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain("totals: The totals are missing.");
   });
 
   /** The sample invoice with its one line at another amount, which its quantity and price do not give. */
@@ -1281,7 +1294,8 @@ describe("extract and check", () => {
 
   it("fails a document without the minimum evidence", async () => {
     const { totals: _totals, ...withoutTotals } = invoice.document;
-    const { outcome } = await extractAndCheck("invoice", [{ document: withoutTotals, findings: [], multipleDocuments: false }]);
+    const output = { document: withoutTotals, findings: [], multipleDocuments: false };
+    const { outcome } = await extractAndCheck("invoice", [output, output, output, output]);
     expect(outcome).toMatchObject({ failure: { code: "insufficient_evidence", issues: [{ code: "missing_payable_amount" }] } });
   });
 
