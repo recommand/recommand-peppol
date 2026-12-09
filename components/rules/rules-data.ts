@@ -188,7 +188,8 @@ export function describeCondition(
           return row.value === false ? t`${label} is empty` : t`${label} is set`;
       }
     })
-    .join(t` and `);
+    // The CSV trims each line, so the spaces stay out of the translated word.
+    .join(` ${t`and`} `);
 }
 
 /** Where an action goes: the webhook's host and path, or the email addresses. */
