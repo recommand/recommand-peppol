@@ -5,7 +5,7 @@ import { calculateOrderAmounts } from "../utils/parsing/order/calculations";
 import { calculateTotals, extractTotals } from "../utils/parsing/invoice/calculations";
 import type { Invoice } from "../utils/parsing/invoice/schemas";
 import { orderResponseSchema, type OrderResponse } from "../utils/parsing/order-response/schemas";
-import { despatchAdviceSchema, type DespatchAdvice } from "../utils/parsing/despatch-advice/schemas";
+import { despatchAdviceSchema, sendDespatchAdviceSchema, type DespatchAdvice } from "../utils/parsing/despatch-advice/schemas";
 import { peppolUblOrderFormat } from "../utils/type-repository/document-formats/peppol-ubl-order";
 import { peppolUblOrderResponseFormat } from "../utils/type-repository/document-formats/peppol-ubl-order-response";
 import { peppolUblDespatchAdviceFormat } from "../utils/type-repository/document-formats/peppol-ubl-despatch-advice";
@@ -384,8 +384,22 @@ describe("despatch advice", () => {
     expect(read(xml).DespatchAdvice.DespatchLine.OrderLineReference.LineID).toBe("NA");
   });
 
-  it("requires a seller's or standard item identifier on every line (PEPPOL-T16-R003)", () => {
-    expect(() => despatchAdvice({ lines: [{ name: "Paper", quantity: "1" }] })).toThrow("PEPPOL-T16-R003");
+  it("requires a seller's or standard item identifier on every line to send (PEPPOL-T16-R003)", () => {
+    const { despatchAdviceNumber, orderReference, consignee } = despatchAdvice();
+    const result = sendDespatchAdviceSchema.safeParse({
+      despatchAdviceNumber,
+      orderReference,
+      consignee,
+      lines: [{ name: "Paper", quantity: "1" }],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.message)).toContain(
+      "A despatch line needs a sellersId or a standardId (PEPPOL-T16-R003).",
+    );
+  });
+
+  it("stores a delivery note whose lines have no item identifier, as a paper note prints it", () => {
+    expect(despatchAdvice({ lines: [{ name: "Paper", quantity: "1" }] }).lines[0].sellersId).toBeUndefined();
   });
 
   it("refuses a carrier without a consignment", () => {

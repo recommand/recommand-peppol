@@ -174,9 +174,6 @@ export const despatchLineSchema = z
       description: "The serial numbers, lots or dates of the delivered units.",
     }),
   })
-  .refine((line) => line.sellersId || line.standardId, {
-    message: "A despatch line needs a sellersId or a standardId (PEPPOL-T16-R003).",
-  })
   .openapi({ ref: "DespatchLine" });
 
 const _despatchAdviceSchema = z.object({
@@ -231,6 +228,19 @@ export const sendDespatchAdviceSchema = _despatchAdviceSchema
     despatchParty: despatchPartySchema.nullish().openapi({
       description: "If not provided, the despatching party will be the company that is sending the despatch advice.",
     }),
+  })
+  // Only on sending: Peppol requires an item identifier on every line. A delivery note
+  // read from a paper document is stored as it is printed, often without article numbers.
+  .superRefine((despatchAdvice, ctx) => {
+    despatchAdvice.lines.forEach((line, index) => {
+      if (!line.sellersId && !line.standardId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["lines", index],
+          message: "A despatch line needs a sellersId or a standardId (PEPPOL-T16-R003).",
+        });
+      }
+    });
   })
   .openapi({
     ref: "SendDespatchAdvice",
