@@ -1,6 +1,7 @@
 import type { DocumentIncomingNotificationProps } from "@peppol/emails/document-incoming-notification";
 import type { DocumentOutgoingNotificationProps } from "@peppol/emails/document-outgoing-notification";
 import { getCompanyById } from "@peppol/data/companies";
+import { getCompanyIdentifiers } from "@peppol/data/company-identifiers";
 import { extractDocumentAttachments } from "@peppol/data/email/document-attachments";
 import { labels, transmittedDocuments } from "@peppol/db/schema";
 import { UNNAMED_PARTY } from "@peppol/utils/type-repository/document-types/constants";
@@ -38,6 +39,8 @@ export async function buildIncomingDocumentNotificationProps(
       companyId: transmittedDocuments.companyId,
       type: transmittedDocuments.type,
       parsed: transmittedDocuments.parsed,
+      senderId: transmittedDocuments.senderId,
+      receiverId: transmittedDocuments.receiverId,
     })
     .from(transmittedDocuments)
     .where(eq(transmittedDocuments.id, event.aggregateId))
@@ -67,6 +70,8 @@ export async function buildIncomingDocumentNotificationProps(
     amount,
     currency,
     documentUrl: `${getAppBaseUrl()}/documents/${document.id}`,
+    senderAddress: document.senderId,
+    notificationSettingsUrl: `${getAppBaseUrl()}/companies/${company.id}?tab=notifications`,
   };
 }
 
@@ -79,6 +84,8 @@ export async function buildOutgoingDocumentNotificationProps(
       companyId: transmittedDocuments.companyId,
       type: transmittedDocuments.type,
       parsed: transmittedDocuments.parsed,
+      senderId: transmittedDocuments.senderId,
+      receiverId: transmittedDocuments.receiverId,
     })
     .from(transmittedDocuments)
     .where(eq(transmittedDocuments.id, event.aggregateId))
@@ -107,6 +114,8 @@ export async function buildOutgoingDocumentNotificationProps(
     amount,
     currency,
     documentUrl: `${getAppBaseUrl()}/documents/${document.id}`,
+    recipientAddress: document.receiverId,
+    notificationSettingsUrl: `${getAppBaseUrl()}/companies/${company.id}?tab=notifications`,
     channel: getDocumentType(document.type)?.class === "reporting" ? "reporting" : "peppol",
   };
 }
@@ -128,6 +137,8 @@ export async function buildDocumentLabelNotificationProps(event: EventEnvelope) 
       companyId: transmittedDocuments.companyId,
       type: transmittedDocuments.type,
       parsed: transmittedDocuments.parsed,
+      senderId: transmittedDocuments.senderId,
+      receiverId: transmittedDocuments.receiverId,
     })
     .from(transmittedDocuments)
     .where(eq(transmittedDocuments.id, event.aggregateId))
@@ -181,11 +192,14 @@ export async function buildCompanyVerificationNotificationProps(event: EventEnve
     ? await getCompanyById(payload.companyId)
     : null;
 
+  const identifiers = company ? await getCompanyIdentifiers(company.id) : [];
+
   return {
     companyName: company?.name ?? payload?.companyId ?? "Unknown",
     companyUrl: payload?.companyId
       ? `${getAppBaseUrl()}/companies/${payload.companyId}`
       : null,
+    peppolIds: identifiers.map((identifier) => `${identifier.scheme}:${identifier.identifier}`),
   };
 }
 

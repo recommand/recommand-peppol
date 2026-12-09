@@ -33,6 +33,11 @@ function getDocumentUrl(transmittedDocumentId: string) {
   return `${baseUrl}/documents/${transmittedDocumentId}`;
 }
 
+function getNotificationSettingsUrl(companyId: string) {
+  const baseUrl = (process.env.BASE_URL ?? "https://app.recommand.eu").replace(/\/$/, "");
+  return `${baseUrl}/companies/${companyId}?tab=notifications`;
+}
+
 /** What happened to the notification for one configured address. */
 export type DocumentNotificationResult =
   | { email: string; sent: true }
@@ -45,6 +50,8 @@ export type DocumentNotificationOptions = {
   parsedDocument: ParsedDocumentOf<AnyDocumentType> | null;
   xmlDocument: string | null;
   transmittedDocumentId: string;
+  /** The Peppol address of the other party: the sender of an incoming document, the receiver of an outgoing one. */
+  counterpartyAddress?: string | null;
   isPlayground?: boolean;
   /**
    * Notify only these of the company's configured addresses, compared without case.
@@ -194,6 +201,9 @@ export async function sendIncomingDocumentNotifications(
             amount: amount,
             currency: currency,
             documentUrl: getDocumentUrl(options.transmittedDocumentId),
+            senderAddress: options.counterpartyAddress,
+            attachmentNames: attachments.map((attachment) => attachment.Name),
+            notificationSettingsUrl: getNotificationSettingsUrl(options.companyId),
           }),
           attachments,
           metadata,
@@ -299,6 +309,10 @@ export async function sendOutgoingDocumentNotifications(
           amount: amount,
           currency: currency,
           documentUrl: getDocumentUrl(options.transmittedDocumentId),
+          recipientAddress: options.counterpartyAddress,
+          attachmentNames: attachments.map((attachment) => attachment.Name),
+          notificationSettingsUrl: getNotificationSettingsUrl(options.companyId),
+          channel: documentType?.class === "reporting" ? "reporting" : "peppol",
         }),
           attachments,
           metadata,

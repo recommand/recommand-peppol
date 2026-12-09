@@ -1,5 +1,14 @@
-import { Section, Text } from "@react-email/components";
-import { EmailLayout, EmailHeading, InfoSection } from "@core/emails/components/shared";
+import {
+  EmailAction,
+  EmailDetails,
+  EmailHeading,
+  EmailLayout,
+  EmailStatus,
+  EmailText,
+  InfoSection,
+  Text,
+  colors,
+} from "@core/emails/components/shared";
 import { getIntegrationEventDescription } from "@peppol/utils/integrations";
 import { fallbackT, type TranslationFunction } from "@core/lib/translations";
 
@@ -14,6 +23,8 @@ interface IntegrationFailureNotificationProps {
   companyName: string;
   event: string;
   failedTasks: FailedTask[];
+  /** The company's integrations in the app. */
+  integrationUrl?: string;
   t?: TranslationFunction;
 }
 
@@ -22,6 +33,7 @@ export const IntegrationFailureNotification = ({
   companyName,
   event,
   failedTasks,
+  integrationUrl,
   t = fallbackT,
 }: IntegrationFailureNotificationProps) => {
   const eventDescription = getIntegrationEventDescription(event);
@@ -31,37 +43,48 @@ export const IntegrationFailureNotification = ({
   return (
     <EmailLayout
       preview={t`Integration ${integrationName} failed for ${companyName}`}
+      reason={t`You receive this email because you manage integrations for ${companyName}.`}
       t={t}
     >
-      <EmailHeading>{t`Integration failure`}</EmailHeading>
-      <Text className="mb-4">
-        {t`The integration ${integrationName} for company ${companyName} failed during ${eventName}.`}
-      </Text>
-      <InfoSection>
-        <Text className="my-1 font-semibold">{t`Failed tasks`}:</Text>
-        {failedTasks.map((failedTask, index) => (
-          <Section key={index} className="my-2">
-            <Text className="my-1 font-semibold">{failedTask.task}</Text>
-            <Text className="my-1">{failedTask.message}</Text>
-            {failedTask.context && (
-              <Text className="my-1 text-sm opacity-75">
-                {failedTask.context}
-              </Text>
-            )}
-          </Section>
-        ))}
-      </InfoSection>
-      <Text className="mb-4">
-        {t`Please review the integration configuration and ensure all required settings are correct.`}
-      </Text>
+      <EmailStatus tone="warning">{t`Action needed`}</EmailStatus>
+      <EmailHeading>{t`Integration ${integrationName} failed`}</EmailHeading>
+      <EmailText>
+        {t`The integration ${integrationName} for company ${companyName} failed during ${eventName}. Please review the integration configuration and ensure all required settings are correct.`}
+      </EmailText>
+      <EmailDetails
+        items={[
+          { label: t`Company`, value: companyName },
+          { label: t`Event`, value: event, mono: true },
+          { label: t`Failed tasks`, value: String(failedTasks.length), strong: true },
+        ]}
+      />
+      {failedTasks.length > 0 && (
+        <InfoSection>
+          {failedTasks.map((failedTask, index) => (
+            <Text key={index} style={{ margin: index === 0 ? "0" : "12px 0 0", fontSize: "15px", lineHeight: "20px" }}>
+              <strong>{failedTask.task}</strong>
+              <br />
+              {failedTask.message}
+              {failedTask.context ? (
+                <>
+                  <br />
+                  <span style={{ color: colors.muted, fontSize: "13px" }}>{failedTask.context}</span>
+                </>
+              ) : null}
+            </Text>
+          ))}
+        </InfoSection>
+      )}
+      <EmailAction href={integrationUrl}>{t`Open integration`}</EmailAction>
     </EmailLayout>
   );
 };
 
 IntegrationFailureNotification.PreviewProps = {
-  integrationName: "Example Integration",
-  companyName: "Acme Corporation",
+  integrationName: "Exact Online",
+  companyName: "Noordhaven Logistics",
   event: "document.received",
+  integrationUrl: "https://app.recommand.eu/companies/c_123?tab=integrations",
   failedTasks: [
     {
       task: "Process document",

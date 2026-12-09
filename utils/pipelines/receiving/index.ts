@@ -216,6 +216,7 @@ export async function receivingPipeline(
       type,
       parsedDocument,
       xmlDocument: received.xmlDocument,
+      counterpartyAddress: senderId,
       isPlayground:
         options.useTestNetwork || options.playgroundTeamId ? true : false,
     });

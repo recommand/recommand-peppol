@@ -103,6 +103,7 @@ async function sendFailureEmailToTeam({
             companyName,
             event,
             failedTasks,
+            integrationUrl: `${(process.env.BASE_URL ?? "https://app.recommand.eu").replace(/\/$/, "")}/companies/${integration.companyId}?tab=integrations`,
         });
 
         for (const recipientEmail of recipientEmails) {
