@@ -252,6 +252,18 @@ describe("order", () => {
     expect(parsed.vat).toBeNull();
   });
 
+  it("calculates the amount of an extracted line that prints only its price", () => {
+    const extracted = order({
+      lines: [
+        { name: "Courgette 10 kg", quantity: "10", unitCode: "H87", netPriceAmount: "32.50" },
+        { name: "Celery 5 kg", quantity: "6", unitCode: "H87", netPriceAmount: "8.80", netAmount: "52.80" },
+        { name: "Onion 10 kg", quantity: "4", unitCode: "H87" },
+      ],
+    });
+    const { document } = orderDocumentType.aiIntake!.reconcile!(extracted) as { document: Order };
+    expect(document.lines.map((line) => line.netAmount ?? null)).toEqual(["325.00", "52.80", null]);
+  });
+
   it("addresses an order delivered by email alone to the seller", () => {
     expect(
       emailRecipientAddress({

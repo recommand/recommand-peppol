@@ -1,14 +1,42 @@
 import { formatISO } from "date-fns";
 import { renderOrder } from "@peppol/utils/operational-document-renderer";
-import { orderSchema, sendOrderSchema } from "@peppol/utils/parsing/order/schemas";
+import { orderSchema, sendOrderSchema, type Order } from "@peppol/utils/parsing/order/schemas";
+import { computedLineAmount } from "@peppol/utils/parsing/invoice/consistency";
 import { calculateOrderAmounts } from "@peppol/utils/parsing/order/calculations";
 import { checkOrderConsistency } from "@peppol/utils/parsing/order/consistency";
 import { getDocumentTypeTitle } from "@peppol/lib/client/document-type-labels";
+import type { Finding } from "@peppol/types/intake";
 import type { DocumentType } from "./types";
 import { normalize } from "./normalize";
 import { withGeneratedAttachment } from "./attachments";
 import { reconcileBaseQuantities, unprintedTotalIssues, vatCategoryIssues } from "./billing-intake";
 import { negativeQuantityIssues } from "./intake-helpers";
+
+/**
+ * An order form often prints a price per unit and no line amount. The amount of a priced
+ * line follows from its quantity and price, as it does for an order sent through the API,
+ * so it is calculated rather than left empty.
+ */
+function reconcileOrder(document: unknown): { document: unknown; findings: Finding[] } {
+  const reconciled = reconcileBaseQuantities(document);
+  const order = reconciled.document as Order | null;
+  if (!Array.isArray(order?.lines)) {
+    return reconciled;
+  }
+  let calculated = false;
+  const lines = order.lines.map((line) => {
+    if (line.netAmount || !line.netPriceAmount || !line.quantity) {
+      return line;
+    }
+    const netAmount = computedLineAmount({ ...line, netPriceAmount: line.netPriceAmount });
+    if (!netAmount) {
+      return line;
+    }
+    calculated = true;
+    return { ...line, netAmount: netAmount.toFixed(2) };
+  });
+  return calculated ? { document: { ...order, lines }, findings: reconciled.findings } : reconciled;
+}
 
 // How AI intake reads an order from a PDF. The buyer issues it, and prices, VAT and
 // totals are optional: the checks of the amounts apply only to what the order states.
@@ -37,7 +65,7 @@ export const orderDocumentType: DocumentType<typeof sendOrderSchema, typeof orde
     optionalDocumentNumber: true,
     // The buyer sends an order and the seller receives it.
     parties: { sender: "buyer", receiver: "seller" },
-    reconcile: reconcileBaseQuantities,
+    reconcile: reconcileOrder,
     issues: (document, context) => [
       ...vatCategoryIssues(document),
       ...unprintedTotalIssues(document, context.text),
