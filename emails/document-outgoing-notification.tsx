@@ -1,4 +1,5 @@
 import {
+  baseUrl,
   EmailAction,
   EmailDetails,
   EmailHeading,
@@ -123,8 +124,8 @@ DocumentOutgoingNotification.PreviewProps = {
   currency: "EUR",
   recipientAddress: "0208:0477889900",
   attachmentNames: ["INV-2026-0912.pdf", "INV-2026-0912.xml"],
-  documentUrl: "https://app.recommand.eu/documents/doc_123",
-  notificationSettingsUrl: "https://app.recommand.eu/companies/c_123?tab=notifications",
+  documentUrl: `${baseUrl}/documents/doc_123`,
+  notificationSettingsUrl: `${baseUrl}/companies/c_123?tab=notifications`,
 } as DocumentOutgoingNotificationProps;
 
 export default DocumentOutgoingNotification;

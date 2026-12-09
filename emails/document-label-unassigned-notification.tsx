@@ -1,4 +1,5 @@
 import {
+  baseUrl,
   EmailAction,
   EmailDetails,
   EmailHeading,
@@ -79,7 +80,7 @@ DocumentLabelUnassignedNotification.PreviewProps = {
   labelExternalId: "approval-queue",
   documentType: "Invoice",
   documentNumber: "2026/1187",
-  documentUrl: "https://app.recommand.eu/documents/doc_01JX4M2Q",
+  documentUrl: `${baseUrl}/documents/doc_01JX4M2Q`,
   event: {
     aggregateId: "doc_01JX4M2Q",
     payload: { labelId: "lbl_01JX", labelExternalId: "approval-queue", companyId: "c_123", docType: "invoice" },

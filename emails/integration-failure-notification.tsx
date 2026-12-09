@@ -1,4 +1,5 @@
 import {
+  baseUrl,
   EmailAction,
   EmailDetails,
   EmailHeading,
@@ -84,7 +85,7 @@ IntegrationFailureNotification.PreviewProps = {
   integrationName: "Exact Online",
   companyName: "Noordhaven Logistics",
   event: "document.received",
-  integrationUrl: "https://app.recommand.eu/companies/c_123?tab=integrations",
+  integrationUrl: `${baseUrl}/companies/c_123?tab=integrations`,
   failedTasks: [
     {
       task: "Process document",

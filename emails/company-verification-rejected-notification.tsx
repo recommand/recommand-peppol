@@ -1,4 +1,5 @@
 import {
+  baseUrl,
   EmailAction,
   EmailDetails,
   EmailHeading,
@@ -63,7 +64,7 @@ export const CompanyVerificationRejectedNotification = ({
 CompanyVerificationRejectedNotification.PreviewProps = {
   companyName: "Noordhaven Logistics NV",
   reason: "The uploaded identity document has expired. Please verify again with a valid document.",
-  verificationUrl: "https://app.recommand.eu/company-verification/cvl_01/verify",
+  verificationUrl: `${baseUrl}/company-verification/cvl_01/verify`,
 } as CompanyVerificationRejectedNotificationProps;
 
 export default CompanyVerificationRejectedNotification;

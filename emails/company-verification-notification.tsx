@@ -1,4 +1,5 @@
 import {
+  baseUrl,
   EmailAction,
   EmailDetails,
   EmailHeading,
@@ -96,7 +97,7 @@ export default function CompanyVerificationNotification(props: Props) {
 
 CompanyVerificationNotification.PreviewProps = {
   companyName: "Noordhaven Logistics NV",
-  companyUrl: "https://app.recommand.eu/companies/c_123",
+  companyUrl: `${baseUrl}/companies/c_123`,
   peppolIds: ["0208:0456123987"],
   event: { payload: { companyId: "c_123", status: "verified" } },
 } as Props;
