@@ -67,7 +67,7 @@ export const despatchAdviceDocumentType: DocumentType<
   class: "operational",
   aiIntake: {
     classification:
-      "The party that sends goods lists what it delivers: a delivery note, packing slip or despatch advice, \"leveringsbon\", \"pakbon\", \"bon de livraison\" or \"Lieferschein\". It states quantities, usually without prices, and does not ask for payment.",
+      "The party that sends goods lists what it delivers: a delivery note, packing slip or despatch advice, \"leveringsbon\", \"pakbon\", \"bon de livraison\" or \"Lieferschein\". It states quantities, usually without prices, and does not ask for payment. A document whose title calls it a delivery note, and not also an invoice, is a delivery note, also when it prints prices, VAT, bank details and an amount to pay.",
     instructions: DESPATCH_ADVICE_INSTRUCTIONS,
     normalize: despatchAdviceNormalize,
     issues: (document) => negativeQuantityIssues(document, ["quantity", "outstandingQuantity"]),

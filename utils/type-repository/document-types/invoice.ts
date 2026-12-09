@@ -22,7 +22,7 @@ export const invoiceDocumentType: DocumentType<
   aiIntake: {
     ...billingAiIntake,
     classification:
-      "The seller asks the buyer to pay for goods or services that it supplied: it states amounts with VAT and an amount to pay. Also a receipt that states these amounts as paid.",
+      "The seller asks the buyer to pay for goods or services that it supplied: it states amounts with VAT and an amount to pay. Also a receipt that states these amounts as paid. Not a document whose title calls it only a delivery note (\"leveringsbon\", \"pakbon\", \"bon de livraison\", \"Lieferschein\"), even when it prints these amounts.",
   },
   sendSchema: sendInvoiceSchema,
   documentSchema: invoiceSchema,
