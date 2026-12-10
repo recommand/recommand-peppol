@@ -180,7 +180,9 @@ export default function Page() {
       header: ({ column }) => <ColumnHeader column={column} title={t`Peppol`} />,
       meta: { label: t`Peppol` },
       size: 150,
-      cell: ({ row }) => <CompanyPeppolStatusLabel status={row.original.peppolStatus} />,
+      cell: ({ row }) => (
+        <CompanyPeppolStatusLabel status={row.original.peppolStatus} className="text-sm font-normal whitespace-nowrap" />
+      ),
     },
     {
       accessorKey: "name",
@@ -207,7 +209,7 @@ export default function Page() {
         if (identifiers === undefined) return <span className="text-muted-foreground">…</span>;
         const schemes = [...new Set(identifiers.map((identifier) => identifier.scheme))];
         return (
-          <span className="font-mono text-xs text-foreground/80">{schemes.length > 0 ? schemes.join(" · ") : "—"}</span>
+          <span className="font-mono text-sm text-foreground/80">{schemes.length > 0 ? schemes.join(" · ") : "—"}</span>
         );
       },
     },
@@ -233,7 +235,7 @@ export default function Page() {
       cell: ({ row }) => {
         const count = documentCounts[row.original.id];
         return (
-          <div className="text-right text-xs tabular-nums">
+          <div className="text-right tabular-nums">
             {count === undefined ? <span className="text-muted-foreground">…</span> : formatNumber(count, language)}
           </div>
         );
