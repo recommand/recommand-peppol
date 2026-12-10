@@ -1,23 +1,13 @@
 A playground is used to test the Recommand API without affecting production data or communicating over the Peppol network. {0} You can switch to a production environment by clicking the team switcher in the top left.,Un environnement de test permet de tester l'API Recommand sans affecter les données de production ni communiquer sur le réseau Peppol. {0} Vous pouvez passer à un environnement de production en cliquant sur le sélecteur d'équipe en haut à gauche.
 Accept,Accepter
 Accepting...,Acceptation...
-Active,Actif
 Add,Ajouter
 Add all companies for which you want to send or receive Peppol documents.,Ajoutez toutes les entreprises pour lesquelles vous souhaitez envoyer ou recevoir des documents Peppol.
 Add label,Ajouter un libellé
 Add playground,Ajouter un environnement de test
 Address,Adresse
-Advanced,Avancé
 All documents deleted successfully,Tous les documents ont été supprimés avec succès
 An unexpected error occurred. Please try again.,Une erreur inattendue s'est produite. Veuillez réessayer.
-Are you sure you want to delete all documents? This action cannot be undone. All documents in this playground will be permanently removed.,Êtes-vous sûr de vouloir supprimer tous les documents ? Cette action est irréversible. Tous les documents de cet environnement de test seront définitivement supprimés.
-Are you sure you want to delete this company? This action cannot be undone.,Êtes-vous sûr de vouloir supprimer cette entreprise ? Cette action est irréversible.
-Are you sure you want to delete this document?,Êtes-vous sûr de vouloir supprimer ce document ?
-Are you sure you want to delete this integration? This action cannot be undone.,Êtes-vous sûr de vouloir supprimer cette intégration ? Cette action est irréversible.
-Are you sure you want to delete {0} selected documents? This action cannot be undone.,Êtes-vous sûr de vouloir supprimer les {0} documents sélectionnés ? Cette action est irréversible.
-Are you sure you want to reset the integration state? This will clear all stored state data.,Êtes-vous sûr de vouloir réinitialiser l'état de l'intégration ? Toutes les données d'état enregistrées seront effacées.
-Assign Labels,Attribuer des libellés
-Assign label,Attribuer un libellé
 Attachment,Pièce jointe
 Attachment {0},Pièce jointe {0}
 Attachments,Pièces jointes
@@ -25,7 +15,6 @@ Authentication,Authentification
 Automatically sync documents with your accounting software,Synchroniser automatiquement les documents avec votre logiciel comptable
 Available integrations:,Intégrations disponibles :
 Awaiting verification result,En attente du résultat de la vérification
-Back to Companies,Retour aux entreprises
 Back to documents,Retour aux documents
 Back to your details,Retour à vos informations
 Brussels,Bruxelles
@@ -33,64 +22,37 @@ Cancel,Annuler
 Capabilities,Fonctionnalités
 Checking status every few seconds...,Vérification du statut toutes les quelques secondes...
 Choose the simulated verification outcome for {0} in this playground environment.,Choisissez le résultat de vérification simulé pour {0} dans cet environnement de test.
-Choose the type of document you want to send,Choisissez le type de document que vous souhaitez envoyer
 City,Ville
 Color,Couleur
 Companies,Entreprises
-Companies are the legal entities you send or receive Peppol documents for.,Les entreprises sont les entités juridiques pour lesquelles vous envoyez ou recevez des documents Peppol.
 Company,Entreprise
 Company ID,ID de l'entreprise
 Company ID copied to clipboard,ID de l'entreprise copié dans le presse-papiers
 Company Name,Nom de l'entreprise
-Company Verification,Vérification de l'entreprise
-Company Verification Required,Vérification de l'entreprise requise
 Company created successfully,Entreprise créée avec succès
 Company deleted successfully,Entreprise supprimée avec succès
 Company not found,Entreprise introuvable
 Company updated successfully,Entreprise mise à jour avec succès
-Complete the form below to create your document.,Remplissez le formulaire ci-dessous pour créer votre document.
 Configuration,Configuration
 Configure authentication settings,Configurer les paramètres d'authentification
 Context,Contexte
-Continue to Identity Verification,Continuer vers la vérification d'identité
-Continue to the Mandate,Continuer vers le mandat
 Copied!,Copié !
-Copy JSON,Copier le JSON
-Copy XML,Copier le XML
 Copy verification URL,Copier l'URL de vérification
 Country,Pays
 Country (C1),Pays (C1)
 Create Company,Créer une entreprise
-Create New Company,Créer une entreprise
-Create a credit note for refunds\, adjustments\, or corrections to previous invoices.,Créez un avoir pour les remboursements\, ajustements ou corrections de factures antérieures.
 Create a new playground to test your Peppol API integrations.,Créez un environnement de test pour tester vos intégrations à l'API Peppol.
-Create a self billing credit note for adjustments or corrections in a self billing flow.,Créez un avoir d'autofacturation pour les ajustements ou corrections d'un flux d'autofacturation.
-Create a self billing invoice where the buyer issues the invoice on behalf of the seller.,Créez une facture d'autofacturation dans laquelle l'acheteur émet la facture au nom du vendeur.
 Create playground,Créer un environnement de test
-Create webhooks and automations that react to Peppol events.,Créez des webhooks et des automatisations qui réagissent aux événements Peppol.
-Created At,Créé le
-Created {0},Créé le {0}
 Credit Note,Avoir
-Custom UBL document,Document UBL personnalisé
 Customers,Clients
 Delete,Supprimer
-Delete All,Tout supprimer
-Delete All Documents,Supprimer tous les documents
 Delete Company,Supprimer l'entreprise
 Delete Integration,Supprimer l'intégration
-Delete Selected Documents,Supprimer les documents sélectionnés
 Delete document,Supprimer le document
-Deleting...,Suppression...
-Developer,Développeur
 Did not complete the identity check?,Vous n'avez pas terminé la vérification d'identité ?
-Direction,Sens
 DocType ID,Identifiant DocType
-Document Details,Détails du document
 Document ID,ID document
 Document ID copied to clipboard,Identifiant du document copié dans le presse-papiers
-Document Number,Numéro du document
-Document Type,Type de document
-Document Validation Issues,Problèmes de validation du document
 Document deleted successfully,Document supprimé avec succès
 Document downloaded successfully,Document téléchargé avec succès
 Document labels,Libellés du document
@@ -100,34 +62,25 @@ Document not found,Document introuvable
 Document preview,Aperçu du document
 Documents,Documents
 Documents exported successfully,Documents exportés avec succès
-Documents with the referenced envelope ID.,Documents avec l'identifiant d'enveloppe référencé.
 Download,Télécharger
-Download XML,Télécharger le XML
 Download ZIP,Télécharger le ZIP
 Download attachment,Télécharger la pièce jointe
-Download document package,Télécharger le paquet du document
 Download package,Télécharger le paquet
 Edit,Modifier
-Edit Company,Modifier l'entreprise
-Edit company details for {0},Modifier les informations de l'entreprise {0}
 Email,E-mail
 Enable or disable integration capabilities,Activer ou désactiver les fonctionnalités de l'intégration
 Enter the name of the person authorised to represent this company.,Saisissez le nom de la personne autorisée à représenter cette entreprise.
-Enterprise Number,Numéro d'entreprise
 Envelope ID,ID enveloppe
 Event,Événement
 Export,Exporter
-External link,Lien externe
 Failed,Échec
 Failed to assign label,Échec de l'attribution du libellé
 Failed to copy URL. Please try again.,Échec de la copie de l'URL. Veuillez réessayer.
 Failed to create playground,Échec de la création de l'environnement de test
 Failed to create verification session: {0},Échec de la création de la session de vérification : {0}
 Failed to delete all documents,Échec de la suppression de tous les documents
-Failed to delete company: {0},Échec de la suppression de l'entreprise : {0}
 Failed to delete document,Échec de la suppression du document
 Failed to delete documents,Échec de la suppression des documents
-Failed to delete integration: {0},Échec de la suppression de l'intégration : {0}
 Failed to download document,Échec du téléchargement du document
 Failed to export documents,Échec de l'exportation des documents
 Failed to load companies,Échec du chargement des entreprises
@@ -142,13 +95,10 @@ Failed to load verification data. Please try again.,Échec du chargement des don
 Failed to load verification status. Please try again.,Échec du chargement du statut de vérification. Veuillez réessayer.
 Failed to mark documents as read,Échec du marquage des documents comme lus
 Failed to remove label,Échec de la suppression du libellé
-Failed to reset integration state: {0},Échec de la réinitialisation de l'état de l'intégration : {0}
 Failed to unassign label,Échec du retrait du libellé
-Failed to update company. ({0}),Échec de la mise à jour de l'entreprise. ({0})
 Failed to update document read status,Échec de la mise à jour du statut de lecture du document
 Failed to update integration: {0},Échec de la mise à jour de l'intégration : {0}
 Fill in the company\, recipient\, and required invoice fields to see a preview.,Renseignez l'entreprise\, le destinataire et les champs obligatoires de la facture pour afficher un aperçu.
-Fill in the invoice details including buyer information\, line items\, and payment terms.,Renseignez les détails de la facture\, notamment les informations sur l'acheteur\, les lignes de facture et les conditions de paiement.
 First name,Prénom
 Flat UBL ZIP,ZIP UBL non imbriqué
 Forward,Transférer
@@ -160,7 +110,6 @@ French Cross-Border Invoice Report,Rapport français des factures transfrontali�
 French Cross-Border Payment Report,Rapport français des paiements transfrontaliers
 French Invoicing CDAR,CDAR de facturation française
 Generated document preview,Aperçu généré du document
-Go to Companies,Aller aux entreprises
 I accept the,J'accepte les
 I confirm that I am authorised to act on behalf of {0} on the Peppol network.,Je confirme être autorisé à agir au nom de {0} sur le réseau Peppol.
 I\, {0}\, have read the mandate and sign it electronically on behalf of {1}.,Je soussigné(e)\, {0}\, ai lu le mandat et le signe électroniquement au nom de {1}.
@@ -170,12 +119,6 @@ Identity verification may have succeeded\, but we could not activate this compan
 If you want to test the Recommand API without affecting production data or communicating over the Peppol network\, you can create a playground team by clicking the team switcher in the top left.,Si vous souhaitez tester l'API Recommand sans affecter les données de production ni communiquer sur le réseau Peppol\, vous pouvez créer une équipe de test en cliquant sur le sélecteur d'équipe en haut à gauche.
 Image attachment,Pièce jointe image
 Incoming,Entrant
-Incoming document,Document entrant
-Inspect document metadata.,Consulter les métadonnées du document.
-Inspect metadata or the original XML payload.,Consulter les métadonnées ou le contenu XML d'origine.
-Inspect metadata or the parsed JSON structure.,Consulter les métadonnées ou la structure JSON analysée.
-Inspect metadata\, parsed JSON structure\, or the original XML payload.,Consulter les métadonnées\, la structure JSON analysée ou le contenu XML d'origine.
-Integration State,État de l'intégration
 Integration configuration is required. Please configure the integration first.,La configuration de l'intégration est requise. Veuillez d'abord configurer l'intégration.
 Integration deleted successfully,Intégration supprimée avec succès
 Integration does not belong to this company,L'intégration n'appartient pas à cette entreprise
@@ -185,7 +128,6 @@ Integration updated successfully,Intégration mise à jour avec succès
 Integrations,Intégrations
 Invoice,Facture
 JSON,JSON
-JSON copied to clipboard,JSON copié dans le presse-papiers
 Key,Clé
 Label,Libellé
 Label added to {0} documents,Libellé ajouté à {0} documents
@@ -194,14 +136,11 @@ Labels,Libellés
 Last name,Nom
 Limited document details,Détails limités du document
 Loading company details...,Chargement des informations de l'entreprise...
-Loading document details...,Chargement des détails du document...
 Loading integration details...,Chargement des détails de l'intégration...
 Loading preview...,Chargement de l'aperçu...
 Loading verification status...,Chargement du statut de vérification...
 Loading verification...,Chargement de la vérification...
 Loading...,Chargement...
-Main Street 123,Rue Principale 123
-Make changes to the company information below,Modifiez les informations de l'entreprise ci-dessous
 Make configuration changes to the integration,Modifiez la configuration de l'intégration
 Manage your companies\, send and receive Peppol documents\, and monitor your subscription all in one place.,Gérez vos entreprises\, envoyez et recevez des documents Peppol et suivez votre abonnement depuis un seul endroit.
 Mandate for electronic invoicing,Mandat de facturation électronique
@@ -210,68 +149,40 @@ Mark as read,Marquer comme lu
 Mark as unread,Marquer comme non lu
 Message,Message
 Message Level Response,Réponse au niveau du message
-Metadata,Métadonnées
-N/A,S/O
 Name,Nom
 Nested ZIP,ZIP imbriqué
-No attachments found on this document.,Aucune pièce jointe trouvée dans ce document.
 No available labels,Aucun libellé disponible
 No embedded content or external reference available for this attachment.,Aucun contenu intégré ni aucune référence externe disponible pour cette pièce jointe.
 No labels available,Aucun libellé disponible
 No preview available for this document.,Aucun aperçu disponible pour ce document.
 No registered representatives could be found for this company in the CBE registry. You can still proceed with identity verification but your request will be manually reviewed.,Aucun représentant enregistré n'a été trouvé pour cette entreprise dans le registre BCE. Vous pouvez tout de même poursuivre la vérification d'identité\, mais votre demande fera l'objet d'un examen manuel.
-No state data available,Aucune donnée d'état disponible
-No task logs available,Aucun journal de tâches disponible
-Not Found,Introuvable
 Not found,Introuvable
 Not the right person to complete this?,Vous n'êtes pas la bonne personne pour effectuer cette démarche ?
 Open,Ouvert
-Open external reference,Ouvrir la référence externe
 Open link,Ouvrir le lien
 Outgoing,Sortant
-Outgoing document,Document sortant
 PDF attachment,Pièce jointe PDF
 PDF\, drawn up for {0},PDF\, établi pour {0}
 Pending,En attente
-Peppol Conversation ID,Identifiant de conversation Peppol
-Peppol Message ID,Identifiant de message Peppol
-Playground Environment,Environnement de test
 Playground created successfully,Environnement de test créé avec succès
 Playground name,Nom de l'environnement de test
-Please enter a name for the playground,Veuillez saisir un nom pour l'environnement de test
 Preparing signature...,Préparation de la signature...
-Preview and metadata for this transmitted Peppol document.,Aperçu et métadonnées de ce document Peppol transmis.
 Process ID,ID processus
-Production Environment,Environnement de production
-Raw XML,XML brut
 Read,Lu
-Read At,Lu le
-Read Status,Statut de lecture
 Read the mandate you are about to sign on behalf of {0}. It authorises us to send\, receive and register electronic invoices for the company.,Lisez le mandat que vous êtes sur le point de signer au nom de {0}. Il nous autorise à envoyer\, recevoir et enregistrer des factures électroniques pour l'entreprise.
-Read {0},Lu le {0}
 Receive real-time notifications for incoming documents,Recevoir des notifications en temps réel pour les documents entrants
-Received Peppol Signal Message,Message de signalisation Peppol reçu
 Receiver,Destinataire
-Receiver ID,ID destinataire
 Recent integration task execution logs,Journaux récents d'exécution des tâches de l'intégration
-Recommand Logo,Logo de Recommand
-Refund or adjustment document,Document de remboursement ou d'ajustement
 Reject,Rejeter
 Rejecting...,Rejet...
 Related documents,Documents associés
-Preview of the billing document and any attachments.,Aperçu du document de facturation et des éventuelles pièces jointes.
-Representative Details,Informations sur le représentant
 Request failed,Échec de la demande
 Reset Integration State,Réinitialiser l'état de l'intégration
-Reset State,Réinitialiser l'état
 Restart identity verification,Recommencer la vérification d'identité
 Restarting...,Redémarrage...
-Save Changes,Enregistrer les modifications
 Search customers...,Rechercher des clients...
-Search documents...,Rechercher des documents...
 Select all rows,Sélectionner toutes les lignes
 Select country,Sélectionner un pays
-Select document type,Sélectionner un type de document
 Select row,Sélectionner la ligne
 Select your name from the list of registered representatives.,Sélectionnez votre nom dans la liste des représentants enregistrés.
 Self Billing Credit Note,Avoir d'autofacturation
@@ -279,37 +190,23 @@ Self Billing Invoice,Facture d'autofacturation
 Self billing credit note,Avoir d'autofacturation
 Self billing invoice,Facture d'autofacturation
 Send document,Envoyer un document
-Send invoices and credit notes through the Peppol network.,Envoyez des factures et des avoirs via le réseau Peppol.
 Sender,Expéditeur
-Sender ID,ID expéditeur
-Sent and received,Envoyés et reçus
-Sent and received documents,Documents envoyés et reçus
-Set up your first company,Configurer votre première entreprise
 Sign the mandate,Signer le mandat
 Sign the mandate that lets us act for {0} on the Peppol network\, then confirm your identity.,Signez le mandat qui nous permet d'agir pour {0} sur le réseau Peppol\, puis confirmez votre identité.
 Sign with identity verification,Signer avec vérification d'identité
 Signed by {0}\, for {1},Signé par {0}\, pour {1}
-Simulate Verification Result,Simuler le résultat de la vérification
-Standard billing document,Document de facturation standard
 Status,Statut
 Status unavailable,Statut indisponible
 Streamline your document processing workflow,Optimisez votre flux de traitement des documents
 Success,Succès
 Suppliers,Fournisseurs
-Supporting data,Données de référence
 Task,Tâche
-Task Logs,Journaux des tâches
-Technical details & raw data,Détails techniques et données brutes
 The identity verification for {0} was not successful.,La vérification d'identité de {0} n'a pas abouti.
 The request was forwarded successfully. You can close this page.,La demande a été transférée avec succès. Vous pouvez fermer cette page.
 This attachment type cannot be previewed inline\, but you can download it.,Ce type de pièce jointe ne peut pas être prévisualisé ici\, mais vous pouvez le télécharger.
-This company needs to be verified before it can be used.,Cette entreprise doit être vérifiée avant de pouvoir être utilisée.
-This company needs to be verified. Without verification\, it will soon be deactivated.,Cette entreprise doit être vérifiée. Sans vérification\, elle sera bientôt désactivée.
 This document could not be fully parsed. Only technical metadata and raw XML are available.,Ce document n'a pas pu être entièrement analysé. Seuls les métadonnées techniques et le XML brut sont disponibles.
 This document could not be fully parsed. Only technical metadata is available.,Ce document n'a pas pu être entièrement analysé. Seules les métadonnées techniques sont disponibles.
 This document has validation errors that need attention.,Ce document contient des erreurs de validation qui nécessitent votre attention.
-This is a Peppol Test Network playground environment,Ceci est un environnement de test connecté au réseau de test Peppol
-This is a playground environment,Ceci est un environnement de test
 This is a playground team\, so identity verification is simulated. Choose whether the verification for {0} should be accepted or rejected.,Ceci est une équipe de test\, la vérification d'identité est donc simulée. Choisissez si la vérification de {0} doit être acceptée ou rejetée.
 This is a playground team. You can use it to test the Recommand API without affecting production data or communicating over the Peppol network.,Ceci est une équipe de test. Vous pouvez l'utiliser pour tester l'API Recommand sans affecter les données de production ni communiquer sur le réseau Peppol.
 This is a production team. You can use it to send and receive Peppol documents.,Ceci est une équipe de production. Vous pouvez l'utiliser pour envoyer et recevoir des documents Peppol.
@@ -317,39 +214,21 @@ This may take some time. You can safely close this page and check back later.,Ce
 This playground is connected to the Peppol test network.,Cet environnement de test est connecté au réseau de test Peppol.
 This playground is not connected to the Peppol test network.,Cet environnement de test n'est pas connecté au réseau de test Peppol.
 This link belongs to an earlier verification attempt. {0} has since been verified\, so there is nothing left to do here.,Ce lien appartient à une tentative de vérification antérieure. L'entreprise {0} a depuis été vérifiée\, il n'y a donc plus rien à faire ici.
-Total Excl. VAT,Total hors TVA
-Total Incl. VAT,Total TVA comprise
 Type,Type
 Unknown,Inconnu
-Unnamed attachment,Pièce jointe sans nom
 Unread,Non lu
-Upload or paste a raw UBL XML document that complies with Peppol standards.,Téléversez ou collez un document XML UBL brut conforme aux normes Peppol.
-Use Peppol Test Network,Utiliser le réseau de test Peppol
 VAT,TVA
-VAT Number,Numéro de TVA
 Validation,Validation
 Value,Valeur
 Verification,Vérification
-Company Already Verified,Entreprise déjà vérifiée
-Continue Verification,Poursuivre la vérification
-Start New Verification,Lancer une nouvelle vérification
-Verification Could Not Be Completed,La vérification n'a pas pu être effectuée
-Verification Rejected,Vérification rejetée
-Verification Successful,Vérification réussie
-Verification Under Review,Vérification en cours d'examen
-Complete the Identity Check,Finaliser la vérification d'identité
-Start Identity Check,Lancer la vérification d'identité
 The identity check for {0} is ready for {1}. Only {2} can complete it.,La vérification d'identité pour {0} est prête pour {1}. Seul(e) {2} peut la finaliser.
 The identity check for {0} was started but not completed yet.,La vérification d'identité pour {0} a été lancée mais n'est pas encore finalisée.
 Should another representative complete it? Contact,Un autre représentant doit-il la finaliser ? Contactez
-This Link Is No Longer Active,Ce lien n'est plus actif
 This link belongs to an earlier verification attempt for {0}. A newer verification is already in progress: continue there to complete it.,Ce lien appartient à une tentative de vérification antérieure pour {0}. Une vérification plus récente est déjà en cours : poursuivez-la pour la terminer.
 This link belongs to an earlier verification attempt for {0}. The company is not verified yet: start a new verification to continue.,Ce lien appartient à une tentative de vérification antérieure pour {0}. L'entreprise n'est pas encore vérifiée : lancez une nouvelle vérification pour continuer.
-Try Again,Réessayer
 Your identity could not be verified.,Votre identité n'a pas pu être vérifiée.
 Questions? Contact,Des questions ? Contactez
 Verification data could not be loaded.,Les données de vérification n'ont pas pu être chargées.
-Verification in Progress,Vérification en cours
 Verification link sent,Lien de vérification envoyé
 Verification status could not be loaded.,Le statut de vérification n'a pas pu être chargé.
 Verification unavailable,Vérification indisponible
@@ -357,18 +236,12 @@ Verified,Vérifié
 Verify Company,Vérifier l'entreprise
 Verify your identity as a representative of {0} to activate this company on the Peppol network.,Vérifiez votre identité en tant que représentant de {0} afin d'activer cette entreprise sur le réseau Peppol.
 Verifying...,Vérification...
-View Available Plans,Afficher les forfaits disponibles
-View Verification Status,Afficher le statut de vérification
 View and manage integration state,Afficher et gérer l'état de l'intégration
-View and manage your transmitted Peppol documents.,Afficher et gérer vos documents Peppol transmis.
 We could not complete the verification flow for {0}.,Nous n'avons pas pu terminer le processus de vérification pour {0}.
 We could not prepare your mandate. Please try again.,Nous n'avons pas pu préparer votre mandat. Veuillez réessayer.
-Webhooks and rules,Webhooks et règles
 When checked\, you are able to send and receive documents over the Peppol Test Network\, allowing communication with external Peppol participants. Do not enable this setting if you are not sure what you are doing. This setting cannot be changed after playground creation.,Lorsque cette option est cochée\, vous pouvez envoyer et recevoir des documents sur le réseau de test Peppol et communiquer avec des participants Peppol externes. N'activez pas cette option si vous n'êtes pas certain de ce que vous faites. Ce paramètre ne peut plus être modifié après la création de l'environnement de test.
 With integrations\, you can:,Avec les intégrations\, vous pouvez :
 XML,XML
-XML copied to clipboard,XML copié dans le presse-papiers
-XML downloaded,XML téléchargé
 You sign this mandate with the identity check that follows.,Vous signez ce mandat au moyen de la vérification d'identité qui suit.
 You will be redirected to our verification partner to complete the identity check.,Vous serez redirigé vers notre partenaire de vérification afin d'effectuer le contrôle d'identité.
 You will be redirected to our verification partner. Your verified identity is the proof of signature that is recorded on the mandate.,Vous serez redirigé vers notre partenaire de vérification. Votre identité vérifiée constitue la preuve de signature enregistrée sur le mandat.
@@ -384,72 +257,33 @@ incoming,entrant
 of Recommand on behalf of {0}.,de Recommand au nom de {0}.
 outgoing,sortant
 terms and conditions,conditions générales
-{0} documents deleted,{0} documents supprimés
 {0} documents marked as read,{0} documents marqués comme lus
 {0} has been successfully verified and is now active on the Peppol network.,{0} a été vérifiée avec succès et est désormais active sur le réseau Peppol.
 {0} selected,{0} sélectionné(s)
-(Required),(Obligatoire)
-API Preview,Aperçu de l'API
-Add Document Type,Ajouter un type de document
-Add Email,Ajouter un e-mail
-Add Identifier,Ajouter un identifiant
-Add Integration,Ajouter une intégration
-Add Invoice Reference,Ajouter une référence de facture
-Add Line,Ajouter une ligne
-Add Payment Method,Ajouter un moyen de paiement
-Add Recipient,Ajouter un destinataire
-Add an email address to receive notifications,Ajouter une adresse e-mail pour recevoir des notifications
-Add an integration to get started,Ajoutez une intégration pour commencer
-Add your first document type to get started,Ajoutez votre premier type de document pour commencer
-Add your first identifier to get started,Ajoutez votre premier identifiant pour commencer
-Additional Notes,Notes supplémentaires
 All companies,Toutes les entreprises
 Always (in addition to Peppol),Toujours (en plus de Peppol)
 An identifier assigned by the buyer for internal routing purposes.,Un identifiant attribué par l'acheteur à des fins de routage interne.
 An unexpected error occurred,Une erreur inattendue s'est produite
 Assign labels,Attribuer des libellés
-At least one direction (incoming or outgoing) must be selected,Au moins un sens (entrant ou sortant) doit être sélectionné
 At least one direction must be selected,Au moins un sens doit être sélectionné
 Back,Retour
-Buyer Information (Auto-populated),Informations sur l'acheteur (renseignées automatiquement)
-Buyer Information *,Informations sur l'acheteur *
-Buyer Reference,Référence de l'acheteur
 Buyer details,Informations sur l'acheteur
-Cancel Edit,Annuler la modification
 Choose file,Choisir un fichier
 Clear,Effacer
 Companies in {0} are functional\, but some country-specific features or requirements may not be covered yet.,Les entreprises situées en {0} sont prises en charge\, mais certaines fonctionnalités ou exigences propres au pays peuvent ne pas encore l'être.
-Company (Optional),Entreprise (facultatif)
 Company Document Types,Types de documents de l'entreprise
 Company Identifiers,Identifiants de l'entreprise
 Company information,Informations sur l'entreprise
-Company is not verified,L'entreprise n'est pas vérifiée
-Company is verified,L'entreprise est vérifiée
 Configure email addresses to receive notifications when documents are sent or received.,Configurez les adresses e-mail qui recevront des notifications lors de l'envoi ou de la réception de documents.
 Connect external services to automate document processing and workflows.,Connectez des services externes pour automatiser le traitement des documents et les flux de travail.
 Continue,Continuer
-Country & VAT,Pays et TVA
-Create,Créer
 Create Playground,Créer un environnement de test
-Create a playground to test integrations without billing requirements\, or switch to an existing team.,Créez un environnement de test pour tester les intégrations sans exigences de facturation\, ou passez à une équipe existante.
-Create new playground,Créer un environnement de test
 Creating your company...,Création de votre entreprise...
-Creating...,Création...
-Credit Note Lines *,Lignes de l'avoir *
-Credit Note Number *,Numéro de l'avoir *
 Credit item,Élément crédité
-Credited Invoices,Factures créditées
-Current Plan,Forfait actuel
-Custom Email Content (Optional),Contenu personnalisé de l'e-mail (facultatif)
 Customer,Client
 Date range must not exceed 1 month (31 days),La plage de dates ne peut pas dépasser un mois (31 jours)
 Day,Jour
-Default: Dear {buyer name}\, you can find your invoice attached.,Par défaut : Cher/Chère {buyer name}\, vous trouverez votre facture en pièce jointe.
-Default: Invoice {number} or Credit Note {number},Par défaut : Facture {number} ou Avoir {number}
 Description,Description
-Document Type ID,Identifiant du type de document
-Document Type ID (optional),Identifiant du type de document (facultatif)
-Document Type ID is required,L'identifiant du type de document est requis
 Document direction,Sens du document
 Document sent successfully!,Document envoyé avec succès !
 Document type added successfully,Type de document ajouté avec succès
@@ -457,121 +291,65 @@ Document type deleted successfully,Type de document supprimé avec succès
 Document type updated successfully,Type de document mis à jour avec succès
 Document types define what types of documents your company can receive over the Peppol network. This does not limit the types of documents you can send.,Les types de documents définissent les documents que votre entreprise peut recevoir via le réseau Peppol. Ils ne limitent pas les types de documents que vous pouvez envoyer.
 Done,Terminé
-Drag & drop an XML file,Glissez-déposez un fichier XML
-Due Date,Date d'échéance
-E.g. 0208:[Belgian Enterprise Number],P. ex. 0208:[numéro d'entreprise belge]
-Email (Optional),E-mail (facultatif)
-Email Address,Adresse e-mail
-Email Body (HTML),Corps de l'e-mail (HTML)
-Email Recipients,Destinataires de l'e-mail
-Email Subject,Objet de l'e-mail
 Email is required,L'adresse e-mail est requise
 Email-only delivery is only supported for (self-billing) invoices and credit notes,L'envoi par e-mail uniquement n'est pris en charge que pour les factures (d'autofacturation) et les avoirs
-End datetime (exclusive) *,Date et heure de fin (exclue) *
-End datetime is required,La date et l'heure de fin sont requises
 End datetime must be after start datetime,La date et l'heure de fin doivent être postérieures à celles de début
-Endpoint,Point de terminaison
-Enter the recipient's Peppol ID. Format: [scheme]:[identifier],Saisissez l'identifiant Peppol du destinataire. Format : [schéma]:[identifiant]
-Enterprise Number (Optional),Numéro d'entreprise (facultatif)
 Enterprise number scheme 0106 or 0190 required,Le schéma de numéro d'entreprise 0106 ou 0190 est requis
 Errors:,Erreurs :
 Example Company,Entreprise exemple
 Export Documents,Exporter les documents
 Export all sent/received documents within a date range (max 1 month) as a ZIP archive.,Exportez tous les documents envoyés/reçus dans une plage de dates (un mois maximum) sous forme d'archive ZIP.
-Exporting...,Exportation...
 Failed to add document type: {0},Échec de l'ajout du type de document : {0}
-Failed to add identifier: {0},Échec de l'ajout de l'identifiant : {0}
-Failed to add integration: {0},Échec de l'ajout de l'intégration : {0}
 Failed to add notification email address: {0},Échec de l'ajout de l'adresse e-mail de notification : {0}
 Failed to create company,Échec de la création de l'entreprise
-Failed to delete document type: {0},Échec de la suppression du type de document : {0}
-Failed to delete identifier: {0},Échec de la suppression de l'identifiant : {0}
-Failed to delete notification email address: {0},Échec de la suppression de l'adresse e-mail de notification : {0}
 Failed to export documents. Please try again.,Échec de l'exportation des documents. Veuillez réessayer.
 Failed to load company document types,Échec du chargement des types de documents de l'entreprise
-Failed to load company identifiers: {0},Échec du chargement des identifiants de l'entreprise : {0}
 Failed to load integrations: {0},Échec du chargement des intégrations : {0}
 Failed to load notification email addresses: {0},Échec du chargement des adresses e-mail de notification : {0}
 Failed to read file,Échec de la lecture du fichier
 Failed to send document,Échec de l'envoi du document
 Failed to update document type: {0},Échec de la mise à jour du type de document : {0}
-Failed to update identifier: {0},Échec de la mise à jour de l'identifiant : {0}
 Failed to update notification email address: {0},Échec de la mise à jour de l'adresse e-mail de notification : {0}
 False,Faux
-Fill in the required fields to see a preview.,Renseignez les champs obligatoires pour afficher un aperçu.
 Flat UBLs (all XMLs in root),UBL non imbriqués (tous les fichiers XML à la racine)
 For Belgian businesses\, the VAT number will be used to infer the enterprise number.,Pour les entreprises belges\, le numéro de TVA servira à déduire le numéro d'entreprise.
 For Dutch businesses\, the VAT number format is NL + 9 digits + B + 2 digits (e.g. NL123456789B01).,Pour les entreprises néerlandaises\, le format du numéro de TVA est NL + 9 chiffres + B + 2 chiffres (p. ex. NL123456789B01).
 For French businesses\, select scheme 0002 and enter the 9 digit SIREN. The establishment SIRET is requested during verification.,Pour les entreprises françaises\, sélectionnez le schéma 0002 et saisissez le SIREN à 9 chiffres. Le SIRET de l'établissement sera demandé lors de la vérification.
 Establishment SIRET,SIRET de l'établissement
-Establishment SIRET (Optional),SIRET de l'établissement (facultatif)
 Invalid verification details,Informations de vérification invalides
 The 14 digit SIRET identifies the establishment for verification. It does not add a receiving address.,Le SIRET à 14 chiffres identifie l'établissement pour la vérification. Il n'ajoute pas d'adresse de réception.
 For Dutch sellers\, the scheme identifier is required to be able to send invoices and credit notes.,Pour les vendeurs néerlandais\, l'identifiant de schéma est requis afin de pouvoir envoyer des factures et des avoirs.
-Full Peppol participation: send documents and receive them from your network.,Participation complète à Peppol : envoyez des documents et recevez-en de votre réseau.
 Generates a PDF of the document and embeds it as an attachment.,Génère un PDF du document et l'intègre comme pièce jointe.
 Green,Vert
 Hour,Heure
-IBAN *,IBAN *
 Identifier,Identifiant
-Identifier added successfully,Identifiant ajouté avec succès
-Identifier deleted successfully,Identifiant supprimé avec succès
 Identifier is required,L'identifiant est requis
-Identifier updated successfully,Identifiant mis à jour avec succès
-Identifiers are used to identify your company in the Peppol network.,Les identifiants servent à identifier votre entreprise sur le réseau Peppol.
-If enabled\, the company will be registered as a recipient in our SMP (the Peppol address book). This will allow you to send and receive documents. If disabled\, you will only be able to send documents via Recommand.,Si cette option est activée\, l'entreprise sera enregistrée comme destinataire dans notre SMP (l'annuaire Peppol). Vous pourrez alors envoyer et recevoir des documents. Si elle est désactivée\, vous pourrez uniquement envoyer des documents via Recommand.
 If no Peppol recipient is provided\, email will be the primary delivery method regardless of this setting.,Si aucun destinataire Peppol n'est indiqué\, l'e-mail sera le principal mode d'envoi indépendamment de ce paramètre.
 Include generated PDF,Inclure le PDF généré
 Include incoming documents,Inclure les documents entrants
 Include outgoing documents,Inclure les documents sortants
 Incoming documents,Documents entrants
-Incoming invoices,Factures entrantes
 Integration added successfully,Intégration ajoutée avec succès
-Invoice ID *,Identifiant de facture *
-Invoice Lines *,Lignes de facture *
-Invoice Number *,Numéro de facture *
-Invoice number or reference,Numéro ou référence de facture
-Issue Date,Date d'émission
-Item Name *,Nom de l'article *
 JSON document,Document JSON
-JavaScript Fetch,Fetch JavaScript
 Kilogram,Kilogramme
 Last month,Mois dernier
-Leave blank to auto-detect from the document type,Laissez vide pour détecter automatiquement à partir du type de document
-Leave blank to auto-detect from your XML (if possible),Laissez vide pour détecter automatiquement à partir de votre XML (si possible)
-Leave empty to send via email only.,Laissez vide pour envoyer uniquement par e-mail.
-Line Total:,Total de la ligne :
 Liter,Litre
-Live preview of the API request that will be sent,Aperçu en direct de la requête API qui sera envoyée
-Loaded: {0},Chargé : {0}
 Loading companies...,Chargement des entreprises...
-Manage email notifications for documents,Gérer les notifications par e-mail pour les documents
-Manage integrations for this company,Gérer les intégrations de cette entreprise
-Manage your company document types,Gérer les types de documents de votre entreprise
-Manage your company identifiers,Gérer les identifiants de votre entreprise
 Megawatt hour (MWh),Mégawattheure (MWh)
 Meter,Mètre
 Month,Mois
 Nested structure (document packages),Structure imbriquée (paquets de documents)
-Net Total:,Total net :
-Net: €{0},Net : {0} €
 New companies cannot be created in {0}\, and existing companies cannot switch to it. We are working on supporting more countries in the future. Would you like to see support for {1}? Let us know via support@recommand.eu.,Il n'est pas possible de créer de nouvelles entreprises en {0} ni d'y transférer des entreprises existantes. Nous travaillons à la prise en charge d'autres pays. Souhaitez-vous que {1} soit pris en charge ? Faites-le-nous savoir à support@recommand.eu.
 Next,Suivant
-No attachments added yet.,Aucune pièce jointe ajoutée pour le moment.
 No companies available,Aucune entreprise disponible
 No configurable capabilities available for this integration.,Aucune fonctionnalité configurable disponible pour cette intégration.
 No configurable fields available for this integration.,Aucun champ configurable disponible pour cette intégration.
 No customers found.,Aucun client trouvé.
 No detailed error information available.,Aucune information détaillée sur l'erreur n'est disponible.
 No document type selected for editing,Aucun type de document sélectionné pour modification
-No document types found,Aucun type de document trouvé
 No identifier selected for editing,Aucun identifiant sélectionné pour modification
-No identifiers found,Aucun identifiant trouvé
-No integrations configured,Aucune intégration configurée
 No notification email address selected for editing,Aucune adresse e-mail de notification sélectionnée pour modification
-No notification emails configured,Aucun e-mail de notification configuré
 No scheme found.,Aucun schéma trouvé.
-Not sent over Peppol network,Non envoyé via le réseau Peppol
 Not specified,Non précisé
 Note,Note
 Notification email address added successfully,Adresse e-mail de notification ajoutée avec succès
@@ -582,111 +360,45 @@ Notifications to this address have failed since {0}: our mail service no longer 
 Notify for,Notifier pour
 One,Unité
 Only if Peppol fails,Uniquement en cas d'échec de Peppol
-Optional description,Description facultative
-Optionally attach supporting documents such as PDFs or images. Files are embedded in the Peppol document.,Vous pouvez joindre des justificatifs tels que des PDF ou des images. Les fichiers sont intégrés au document Peppol.
-Or choose a file to fill the XML textarea below,Ou choisissez un fichier pour remplir la zone XML ci-dessous
 Outgoing documents,Documents sortants
-Outgoing invoices,Factures sortantes
-Output type *,Type de sortie *
 PDF filename,Nom du fichier PDF
-Payment Information,Informations de paiement
-Payment Reference,Référence de paiement
-Peppol address: {0},Adresse Peppol : {0}
-Peppol addresses,Adresses Peppol
 Peppol identifiers are the addresses your company uses on the Peppol network. By default\, identifiers were created from your enterprise or VAT number. You can add additional identifiers here if needed.,Les identifiants Peppol sont les adresses utilisées par votre entreprise sur le réseau Peppol. Par défaut\, ils ont été créés à partir de votre numéro d'entreprise ou de TVA. Vous pouvez en ajouter ici si nécessaire.
-Phone (Optional),Téléphone (facultatif)
-Please enter a recipient Peppol ID or configure email delivery,Veuillez saisir l'identifiant Peppol d'un destinataire ou configurer l'envoi par e-mail
 Please select a company,Veuillez sélectionner une entreprise
 Please select at least one notification type,Veuillez sélectionner au moins un type de notification
 Please upload an XML file,Veuillez téléverser un fichier XML
-Postal Code,Code postal
-Price *,Prix *
-Process ID (optional),Identifiant de processus (facultatif)
 Process ID is required,L'identifiant de processus est requis
 Product or service,Produit ou service
-Quantity *,Quantité *
-Raw XML Document,Document XML brut
-Reason for credit note,Motif de l'avoir
-Reason why the credit note is exempt from VAT,Motif d'exonération de TVA de l'avoir
-Reason why the invoice is exempt from VAT,Motif d'exonération de TVA de la facture
-Receive documents only,Recevoir uniquement des documents
-Recipient Peppol ID,Identifiant Peppol du destinataire
-Register as recipient,S'enregistrer comme destinataire
-Register your company in the Peppol network so suppliers can send you documents.,Enregistrez votre entreprise sur le réseau Peppol afin que les fournisseurs puissent vous envoyer des documents.
-Request Body,Corps de la requête
 Saving will require re-verification,L'enregistrement nécessitera une nouvelle vérification
 Scheme,Schéma
 Scheme is required,Le schéma est requis
-Search scheme...,Rechercher un schéma...
 Select a company,Sélectionner une entreprise
 Select a country,Sélectionner un pays
 Select a customer...,Sélectionner un client...
 Select a preset...,Sélectionner un préréglage...
 Select an integration to connect to this company.,Sélectionnez une intégration à connecter à cette entreprise.
-Select scheme...,Sélectionner un schéma...
-Seller Information (Auto-populated),Informations sur le vendeur (renseignées automatiquement)
-Seller Information *,Informations sur le vendeur *
 Seller details,Informations sur le vendeur
 Send Document,Envoyer le document
 Send and receive documents,Envoyer et recevoir des documents
 Send documents only,Envoyer uniquement des documents
-Send via Email,Envoyer par e-mail
-Sending & receiving,Envoi et réception
-Sending Company *,Entreprise expéditrice *
-Sending...,Envoi...
-Sent via email to:,Envoyé par e-mail à :
-Skip Setup with Playground,Ignorer la configuration avec un environnement de test
 Skip for now,Ignorer pour le moment
-Skip the current setup by switching to another team or creating a playground to test your Peppol API integrations without billing requirements.,Ignorez la configuration actuelle en passant à une autre équipe ou en créant un environnement de test pour vos intégrations à l'API Peppol sans exigences de facturation.
-Start Verification,Lancer la vérification
-Start datetime (inclusive) *,Date et heure de début (incluse) *
-Start datetime is required,La date et l'heure de début sont requises
 Step {0} of {1},Étape {0} sur {1}
-Street Address,Adresse
-Street Address 2,Complément d'adresse
 Suite 100,Bureau 100
-Switch Team or Create Playground,Changer d'équipe ou créer un environnement de test
-Switch to existing team,Passer à une équipe existante
-Switched team successfully,Équipe changée avec succès
 Thank you for your business,Merci pour votre confiance
 The VAT or enterprise number changed. Saving will revoke open verification sessions and any current verification status\, and the company will need to be verified again.,Le numéro de TVA ou d'entreprise a changé. L'enregistrement révoquera les sessions de vérification ouvertes et le statut de vérification actuel\, et l'entreprise devra être vérifiée à nouveau.
 The token is used to authenticate the integration with the external service.,Le jeton sert à authentifier l'intégration auprès du service externe.
-This is how your customer will see the generated billing document if you include it.,Voici comment votre client verra le document de facturation généré si vous l'incluez.
 This month,Ce mois-ci
 To send or receive documents on behalf of {0}\, you must verify your identity to confirm you are authorized to act for this company.,Pour envoyer ou recevoir des documents au nom de {0}\, vous devez vérifier votre identité afin de confirmer que vous êtes autorisé à agir pour cette entreprise.
 Token,Jeton
-Total Gross:,Total brut :
-Total VAT:,Total TVA :
 True,Vrai
 Try again,Réessayer
 Unit,Unité
 Unsupported file type. Allowed types: CSV\, PDF\, PNG\, JPG\, XLSX\, ODS.,Type de fichier non pris en charge. Types autorisés : CSV\, PDF\, PNG\, JPG\, XLSX\, ODS.
-Update,Mettre à jour
-Updated: {0},Mis à jour : {0}
-Upload XML file,Téléverser un fichier XML
-Upload file,Téléverser un fichier
 Upload or paste your UBL-formatted XML document here. The document should be compliant with the Peppol BIS 3.0 standard.,Téléversez ou collez ici votre document XML au format UBL. Il doit être conforme à la norme Peppol BIS 3.0.
-Use Recommand to send Peppol documents to your customers.,Utilisez Recommand pour envoyer des documents Peppol à vos clients.
 VAT %,TVA %
-VAT Category,Catégorie de TVA
-VAT Exemption Reason *,Motif d'exonération de TVA *
-VAT Number (Optional),Numéro de TVA (facultatif)
-VAT: {0},TVA : {0}
-VAT: €{0} | Total: €{1},TVA : {0} € | Total : {1} €
-Webhook URL,URL du webhook
 What do you want to use Recommand for with this company?,Comment souhaitez-vous utiliser Recommand avec cette entreprise ?
 When to send email,Quand envoyer l'e-mail
-XML Document *,Document XML *
 XML and any document attachments are always included. You can also attach a generated document preview (PDF) and a small JSON document with key document details.,Le XML et les éventuelles pièces jointes du document sont toujours inclus. Vous pouvez également joindre un aperçu généré (PDF) et un petit document JSON contenant les principales informations du document.
 XML file is too large (max 5MB),Le fichier XML est trop volumineux (5 Mo maximum)
-You can use HTML tags for formatting. The document will be attached as XML\, plus any embedded attachments (optionally including a generated PDF).,Vous pouvez utiliser des balises HTML pour la mise en forme. Le document sera joint au format XML\, avec les éventuelles pièces jointes intégrées (dont un PDF généré facultatif).
-You must be in a team to complete this step,Vous devez appartenir à une équipe pour terminer cette étape
-cURL Command,Commande cURL
-e.g.\, 0208 (Belgium),p. ex.\, 0208 (Belgique)
-e.g.\, 1012081766,p. ex.\, 1012081766
-e.g.\, urn:fdc:peppol.eu:2017:poacc:billing:01:1.0,p. ex.\, urn:fdc:peppol.eu:2017:poacc:billing:01:1.0
-e.g.\, urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1,p. ex.\, urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1
-{0} copied to clipboard,{0} copié dans le presse-papiers
 {0} is currently not supported,{0} n'est pas encore pris en charge
 {0} is partially supported,{0} est partiellement pris en charge
 ✓ Sent over Peppol network,✓ Envoyé via le réseau Peppol
@@ -746,7 +458,6 @@ France UBL Invoice CIUS (Non-Regulated),Facture UBL France CIUS (non réglement�
 France UBL Invoice Extended (Non-Regulated),Facture UBL France Extended (non réglementé)
 A company verification finished,Une vérification d'entreprise s'est terminée
 A document was received for a company,Un document a été reçu pour une entreprise
-A document was sent by a company,Un document a été envoyé par une entreprise
 Auto-generated PDF,PDF généré automatiquement
 Company verification,Vérification d'entreprise
 Document label assigned,Libellé de document attribué
@@ -767,67 +478,39 @@ A company verification update was recorded for {0}.,Une mise à jour de la véri
 Action required: Verify {0} on the Peppol network,Action requise : vérifiez {0} sur le réseau Peppol
 Amount,Montant
 As an authorised representative of this company\, you need to verify your identity to activate {0} for electronic document exchange through Peppol.,En tant que représentant autorisé de cette entreprise\, vous devez vérifier votre identité pour activer {0} pour l'échange électronique de documents via Peppol.
-Company verification declined,Vérification d'entreprise refusée
-Company verification request,Demande de vérification d'entreprise
 Company verification status for {0}: {1},Statut de vérification de {0} : {1}
-Company verification update,Mise à jour de la vérification d'entreprise
 Company verification {0}: {1},Vérification d'entreprise pour {1} : {0}
-Company verified,Entreprise vérifiée
 Complete verification,Terminer la vérification
 Document,Document
 Document number,Numéro de document
 Failed tasks,Tâches en échec
 From,De
 Go to your companies,Accéder à vos entreprises
-Great news! {0} has been manually verified and is now active on the Peppol network.,Bonne nouvelle ! {0} a été vérifiée manuellement et est désormais active sur le réseau Peppol.
-Hello\,,Bonjour\,
 If you did not expect this request or have questions\, contact,Si vous n'attendiez pas cette demande ou si vous avez des questions\, contactez
 If you have any questions\, contact,Si vous avez des questions\, contactez
-Integration failure,Échec de l'intégration
 Integration failure: {0} for {1},Échec de l'intégration : {0} pour {1}
 Integration {0} failed for {1},L'intégration {0} a échoué pour {1}
-Label assigned to document,Libellé attribué au document
 Label assigned: {0} on {1},Libellé attribué : {0} sur {1}
-Label removed from document,Libellé retiré du document
 Label removed: {0} from {1},Libellé retiré : {0} de {1}
 New {0} received,Nouveau document reçu : {0}
 New {0} received: {1},Nouveau document reçu : {0} {1}
 New {0} received for {1},Nouveau document reçu pour {1} : {0}
-New {0} received from {1},Nouveau document reçu de {1} : {0}
 Open company,Ouvrir l'entreprise
 Open document,Ouvrir le document
 Open report,Ouvrir le rapport
-Open the document in Recommand to review the current labels and any follow-up actions.,Ouvrez le document dans Recommand pour consulter les libellés actuels et les actions de suivi éventuelles.
-Open the document in Recommand to review the label assignment and continue processing it.,Ouvrez le document dans Recommand pour vérifier l'attribution du libellé et poursuivre son traitement.
-Please review the integration configuration and ensure all required settings are correct.,Vérifiez la configuration de l'intégration et assurez-vous que tous les paramètres requis sont corrects.
 Reference,Référence
-The document and any attachments are included with this email. Please review and take any necessary action.,Le document et ses éventuelles pièces jointes sont joints à cet e-mail. Veuillez les consulter et prendre les mesures nécessaires.
-The integration {0} for company {1} failed during {2}.,L'intégration {0} de l'entreprise {1} a échoué lors de {2}.
-The label {0} was assigned to a {1} for {2}.,Le libellé {0} a été attribué à un document ({1}) de {2}.
-The label {0} was removed from a {1} for {2}.,Le libellé {0} a été retiré d'un document ({1}) de {2}.
-The manual verification for {0} was declined.,La vérification manuelle de {0} a été refusée.
-The {0} has been accepted for processing by our approved reporting partner. The reported data is included with this email for your records.,Le document ({0}) a été accepté pour traitement par notre partenaire de déclaration agréé. Les données déclarées sont jointes à cet e-mail pour vos archives.
-The {0} has been delivered to the recipient through the Peppol network. The document and any attachments are included with this email for your records.,Le document ({0}) a été remis au destinataire via le réseau Peppol. Le document et ses éventuelles pièces jointes sont joints à cet e-mail pour vos archives.
-This company is not active on the Peppol network yet. Please contact us if you believe this decision needs to be reviewed.,Cette entreprise n'est pas encore active sur le réseau Peppol. Contactez-nous si vous estimez que cette décision doit être réexaminée.
 Reason,Motif
-This company is not active on the Peppol network yet. You can start a new verification with the link below.,Cette entreprise n'est pas encore active sur le réseau Peppol. Vous pouvez lancer une nouvelle vérification via le lien ci-dessous.
 Verify again,Vérifier à nouveau
 To,À
 Unknown company,Entreprise inconnue
 Updated,Mise à jour
-You can now send and receive electronic documents through Peppol.,Vous pouvez désormais envoyer et recevoir des documents électroniques via Peppol.
 You will need to provide proof of identity during this process.,Vous devrez fournir une preuve d'identité au cours de cette procédure.
-Your company {0} has received a new {1} via the Peppol network.,Votre entreprise {0} a reçu un nouveau document via le réseau Peppol : {1}.
-Your company {0} has successfully filed a {1} with the {2}.,Votre entreprise {0} a déposé un document auprès de {2} : {1}.
-Your company {0} has successfully sent a {1} via the Peppol network.,Votre entreprise {0} a envoyé un document via le réseau Peppol : {1}.
 {0} ({1}) has asked you to complete the identity verification for {2} on the Peppol network.,{0} ({1}) vous a demandé de finaliser la vérification d'identité pour {2} sur le réseau Peppol.
 {0} could not be verified on the Peppol network,{0} n'a pas pu être vérifiée sur le réseau Peppol
-{0} filed,Document déposé : {0}
 {0} filed successfully,Document déposé avec succès : {0}
 {0} filed successfully: {1},Document déposé avec succès : {0} {1}
 {0} filed with {1},Document déposé auprès de {1} : {0}
 {0} has been verified on the Peppol network,{0} a été vérifiée sur le réseau Peppol
-{0} sent,Document envoyé : {0}
 {0} sent successfully,Document envoyé avec succès : {0}
 {0} sent successfully for {1},Document envoyé avec succès pour {1} : {0}
 {0} sent successfully: {1},Document envoyé avec succès : {0} {1}
@@ -848,8 +531,6 @@ Daily B2C totals and cross-border invoices are reported to the French tax admini
 Delivered,Livré
 Deliveries,Livraisons
 Delivery failed,Livraison échouée
-Email delivery to {0} failed.,La livraison par e-mail à {0} a échoué.
-Error code {0}.,Code d'erreur {0}.
 Failed to load the e-reporting registration,Impossible de charger l'enregistrement e-reporting
 Failed to register the company for e-reporting,Impossible d'enregistrer l'entreprise pour l'e-reporting
 Filed by corrective filing,Déposée par dépôt rectificatif
@@ -861,14 +542,12 @@ French e-reporting,E-reporting France
 Last checked {0}.,Dernière vérification le {0}.
 Late\, awaiting corrective filing,En retard\, en attente de dépôt rectificatif
 Needs support,Support requis
-No deliveries recorded for this document.,Aucune livraison enregistrée pour ce document.
 On invoicing (TVA sur les débits),À la facturation (TVA sur les débits)
 On payment (TVA sur les encaissements),À l'encaissement (TVA sur les encaissements)
 Our support team has been notified and will contact you. You can also reach us at support@recommand.eu.,Notre équipe support a été informée et vous contactera. Vous pouvez aussi nous joindre à support@recommand.eu.
 Outcome code {0}.,Code de résultat {0}.
 Payment reports are only filed when VAT becomes due on payment.,Les déclarations de paiement ne sont déposées que lorsque la TVA est exigible à l'encaissement.
 Peppol,Peppol
-Peppol delivery to {0} failed.,La livraison Peppol à {0} a échoué.
 Playground and test-network teams do not file with the tax administration. Reports are accepted and recorded\, but simulated.,Les équipes playground et réseau de test ne déposent rien auprès de l'administration fiscale. Les déclarations sont acceptées et enregistrées\, mais simulées.
 Register for e-reporting,S'enregistrer pour l'e-reporting
 Registered,Enregistrée
@@ -880,7 +559,6 @@ Select the VAT regime,Sélectionnez le régime de TVA
 Select when VAT becomes due,Sélectionnez le moment d'exigibilité de la TVA
 Simulated,Simulée
 Simulated: this report is recorded but not filed.,Simulée : cette déclaration est enregistrée mais non déposée.
-Status since {0},Statut depuis le {0}
 Superseded,Remplacée
 Suspended,Suspendue
 The company is registered for French e-reporting,L'entreprise est enregistrée pour l'e-reporting France
@@ -893,45 +571,23 @@ Update registration,Mettre à jour l'enregistrement
 VAT becomes due,Exigibilité de la TVA
 VAT regime,Régime de TVA
 Verify the company first. The signed French mandate is what allows us to report on its behalf.,Vérifiez d'abord l'entreprise. Le mandat français signé est ce qui nous autorise à déclarer en son nom.
-Where this document stands with each recipient it was sent to.,Où en est ce document auprès de chaque destinataire auquel il a été envoyé.
-Migration key (optional),Clé de migration (facultatif)
 Migration key,Clé de migration
 Moving this identifier from another Peppol provider? Ask them for a migration key and enter it here. The identifier then moves to Recommand without a gap in reception.,Cet identifiant vient d'un autre fournisseur Peppol ? Demandez-lui une clé de migration et saisissez-la ici. L'identifiant passe alors chez Recommand sans interruption de la réception.
 Want to receive through Recommand on an identifier another Peppol provider holds? Ask them for a migration key and enter it here. It is used when you register the company as a recipient and\, where required\, the company is verified\, so the identifier moves without a gap in reception.,Vous souhaitez recevoir via Recommand sur un identifiant géré par un autre fournisseur Peppol ? Demandez-lui une clé de migration et saisissez-la ici. Elle sera utilisée lorsque vous enregistrerez l'entreprise comme destinataire et que celle-ci sera vérifiée\, si nécessaire\, afin que l'identifiant soit transféré sans interruption de la réception.
 Enter the migration key your current Peppol provider issued for this identifier. The registration moves to Recommand without a gap in reception.,Saisissez la clé de migration que votre fournisseur Peppol actuel a émise pour cet identifiant. L'enregistrement passe chez Recommand sans interruption de la réception.
 Enter the migration key your current Peppol provider issued for this identifier. It is used when you register the company as a recipient and\, where required\, the company is verified\, so the identifier moves to Recommand without a gap in reception.,Saisissez la clé de migration que votre fournisseur Peppol actuel a émise pour cet identifiant. Elle sera utilisée lorsque vous enregistrerez l'entreprise comme destinataire et que celle-ci sera vérifiée\, si nécessaire\, afin que l'identifiant soit transféré vers Recommand sans interruption de la réception.
-Migrate to Recommand,Migrer vers Recommand
 Move to Recommand,Transférer chez Recommand
 Migration key is required,La clé de migration est obligatoire
-Identifier moved to Recommand,Identifiant transféré chez Recommand
 Migration key stored. It is used as soon as you register the company as a recipient and\, where required\, the company is verified.,Clé de migration enregistrée. Elle sera utilisée dès que vous enregistrerez l'entreprise comme destinataire et que celle-ci sera vérifiée\, si nécessaire.
 Migration key stored. It is used as soon as the company is verified and registered.,Clé de migration enregistrée. Elle sera utilisée dès que l'entreprise sera vérifiée et enregistrée.
 Failed to migrate identifier: {0},Échec de la migration de l'identifiant : {0}
 Migration key stored and waiting for the company's registration.,Clé de migration enregistrée et en attente de l'enregistrement de l'entreprise.
 Migration failed: {0},Échec de la migration : {0}
-Add Address,Ajouter une adresse
-Address *,Adresse *
-Are you sure you want to delete customer "{0}"?,Êtes-vous sûr de vouloir supprimer le client « {0} » ?
-Are you sure you want to delete this supplier? This action cannot be undone.,Êtes-vous sûr de vouloir supprimer ce fournisseur ? Cette action est irréversible.
 Blue,Bleu
-City *,Ville *
-Country *,Pays *
-Create a new customer with the details below.,Créez un client avec les informations ci-dessous.
-Create a new supplier with the details below.,Créez un fournisseur avec les informations ci-dessous.
-Create Customer,Créer un client
 Create Label,Créer un libellé
-Create New Customer,Créer un client
-Create New Label,Créer un libellé
-Create New Supplier,Créer un fournisseur
-Create Supplier,Créer un fournisseur
 Customer created successfully,Client créé avec succès
 Customer deleted successfully,Client supprimé avec succès
 Customer updated successfully,Client mis à jour avec succès
-e.g. 0208:1012081766,p. ex. 0208:1012081766
-Edit Customer,Modifier le client
-Edit Label,Modifier le libellé
-Edit Supplier,Modifier le fournisseur
-External ID (Optional),Identifiant externe (facultatif)
 External ID,Identifiant externe
 Failed to delete customer,Échec de la suppression du client
 Failed to delete supplier,Échec de la suppression du fournisseur
@@ -942,34 +598,16 @@ Failed to save supplier,Échec de l'enregistrement du fournisseur
 Label created successfully,Libellé créé avec succès
 Label deleted successfully,Libellé supprimé avec succès
 Label ID copied to clipboard,Identifiant du libellé copié dans le presse-papiers
-Label Name,Nom du libellé
 Label updated successfully,Libellé mis à jour avec succès
-Manage labels for organizing and categorizing your data.,Gérez les libellés pour organiser et classer vos données.
-Name *,Nom *
 Name is required,Le nom est requis
 No active team selected,Aucune équipe active sélectionnée
-No Peppol addresses added. Click "Add Address" to add one.,Aucune adresse Peppol ajoutée. Cliquez sur « Ajouter une adresse » pour en ajouter une.
 No Peppol IDs added yet.,Aucun identifiant Peppol ajouté pour le moment.
-Optional external identifier,Identifiant externe facultatif
-Optional VAT number,Numéro de TVA facultatif
-Orange,Orange
-Peppol Addresses,Adresses Peppol
 Peppol IDs,Identifiants Peppol
 Phone,Téléphone
-Postal Code *,Code postal *
 Purple,Violet
-Remove,Supprimer
-Search suppliers...,Rechercher des fournisseurs...
-Select {0} color,Sélectionner la couleur {0}
 Supplier created successfully,Fournisseur créé avec succès
 Supplier deleted successfully,Fournisseur supprimé avec succès
 Supplier updated successfully,Fournisseur mis à jour avec succès
-Update the customer details below.,Mettez à jour les informations du client ci-dessous.
-Update the supplier details below.,Mettez à jour les informations du fournisseur ci-dessous.
-View and manage your customers (supporting data).,Afficher et gérer vos clients (données de référence).
-View and manage your suppliers (supporting data).,Afficher et gérer vos fournisseurs (données de référence).
-Yellow,Jaune
-For German businesses\, the VAT number (USt-IdNr.\, e.g. DE123456788) becomes your Peppol address under scheme 9930 and\, as GEBA\, under scheme 0246. Without a VAT number\, add your GLN (scheme 0088) or IBAN (scheme 9918) as a company identifier after creating the company.,Pour les entreprises allemandes\, le numéro de TVA (USt-IdNr.\, p. ex. DE123456788) devient votre adresse Peppol sous le schéma 9930 et\, en tant que GEBA\, sous le schéma 0246. Sans numéro de TVA\, ajoutez votre GLN (schéma 0088) ou votre IBAN (schéma 9918) comme identifiant après la création de l'entreprise.
 German companies are addressed on Peppol by their VAT number\, under scheme 9930 and as GEBA under scheme 0246. Without a VAT number\, add your GLN (scheme 0088) or IBAN (scheme 9918) here. Public authorities add their Leitweg-ID under scheme 0204.,Les entreprises allemandes sont adressées sur Peppol par leur numéro de TVA\, sous le schéma 9930 et\, en tant que GEBA\, sous le schéma 0246. Sans numéro de TVA\, ajoutez ici votre GLN (schéma 0088) ou votre IBAN (schéma 9918). Les administrations publiques ajoutent leur Leitweg-ID sous le schéma 0204.
 Common schemes: 0208 (Belgium)\, 0106 (Netherlands)\, 0225 (France)\, 9930 (Germany\, VAT number),Schémas courants : 0208 (Belgique)\, 0106 (Pays-Bas)\, 0225 (France)\, 9930 (Allemagne\, numéro de TVA)
 XRechnung 3.0 UBL Invoice,Facture XRechnung 3.0 UBL
@@ -979,19 +617,16 @@ Peppol BIS Billing 3.0 Invoice,Facture Peppol BIS Billing 3.0
 Peppol BIS Billing 3.0 Credit Note,Avoir Peppol BIS Billing 3.0
 Peppol BIS Self-Billing 3.0 Invoice,Facture Peppol BIS Self-Billing 3.0
 Peppol BIS Self-Billing 3.0 Credit Note,Avoir Peppol BIS Self-Billing 3.0
-Verification Link Withdrawn,Lien de vérification retiré
 This link was withdrawn because an earlier verification of {0} had already been submitted. It is not a rejection\, and you do not need to submit anything here.,Ce lien a été retiré car une vérification antérieure de {0} avait déjà été soumise. Il ne s'agit pas d'un refus et vous n'avez rien à soumettre ici.
 Set up later,Configurer plus tard
 Edit details,Modifier les informations
 Working through the API for clients? Choose ‘Set up later’ and add their companies later.,Vous travaillez via l'API pour des clients ? Choisissez « Configurer plus tard » et ajoutez leurs entreprises ensuite.
-Purchase Order Reference,Référence du bon de commande
 Invalid,Invalide
 Not validated,Non validé
 No validation rules are available for this document type\, so its content was not checked.,Aucune règle de validation n'est disponible pour ce type de document\, son contenu n'a donc pas été vérifié.
 Validation unavailable,Validation indisponible
 The validation service could not be reached when this document was processed\, so its content was not checked. This does not mean the document is wrong.,Le service de validation était injoignable lors du traitement de ce document\, son contenu n'a donc pas été vérifié. Cela ne signifie pas que le document est erroné.
 {0} of {1} can no longer receive documents over Peppol,{0} de {1} ne peut plus recevoir de documents via Peppol
-Peppol registration removed,Enregistrement Peppol supprimé
 The organisation number {0} of {1} was deleted from Enhetsregisteret\, the Norwegian register of legal entities\, on {2}.,Le numéro d'organisation {0} de {1} a été radié d'Enhetsregisteret\, le registre norvégien des personnes morales\, le {2}.
 The Peppol rules for Norway require the registration of a deleted organisation to be removed. We have removed {0} from the Peppol network and from the company\, so documents can no longer be delivered to it.,Les règles Peppol pour la Norvège exigent la suppression de l'enregistrement d'une organisation radiée. Nous avons retiré {0} du réseau Peppol et de l'entreprise\, de sorte que plus aucun document ne peut lui être remis.
 If you think this is a mistake\, contact,Si vous pensez qu'il s'agit d'une erreur\, contactez
@@ -1002,7 +637,6 @@ Privacy,Confidentialité
 The legal entity you send and receive for,L’entité juridique pour laquelle vous envoyez et recevez
 + Add action,+ Ajouter une action
 + Add condition,+ Ajouter une condition
-+ Add line,+ Ajouter une ligne
 + Add webhook,+ Ajouter un webhook
 + Add,+ Ajouter
 + Label,+ Libellé
@@ -1029,15 +663,12 @@ All {0} deliveries,Les {0} livraisons
 All,Tous
 An event happens,Un événement se produit
 And,Et
-Are you sure you want to delete this document? This action cannot be undone.,Êtes-vous sûr de vouloir supprimer ce document ? Cette action est irréversible.
-Are you sure you want to delete this rule? This action cannot be undone.,Êtes-vous sûr de vouloir supprimer cette règle ? Cette action est irréversible.
 Assign from the API,Attribuer via l'API
 Attachments {0},Pièces jointes {0}
 Automation,Automatisation
 Awaiting confirmation,En attente de confirmation
 Changing the country,Changement de pays
 Choose when this rule should run and what it should do.,Choisissez quand cette règle doit s'exécuter et ce qu'elle doit faire.
-Close,Fermer
 Colour,Couleur
 Company created,Entreprise créée
 Condition,Condition
@@ -1074,7 +705,6 @@ Disable rule,Désactiver la règle
 Disabled,Désactivé
 Docs · 30d,Docs · 30 j
 Document type not accepted,Type de document non accepté
-Document types,Types de documents
 Documents in the last 30 days,Documents des 30 derniers jours
 Download PDF,Télécharger le PDF
 Download evidence ZIP,Télécharger le ZIP de preuves
@@ -1085,10 +715,7 @@ Each request carries X-Signature: sha256=<hex>\, an HMAC of the raw body with th
 Edit company,Modifier l'entreprise
 Edit rule,Modifier la règle
 Email a copy,Envoyer une copie par e-mail
-Email address,Adresse e-mail
 Email notifications,Notifications par e-mail
-Email only if Peppol fails,E-mail uniquement si Peppol échoue
-Email only,E-mail uniquement
 Enable rule,Activer la règle
 Enabled and disabled,Activées et désactivées
 Enabled,Activé
@@ -1117,13 +744,11 @@ Fill in from a customer,Remplir à partir d'un client
 Filter documents,Filtrer les documents
 Filter on company\, document type\, sender or receiver address\, delivery status or failure category.,Filtrez par entreprise\, type de document\, adresse de l'expéditeur ou du destinataire\, statut de livraison ou catégorie d'échec.
 Finish later,Terminer plus tard
-Generated PDF included,PDF généré inclus
 Grey,Gris
 History,Historique
 How a rule works,Fonctionnement d'une règle
 How labels fit in,Rôle des libellés
 ID check and mandate,Contrôle d'identité et mandat
-Identifiers,Identifiants
 In SMP,Dans le SMP
 Incoming mail copy,Copie du courrier entrant
 Invoice number,Numéro de facture
@@ -1140,7 +765,6 @@ Legal name,Dénomination légale
 Line details,Détails de la ligne
 Look up participants on the Peppol network and check which documents they can receive.,Recherchez des participants sur le réseau Peppol et vérifiez quels documents ils peuvent recevoir.
 Looking up the recipient…,Recherche du destinataire…
-Manage identifiers,Gérer les identifiants
 Manage,Gérer
 Marked as read,Marqué comme lu
 Mode,Mode
@@ -1155,9 +779,7 @@ No confirmation from the recipient's side yet,Pas encore de confirmation du côt
 No deliveries yet,Aucune livraison pour le moment
 No deliveries yet. They show up here once an event matches this rule.,Aucune livraison pour le moment. Elles apparaîtront ici dès qu'un événement correspondra à cette règle.
 No delivery records for this document,Aucun enregistrement de livraison pour ce document
-No document types,Aucun type de document
 No email,Pas d'e-mail
-No identifiers,Aucun identifiant
 No options available.,Aucune option disponible.
 No webhooks or rules yet,Aucun webhook ni aucune règle pour le moment
 No,Non
@@ -1174,16 +796,13 @@ One key per system,Une clé par système
 Only if,Uniquement si
 Only possible without companies,Possible uniquement sans entreprises
 Open full page,Ouvrir en pleine page
-Optional,Facultatif
 Optional. Keep the matching tag or status from your ERP here\, so your integration can map labels both ways.,Facultatif. Indiquez ici le tag ou le statut correspondant dans votre ERP\, afin que votre intégration puisse faire correspondre les libellés dans les deux sens.
-Outcome unknown,Résultat inconnu
 Overview,Aperçu
 POST to your endpoint,POST vers votre point de terminaison
 Payment,Paiement
 Peppol ID,ID Peppol
 Peppol and email,Peppol et e-mail
 Peppol identifiers,Identifiants Peppol
-Peppol only,Peppol uniquement
 Playground keys only reach your playground team and never the Peppol network.,Les clés de l'environnement de test n'ont accès qu'à votre équipe de test et jamais au réseau Peppol.
 Playground,Environnement de test
 Preview,Aperçu
@@ -1196,7 +815,6 @@ Read status,Statut de lecture
 Received over Peppol,Reçu via Peppol
 Received,Reçu
 Receiver access point unreachable,Access Point du destinataire injoignable
-Receives on Peppol,Reçoit sur Peppol
 Receiving on Peppol,Réception sur Peppol
 Receiving,Réception
 Recent deliveries,Livraisons récentes
@@ -1224,7 +842,6 @@ Rule deleted successfully,Règle supprimée avec succès
 Rule disabled,Règle désactivée
 Rule enabled,Règle activée
 Rule name\, URL or address,Nom de règle\, URL ou adresse
-Rule name,Nom de la règle
 Rule updated successfully,Règle mise à jour avec succès
 Rule,Règle
 Rules and webhooks,Règles et webhooks
@@ -1242,8 +859,6 @@ Select event type,Sélectionner un type d'événement
 Select values,Sélectionner des valeurs
 Self-billing credit note,Avoir d'autofacturation
 Self-billing invoice,Facture d'autofacturation
-Self-billing,Autofacturation
-Send & receive,Envoi et réception
 Send documents on behalf of the company through the API or the Console,Envoyer des documents au nom de l'entreprise via l'API ou la Console
 Send events to your systems by webhook or email · {0} rules\, {1} enabled,Envoyez des événements vers vos systèmes par webhook ou e-mail · {0} règles\, {1} activées
 Send events to your systems by webhook or email.,Envoyez des événements vers vos systèmes par webhook ou e-mail.
@@ -1264,14 +879,11 @@ Sort labels,Trier les libellés
 Sort:,Trier :
 Start verification,Démarrer la vérification
 Succeeded,Réussi
-Suppliers can send documents to the company's Peppol addresses,Les fournisseurs peuvent envoyer des documents aux adresses Peppol de l'entreprise
 Tag documents for your own workflow · assign them in Console or through the API,Étiquetez les documents pour votre propre flux de travail · attribuez-les dans la Console ou via l'API
 Teal,Bleu canard
 Team-wide,À l'échelle de l'équipe
 Test in the playground,Tester dans l'environnement de test
-The Peppol registration of this company only accepts the schemes listed above.,L'enregistrement Peppol de cette entreprise n'accepte que les schémas listés ci-dessus.
 The address is not registered on the network\, or the mailbox does not exist. Check the recipient before sending again.,L'adresse n'est pas enregistrée sur le réseau\, ou la boîte aux lettres n'existe pas. Vérifiez le destinataire avant de renvoyer.
-The company is not registered as a recipient\, so others cannot send these document types to it yet.,L'entreprise n'est pas enregistrée comme destinataire : d'autres ne peuvent donc pas encore lui envoyer ces types de documents.
 The condition matches,La condition correspond
 The country can only be changed before verification starts and before the company is registered on the Peppol network. Saving replaces the default Peppol identifiers with those of the new country\, and any identifier you added yourself has to be valid there. Enter the VAT number of the new country as well. Afterwards\, create a new company instead\, or contact support@recommand.eu.,Le pays ne peut être modifié qu'avant le début de la vérification et avant l'enregistrement de l'entreprise sur le réseau Peppol. L'enregistrement remplace les identifiants Peppol par défaut par ceux du nouveau pays\, et tout identifiant que vous avez ajouté vous-même doit y être valide. Saisissez également le numéro de TVA du nouveau pays. Par la suite\, créez plutôt une nouvelle entreprise ou contactez support@recommand.eu.
 The document broke a rule of its format. Correct it and send it again.,Le document enfreint une règle de son format. Corrigez-le et renvoyez-le.
@@ -1316,7 +928,6 @@ Waiting for the recipient's side to confirm,En attente de confirmation du côté
 Waiting for verification,En attente de vérification
 Webhook request,Requête webhook
 Webhook,Webhook
-Webhooks,Webhooks
 What a webhook of this rule receives. The identifiers are examples.,Ce que reçoit un webhook de cette règle. Les identifiants sont des exemples.
 What happens next,Prochaines étapes
 When,Quand
@@ -1335,7 +946,6 @@ doesn't equal,n'est pas égal à
 email,e-mail
 enabled,activée
 equals,est égal à
-excl. VAT,hors TVA
 exists,existe
 failed,en échec
 from {0},de {0}
@@ -1362,7 +972,6 @@ to {0},vers {0}
 unknown party,partie inconnue
 unreachable,injoignable
 {0} addresses,{0} adresses
-{0} attached,{0} pièce(s) jointe(s)
 {0} attempts,{0} tentatives
 {0} companies,{0} entreprises
 {0} contains {1},{0} contient {1}
@@ -1384,7 +993,6 @@ Action needed,Action requise
 Active on Peppol,Actif sur Peppol
 Change this in the company's notification settings.,Vous pouvez modifier ce choix dans les paramètres de notification de l'entreprise.
 Deleted from Enhetsregisteret,Supprimé de l'Enhetsregisteret
-Great news! {0} has been manually verified and is now active on the Peppol network. You can now send and receive electronic documents through Peppol.,Bonne nouvelle ! {0} a été vérifiée manuellement et est désormais active sur le réseau Peppol. Vous pouvez désormais envoyer et recevoir des documents électroniques via Peppol.
 Great news! {0} has been verified and is now active on the Peppol network. It can now send and receive electronic documents through Peppol.,Bonne nouvelle ! {0} a été vérifiée et est désormais active sur le réseau Peppol. Elle peut désormais envoyer et recevoir des documents électroniques via Peppol.
 If the button does not work\, copy this link:,Si le bouton ne fonctionne pas\, copiez ce lien :
 Integration {0} failed,Échec de l'intégration {0}
@@ -1417,7 +1025,6 @@ You receive this email because a rule in your team sends label removals for {0} 
 You receive this email because notifications for received documents are on for {0}.,Vous recevez cet e-mail car les notifications de documents reçus sont activées pour {0}.
 You receive this email because notifications for sent documents are on for {0}.,Vous recevez cet e-mail car les notifications de documents envoyés sont activées pour {0}.
 You receive this email because you are a member or the support contact of the team that owns {0}.,Vous recevez cet e-mail car vous êtes membre ou contact support de l'équipe à laquelle appartient {0}.
-You receive this email because you manage integrations for {0}.,Vous recevez cet e-mail car vous gérez les intégrations de {0}.
 You receive this email because {0} ({1}) asked you to verify {2}. They receive a copy.,Vous recevez cet e-mail car {0} ({1}) vous a demandé de vérifier {2}. Cette personne reçoit une copie.
 Your company {0} filed this report with the {1}. It has been accepted for processing by our approved reporting partner; the reported data is included with this email for your records.,Votre entreprise {0} a déposé cette déclaration auprès de {1}. Elle a été acceptée pour traitement par notre partenaire de déclaration agréé ; les données déclarées sont jointes à cet e-mail pour vos archives.
 Your company {0} received this document via the Peppol network. The document and any attachments are included with this email. Please review it and take any necessary action.,Votre entreprise {0} a reçu ce document via le réseau Peppol. Le document et ses éventuelles pièces jointes sont joints à cet e-mail. Veuillez le consulter et prendre les mesures nécessaires.
@@ -1426,7 +1033,6 @@ Your company {0} sent this document via the Peppol network. It has been delivere
 {0} can no longer receive documents on {1},{0} ne peut plus recevoir de documents sur {1}
 {0} could not be verified\, so it cannot send or receive documents on Peppol yet. Open the company to see what is needed and start the verification again.,{0} n'a pas pu être vérifiée et ne peut donc pas encore envoyer ni recevoir de documents via Peppol. Ouvrez l'entreprise pour voir ce qui est nécessaire et relancez la vérification.
 {0} is live on Peppol,{0} est en ligne sur Peppol
-Certified Peppol Access Point,Peppol Access Point certifié
 Attached: {0},Pièce jointe : {0}
 Technical details,Détails techniques
 Your saved customers and suppliers,Vos clients et fournisseurs enregistrés
@@ -1449,9 +1055,7 @@ Great news! {0} has been verified. It can now send electronic documents through 
 You receive this email because a rule in your team sends received documents for {0} to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les documents reçus pour {0} à cette adresse.
 You receive this email because a rule in your team sends sent documents for {0} to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les documents envoyés pour {0} à cette adresse.
 Change this in the team's rules.,Vous pouvez modifier ce choix dans les règles de l'équipe.
-For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol address under scheme 0240.,Pour les entreprises luxembourgeoises\, saisissez le matricule à 11 chiffres plutôt que le numéro RCS. Le matricule devient votre adresse Peppol sous le schéma 0240.
 The company register cannot be reached right now\, so we cannot check who represents this company. Please try again in a few minutes.,Le registre des entreprises est actuellement inaccessible\, nous ne pouvons donc pas vérifier qui représente cette entreprise. Veuillez réessayer dans quelques minutes.
-For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol address under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Pour les entreprises andorranes\, saisissez le NRT (p. ex. L712345A). Il devient votre adresse Peppol sous le schéma 9922\, avec le préfixe AD. Laissez le numéro de TVA vide si vos factures ne sont pas soumises à la TVA.
 Pay €0.01 from the company's bank account,Payez 0\,01 € depuis le compte bancaire de l'entreprise
 To confirm that you act for {0}\, pay €0.01 with iDEAL from the company's own business bank account. We compare the name of the account holder with the company's name.,Pour confirmer que vous agissez au nom de {0}\, payez 0\,01 € avec iDEAL depuis le compte bancaire professionnel de l'entreprise. Nous comparons le nom du titulaire du compte avec le nom de l'entreprise.
 This payment only serves to verify the company. It is not a subscription or a charge for our services.,Ce paiement sert uniquement à vérifier l'entreprise. Il ne s'agit ni d'un abonnement ni d'une facturation de nos services.
@@ -1480,7 +1084,6 @@ Attempts,Tentatives
 Last error,Dernière erreur
 Delete all documents,Supprimer tous les documents
 Delete all,Tout supprimer
-Delete documents,Supprimer les documents
 Delete selected documents,Supprimer les documents sélectionnés
 Each action of this rule is a delivery of its own: one event gives {0} deliveries.,Chaque action de cette règle est une livraison distincte : un événement donne {0} livraisons.
 Every document in this playground is removed for good. This cannot be undone.,Tous les documents de cet environnement de test sont définitivement supprimés. Cette action est irréversible.
@@ -1557,16 +1160,12 @@ scheme:identifier,schéma:identifiant
 {0} of 3 filled in,{0} sur 3 renseignés
 {0} payment methods,{0} moyens de paiement
 {0} problems: {1},{0} problèmes : {1}
-Skip setup with a playground,Ignorer la configuration avec un environnement de test
-Switch team,Changer d'équipe
 This team still has companies. Delete them first.,Cette équipe a encore des entreprises. Supprimez-les d'abord.
 Use Peppol test network,Utiliser le réseau de test Peppol
-Export documents,Exporter les documents
 From (inclusive),Du (inclus)
 Until (exclusive),Au (exclu)
 Output type,Type de sortie
 Add document type,Ajouter un type de document
-Add identifier,Ajouter un identifiant
 Add integration,Ajouter une intégration
 Back to companies,Retour aux entreprises
 Company already verified,Entreprise déjà vérifiée
@@ -1596,7 +1195,6 @@ Verification under review,Vérification en cours d'examen
 View available plans,Afficher les forfaits disponibles
 View verification status,Afficher le statut de vérification
 For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol ID under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Pour les entreprises andorranes\, saisissez le NRT (p. ex. L712345A). Il devient votre ID Peppol sous le schéma 9922\, avec le préfixe AD. Laissez le numéro de TVA vide si vos factures ne sont pas soumises à la TVA.
-For German businesses\, the VAT number (USt-IdNr.\, e.g. DE123456788) becomes your Peppol ID under scheme 9930 and\, as GEBA\, under scheme 0246. Without a VAT number\, add your GLN (scheme 0088) or IBAN (scheme 9918) as a company identifier after creating the company.,Pour les entreprises allemandes\, le numéro de TVA (USt-IdNr.\, p. ex. DE123456788) devient votre ID Peppol sous le schéma 9930 et\, en tant que GEBA\, sous le schéma 0246. Sans numéro de TVA\, ajoutez votre GLN (schéma 0088) ou votre IBAN (schéma 9918) comme identifiant après la création de l'entreprise.
 For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol ID under scheme 0240.,Pour les entreprises luxembourgeoises\, saisissez le matricule à 11 chiffres plutôt que le numéro RCS. Le matricule devient votre ID Peppol sous le schéma 0240.
 (always on),(toujours activé)
 Add email address,Ajouter une adresse e-mail
@@ -1842,7 +1440,7 @@ Skip,Passer
 Skipped,Passée
 Start a new verification\, or contact support@recommand.eu if it fails again.,Lancez une nouvelle vérification\, ou contactez support@recommand.eu si elle échoue à nouveau.
 Test without touching the network,Tester sans toucher au réseau
-The legal entity you send and receive Peppol documents for.,L'entité juridique pour laquelle vous envoyez et recevez des documents Peppol.
+The legal entity you send and receive Peppol documents for.,L’entité juridique pour laquelle vous envoyez et recevez des documents Peppol.
 Verification failed,Échec de la vérification
 Verify your companies,Vérifier vos entreprises
 Verify {0},Vérifier {0}
@@ -1854,3 +1452,4 @@ started {0},commencée {0}
 {0} is set up. One step left before your first document moves.,{0} est configurée. Plus qu'une étape avant votre premier document.
 {0} is set up. {1} steps left before your first document moves.,{0} est configurée. Plus que {1} étapes avant votre premier document.
 {0} of {1} done,{0} sur {1} terminées
+Certified Peppol Access Point,Peppol Access Point certifié
