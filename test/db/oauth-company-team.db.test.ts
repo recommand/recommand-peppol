@@ -148,6 +148,32 @@ describe.skipIf(!testDatabaseUrl)("OAuth grants for several teams on Peppol rout
     expect(await (await call(`/documents/${COMPANY_ID}`, {}, TEAM_ID)).json()).toEqual({ team: TEAM_ID });
   });
 
+  it("answers 404 to an API key whose header names another team, as Core does", async () => {
+    const secretHash = await Bun.password.hash("secret_key_db_test", { algorithm: "bcrypt", cost: 4 });
+    await pool.query(
+      `INSERT INTO api_keys (id, name, user_id, team_id, type, secret_hash) VALUES ('key_db_test', 'Test key', 'usr_member', $1, 'basic', $2)`,
+      [TEAM_ID, secretHash]
+    );
+    await pool.query(
+      `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('api_key', 'key_db_test', $1, 'exchange.companies.read')`,
+      [TEAM_ID]
+    );
+    const answers = await Promise.all(
+      [`/companies/${COMPANY_ID}`, `/documents/${COMPANY_ID}`, "/companies"].map(async (path) => {
+        const response = await app.request(path, {
+          headers: { Authorization: `Basic ${btoa("key_db_test:secret_key_db_test")}`, "Recommand-Team": OTHER_TEAM_ID },
+        });
+
+        return [response.status, (await response.json()).code];
+      })
+    );
+    expect(answers).toEqual([
+      [404, undefined],
+      [404, undefined],
+      [404, undefined],
+    ]);
+  });
+
   it("refuses a company outside the grant before comparing a header, so it can't learn which team the company is in", async () => {
     const response = await call(`/documents/${OUTSIDE_COMPANY_ID}`, {}, TEAM_ID);
     expect(response.status).toBe(404);

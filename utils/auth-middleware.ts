@@ -76,6 +76,13 @@ export function requireCompanyAccess(options: CompanyAccessOptions = {}) {
     // the user isn't a member of.
     c.header("Vary", TEAM_HEADER, { append: true });
 
+    // A credential bound to a team doesn't reveal whether another team exists, as in Core's `requireTeamAccess`
+    const headerTeamId = getTeamHeader(c);
+    const credentialTeamId: string | null = c.get("teamId");
+    if (headerTeamId && credentialTeamId && headerTeamId !== credentialTeamId) {
+      return c.json(actionFailure("Team not found"), 404);
+    }
+
     const companyId = c.req.param("companyId");
     if (!companyId) {
       return c.json(actionFailure("Company ID is required"), 400);
@@ -114,7 +121,6 @@ export function requireCompanyAccess(options: CompanyAccessOptions = {}) {
 
     // The company decides the team, so a header naming another one is refused, never applied.
     // Only once the request may act in the company's team, so no one else learns which team it's in.
-    const headerTeamId = getTeamHeader(c);
     if (headerTeamId && headerTeamId !== company.teamId) {
       return refuseTeamMismatch(c);
     }
