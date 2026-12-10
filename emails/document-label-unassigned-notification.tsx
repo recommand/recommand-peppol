@@ -1,10 +1,11 @@
-import { Text } from "@react-email/components";
 import {
-  Button,
+  baseUrl,
+  EmailAction,
+  EmailDetails,
   EmailHeading,
   EmailLayout,
-  InfoSection,
-  Section,
+  EmailStatus,
+  EmailText,
 } from "@core/emails/components/shared";
 import { fallbackT, type TranslationFunction } from "@core/lib/translations";
 
@@ -50,32 +51,38 @@ export default function DocumentLabelUnassignedNotification(props: Props) {
   return (
     <EmailLayout
       preview={t`${labelName} was removed from ${documentType} ${documentReference}`}
+      reason={t`You receive this email because a rule in your team sends label removals for ${companyName} to this address.`}
       t={t}
     >
-      <EmailHeading>{t`Label removed from document`}</EmailHeading>
-      <Text className="mb-4">
-        {t`The label ${labelName} was removed from a ${documentType} for ${companyName}.`}
-      </Text>
-      <InfoSection>
-        <Text className="my-1"><strong>{t`Company`}:</strong> {companyName}</Text>
-        <Text className="my-1"><strong>{t`Label`}:</strong> {labelName}</Text>
-        {showExternalId ? (
-          <Text className="my-1"><strong>{t`Label external ID`}:</strong> {props.labelExternalId}</Text>
-        ) : null}
-        <Text className="my-1"><strong>{t`Document type`}:</strong> {documentType}</Text>
-        {props.documentNumber ? (
-          <Text className="my-1"><strong>{t`Document number`}:</strong> {props.documentNumber}</Text>
-        ) : null}
-        <Text className="my-1"><strong>{t`Document ID`}:</strong> {aggregateId}</Text>
-      </InfoSection>
-      {props.documentUrl ? (
-        <Section className="my-6 text-center">
-          <Button href={props.documentUrl}>{t`Open document`}</Button>
-        </Section>
-      ) : null}
-      <Text className="mb-0">
-        {t`Open the document in Recommand to review the current labels and any follow-up actions.`}
-      </Text>
+      <EmailStatus tone="normal">{t`Label removed`}</EmailStatus>
+      <EmailHeading>{t`Label “${labelName}” removed from ${documentType} ${documentReference}`}</EmailHeading>
+      <EmailText>
+        {t`The label ${labelName} was removed from a ${documentType} for ${companyName}. Open the document in Recommand to review the current labels and any follow-up actions.`}
+      </EmailText>
+      <EmailDetails
+        items={[
+          { label: t`Company`, value: companyName },
+          { label: t`Label`, value: labelName, strong: true },
+          showExternalId ? { label: t`Label external ID`, value: props.labelExternalId, mono: true } : null,
+          { label: t`Document type`, value: documentType },
+          { label: t`Document number`, value: props.documentNumber, mono: true },
+          { label: t`Document ID`, value: aggregateId, mono: true },
+        ]}
+      />
+      <EmailAction href={props.documentUrl}>{t`Open document`}</EmailAction>
     </EmailLayout>
   );
 }
+
+DocumentLabelUnassignedNotification.PreviewProps = {
+  companyName: "Noordhaven Logistics",
+  labelName: "To approve",
+  labelExternalId: "approval-queue",
+  documentType: "Invoice",
+  documentNumber: "2026/1187",
+  documentUrl: `${baseUrl}/documents/doc_01JX4M2Q`,
+  event: {
+    aggregateId: "doc_01JX4M2Q",
+    payload: { labelId: "lbl_01JX", labelExternalId: "approval-queue", companyId: "c_123", docType: "invoice" },
+  },
+} as Props;

@@ -1,14 +1,10 @@
 import React, { useEffect } from "react";
 import {
-  Activity,
   BookOpen,
   Building,
   Database,
   FileText,
-  FlaskConical,
   LayoutDashboard,
-  ListChecks,
-  Network,
   Tag,
   Webhook,
 } from "lucide-react";
@@ -66,15 +62,11 @@ export default function Main({ children }: { children: React.ReactNode }) {
       goodPractice: [
         {
           title: t`One key per system`,
-          description: t`Revoke one integration without touching the others. API activity shows which key did what.`,
+          description: t`Revoke one integration without touching the others.`,
         },
         {
           title: t`Test in the playground`,
           description: t`Playground keys only reach your playground team and never the Peppol network.`,
-        },
-        {
-          title: t`Unused for 90 days`,
-          description: t`Administrators get a reminder to revoke keys nobody uses any more.`,
         },
       ],
     } satisfies ApiKeysUIConfig);
@@ -126,42 +118,6 @@ export default function Main({ children }: { children: React.ReactNode }) {
       icon: Tag,
       href: "/labels",
       order: 1,
-    });
-
-    registerMenuItem({
-      id: "automation.delivery-log",
-      groupId: "automation",
-      title: t`Delivery log`,
-      icon: ListChecks,
-      href: "/delivery-log",
-      order: 2,
-    });
-
-    registerMenuItem({
-      id: "developer.api-activity",
-      groupId: "developer",
-      title: t`API activity`,
-      icon: Activity,
-      href: "/api-activity",
-      order: 1,
-    });
-
-    registerMenuItem({
-      id: "developer.network-tools",
-      groupId: "developer",
-      title: t`Network tools`,
-      icon: Network,
-      href: "/network-tools",
-      order: 2,
-    });
-
-    registerMenuItem({
-      id: "developer.playground",
-      groupId: "developer",
-      title: t`Playground`,
-      icon: FlaskConical,
-      href: "/playground",
-      order: 3,
     });
 
     registerMenuItem({

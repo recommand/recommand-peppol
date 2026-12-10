@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { Copy, ExternalLink, Loader2 } from "lucide-react";
+import { ChevronRight, Copy, ExternalLink, Loader2 } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@core/components/ui/collapsible";
 import { Button } from "@core/components/ui/button";
 import { AsyncButton } from "@core/components/async-button";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
@@ -451,7 +452,7 @@ export default function DocumentDetailPage() {
             </ol>
           )}
 
-          {failures.length === 0 && doc.validation && doc.validation.result === "invalid" && (
+          {doc.validation && doc.validation.result === "invalid" && (
             <ValidationStatusCard validation={doc.validation as ValidationResponse} />
           )}
 
@@ -558,6 +559,20 @@ export default function DocumentDetailPage() {
             </DetailList>
           </DetailSection>
 
+          <Collapsible>
+            <CollapsibleTrigger className="group flex w-full items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase hover:text-foreground">
+              <ChevronRight className="size-3.5 transition-transform group-data-[panel-open]:rotate-90" />
+              {t`Technical details`}
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <dl className="flex flex-col gap-3 pt-3">
+                <TechnicalDetail label={t`DocType ID`} value={doc.docTypeId} />
+                <TechnicalDetail label={t`Process ID`} value={doc.processId} />
+                <TechnicalDetail label={t`Company ID`} value={doc.companyId} />
+              </dl>
+            </CollapsibleContent>
+          </Collapsible>
+
           <DetailSection title={t`Labels`}>
             <div className="flex flex-wrap gap-1.5">
               {(doc.labels ?? []).map((label) => (
@@ -640,6 +655,34 @@ export default function DocumentDetailPage() {
         </aside>
       </div>
     </PageTemplate>
+  );
+}
+
+/**
+ * An identifier too long for one line of the details list, such as a Peppol
+ * document type: the label above the whole value, which copies on click.
+ */
+function TechnicalDetail({ label, value }: { label: string; value: string | null | undefined }) {
+  const { t } = useTranslation();
+  if (!value) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd>
+        <button
+          type="button"
+          className="inline-flex max-w-full items-start gap-1.5 text-left font-mono text-xs hover:text-muted-foreground"
+          onClick={() => {
+            navigator.clipboard.writeText(value);
+            toast.success(t`Copied to clipboard`);
+          }}
+          title={t`Copy`}
+        >
+          <span className="min-w-0 break-all">{value}</span>
+          <Copy className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+        </button>
+      </dd>
+    </div>
   );
 }
 

@@ -1,9 +1,15 @@
-import { Section, Text } from "@react-email/components";
 import {
-  Button,
-  EmailLayout,
+  baseUrl,
+  EmailAction,
+  EmailDetails,
   EmailHeading,
+  EmailLayout,
+  EmailLink,
+  EmailNote,
+  EmailStatus,
+  EmailText,
   InfoSection,
+  Text,
 } from "@core/emails/components/shared";
 import { fallbackT, type TranslationFunction } from "@core/lib/translations";
 
@@ -22,48 +28,43 @@ export const CompanyVerificationRejectedNotification = ({
 }: CompanyVerificationRejectedNotificationProps) => (
   <EmailLayout
     preview={t`${companyName} could not be verified on the Peppol network`}
+    reason={t`You receive this email because you are a member or the support contact of the team that owns ${companyName}.`}
     t={t}
   >
-    <EmailHeading>{t`Company verification declined`}</EmailHeading>
-    <Text className="mb-4">{t`Hello,`}</Text>
-    <Text className="mb-4">
-      {t`The manual verification for ${companyName} was declined.`}
-    </Text>
+    <EmailStatus tone="warning">{t`Verification declined`}</EmailStatus>
+    <EmailHeading>{t`The verification of ${companyName} was declined`}</EmailHeading>
+    <EmailText>
+      {verificationUrl
+        ? t`The manual verification for ${companyName} was declined. This company is not active on the Peppol network yet. You can start a new verification with the link below.`
+        : t`The manual verification for ${companyName} was declined. This company is not active on the Peppol network yet. Please contact us if you believe this decision needs to be reviewed.`}
+    </EmailText>
+    <EmailDetails
+      items={[
+        { label: t`Company`, value: companyName },
+        { label: t`Status`, value: t`Not active on Peppol`, strong: true },
+      ]}
+    />
     {reason ? (
       <InfoSection>
-        <Text className="my-1"><strong>{t`Reason`}:</strong></Text>
-        <Text className="my-1 whitespace-pre-line">{reason}</Text>
+        <Text style={{ margin: 0, fontSize: "15px", lineHeight: "20px", whiteSpace: "pre-line" }}>
+          <strong>{t`Reason`}</strong>
+          <br />
+          {reason}
+        </Text>
       </InfoSection>
     ) : null}
-    {verificationUrl ? (
-      <>
-        <Text className="mb-4">
-          {t`This company is not active on the Peppol network yet. You can start a new verification with the link below.`}
-        </Text>
-        <Section className="my-6 text-center">
-          <Button variant="primary" href={verificationUrl}>
-            {t`Verify again`}
-          </Button>
-        </Section>
-      </>
-    ) : (
-      <Text className="mb-4">
-        {t`This company is not active on the Peppol network yet. Please contact us if you believe this decision needs to be reviewed.`}
-      </Text>
-    )}
-    <InfoSection>
-      <Text className="my-1 text-sm">
-        {t`If you have any questions, contact`}{" "}
-        <a href="mailto:support@recommand.eu">support@recommand.eu</a>.
-      </Text>
-    </InfoSection>
+    <EmailAction href={verificationUrl ?? undefined}>{t`Verify again`}</EmailAction>
+    <EmailNote>
+      {t`If you have any questions, contact`}{" "}
+      <EmailLink href="mailto:support@recommand.eu">support@recommand.eu</EmailLink>.
+    </EmailNote>
   </EmailLayout>
 );
 
 CompanyVerificationRejectedNotification.PreviewProps = {
-  companyName: "Acme Corp",
+  companyName: "Noordhaven Logistics NV",
   reason: "The uploaded identity document has expired. Please verify again with a valid document.",
-  verificationUrl: "https://app.recommand.eu/company-verification/example/verify",
+  verificationUrl: `${baseUrl}/company-verification/cvl_01/verify`,
 } as CompanyVerificationRejectedNotificationProps;
 
 export default CompanyVerificationRejectedNotification;

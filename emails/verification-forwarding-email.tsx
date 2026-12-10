@@ -1,9 +1,12 @@
-import { Section, Text } from "@react-email/components";
 import {
-  Button,
-  EmailLayout,
+  EmailAction,
+  EmailDetails,
   EmailHeading,
-  InfoSection,
+  EmailLayout,
+  EmailLink,
+  EmailNote,
+  EmailStatus,
+  EmailText,
   baseUrl,
 } from "@core/emails/components/shared";
 import { fallbackT, type TranslationFunction } from "@core/lib/translations";
@@ -25,38 +28,41 @@ export const VerificationForwardingEmail = ({
 }: VerificationForwardingEmailProps) => (
   <EmailLayout
     preview={t`Action required: Verify ${companyName} on the Peppol network`}
+    reason={t`You receive this email because ${requesterName} (${requesterEmail}) asked you to verify ${companyName}. They receive a copy.`}
     t={t}
   >
-    <EmailHeading>{t`Company verification request`}</EmailHeading>
-    <Text className="mb-4">{t`Hello,`}</Text>
-    <Text className="mb-4">
+    <EmailStatus tone="outline">{t`Verification request`}</EmailStatus>
+    <EmailHeading>{t`Verify ${companyName} on the Peppol network`}</EmailHeading>
+    <EmailText>
       {t`${requesterName} (${requesterEmail}) has asked you to complete the identity verification for ${companyName} on the Peppol network.`}
-    </Text>
-    <Text className="mb-4">
+    </EmailText>
+    <EmailText>
       {t`As an authorised representative of this company, you need to verify your identity to activate ${companyName} for electronic document exchange through Peppol.`}
-    </Text>
-    <Section className="my-6 text-center">
-      <Button variant="primary" href={verificationLink}>
-        {t`Complete verification`}
-      </Button>
-    </Section>
-    <InfoSection>
-      <Text className="my-1 text-sm">
-        {t`You will need to provide proof of identity during this process.`}
-      </Text>
-      <Text className="my-1 text-sm">
-        {t`If you did not expect this request or have questions, contact`}{" "}
-        <a href="mailto:support@recommand.eu">support@recommand.eu</a>.
-      </Text>
-    </InfoSection>
+    </EmailText>
+    <EmailDetails
+      items={[
+        { label: t`Company`, value: companyName },
+        { label: t`Requested by`, value: `${requesterName} (${requesterEmail})` },
+      ]}
+    />
+    <EmailAction href={verificationLink}>{t`Complete verification`}</EmailAction>
+    <EmailNote>
+      {t`You will need to provide proof of identity during this process.`}{" "}
+      {t`If you did not expect this request or have questions, contact`}{" "}
+      <EmailLink href="mailto:support@recommand.eu">support@recommand.eu</EmailLink>.
+    </EmailNote>
+    <EmailNote>
+      {t`If the button does not work, copy this link:`}{" "}
+      <EmailLink href={verificationLink}>{verificationLink}</EmailLink>
+    </EmailNote>
   </EmailLayout>
 );
 
 VerificationForwardingEmail.PreviewProps = {
-  companyName: "Acme Corp",
+  companyName: "Noordhaven Logistics NV",
   verificationLink: `${baseUrl}/company-verification/cvl_01/verify`,
-  requesterName: "Jane Smith",
-  requesterEmail: "jane@acme.com",
+  requesterName: "Els Peeters",
+  requesterEmail: "els@noordhaven.eu",
 } as VerificationForwardingEmailProps;
 
 export default VerificationForwardingEmail;

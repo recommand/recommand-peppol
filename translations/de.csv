@@ -1019,8 +1019,6 @@ Actions,Aktionen
 Add at least one webhook or email.,Fügen Sie mindestens einen Webhook oder eine E-Mail-Adresse hinzu.
 Add company,Unternehmen hinzufügen
 Additional identifier,Zusätzliche Kennung
-Address books from the previous composer,Adressbücher aus dem früheren Dokumenteditor
-Administrators get a reminder to revoke keys nobody uses any more.,Administratoren erhalten eine Erinnerung\, Schlüssel zu widerrufen\, die niemand mehr verwendet.
 After the sending and receiving step,Nach dem Schritt „Senden und Empfangen“
 All conditions must match,Alle Bedingungen müssen zutreffen
 All events,Alle Ereignisse
@@ -1216,7 +1214,6 @@ Reporting,Meldungen
 Representative confirms,Vertreter bestätigt
 Retry,Wiederholen
 Retrying,Wird erneut versucht
-Revoke one integration without touching the others. API activity shows which key did what.,Widerrufen Sie eine Integration\, ohne die anderen zu beeinträchtigen. Unter API-Aktivität sehen Sie\, welcher Schlüssel was getan hat.
 Rose,Rosa
 Rule ID copied to clipboard,Regel-ID in die Zwischenablage kopiert
 Rule actions,Regelaktionen
@@ -1285,7 +1282,6 @@ The recipient is registered\, but does not receive this type of document over Pe
 The recipient or their server refused the document.,Der Empfänger oder sein Server hat das Dokument abgelehnt.
 The requests your integration made to the API\, with their responses and errors.,Die Anfragen Ihrer Integration an die API\, mit ihren Antworten und Fehlern.
 Then,Dann
-These address books are read-only,Diese Adressbücher sind schreibgeschützt
 This rule does not exist or was deleted.,Diese Regel existiert nicht oder wurde gelöscht.
 This scheme is not accepted by the Peppol registration of this company. Remove or change this identifier.,Dieses Schema wird von der Peppol-Registrierung dieses Unternehmens nicht akzeptiert. Entfernen oder ändern Sie diese Kennung.
 Time,Uhrzeit
@@ -1300,7 +1296,6 @@ UBL as sent on the network,UBL wie im Netzwerk gesendet
 URL,URL
 Unit price,Einzelpreis
 Unknown outcome,Unbekanntes Ergebnis
-Unused for 90 days,Seit 90 Tagen ungenutzt
 Usage this month,Nutzung in diesem Monat
 Use them in Documents and in the documents API to build queues.,Verwenden Sie sie unter „Dokumente“ und in der Dokumente-API\, um Warteschlangen aufzubauen.
 Used by,Verwendet von
@@ -1383,3 +1378,72 @@ unreachable,nicht erreichbar
 {0} · scheme {1},{0} · Schema {1}
 {0} · waiting for verification,{0} · wartet auf Verifizierung
 and,und
+Action needed,Aktion erforderlich
+Active on Peppol,Aktiv im Peppol-Netzwerk
+Change this in the company's notification settings.,Sie können dies in den Benachrichtigungseinstellungen des Unternehmens ändern.
+Deleted from Enhetsregisteret,Aus dem Enhetsregisteret gelöscht
+Great news! {0} has been manually verified and is now active on the Peppol network. You can now send and receive electronic documents through Peppol.,Gute Nachrichten! {0} wurde manuell verifiziert und ist jetzt im Peppol-Netzwerk aktiv. Sie können jetzt elektronische Dokumente über Peppol senden und empfangen.
+Great news! {0} has been verified and is now active on the Peppol network. It can now send and receive electronic documents through Peppol.,Gute Nachrichten! {0} wurde verifiziert und ist jetzt im Peppol-Netzwerk aktiv. Das Unternehmen kann jetzt elektronische Dokumente über Peppol senden und empfangen.
+If the button does not work\, copy this link:,Falls die Schaltfläche nicht funktioniert\, kopieren Sie diesen Link:
+Integration {0} failed,Integration {0} fehlgeschlagen
+Label assigned,Label zugewiesen
+Label removed,Label entfernt
+Label “{0}” assigned to {1} {2},Label „{0}“ an {1} {2} zugewiesen
+Label “{0}” removed from {1} {2},Label „{0}“ von {1} {2} entfernt
+New {0} from {1},Neues Dokument von {1}: {0}
+Not active on Peppol,Nicht aktiv im Peppol-Netzwerk
+Open integration,Integration öffnen
+Registration removed,Registrierung entfernt
+Requested by,Angefordert von
+Something went wrong while verifying {0}. Open the company to try again\, or contact support if it keeps failing.,Bei der Verifizierung von {0} ist ein Fehler aufgetreten. Öffnen Sie das Unternehmen\, um es erneut zu versuchen\, oder wenden Sie sich an den Support\, wenn der Fehler weiterhin auftritt.
+The integration {0} for company {1} failed during {2}. Please review the integration configuration and ensure all required settings are correct.,Die Integration {0} für das Unternehmen {1} ist bei {2} fehlgeschlagen. Bitte prüfen Sie die Konfiguration der Integration und stellen Sie sicher\, dass alle erforderlichen Einstellungen korrekt sind.
+The label {0} was assigned to a {1} for {2}. Open the document in Recommand to review the label assignment and continue processing it.,Das Label {0} wurde einem Dokument ({1}) von {2} zugewiesen. Öffnen Sie das Dokument in Recommand\, um die Zuweisung zu prüfen und die Verarbeitung fortzusetzen.
+The label {0} was removed from a {1} for {2}. Open the document in Recommand to review the current labels and any follow-up actions.,Das Label {0} wurde bei {2} von einem Dokument ({1}) entfernt. Öffnen Sie das Dokument in Recommand\, um die aktuellen Labels und mögliche Folgeschritte zu prüfen.
+The manual verification for {0} was declined. This company is not active on the Peppol network yet. Please contact us if you believe this decision needs to be reviewed.,Die manuelle Verifizierung für {0} wurde abgelehnt. Dieses Unternehmen ist noch nicht im Peppol-Netzwerk aktiv. Bitte kontaktieren Sie uns\, wenn Sie der Meinung sind\, dass diese Entscheidung überprüft werden sollte.
+The manual verification for {0} was declined. This company is not active on the Peppol network yet. You can start a new verification with the link below.,Die manuelle Verifizierung für {0} wurde abgelehnt. Dieses Unternehmen ist noch nicht im Peppol-Netzwerk aktiv. Über den Link unten können Sie eine neue Verifizierung starten.
+The verification of {0} could not be completed,Die Verifizierung von {0} konnte nicht abgeschlossen werden
+The verification of {0} was declined,Die Verifizierung von {0} wurde abgelehnt
+The verification of {0} was rejected,Die Verifizierung von {0} wurde zurückgewiesen
+UBL attached,UBL angehängt
+Verification declined,Verifizierung abgelehnt
+Verification request,Verifizierungsanfrage
+Verification update for {0},Statusupdate zur Verifizierung von {0}
+Verify {0} on the Peppol network,Verifizieren Sie {0} im Peppol-Netzwerk
+You receive this email because a rule in your team sends company verification updates to this address.,Sie erhalten diese E-Mail\, weil eine Regel in Ihrem Team Updates zur Unternehmensverifizierung an diese Adresse sendet.
+You receive this email because a rule in your team sends label assignments for {0} to this address.,Sie erhalten diese E-Mail\, weil eine Regel in Ihrem Team Label-Zuweisungen für {0} an diese Adresse sendet.
+You receive this email because a rule in your team sends label removals for {0} to this address.,Sie erhalten diese E-Mail\, weil eine Regel in Ihrem Team Label-Entfernungen für {0} an diese Adresse sendet.
+You receive this email because notifications for received documents are on for {0}.,Sie erhalten diese E-Mail\, weil Benachrichtigungen für empfangene Dokumente für {0} aktiviert sind.
+You receive this email because notifications for sent documents are on for {0}.,Sie erhalten diese E-Mail\, weil Benachrichtigungen für gesendete Dokumente für {0} aktiviert sind.
+You receive this email because you are a member or the support contact of the team that owns {0}.,Sie erhalten diese E-Mail\, weil Sie Mitglied oder Support-Kontakt des Teams sind\, zu dem {0} gehört.
+You receive this email because you manage integrations for {0}.,Sie erhalten diese E-Mail\, weil Sie die Integrationen für {0} verwalten.
+You receive this email because {0} ({1}) asked you to verify {2}. They receive a copy.,Sie erhalten diese E-Mail\, weil {0} ({1}) Sie gebeten hat\, {2} zu verifizieren. Diese Person erhält eine Kopie.
+Your company {0} filed this report with the {1}. It has been accepted for processing by our approved reporting partner; the reported data is included with this email for your records.,Ihr Unternehmen {0} hat diese Meldung bei {1} eingereicht. Sie wurde von unserem zugelassenen Meldepartner zur Verarbeitung angenommen; die gemeldeten Daten sind dieser E-Mail für Ihre Unterlagen beigefügt.
+Your company {0} received this document via the Peppol network. The document and any attachments are included with this email. Please review it and take any necessary action.,Ihr Unternehmen {0} hat dieses Dokument über das Peppol-Netzwerk empfangen. Das Dokument und alle Anhänge sind dieser E-Mail beigefügt. Bitte prüfen Sie es und ergreifen Sie gegebenenfalls die erforderlichen Maßnahmen.
+Your company {0} sent this document via the Peppol network. It has been delivered to the recipient; the document and its attachments are included with this email for your records.,Ihr Unternehmen {0} hat dieses Dokument über das Peppol-Netzwerk gesendet. Es wurde dem Empfänger zugestellt; das Dokument und seine Anhänge sind dieser E-Mail für Ihre Unterlagen beigefügt.
+{0} and UBL attached,{0} und UBL angehängt
+{0} can no longer receive documents on {1},{0} kann unter {1} keine Dokumente mehr empfangen
+{0} could not be verified\, so it cannot send or receive documents on Peppol yet. Open the company to see what is needed and start the verification again.,{0} konnte nicht verifiziert werden und kann daher noch keine Dokumente über Peppol senden oder empfangen. Öffnen Sie das Unternehmen\, um zu sehen\, was erforderlich ist\, und starten Sie die Verifizierung erneut.
+{0} is live on Peppol,{0} ist live im Peppol-Netzwerk
+Certified Peppol Access Point,Zertifizierter Peppol Access Point
+Attached: {0},Anhang {0}
+Technical details,Technische Details
+Your saved customers and suppliers,Ihre gespeicherten Kunden und Lieferanten
+New customer,Neuer Kunde
+New supplier,Neuer Lieferant
+Create customer,Kunden erstellen
+Create supplier,Lieferanten erstellen
+Delete customer,Kunden löschen
+Delete supplier,Lieferanten löschen
+Delete {0},{0} löschen
+Pick a saved customer when you send a document to fill in the recipient.,Wählen Sie beim Senden eines Dokuments einen gespeicherten Kunden aus\, um den Empfänger auszufüllen.
+Suppliers are shared by every company in this team.,Lieferanten werden von allen Unternehmen in diesem Team gemeinsam genutzt.
+Supplier,Lieferant
+Failed to delete company,Unternehmen konnte nicht gelöscht werden
+Revoke one integration without touching the others.,Widerrufen Sie eine Integration\, ohne die anderen zu beeinträchtigen.
+{0} is verified,{0} ist verifiziert
+Great news! {0} has been verified. It can now send electronic documents through Peppol. It is not registered to receive documents.,Gute Nachrichten! {0} wurde verifiziert. Das Unternehmen kann jetzt elektronische Dokumente über Peppol senden. Es ist nicht für den Empfang von Dokumenten registriert.
+{0} has been verified. It belongs to a playground team\, so its documents stay in the playground and are not exchanged on the Peppol network.,{0} wurde verifiziert. Das Unternehmen gehört zu einem Testteam\, daher bleiben seine Dokumente in der Testumgebung und werden nicht über das Peppol-Netzwerk ausgetauscht.
+{0} has been verified.,{0} wurde verifiziert.
+You receive this email because a rule in your team sends received documents for {0} to this address.,Sie erhalten diese E-Mail\, weil eine Regel in Ihrem Team empfangene Dokumente für {0} an diese Adresse sendet.
+You receive this email because a rule in your team sends sent documents for {0} to this address.,Sie erhalten diese E-Mail\, weil eine Regel in Ihrem Team gesendete Dokumente für {0} an diese Adresse sendet.
+Change this in the team's rules.,Sie können dies in den Regeln des Teams ändern.

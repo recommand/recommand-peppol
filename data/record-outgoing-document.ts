@@ -239,6 +239,7 @@ export async function recordOutgoingDocument(options: {
       type: document.type,
       parsedDocument: document.parsed,
       xmlDocument: document.xml,
+      counterpartyAddress: document.receiverId,
       isPlayground: options.isPlayground,
     });
   } catch (error) {
