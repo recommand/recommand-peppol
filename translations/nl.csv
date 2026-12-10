@@ -1,4 +1,3 @@
-{0} documents deleted,{0} documenten verwijderd
 {0} documents marked as read,{0} documenten gemarkeerd als gelezen
 {0} has been successfully verified and is now active on the Peppol network.,{0} is succesvol geverifieerd en is nu actief op het Peppol-netwerk.
 {0} selected,{0} geselecteerd
@@ -8,24 +7,14 @@ A document label has been unassigned from the document. If enabled\, the integra
 A playground is used to test the Recommand API without affecting production data or communicating over the Peppol network. {0} You can switch to a production environment by clicking the team switcher in the top left.,Een testomgeving wordt gebruikt om de Recommand-API te testen zonder productiegegevens te beïnvloeden of via het Peppol-netwerk te communiceren. {0} Je kunt naar een productieomgeving overschakelen via de teamwisselaar linksboven.
 Accept,Accepteren
 Accepting...,Accepteren...
-Active,Actief
 Add,Toevoegen
 Add all companies for which you want to send or receive Peppol documents.,Voeg alle bedrijven toe waarvoor je Peppol-documenten wilt verzenden of ontvangen.
 Add label,Label toevoegen
 Add playground,Testomgeving toevoegen
 Address,Adres
-Advanced,Geavanceerd
 All documents deleted successfully,Alle documenten succesvol verwijderd
 An notification has been received from the external service. If enabled\, the integration will be notified and can process the notification.,Er is een melding van de externe dienst ontvangen. Indien ingeschakeld\, krijgt de integratie een melding en kan deze de melding verwerken.
 An unexpected error occurred. Please try again.,Er is een onverwachte fout opgetreden. Probeer het opnieuw.
-Are you sure you want to delete {0} selected documents? This action cannot be undone.,Weet je zeker dat je {0} geselecteerde documenten wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.
-Are you sure you want to delete all documents? This action cannot be undone. All documents in this playground will be permanently removed.,Weet je zeker dat je alle documenten wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt. Alle documenten in deze testomgeving worden permanent verwijderd.
-Are you sure you want to delete this company? This action cannot be undone.,Weet je zeker dat je dit bedrijf wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.
-Are you sure you want to delete this document?,Weet je zeker dat je dit document wilt verwijderen?
-Are you sure you want to delete this integration? This action cannot be undone.,Weet je zeker dat je deze integratie wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.
-Are you sure you want to reset the integration state? This will clear all stored state data.,Weet je zeker dat je de integratiestatus wilt resetten? Alle opgeslagen statusgegevens worden gewist.
-Assign label,Label toewijzen
-Assign Labels,Labels toewijzen
 Attachment,Bijlage
 Attachment {0},Bijlage {0}
 Attachments,Bijlagen
@@ -34,7 +23,6 @@ Automatically send invoices made in Harvest to your customers via Peppol.,Verzen
 Automatically sync documents with your accounting software,Synchroniseer automatisch documenten met je boekhoudsoftware
 Available integrations:,Beschikbare integraties:
 Awaiting verification result,Wachtend op verificatieresultaat
-Back to Companies,Terug naar bedrijven
 Back to documents,Terug naar documenten
 Back to your details,Terug naar je gegevens
 Brussels,Brussel
@@ -43,11 +31,9 @@ Cancel,Annuleren
 Capabilities,Mogelijkheden
 Checking status every few seconds...,Status controleren om de paar seconden...
 Choose the simulated verification outcome for {0} in this playground environment.,Kies het gesimuleerde verificatieresultaat voor {0} in deze testomgeving.
-Choose the type of document you want to send,Kies het type document dat je wilt verzenden
 City,Stad
 Color,Kleur
 Companies,Bedrijven
-Companies are the legal entities you send or receive Peppol documents for.,Bedrijven zijn de juridische entiteiten waarvoor je Peppol-documenten verzendt of ontvangt.
 Company,Bedrijf
 Company created successfully,Bedrijf succesvol aangemaakt
 Company deleted successfully,Bedrijf succesvol verwijderd
@@ -56,48 +42,26 @@ Company ID copied to clipboard,Bedrijfs-ID gekopieerd naar klembord
 Company Name,Bedrijfsnaam
 Company not found,Bedrijf niet gevonden
 Company updated successfully,Bedrijf succesvol bijgewerkt
-Company Verification,Bedrijfsverificatie
-Company Verification Required,Bedrijfsverificatie vereist
-Complete the form below to create your document.,Vul het onderstaande formulier in om je document te maken.
 Configuration,Configuratie
 Configure authentication settings,Authenticatieconfiguratie instellen
 Context,Context
-Continue to Identity Verification,Ga door naar identiteitsverificatie
-Continue to the Mandate,Ga verder naar het Mandaat
 Copied!,Gekopieerd!
-Copy JSON,JSON kopiëren
 Copy verification URL,Verificatie-URL kopiëren
-Copy XML,XML kopiëren
 Country,Land
 Country (C1),Land (C1)
-Create a credit note for refunds\, adjustments\, or corrections to previous invoices.,Maak een creditnota aan voor terugbetalingen\, aanpassingen of correcties op eerdere facturen.
 Create a new playground to test your Peppol API integrations.,Maak een nieuwe testomgeving aan om je Peppol-API-integraties te testen.
-Create a self billing credit note for adjustments or corrections in a self billing flow.,Maak een self-billingcreditnota aan voor aanpassingen of correcties in een self-billingproces.
-Create a self billing invoice where the buyer issues the invoice on behalf of the seller.,Maak een self-billingfactuur aan waarbij de koper de factuur namens de verkoper uitgeeft.
 Create Company,Bedrijf aanmaken
-Create New Company,Nieuw bedrijf aanmaken
 Create playground,Testomgeving aanmaken
-Create webhooks and automations that react to Peppol events.,Maak webhooks en automatiseringen aan die reageren op Peppol-evenementen.
-Created {0},Aangemaakt op {0}
-Created At,Aangemaakt op
 Credit Note,Creditnota
-Custom UBL document,Aangepast UBL-document
 Customers,Klanten
 Daily Sync,Dagelijkse synchronisatie
 Delete,Verwijderen
-Delete All,Alles verwijderen
-Delete All Documents,Alle documenten verwijderen
 Delete Company,Bedrijf verwijderen
 Delete document,Document verwijderen
 Delete Integration,Integratie verwijderen
-Delete Selected Documents,Geselecteerde documenten verwijderen
-Deleting...,Verwijderen...
-Developer,Ontwikkelaar
 Did not complete the identity check?,Heb je de identiteitscontrole niet voltooid?
-Direction,Richting
 DocType ID,DocType ID
 Document deleted successfully,Document succesvol verwijderd
-Document Details,Documentgegevens
 Document downloaded successfully,Document succesvol gedownload
 Document ID,Document-ID
 Document ID copied to clipboard,Document-ID gekopieerd naar klembord
@@ -107,33 +71,23 @@ Document labels,Documentlabels
 Document marked as read,Document gemarkeerd als gelezen
 Document marked as unread,Document gemarkeerd als ongelezen
 Document not found,Document niet gevonden
-Document Number,Documentnummer
 Document preview,Documentvoorbeeld
 Document Received,Document ontvangen
-Document Type,Documenttype
-Document Validation Issues,Problemen met documentvalidatie
 Documents,Documenten
 Documents exported successfully,Documenten succesvol geëxporteerd
-Documents with the referenced envelope ID.,Documenten met de genoemde envelop-ID.
 Download,Downloaden
 Download attachment,Bijlage downloaden
-Download document package,Documentpakket downloaden
 Download package,Pakket downloaden
-Download XML,XML downloaden
 Download ZIP,ZIP downloaden
 Edit,Bewerken
-Edit Company,Bedrijf bewerken
-Edit company details for {0},Bedrijfsinformatie bewerken voor {0}
 Email,E-mail
 EN 16931 CII Invoice + Credit Note D22B,EN 16931 CII-factuur + creditnota D22B
 Enable or disable integration capabilities,Integratiefunctionaliteiten inschakelen of uitschakelen
 Enter the name of the person authorised to represent this company.,Voer de naam in van de persoon die is gemachtigd om dit bedrijf te vertegenwoordigen.
-Enterprise Number,Ondernemingsnummer
 Envelope ID,Envelop-ID
 Event,Gebeurtenis
 Exempt from Tax,Vrijgesteld van belasting
 Export,Exporteren
-External link,Externe link
 External Service Notification,Melding van externe dienst
 Failed,Mislukt
 Failed to assign label,Label toewijzen mislukt
@@ -141,10 +95,8 @@ Failed to copy URL. Please try again.,Het kopiëren van de URL is mislukt. Probe
 Failed to create playground,Testomgeving aanmaken mislukt
 Failed to create verification session: {0},Verificatiesessie aanmaken mislukt: {0}
 Failed to delete all documents,Alle documenten verwijderen mislukt
-Failed to delete company: {0},Bedrijf verwijderen mislukt: {0}
 Failed to delete document,Document verwijderen mislukt
 Failed to delete documents,Documenten verwijderen mislukt
-Failed to delete integration: {0},Integratie verwijderen mislukt: {0}
 Failed to download document,Document downloaden mislukt
 Failed to export documents,Documenten exporteren mislukt
 Failed to load companies,Bedrijven laden mislukt
@@ -159,13 +111,10 @@ Failed to load verification data. Please try again.,Verificatiegegevens laden mi
 Failed to load verification status. Please try again.,Verificatiestatus laden mislukt. Probeer het opnieuw.
 Failed to mark documents as read,Documenten als gelezen markeren mislukt
 Failed to remove label,Label verwijderen mislukt
-Failed to reset integration state: {0},Integratiestatus resetten mislukt: {0}
 Failed to unassign label,Label verwijderen mislukt
-Failed to update company. ({0}),Bedrijf bijwerken mislukt. ({0})
 Failed to update document read status,Leesstatus van document bijwerken mislukt
 Failed to update integration: {0},Integratie bijwerken mislukt: {0}
 Fill in the company\, recipient\, and required invoice fields to see a preview.,Vul de velden voor het bedrijf\, de ontvanger en de vereiste factuurgegevens in om een voorbeeld te bekijken.
-Fill in the invoice details including buyer information\, line items\, and payment terms.,Vul de factuurgegevens in\, waaronder kopergegevens\, factuurregels en betalingsvoorwaarden.
 First name,Voornaam
 Flat UBL ZIP,Platte UBL-ZIP
 for assistance.,voor hulp.
@@ -200,7 +149,6 @@ French Cross-Border Payment Report,Frans internationaal betalingsrapport
 French Invoicing CDAR,Franse facturatie-CDAR
 Frequent Sync,Frequente synchronisatie
 Generated document preview,Voorbeeld van gegenereerd document
-Go to Companies,Naar bedrijven
 Harvest,Harvest
 Hourly Sync,Synchronisatie om het uur
 I accept the,Ik accepteer de
@@ -213,17 +161,11 @@ If you want to test the Recommand API without affecting production data or commu
 Image attachment,Afbeeldingsbijlage
 incoming,inkomend
 Incoming,Inkomend
-Incoming document,Inkomend document
-Inspect document metadata.,Controleer documentmetadata.
-Inspect metadata or the original XML payload.,Metadata of de oorspronkelijke XML-inhoud bekijken.
-Inspect metadata or the parsed JSON structure.,Metadata of de verwerkte JSON-structuur bekijken.
-Inspect metadata\, parsed JSON structure\, or the original XML payload.,Metadata\, de verwerkte JSON-structuur of de oorspronkelijke XML-inhoud bekijken.
 Integration configuration is required. Please configure the integration first.,Integratieconfiguratie is vereist. Configureer de integratie eerst.
 Integration deleted successfully,Integratie succesvol verwijderd
 Integration does not belong to this company,Integratie behoort niet tot dit bedrijf
 Integration not found,Integratie niet gevonden
 Integration Setup,Integratie instellen
-Integration State,Integratiestatus
 Integration state reset successfully,Integratiestatus succesvol gereset
 Integration Teardown,Integratie ontkoppelen
 Integration updated successfully,Integratie succesvol bijgewerkt
@@ -231,7 +173,6 @@ Integrations,Integraties
 Invoice,Factuur
 Invoice Response,Factuurantwoord
 JSON,JSON
-JSON copied to clipboard,JSON gekopieerd naar klembord
 Key,Sleutel
 Label,Label
 Label added to {0} documents,Label toegevoegd aan {0} documenten
@@ -240,14 +181,11 @@ Labels,Labels
 Last name,Achternaam
 Limited document details,Beperkte documentgegevens
 Loading company details...,Bedrijfsgegevens laden...
-Loading document details...,Documentgegevens laden...
 Loading integration details...,Integratiegegevens laden...
 Loading preview...,Voorbeeld laden...
 Loading verification status...,Verificatiestatus laden...
 Loading verification...,Verificatie laden...
 Loading...,Laden...
-Main Street 123,Hoofdstraat 123
-Make changes to the company information below,Breng hieronder wijzigingen aan in de bedrijfsgegevens
 Make configuration changes to the integration,De configuratie van de integratie wijzigen
 Manage your companies\, send and receive Peppol documents\, and monitor your subscription all in one place.,Beheer je bedrijven\, verzend en ontvang Peppol-documenten en controleer je abonnement op één plek.
 Mandate for electronic invoicing,Mandaat voor elektronische facturatie
@@ -256,70 +194,42 @@ Mark as read,Markeer als gelezen
 Mark as unread,Markeer als ongelezen
 Message,Bericht
 Message Level Response,Antwoord op berichtniveau
-Metadata,Metadata
-N/A,N.v.t.
 Name,Naam
 Nested ZIP,Geneste ZIP
-No attachments found on this document.,Geen bijlagen gevonden op dit document.
 No available labels,Geen beschikbare labels
 No embedded content or external reference available for this attachment.,Geen ingebouwde inhoud of externe referentie beschikbaar voor deze bijlage.
 No labels available,Geen beschikbare labels
 No preview available for this document.,Geen voorbeeld beschikbaar voor dit document.
 No registered representatives could be found for this company in the CBE registry. You can still proceed with identity verification but your request will be manually reviewed.,Er konden geen geregistreerde vertegenwoordigers worden gevonden voor dit bedrijf in het CBE-register. Je kunt nog steeds doorgaan met identiteitsverificatie\, maar je verzoek zal handmatig worden beoordeeld.
-No state data available,Geen statusgegevens beschikbaar
-No task logs available,Geen takenlogboeken beschikbaar
 Not found,Niet gevonden
-Not Found,Niet gevonden
 Not the right person to complete this?,Niet de juiste persoon om dit af te maken?
 of Recommand on behalf of {0}.,van Recommand namens {0}.
 Open,Open
-Open external reference,Externe referentie openen
 Open link,Link openen
 outgoing,uitgaand
 Outgoing,Uitgaand
-Outgoing document,Uitgaand document
 PDF attachment,PDF-bijlage
 PDF\, drawn up for {0},PDF\, opgesteld voor {0}
 Pending,In afwachting
-Peppol Conversation ID,Peppol-gespreks-ID
-Peppol Message ID,Peppol-bericht-ID
 Playground created successfully,Testomgeving succesvol aangemaakt
-Playground Environment,Testomgeving
 Playground name,Naam van de testomgeving
-Please enter a name for the playground,Voer een naam voor de testomgeving in
 Preparing signature...,Handtekening voorbereiden...
-Preview and metadata for this transmitted Peppol document.,Voorbeeld en metadata voor dit verzonden Peppol-document.
 Process ID,Proces-ID
-Production Environment,Productieomgeving
-Raw XML,XML
 Read,Gelezen
-Read {0},Gelezen op {0}
-Read At,Gelezen op
-Read Status,Leesstatus
 Read the mandate you are about to sign on behalf of {0}. It authorises us to send\, receive and register electronic invoices for the company.,Lees het mandaat dat je op het punt staat te ondertekenen namens {0}. Het machtigt ons om elektronische facturen voor het bedrijf te verzenden\, te ontvangen en te registreren.
 Receive real-time notifications for incoming documents,Ontvang realtime meldingen voor inkomende documenten
-Received Peppol Signal Message,Peppol-signaalbericht ontvangen
 Receiver,Ontvanger
-Receiver ID,Ontvanger-ID
 Recent integration task execution logs,Logs van recente uitvoering van integratietaken
-Recommand Logo,Recommand-logo
-Refund or adjustment document,Terugbetalings- of aanpassingsdocument
 Reject,Afwijzen
 Rejecting...,Afwijzen...
 Related documents,Gerelateerde documenten
-Preview of the billing document and any attachments.,Voorbeeld van het facturatiedocument en eventuele bijlagen.
-Representative Details,Gegevens van vertegenwoordiger
 Request failed,Verzoek mislukt
 Reset Integration State,Integratiestatus resetten
-Reset State,Status resetten
 Restart identity verification,Identiteitsverificatie opnieuw starten
 Restarting...,Opnieuw starten...
-Save Changes,Wijzigingen opslaan
 Search customers...,Zoek klanten...
-Search documents...,Documenten zoeken...
 Select all rows,Selecteer alle rijen
 Select country,Selecteer land
-Select document type,Selecteer documenttype
 Select row,Rij selecteren
 Select your name from the list of registered representatives.,Selecteer je naam uit de lijst van geregistreerde vertegenwoordigers.
 Self billing credit note,Self-billingcreditnota
@@ -327,33 +237,23 @@ Self Billing Credit Note,Self-billingcreditnota
 Self billing invoice,Self-billingfactuur
 Self Billing Invoice,Self-billingfactuur
 Send document,Document verzenden
-Send invoices and credit notes through the Peppol network.,Verzend facturen en creditnota's via het Peppol-netwerk.
 Sender,Afzender
-Sender ID,Afzender-ID
-Sent and received,Verzonden en ontvangen
-Sent and received documents,Verzonden en ontvangen documenten
 Services outside scope of tax,Diensten buiten het toepassingsgebied van de belasting
-Set up your first company,Stel je eerste bedrijf in
 SI-UBL 2.0 Credit Note,SI-UBL 2.0-creditnota
 SI-UBL 2.0 Invoice,SI-UBL 2.0-factuur
 Sign the mandate,Onderteken het mandaat
 Sign the mandate that lets us act for {0} on the Peppol network\, then confirm your identity.,Onderteken het mandaat dat ons in staat stelt te handelen voor {0} op het Peppol-netwerk\, bevestig vervolgens je identiteit.
 Sign with identity verification,Ondertekenen met identiteitsverificatie
 Signed by {0}\, for {1},Getekend door {0}\, voor {1}
-Simulate Verification Result,Verificatieresultaat simuleren
-Standard billing document,Standaard factuurdocument
 Standard rate,Standaardtarief
 Status,Status
 Status unavailable,Status niet beschikbaar
 Streamline your document processing workflow,Vereenvoudig je workflow voor het verwerken van documenten
 Success,Succes
 Suppliers,Leveranciers
-Supporting data,Ondersteunende gegevens
 Task,Taak
-Task Logs,Taaklogboeken
 Task Retry,Taak opnieuw proberen
 Tax for production\, services and importation in Ceuta and Melilla,Belasting op productie\, diensten en invoer in Ceuta en Melilla
-Technical details & raw data,Technische details en ruwe gegevens
 terms and conditions,algemene voorwaarden
 The identity verification for {0} was not successful.,De identiteitsverificatie voor {0} was niet succesvol.
 The integration will be notified every day to synchronize documents or perform other tasks.,De integratie krijgt elke dag een melding om documenten te synchroniseren of andere taken uit te voeren.
@@ -361,13 +261,9 @@ The integration will be notified every few hours to synchronize documents or per
 The integration will be notified every few minutes to synchronize documents or perform other tasks.,De integratie krijgt om de paar minuten een melding om documenten te synchroniseren of andere taken uit te voeren.
 The request was forwarded successfully. You can close this page.,De aanvraag is met succes doorgestuurd. Je kunt deze pagina sluiten.
 This attachment type cannot be previewed inline\, but you can download it.,Dit type bijlage kan niet rechtstreeks worden bekeken\, maar je kunt het downloaden.
-This company needs to be verified before it can be used.,Dit bedrijf moet worden geverifieerd voordat het kan worden gebruikt.
-This company needs to be verified. Without verification\, it will soon be deactivated.,Dit bedrijf moet worden geverifieerd. Zonder verificatie wordt het binnenkort gedeactiveerd.
 This document could not be fully parsed. Only technical metadata and raw XML are available.,Dit document kon niet volledig worden geanalyseerd. Alleen technische metadata en ruwe XML zijn beschikbaar.
 This document could not be fully parsed. Only technical metadata is available.,Dit document kon niet volledig worden geanalyseerd. Alleen technische metadata is beschikbaar.
 This document has validation errors that need attention.,Dit document heeft validatiefouten die aandacht nodig hebben.
-This is a Peppol Test Network playground environment,Dit is een testomgeving op het Peppol-testnetwerk
-This is a playground environment,Dit is een testomgeving
 This is a playground team\, so identity verification is simulated. Choose whether the verification for {0} should be accepted or rejected.,Dit is een testteam\, dus de identiteitsverificatie wordt gesimuleerd. Kies of de verificatie voor {0} moet worden geaccepteerd of afgewezen.
 This is a playground team. You can use it to test the Recommand API without affecting production data or communicating over the Peppol network.,Dit is een testteam. Je kunt het gebruiken om de Recommand-API te testen zonder productiegegevens te beïnvloeden of via het Peppol-netwerk te communiceren.
 This is a production team. You can use it to send and receive Peppol documents.,Dit is een productieteam. Je kunt het gebruiken om Peppol-documenten te verzenden en te ontvangen.
@@ -375,43 +271,25 @@ This may take some time. You can safely close this page and check back later.,Di
 This playground is connected to the Peppol test network.,Deze testomgeving is verbonden met het Peppol-testnetwerk.
 This playground is not connected to the Peppol test network.,Deze testomgeving is niet verbonden met het Peppol-testnetwerk.
 This link belongs to an earlier verification attempt. {0} has since been verified\, so there is nothing left to do here.,Deze link hoort bij een eerdere verificatiepoging. {0} is intussen geverifieerd\, dus je hoeft hier niets meer te doen.
-Total Excl. VAT,Totaal excl. btw
-Total Incl. VAT,Totaal incl. btw
 Transferred (VAT)\, In Italy,Overgedragen btw in Italië
 Type,Type
 Unknown,Onbekend
-Unnamed attachment,Naamloze bijlage
 Unread,Ongelezen
-Upload or paste a raw UBL XML document that complies with Peppol standards.,Upload of plak een onbewerkt UBL XML-document dat aan de Peppol-standaarden voldoet.
-Use Peppol Test Network,Gebruik het Peppol-testnetwerk
 Validation,Validatie
 Value,Waarde
 VAT,Btw
 VAT exempt for EEA intra-community supply,Vrijgesteld van btw voor intracommunautaire levering binnen de EER
-VAT Number,Btw-nummer
 Vat Reverse Charge,Btw verlegd
 Verification,Verificatie
-Company Already Verified,Bedrijf is al geverifieerd
-Continue Verification,Verder met verificatie
-Start New Verification,Nieuwe verificatie starten
-Verification Could Not Be Completed,Verificatie kon niet worden voltooid
 Verification data could not be loaded.,Verificatiedata konden niet worden geladen.
-Verification in Progress,Verificatie in uitvoering
 Verification link sent,Verificatie-link verzonden
-Verification Rejected,Verificatie geweigerd
 Verification status could not be loaded.,Verificatiestatus kon niet worden geladen.
-Verification Successful,Verificatie succesvol
 Verification unavailable,Verificatie niet beschikbaar
-Verification Under Review,Verificatie onder beoordeling
-Complete the Identity Check,Identiteitscontrole afronden
-Start Identity Check,Identiteitscontrole starten
 The identity check for {0} is ready for {1}. Only {2} can complete it.,De identiteitscontrole voor {0} staat klaar voor {1}. Alleen {2} kan ze afronden.
 The identity check for {0} was started but not completed yet.,De identiteitscontrole voor {0} werd gestart maar is nog niet afgerond.
 Should another representative complete it? Contact,Moet een andere vertegenwoordiger dit doen? Neem contact op met
-This Link Is No Longer Active,Deze link is niet meer actief
 This link belongs to an earlier verification attempt for {0}. A newer verification is already in progress: continue there to complete it.,Deze link hoort bij een eerdere verificatiepoging voor {0}. Er loopt al een nieuwere verificatie: ga daar verder om ze af te ronden.
 This link belongs to an earlier verification attempt for {0}. The company is not verified yet: start a new verification to continue.,Deze link hoort bij een eerdere verificatiepoging voor {0}. Het bedrijf is nog niet geverifieerd: start een nieuwe verificatie om verder te gaan.
-Try Again,Opnieuw proberen
 Your identity could not be verified.,Je identiteit kon niet worden geverifieerd.
 Questions? Contact,Vragen? Neem contact op met
 Verified,Geverifieerd
@@ -419,17 +297,11 @@ Verify Company,Bedrijf verifiëren
 Verify your identity as a representative of {0} to activate this company on the Peppol network.,Verifieer je identiteit als vertegenwoordiger van {0} om dit bedrijf te activeren op het Peppol-netwerk.
 Verifying...,Verifiëren...
 View and manage integration state,Bekijk en beheer de integratiestatus
-View and manage your transmitted Peppol documents.,Bekijk en beheer je verzonden Peppol-documenten.
-View Available Plans,Beschikbare abonnementen bekijken
-View Verification Status,Bekijk verificatiestatus
 We could not complete the verification flow for {0}.,We konden de verificatieflow voor {0} niet voltooien.
 We could not prepare your mandate. Please try again.,We konden je mandaat niet voorbereiden. Probeer het opnieuw.
-Webhooks and rules,Webhooks en regels
 When checked\, you are able to send and receive documents over the Peppol Test Network\, allowing communication with external Peppol participants. Do not enable this setting if you are not sure what you are doing. This setting cannot be changed after playground creation.,Als dit is ingeschakeld\, kun je documenten via het Peppol-testnetwerk verzenden en ontvangen en met externe Peppol-deelnemers communiceren. Schakel dit niet in als je niet zeker weet wat je doet. Deze instelling kan na het maken van de testomgeving niet meer worden gewijzigd.
 With integrations\, you can:,Met integraties kun je:
 XML,XML
-XML copied to clipboard,XML gekopieerd naar klembord
-XML downloaded,XML gedownload
 You sign this mandate with the identity check that follows.,Je tekent dit mandaat met de daaropvolgende identiteitscontrole.
 You will be redirected to our verification partner to complete the identity check.,Je wordt doorgestuurd naar onze verificatiepartner om de identiteitscontrole te voltooien.
 You will be redirected to our verification partner. Your verified identity is the proof of signature that is recorded on the mandate.,Je wordt doorgestuurd naar onze verificatiepartner. Je geverifieerde identiteit is het handtekeningsbewijs dat op het mandaat wordt vastgelegd.
@@ -441,68 +313,30 @@ Your identity verification for {0} is being reviewed manually. This page will up
 Your name,Je naam
 Your signature,Je handtekening
 Zero rated goods,Goederen met nultarief
-(Required),(Verplicht)
-API Preview,API-voorbeeld
-Add Document Type,Documenttype toevoegen
-Add Email,E-mailadres toevoegen
-Add Identifier,Identificatie toevoegen
-Add Integration,Integratie toevoegen
-Add Invoice Reference,Factuurreferentie toevoegen
-Add Line,Regel toevoegen
-Add Payment Method,Betaalmethode toevoegen
-Add Recipient,Ontvanger toevoegen
-Add an email address to receive notifications,Voeg een e-mailadres toe om meldingen te ontvangen
-Add an integration to get started,Voeg een integratie toe om aan de slag te gaan
-Add your first document type to get started,Voeg je eerste documenttype toe om aan de slag te gaan
-Add your first identifier to get started,Voeg je eerste identificatie toe om aan de slag te gaan
-Additional Notes,Aanvullende opmerkingen
 All companies,Alle bedrijven
 Always (in addition to Peppol),Altijd (naast Peppol)
 An identifier assigned by the buyer for internal routing purposes.,Een identificatie die de koper voor interne routering heeft toegewezen.
 An unexpected error occurred,Er is een onverwachte fout opgetreden
 Assign labels,Labels toewijzen
-At least one direction (incoming or outgoing) must be selected,Selecteer minstens één richting (inkomend of uitgaand)
 At least one direction must be selected,Selecteer minstens één richting
 Back,Terug
-Buyer Information (Auto-populated),Gegevens van de koper (automatisch ingevuld)
-Buyer Information *,Gegevens van de koper *
-Buyer Reference,Kopersreferentie
 Buyer details,Gegevens van de koper
-Cancel Edit,Bewerken annuleren
 Choose file,Bestand kiezen
 Clear,Wissen
 Companies in {0} are functional\, but some country-specific features or requirements may not be covered yet.,Bedrijven in {0} werken\, maar sommige landspecifieke functies of vereisten worden mogelijk nog niet ondersteund.
-Company (Optional),Bedrijf (optioneel)
 Company Document Types,Documenttypen van het bedrijf
 Company Identifiers,Bedrijfsidentificaties
 Company information,Bedrijfsgegevens
-Company is not verified,Bedrijf is niet geverifieerd
-Company is verified,Bedrijf is geverifieerd
 Configure email addresses to receive notifications when documents are sent or received.,Stel e-mailadressen in om meldingen te ontvangen wanneer documenten worden verzonden of ontvangen.
 Connect external services to automate document processing and workflows.,Koppel externe diensten om documentverwerking en workflows te automatiseren.
 Continue,Doorgaan
-Country & VAT,Land en btw
-Create,Aanmaken
 Create Playground,Testomgeving aanmaken
-Create a playground to test integrations without billing requirements\, or switch to an existing team.,Maak een testomgeving aan om integraties zonder facturatievereisten te testen\, of schakel over naar een bestaand team.
-Create new playground,Nieuwe testomgeving aanmaken
 Creating your company...,Je bedrijf wordt aangemaakt...
-Creating...,Aanmaken...
-Credit Note Lines *,Creditnotaregels *
-Credit Note Number *,Creditnotanummer *
 Credit item,Gecrediteerd artikel
-Credited Invoices,Gecrediteerde facturen
-Current Plan,Huidig abonnement
-Custom Email Content (Optional),Aangepaste e-mailinhoud (optioneel)
 Customer,Klant
 Date range must not exceed 1 month (31 days),Het datumbereik mag niet langer zijn dan 1 maand (31 dagen)
 Day,Dag
-Default: Dear {buyer name}\, you can find your invoice attached.,Standaard: Beste {buyer name}\, je vindt je factuur in de bijlage.
-Default: Invoice {number} or Credit Note {number},Standaard: Factuur {number} of creditnota {number}
 Description,Beschrijving
-Document Type ID,Documenttype-ID
-Document Type ID (optional),Documenttype-ID (optioneel)
-Document Type ID is required,Documenttype-ID is verplicht
 Document direction,Documentrichting
 Document sent successfully!,Document is verzonden!
 Document type added successfully,Documenttype is toegevoegd
@@ -510,121 +344,65 @@ Document type deleted successfully,Documenttype is verwijderd
 Document type updated successfully,Documenttype is bijgewerkt
 Document types define what types of documents your company can receive over the Peppol network. This does not limit the types of documents you can send.,Documenttypen bepalen welke soorten documenten je bedrijf via het Peppol-netwerk kan ontvangen. Dit beperkt niet welke soorten documenten je kunt verzenden.
 Done,Gereed
-Drag & drop an XML file,Sleep een XML-bestand hierheen
-Due Date,Vervaldatum
-E.g. 0208:[Belgian Enterprise Number],Bijv. 0208:[Belgisch ondernemingsnummer]
-Email (Optional),E-mailadres (optioneel)
-Email Address,E-mailadres
-Email Body (HTML),E-mailtekst (HTML)
-Email Recipients,E-mailontvangers
-Email Subject,E-mailonderwerp
 Email is required,E-mailadres is verplicht
 Email-only delivery is only supported for (self-billing) invoices and credit notes,Levering uitsluitend via e-mail wordt alleen ondersteund voor self-billingfacturen en -creditnota's
-End datetime (exclusive) *,Einddatum en -tijd (exclusief) *
-End datetime is required,Einddatum en -tijd zijn verplicht
 End datetime must be after start datetime,Einddatum en -tijd moeten na de begindatum en -tijd liggen
-Endpoint,Endpoint
-Enter the recipient's Peppol ID. Format: [scheme]:[identifier],Voer de Peppol-ID van de ontvanger in. Notatie: [schema]:[identificatie]
-Enterprise Number (Optional),Ondernemingsnummer (optioneel)
 Enterprise number scheme 0106 or 0190 required,Schema 0106 of 0190 voor het ondernemingsnummer is verplicht
 Errors:,Fouten:
 Example Company,Voorbeeldbedrijf
 Export Documents,Documenten exporteren
 Export all sent/received documents within a date range (max 1 month) as a ZIP archive.,Exporteer alle verzonden en ontvangen documenten binnen een datumbereik (maximaal 1 maand) als ZIP-archief.
-Exporting...,Bezig met exporteren...
 Failed to add document type: {0},Documenttype toevoegen mislukt: {0}
-Failed to add identifier: {0},Identificatie toevoegen mislukt: {0}
-Failed to add integration: {0},Integratie toevoegen mislukt: {0}
 Failed to add notification email address: {0},E-mailadres voor meldingen toevoegen mislukt: {0}
 Failed to create company,Bedrijf aanmaken mislukt
-Failed to delete document type: {0},Documenttype verwijderen mislukt: {0}
-Failed to delete identifier: {0},Identificatie verwijderen mislukt: {0}
-Failed to delete notification email address: {0},E-mailadres voor meldingen verwijderen mislukt: {0}
 Failed to export documents. Please try again.,Documenten exporteren mislukt. Probeer het opnieuw.
 Failed to load company document types,Documenttypen van het bedrijf laden mislukt
-Failed to load company identifiers: {0},Bedrijfsidentificaties laden mislukt: {0}
 Failed to load integrations: {0},Integraties laden mislukt: {0}
 Failed to load notification email addresses: {0},E-mailadressen voor meldingen laden mislukt: {0}
 Failed to read file,Bestand lezen mislukt
 Failed to send document,Document verzenden mislukt
 Failed to update document type: {0},Documenttype bijwerken mislukt: {0}
-Failed to update identifier: {0},Identificatie bijwerken mislukt: {0}
 Failed to update notification email address: {0},E-mailadres voor meldingen bijwerken mislukt: {0}
 False,Nee
-Fill in the required fields to see a preview.,Vul de verplichte velden in om een voorbeeld te bekijken.
 Flat UBLs (all XMLs in root),Platte UBL's (alle XML-bestanden in de hoofdmap)
 For Belgian businesses\, the VAT number will be used to infer the enterprise number.,Voor Belgische bedrijven wordt het ondernemingsnummer afgeleid uit het btw-nummer.
 For Dutch businesses\, the VAT number format is NL + 9 digits + B + 2 digits (e.g. NL123456789B01).,Voor Nederlandse bedrijven heeft het btw-nummer de notatie NL + 9 cijfers + B + 2 cijfers (bijv. NL123456789B01).
 For French businesses\, select scheme 0002 and enter the 9 digit SIREN. The establishment SIRET is requested during verification.,Kies voor Franse bedrijven schema 0002 en vul het SIREN-nummer van 9 cijfers in. Het SIRET-nummer van de vestiging wordt tijdens de verificatie gevraagd.
 Establishment SIRET,SIRET van de vestiging
-Establishment SIRET (Optional),SIRET van de vestiging (optioneel)
 Invalid verification details,Ongeldige verificatiegegevens
 The 14 digit SIRET identifies the establishment for verification. It does not add a receiving address.,Het SIRET-nummer van 14 cijfers identificeert de vestiging voor verificatie. Het voegt geen ontvangstadres toe.
 For Dutch sellers\, the scheme identifier is required to be able to send invoices and credit notes.,Voor Nederlandse verkopers is de schema-identificatie verplicht om facturen en creditnota's te kunnen verzenden.
-Full Peppol participation: send documents and receive them from your network.,Volledige deelname aan Peppol: verzend documenten en ontvang ze vanuit je netwerk.
 Generates a PDF of the document and embeds it as an attachment.,Genereert een pdf van het document en voegt deze als bijlage toe.
 Green,Groen
 Hour,Uur
-IBAN *,IBAN *
 Identifier,Identificatie
-Identifier added successfully,Identificatie is toegevoegd
-Identifier deleted successfully,Identificatie is verwijderd
 Identifier is required,Identificatie is verplicht
-Identifier updated successfully,Identificatie is bijgewerkt
-Identifiers are used to identify your company in the Peppol network.,Identificaties worden gebruikt om je bedrijf op het Peppol-netwerk te identificeren.
-If enabled\, the company will be registered as a recipient in our SMP (the Peppol address book). This will allow you to send and receive documents. If disabled\, you will only be able to send documents via Recommand.,Als dit is ingeschakeld\, wordt het bedrijf als ontvanger geregistreerd in onze SMP (het Peppol-adresboek). Zo kun je documenten verzenden en ontvangen. Als dit is uitgeschakeld\, kun je via Recommand alleen documenten verzenden.
 If no Peppol recipient is provided\, email will be the primary delivery method regardless of this setting.,Als geen Peppol-ontvanger is opgegeven\, is e-mail ongeacht deze instelling de primaire bezorgmethode.
 Include generated PDF,Gegenereerde pdf toevoegen
 Include incoming documents,Inkomende documenten toevoegen
 Include outgoing documents,Uitgaande documenten toevoegen
 Incoming documents,Inkomende documenten
-Incoming invoices,Inkomende facturen
 Integration added successfully,Integratie is toegevoegd
-Invoice ID *,Factuur-ID *
-Invoice Lines *,Factuurregels *
-Invoice Number *,Factuurnummer *
-Invoice number or reference,Factuurnummer of referentie
-Issue Date,Factuurdatum
-Item Name *,Artikelnaam *
 JSON document,JSON-document
-JavaScript Fetch,JavaScript Fetch
 Kilogram,Kilogram
 Last month,Vorige maand
-Leave blank to auto-detect from the document type,Laat leeg om automatisch af te leiden uit het documenttype
-Leave blank to auto-detect from your XML (if possible),Laat leeg om indien mogelijk automatisch af te leiden uit je XML
-Leave empty to send via email only.,Laat leeg om alleen via e-mail te verzenden.
-Line Total:,Regeltotaal:
 Liter,Liter
-Live preview of the API request that will be sent,Livevoorbeeld van het API-verzoek dat wordt verzonden
-Loaded: {0},Geladen: {0}
 Loading companies...,Bedrijven laden...
-Manage email notifications for documents,E-mailmeldingen voor documenten beheren
-Manage integrations for this company,Integraties voor dit bedrijf beheren
-Manage your company document types,Documenttypen van je bedrijf beheren
-Manage your company identifiers,Bedrijfsidentificaties beheren
 Megawatt hour (MWh),Megawattuur (MWh)
 Meter,Meter
 Month,Maand
 Nested structure (document packages),Geneste structuur (documentpakketten)
-Net Total:,Nettototaal:
-Net: €{0},Netto: €{0}
 New companies cannot be created in {0}\, and existing companies cannot switch to it. We are working on supporting more countries in the future. Would you like to see support for {1}? Let us know via support@recommand.eu.,In {0} kunnen geen nieuwe bedrijven worden aangemaakt en bestaande bedrijven kunnen er niet naartoe overschakelen. We werken aan ondersteuning voor meer landen. Wil je ondersteuning voor {1}? Laat het ons weten via support@recommand.eu.
 Next,Volgende
-No attachments added yet.,Er zijn nog geen bijlagen toegevoegd.
 No companies available,Geen bedrijven beschikbaar
 No configurable capabilities available for this integration.,Er zijn geen instelbare mogelijkheden beschikbaar voor deze integratie.
 No configurable fields available for this integration.,Er zijn geen instelbare velden beschikbaar voor deze integratie.
 No customers found.,Geen klanten gevonden.
 No detailed error information available.,Geen gedetailleerde foutinformatie beschikbaar.
 No document type selected for editing,Geen documenttype geselecteerd om te bewerken
-No document types found,Geen documenttypen gevonden
 No identifier selected for editing,Geen identificatie geselecteerd om te bewerken
-No identifiers found,Geen identificaties gevonden
-No integrations configured,Geen integraties ingesteld
 No notification email address selected for editing,Geen e-mailadres voor meldingen geselecteerd om te bewerken
-No notification emails configured,Geen e-mailadressen voor meldingen ingesteld
 No scheme found.,Geen schema gevonden.
-Not sent over Peppol network,Niet via het Peppol-netwerk verzonden
 Not specified,Niet opgegeven
 Note,Opmerking
 Notification email address added successfully,E-mailadres voor meldingen is toegevoegd
@@ -635,118 +413,51 @@ Notifications to this address have failed since {0}: our mail service no longer 
 Notify for,Meldingen ontvangen voor
 One,Stuk
 Only if Peppol fails,Alleen als Peppol mislukt
-Optional description,Optionele beschrijving
-Optionally attach supporting documents such as PDFs or images. Files are embedded in the Peppol document.,Voeg desgewenst ondersteunende documenten toe\, zoals pdf's of afbeeldingen. Bestanden worden in het Peppol-document ingesloten.
-Or choose a file to fill the XML textarea below,Of kies een bestand om het XML-tekstvak hieronder in te vullen
 Outgoing documents,Uitgaande documenten
-Outgoing invoices,Uitgaande facturen
-Output type *,Uitvoertype *
 PDF filename,Bestandsnaam van de pdf
-Payment Information,Betaalgegevens
-Payment Reference,Betaalreferentie
-Peppol address: {0},Peppol-adres: {0}
-Peppol addresses,Peppol-adressen
 Peppol identifiers are the addresses your company uses on the Peppol network. By default\, identifiers were created from your enterprise or VAT number. You can add additional identifiers here if needed.,Peppol-identificaties zijn de adressen die je bedrijf op het Peppol-netwerk gebruikt. Standaard zijn identificaties aangemaakt op basis van je ondernemings- of btw-nummer. Je kunt hier indien nodig extra identificaties toevoegen.
-Phone (Optional),Telefoonnummer (optioneel)
-Please enter a recipient Peppol ID or configure email delivery,Voer een Peppol-ID van de ontvanger in of stel bezorging via e-mail in
 Please select a company,Selecteer een bedrijf
 Please select at least one notification type,Selecteer minstens één meldingstype
 Please upload an XML file,Upload een XML-bestand
-Postal Code,Postcode
-Price *,Prijs *
-Process ID (optional),Proces-ID (optioneel)
 Process ID is required,Proces-ID is verplicht
 Product or service,Product of dienst
-Quantity *,Aantal *
-Raw XML Document,Ruw XML-document
-Reason for credit note,Reden voor de creditnota
-Reason why the credit note is exempt from VAT,Reden waarom de creditnota is vrijgesteld van btw
-Reason why the invoice is exempt from VAT,Reden waarom de factuur is vrijgesteld van btw
-Receive documents only,Alleen documenten ontvangen
-Recipient Peppol ID,Peppol-ID van de ontvanger
-Register as recipient,Als ontvanger registreren
-Register your company in the Peppol network so suppliers can send you documents.,Registreer je bedrijf op het Peppol-netwerk zodat leveranciers je documenten kunnen verzenden.
-Request Body,Request Body
 Saving will require re-verification,Na opslaan is herverificatie vereist
 Scheme,Schema
 Scheme is required,Schema is verplicht
-Search scheme...,Schema zoeken...
 Select a company,Selecteer een bedrijf
 Select a country,Selecteer een land
 Select a customer...,Selecteer een klant...
 Select a preset...,Selecteer een voorinstelling...
 Select an integration to connect to this company.,Selecteer een integratie om aan dit bedrijf te koppelen.
-Select scheme...,Selecteer een schema...
-Seller Information (Auto-populated),Gegevens van de verkoper (automatisch ingevuld)
-Seller Information *,Gegevens van de verkoper *
 Seller details,Gegevens van de verkoper
 Send Document,Document verzenden
 Send and receive documents,Documenten verzenden en ontvangen
 Send documents only,Alleen documenten verzenden
-Send via Email,Via e-mail verzenden
-Sending & receiving,Verzenden en ontvangen
-Sending Company *,Verzendend bedrijf *
-Sending...,Verzenden...
-Sent via email to:,Via e-mail verzonden naar:
-Skip Setup with Playground,Configuratie overslaan met een testomgeving
 Skip for now,Voorlopig overslaan
-Skip the current setup by switching to another team or creating a playground to test your Peppol API integrations without billing requirements.,Sla de huidige configuratie over door naar een ander team over te schakelen of een testomgeving aan te maken waarin je je Peppol-API-integraties zonder facturatievereisten kunt testen.
-Start Verification,Verificatie starten
-Start datetime (inclusive) *,Begindatum en -tijd (inclusief) *
-Start datetime is required,Begindatum en -tijd zijn verplicht
 Step {0} of {1},Stap {0} van {1}
-Street Address,Straat en huisnummer
-Street Address 2,Adresregel 2
 Suite 100,Bus 100
-Switch Team or Create Playground,Van team wisselen of een testomgeving aanmaken
-Switch to existing team,Naar een bestaand team overschakelen
-Switched team successfully,Naar het team overgeschakeld
 Thank you for your business,Bedankt voor je vertrouwen
 The VAT or enterprise number changed. Saving will revoke open verification sessions and any current verification status\, and the company will need to be verified again.,Het btw- of ondernemingsnummer is gewijzigd. Bij opslaan worden open verificatiesessies en de huidige verificatiestatus ingetrokken en moet het bedrijf opnieuw worden geverifieerd.
 The token is used to authenticate the integration with the external service.,Het token wordt gebruikt om de integratie bij de externe dienst te verifiëren.
-This is how your customer will see the generated billing document if you include it.,Zo ziet je klant het gegenereerde facturatiedocument als je dit toevoegt.
 This month,Deze maand
 To send or receive documents on behalf of {0}\, you must verify your identity to confirm you are authorized to act for this company.,Om namens {0} documenten te verzenden of ontvangen\, moet je je identiteit verifiëren en bevestigen dat je bevoegd bent om voor dit bedrijf op te treden.
 Token,Token
-Total Gross:,Brutototaal:
-Total VAT:,Totaal btw:
 True,Ja
 Try again,Opnieuw proberen
 Unit,Eenheid
 Unsupported file type. Allowed types: CSV\, PDF\, PNG\, JPG\, XLSX\, ODS.,Niet-ondersteund bestandstype. Toegestane typen: CSV\, PDF\, PNG\, JPG\, XLSX\, ODS.
-Update,Bijwerken
-Updated: {0},Bijgewerkt: {0}
-Upload XML file,XML-bestand uploaden
-Upload file,Bestand uploaden
 Upload or paste your UBL-formatted XML document here. The document should be compliant with the Peppol BIS 3.0 standard.,Upload of plak hier je XML-document in UBL-formaat. Het document moet voldoen aan de Peppol BIS 3.0-standaard.
-Use Recommand to send Peppol documents to your customers.,Gebruik Recommand om Peppol-documenten naar je klanten te verzenden.
 VAT %,Btw %
-VAT Category,Btw-categorie
-VAT Exemption Reason *,Reden voor btw-vrijstelling *
-VAT Number (Optional),Btw-nummer (optioneel)
-VAT: {0},Btw: {0}
-VAT: €{0} | Total: €{1},Btw: €{0} | Totaal: €{1}
-Webhook URL,Webhook-URL
 What do you want to use Recommand for with this company?,Waarvoor wil je Recommand bij dit bedrijf gebruiken?
 When to send email,Wanneer e-mail verzenden
-XML Document *,XML-document *
 XML and any document attachments are always included. You can also attach a generated document preview (PDF) and a small JSON document with key document details.,De XML en eventuele documentbijlagen worden altijd toegevoegd. Je kunt ook een gegenereerd documentvoorbeeld (pdf) en een klein JSON-document met de belangrijkste documentgegevens toevoegen.
 XML file is too large (max 5MB),XML-bestand is te groot (maximaal 5 MB)
-You can use HTML tags for formatting. The document will be attached as XML\, plus any embedded attachments (optionally including a generated PDF).,Je kunt HTML-tags gebruiken voor de opmaak. Het document wordt als XML bijgevoegd\, samen met eventuele ingesloten bijlagen (optioneel inclusief een gegenereerde pdf).
-You must be in a team to complete this step,Je moet deel uitmaken van een team om deze stap te voltooien
-cURL Command,cURL-opdracht
-e.g.\, 0208 (Belgium),bijv. 0208 (België)
-e.g.\, 1012081766,bijv. 1012081766
-e.g.\, urn:fdc:peppol.eu:2017:poacc:billing:01:1.0,bijv. urn:fdc:peppol.eu:2017:poacc:billing:01:1.0
-e.g.\, urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1,bijv. urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1
-{0} copied to clipboard,{0} naar het klembord gekopieerd
 {0} is currently not supported,{0} wordt momenteel niet ondersteund
 {0} is partially supported,{0} wordt gedeeltelijk ondersteund
 ✓ Sent over Peppol network,✓ Verzonden via het Peppol-netwerk
 ✓ Sent to {0},✓ Verzonden naar {0}
 A company verification finished,Een bedrijfsverificatie is afgerond
 A document was received for a company,Er is een document ontvangen voor een bedrijf
-A document was sent by a company,Er is een document verzonden door een bedrijf
 Auto-generated PDF,Automatisch gegenereerde pdf
 Company verification,Bedrijfsverificatie
 Document label assigned,Documentlabel toegewezen
@@ -767,67 +478,39 @@ A company verification update was recorded for {0}.,Er is een update van de bedr
 Action required: Verify {0} on the Peppol network,Actie vereist: verifieer {0} op het Peppol-netwerk
 Amount,Bedrag
 As an authorised representative of this company\, you need to verify your identity to activate {0} for electronic document exchange through Peppol.,Als bevoegd vertegenwoordiger van dit bedrijf moet je je identiteit verifiëren om {0} te activeren voor elektronische documentuitwisseling via Peppol.
-Company verification declined,Bedrijfsverificatie afgewezen
-Company verification request,Verzoek tot bedrijfsverificatie
 Company verification status for {0}: {1},Verificatiestatus van {0}: {1}
-Company verification update,Update bedrijfsverificatie
 Company verification {0}: {1},Bedrijfsverificatie voor {1}: {0}
-Company verified,Bedrijf geverifieerd
 Complete verification,Verificatie voltooien
 Document,Document
 Document number,Documentnummer
 Failed tasks,Mislukte taken
 From,Van
 Go to your companies,Ga naar je bedrijven
-Great news! {0} has been manually verified and is now active on the Peppol network.,Goed nieuws! {0} is handmatig geverifieerd en nu actief op het Peppol-netwerk.
-Hello\,,Hallo\,
 If you did not expect this request or have questions\, contact,Als je dit verzoek niet verwachtte of vragen hebt\, neem dan contact op met
 If you have any questions\, contact,Als je vragen hebt\, neem dan contact op met
-Integration failure,Integratiefout
 Integration failure: {0} for {1},Integratiefout: {0} voor {1}
 Integration {0} failed for {1},Integratie {0} is mislukt voor {1}
-Label assigned to document,Label toegewezen aan document
 Label assigned: {0} on {1},Label toegewezen: {0} aan {1}
-Label removed from document,Label verwijderd van document
 Label removed: {0} from {1},Label verwijderd: {0} van {1}
 New {0} received,Nieuw document ontvangen: {0}
 New {0} received: {1},Nieuw document ontvangen: {0} {1}
 New {0} received for {1},Nieuw document ontvangen voor {1}: {0}
-New {0} received from {1},Nieuw document ontvangen van {1}: {0}
 Open company,Bedrijf openen
 Open document,Document openen
 Open report,Rapport openen
-Open the document in Recommand to review the current labels and any follow-up actions.,Open het document in Recommand om de huidige labels en eventuele vervolgacties te bekijken.
-Open the document in Recommand to review the label assignment and continue processing it.,Open het document in Recommand om de labeltoewijzing te bekijken en de verwerking voort te zetten.
-Please review the integration configuration and ensure all required settings are correct.,Controleer de configuratie van de integratie en zorg dat alle vereiste instellingen kloppen.
 Reference,Referentie
-The document and any attachments are included with this email. Please review and take any necessary action.,Het document en eventuele bijlagen zijn bij deze e-mail gevoegd. Bekijk ze en onderneem de nodige actie.
-The integration {0} for company {1} failed during {2}.,De integratie {0} voor bedrijf {1} is mislukt tijdens {2}.
-The label {0} was assigned to a {1} for {2}.,Het label {0} is toegewezen aan een document ({1}) van {2}.
-The label {0} was removed from a {1} for {2}.,Het label {0} is verwijderd van een document ({1}) van {2}.
-The manual verification for {0} was declined.,De handmatige verificatie voor {0} is afgewezen.
-The {0} has been accepted for processing by our approved reporting partner. The reported data is included with this email for your records.,Het document ({0}) is geaccepteerd voor verwerking door onze erkende rapportagepartner. De gerapporteerde gegevens zijn bij deze e-mail gevoegd voor je administratie.
-The {0} has been delivered to the recipient through the Peppol network. The document and any attachments are included with this email for your records.,Het document ({0}) is via het Peppol-netwerk aan de ontvanger bezorgd. Het document en eventuele bijlagen zijn bij deze e-mail gevoegd voor je administratie.
-This company is not active on the Peppol network yet. Please contact us if you believe this decision needs to be reviewed.,Dit bedrijf is nog niet actief op het Peppol-netwerk. Neem contact met ons op als je vindt dat deze beslissing herzien moet worden.
 Reason,Reden
-This company is not active on the Peppol network yet. You can start a new verification with the link below.,Dit bedrijf is nog niet actief op het Peppol-netwerk. Je kunt een nieuwe verificatie starten via de onderstaande link.
 Verify again,Opnieuw verifiëren
 To,Aan
 Unknown company,Onbekend bedrijf
 Updated,Bijgewerkt
-You can now send and receive electronic documents through Peppol.,Je kunt nu elektronische documenten versturen en ontvangen via Peppol.
 You will need to provide proof of identity during this process.,Tijdens dit proces moet je een identiteitsbewijs verstrekken.
-Your company {0} has received a new {1} via the Peppol network.,Je bedrijf {0} heeft een nieuw document ontvangen via het Peppol-netwerk: {1}.
-Your company {0} has successfully filed a {1} with the {2}.,Je bedrijf {0} heeft een document ingediend bij {2}: {1}.
-Your company {0} has successfully sent a {1} via the Peppol network.,Je bedrijf {0} heeft een document verzonden via het Peppol-netwerk: {1}.
 {0} ({1}) has asked you to complete the identity verification for {2} on the Peppol network.,{0} ({1}) heeft je gevraagd de identiteitsverificatie voor {2} op het Peppol-netwerk te voltooien.
 {0} could not be verified on the Peppol network,{0} kon niet worden geverifieerd op het Peppol-netwerk
-{0} filed,Document ingediend: {0}
 {0} filed successfully,Document succesvol ingediend: {0}
 {0} filed successfully: {1},Document succesvol ingediend: {0} {1}
 {0} filed with {1},Document ingediend bij {1}: {0}
 {0} has been verified on the Peppol network,{0} is geverifieerd op het Peppol-netwerk
-{0} sent,Document verzonden: {0}
 {0} sent successfully,Document succesvol verzonden: {0}
 {0} sent successfully for {1},Document succesvol verzonden voor {1}: {0}
 {0} sent successfully: {1},Document succesvol verzonden: {0} {1}
@@ -848,8 +531,6 @@ Daily B2C totals and cross-border invoices are reported to the French tax admini
 Delivered,Afgeleverd
 Deliveries,Afleveringen
 Delivery failed,Aflevering mislukt
-Email delivery to {0} failed.,E-mailaflevering aan {0} mislukt.
-Error code {0}.,Foutcode {0}.
 Failed to load the e-reporting registration,Laden van de e-reporting-registratie mislukt
 Failed to register the company for e-reporting,Registreren van het bedrijf voor e-reporting mislukt
 Filed by corrective filing,Aangegeven via corrigerende aangifte
@@ -861,14 +542,12 @@ French e-reporting,Franse e-reporting
 Last checked {0}.,Laatst gecontroleerd op {0}.
 Late\, awaiting corrective filing,Laattijdig\, wacht op corrigerende aangifte
 Needs support,Support nodig
-No deliveries recorded for this document.,Geen afleveringen geregistreerd voor dit document.
 On invoicing (TVA sur les débits),Bij facturatie (TVA sur les débits)
 On payment (TVA sur les encaissements),Bij betaling (TVA sur les encaissements)
 Our support team has been notified and will contact you. You can also reach us at support@recommand.eu.,Ons supportteam is op de hoogte gebracht en neemt contact met je op. Je kunt ons ook bereiken via support@recommand.eu.
 Outcome code {0}.,Resultaatcode {0}.
 Payment reports are only filed when VAT becomes due on payment.,Betalingsrapporten worden alleen ingediend wanneer de btw verschuldigd wordt bij betaling.
 Peppol,Peppol
-Peppol delivery to {0} failed.,Peppol-aflevering aan {0} mislukt.
 Playground and test-network teams do not file with the tax administration. Reports are accepted and recorded\, but simulated.,Playground- en testnetwerkteams dienen niets in bij de belastingdienst. Rapporten worden aanvaard en opgeslagen\, maar gesimuleerd.
 Register for e-reporting,Registreren voor e-reporting
 Registered,Geregistreerd
@@ -880,7 +559,6 @@ Select the VAT regime,Selecteer het btw-regime
 Select when VAT becomes due,Selecteer wanneer de btw verschuldigd wordt
 Simulated,Gesimuleerd
 Simulated: this report is recorded but not filed.,Gesimuleerd: dit rapport is opgeslagen maar niet ingediend.
-Status since {0},Status sinds {0}
 Superseded,Vervangen
 Suspended,Opgeschort
 The company is registered for French e-reporting,Het bedrijf is geregistreerd voor Franse e-reporting
@@ -893,45 +571,23 @@ Update registration,Registratie bijwerken
 VAT becomes due,Btw verschuldigd
 VAT regime,Btw-regime
 Verify the company first. The signed French mandate is what allows us to report on its behalf.,Verifieer eerst het bedrijf. Het ondertekende Franse mandaat geeft ons de bevoegdheid om namens het bedrijf te rapporteren.
-Where this document stands with each recipient it was sent to.,Waar dit document staat bij elke ontvanger waarnaar het is verzonden.
-Migration key (optional),Migratiesleutel (optioneel)
 Migration key,Migratiesleutel
 Moving this identifier from another Peppol provider? Ask them for a migration key and enter it here. The identifier then moves to Recommand without a gap in reception.,Verhuist deze identificatie van een andere Peppol-provider? Vraag hen een migratiesleutel en vul die hier in. De identificatie verhuist dan naar Recommand zonder onderbreking van de ontvangst.
 Want to receive through Recommand on an identifier another Peppol provider holds? Ask them for a migration key and enter it here. It is used when you register the company as a recipient and\, where required\, the company is verified\, so the identifier moves without a gap in reception.,Wil je via Recommand ontvangen op een identificatie die een andere Peppol-provider beheert? Vraag hen een migratiesleutel en vul die hier in. Hij wordt gebruikt wanneer je het bedrijf als ontvanger registreert en het\, waar nodig\, geverifieerd is\, zodat de identificatie zonder onderbreking van de ontvangst verhuist.
 Enter the migration key your current Peppol provider issued for this identifier. The registration moves to Recommand without a gap in reception.,Vul de migratiesleutel in die je huidige Peppol-provider voor deze identificatie heeft uitgegeven. De registratie verhuist naar Recommand zonder onderbreking van de ontvangst.
 Enter the migration key your current Peppol provider issued for this identifier. It is used when you register the company as a recipient and\, where required\, the company is verified\, so the identifier moves to Recommand without a gap in reception.,Vul de migratiesleutel in die je huidige Peppol-provider voor deze identificatie heeft uitgegeven. Hij wordt gebruikt wanneer je het bedrijf als ontvanger registreert en het\, waar nodig\, geverifieerd is\, zodat de identificatie zonder onderbreking van de ontvangst naar Recommand verhuist.
-Migrate to Recommand,Migreren naar Recommand
 Move to Recommand,Verhuizen naar Recommand
 Migration key is required,Migratiesleutel is verplicht
-Identifier moved to Recommand,Identificatie verhuisd naar Recommand
 Migration key stored. It is used as soon as you register the company as a recipient and\, where required\, the company is verified.,Migratiesleutel opgeslagen. Hij wordt gebruikt zodra je het bedrijf als ontvanger registreert en het\, waar nodig\, geverifieerd is.
 Migration key stored. It is used as soon as the company is verified and registered.,Migratiesleutel opgeslagen. Hij wordt gebruikt zodra het bedrijf geverifieerd en geregistreerd is.
 Failed to migrate identifier: {0},Identificatie migreren mislukt: {0}
 Migration key stored and waiting for the company's registration.,Migratiesleutel opgeslagen en wacht op de registratie van het bedrijf.
 Migration failed: {0},Migratie mislukt: {0}
-Add Address,Adres toevoegen
-Address *,Adres *
-Are you sure you want to delete customer "{0}"?,Weet je zeker dat je klant "{0}" wilt verwijderen?
-Are you sure you want to delete this supplier? This action cannot be undone.,Weet je zeker dat je deze leverancier wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.
 Blue,Blauw
-City *,Stad *
-Country *,Land *
-Create a new customer with the details below.,Maak een nieuwe klant aan met de onderstaande gegevens.
-Create a new supplier with the details below.,Maak een nieuwe leverancier aan met de onderstaande details.
-Create Customer,Klant aanmaken
 Create Label,Label aanmaken
-Create New Customer,Nieuwe klant aanmaken
-Create New Label,Nieuw label aanmaken
-Create New Supplier,Nieuwe leverancier aanmaken
-Create Supplier,Leverancier aanmaken
 Customer created successfully,Klant succesvol aangemaakt
 Customer deleted successfully,Klant succesvol verwijderd
 Customer updated successfully,Klant succesvol bijgewerkt
-e.g. 0208:1012081766,bijv. 0208:1012081766
-Edit Customer,Klant bewerken
-Edit Label,Label bewerken
-Edit Supplier,Leverancier bewerken
-External ID (Optional),Externe ID (optioneel)
 External ID,Externe ID
 Failed to delete customer,Klant verwijderen mislukt
 Failed to delete supplier,Leverancier verwijderen mislukt
@@ -942,34 +598,16 @@ Failed to save supplier,Leverancier opslaan mislukt
 Label created successfully,Label succesvol aangemaakt
 Label deleted successfully,Label succesvol verwijderd
 Label ID copied to clipboard,Label-ID gekopieerd naar klembord
-Label Name,Labelnaam
 Label updated successfully,Label succesvol bijgewerkt
-Manage labels for organizing and categorizing your data.,Beheer labels voor het organiseren en categoriseren van je gegevens.
-Name *,Naam *
 Name is required,Naam is verplicht
 No active team selected,Geen actief team geselecteerd
-No Peppol addresses added. Click "Add Address" to add one.,Geen Peppol-adressen toegevoegd. Klik op "Adres toevoegen" om er een toe te voegen.
 No Peppol IDs added yet.,Nog geen Peppol-ID's toegevoegd.
-Optional external identifier,Optionele externe identificator
-Optional VAT number,Optioneel btw-nummer
-Orange,Oranje
-Peppol Addresses,Peppol-adressen
 Peppol IDs,Peppol-ID's
 Phone,Telefoon
-Postal Code *,Postcode *
 Purple,Paars
-Remove,Verwijderen
-Search suppliers...,Zoek leveranciers...
-Select {0} color,Kleur {0} selecteren
 Supplier created successfully,Leverancier succesvol aangemaakt
 Supplier deleted successfully,Leverancier succesvol verwijderd
 Supplier updated successfully,Leverancier succesvol bijgewerkt
-Update the customer details below.,Werk de onderstaande klantgegevens bij.
-Update the supplier details below.,Werk de onderstaande leveranciersgegevens bij.
-View and manage your customers (supporting data).,Bekijk en beheer je klanten (ondersteunende gegevens).
-View and manage your suppliers (supporting data).,Bekijk en beheer je leveranciers (ondersteunende gegevens).
-Yellow,Geel
-For German businesses\, the VAT number (USt-IdNr.\, e.g. DE123456788) becomes your Peppol address under scheme 9930 and\, as GEBA\, under scheme 0246. Without a VAT number\, add your GLN (scheme 0088) or IBAN (scheme 9918) as a company identifier after creating the company.,Voor Duitse bedrijven wordt het btw-nummer (USt-IdNr.\, bv. DE123456788) je Peppol-adres onder schema 9930 en\, als GEBA\, onder schema 0246. Zonder btw-nummer voeg je na het aanmaken van het bedrijf je GLN (schema 0088) of IBAN (schema 9918) toe als identificatie.
 German companies are addressed on Peppol by their VAT number\, under scheme 9930 and as GEBA under scheme 0246. Without a VAT number\, add your GLN (scheme 0088) or IBAN (scheme 9918) here. Public authorities add their Leitweg-ID under scheme 0204.,Duitse bedrijven worden op Peppol geadresseerd via hun btw-nummer\, onder schema 9930 en als GEBA onder schema 0246. Zonder btw-nummer voeg je hier je GLN (schema 0088) of IBAN (schema 9918) toe. Overheidsinstanties voegen hun Leitweg-ID toe onder schema 0204.
 Common schemes: 0208 (Belgium)\, 0106 (Netherlands)\, 0225 (France)\, 9930 (Germany\, VAT number),Veelgebruikte schema's: 0208 (België)\, 0106 (Nederland)\, 0225 (Frankrijk)\, 9930 (Duitsland\, btw-nummer)
 XRechnung 3.0 UBL Invoice,XRechnung 3.0 UBL-factuur
@@ -979,19 +617,16 @@ Peppol BIS Billing 3.0 Invoice,Peppol BIS Billing 3.0-factuur
 Peppol BIS Billing 3.0 Credit Note,Peppol BIS Billing 3.0-creditnota
 Peppol BIS Self-Billing 3.0 Invoice,Peppol BIS Self-Billing 3.0-factuur
 Peppol BIS Self-Billing 3.0 Credit Note,Peppol BIS Self-Billing 3.0-creditnota
-Verification Link Withdrawn,Verificatielink ingetrokken
 This link was withdrawn because an earlier verification of {0} had already been submitted. It is not a rejection\, and you do not need to submit anything here.,Deze link is ingetrokken omdat er al een eerdere verificatie voor {0} was ingediend. Dit is geen afwijzing en je hoeft hier niets in te dienen.
 Set up later,Later instellen
 Edit details,Gegevens aanpassen
 Working through the API for clients? Choose ‘Set up later’ and add their companies later.,Werk je via de API voor klanten? Kies ‘Later instellen’ en voeg hun bedrijven later toe.
-Purchase Order Reference,Bestelbonreferentie
 Invalid,Ongeldig
 Not validated,Niet gevalideerd
 No validation rules are available for this document type\, so its content was not checked.,Voor dit documenttype zijn geen validatieregels beschikbaar\, dus de inhoud werd niet gecontroleerd.
 Validation unavailable,Validatie niet beschikbaar
 The validation service could not be reached when this document was processed\, so its content was not checked. This does not mean the document is wrong.,De validatieservice was niet bereikbaar toen dit document werd verwerkt\, dus de inhoud werd niet gecontroleerd. Dat betekent niet dat het document fout is.
 {0} of {1} can no longer receive documents over Peppol,{0} van {1} kan geen documenten meer ontvangen via Peppol
-Peppol registration removed,Peppol-registratie verwijderd
 The organisation number {0} of {1} was deleted from Enhetsregisteret\, the Norwegian register of legal entities\, on {2}.,Het organisatienummer {0} van {1} is op {2} geschrapt uit Enhetsregisteret\, het Noorse register van rechtspersonen.
 The Peppol rules for Norway require the registration of a deleted organisation to be removed. We have removed {0} from the Peppol network and from the company\, so documents can no longer be delivered to it.,De Peppol-regels voor Noorwegen vereisen dat de registratie van een geschrapte organisatie wordt verwijderd. We hebben {0} van het Peppol-netwerk en uit het bedrijf verwijderd\, zodat er geen documenten meer aan kunnen worden afgeleverd.
 If you think this is a mistake\, contact,Denk je dat dit een vergissing is? Neem dan contact op met
@@ -1002,7 +637,6 @@ Privacy,Privacy
 The legal entity you send and receive for,De juridische entiteit waarvoor je verstuurt en ontvangt
 + Add action,+ Actie toevoegen
 + Add condition,+ Voorwaarde toevoegen
-+ Add line,+ Regel toevoegen
 + Add webhook,+ Webhook toevoegen
 + Add,+ Toevoegen
 + Label,+ Label
@@ -1029,15 +663,12 @@ All {0} deliveries,Alle {0} afleveringen
 All,Alle
 An event happens,Er vindt een gebeurtenis plaats
 And,En
-Are you sure you want to delete this document? This action cannot be undone.,Weet je zeker dat je dit document wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.
-Are you sure you want to delete this rule? This action cannot be undone.,Weet je zeker dat je deze regel wilt verwijderen? Dit kan niet ongedaan worden gemaakt.
 Assign from the API,Toewijzen via de API
 Attachments {0},Bijlagen {0}
 Automation,Automatisering
 Awaiting confirmation,Wacht op bevestiging
 Changing the country,Het land wijzigen
 Choose when this rule should run and what it should do.,Kies wanneer deze regel moet worden uitgevoerd en wat de regel moet doen.
-Close,Sluiten
 Colour,Kleur
 Company created,Bedrijf aangemaakt
 Condition,Voorwaarde
@@ -1074,7 +705,6 @@ Disable rule,Regel uitschakelen
 Disabled,Uitgeschakeld
 Docs · 30d,Doc. · 30d
 Document type not accepted,Documenttype niet geaccepteerd
-Document types,Documenttypen
 Documents in the last 30 days,Documenten in de afgelopen 30 dagen
 Download PDF,PDF downloaden
 Download evidence ZIP,Bewijs-ZIP downloaden
@@ -1085,10 +715,7 @@ Each request carries X-Signature: sha256=<hex>\, an HMAC of the raw body with th
 Edit company,Bedrijf bewerken
 Edit rule,Regel bewerken
 Email a copy,Een kopie e-mailen
-Email address,E-mailadres
 Email notifications,E-mailmeldingen
-Email only if Peppol fails,Alleen e-mail als Peppol mislukt
-Email only,Alleen e-mail
 Enable rule,Regel inschakelen
 Enabled and disabled,In- en uitgeschakeld
 Enabled,Ingeschakeld
@@ -1117,13 +744,11 @@ Fill in from a customer,Invullen vanuit een klant
 Filter documents,Documenten filteren
 Filter on company\, document type\, sender or receiver address\, delivery status or failure category.,Filter op bedrijf\, documenttype\, adres van afzender of ontvanger\, afleverstatus of foutcategorie.
 Finish later,Later afronden
-Generated PDF included,Gegenereerde PDF toegevoegd
 Grey,Grijs
 History,Geschiedenis
 How a rule works,Zo werkt een regel
 How labels fit in,Zo werken labels
 ID check and mandate,Identiteitscontrole en mandaat
-Identifiers,Identificaties
 In SMP,In SMP
 Incoming mail copy,E-mailkopie van inkomende documenten
 Invoice number,Factuurnummer
@@ -1140,7 +765,6 @@ Legal name,Officiële naam
 Line details,Regeldetails
 Look up participants on the Peppol network and check which documents they can receive.,Zoek deelnemers op het Peppol-netwerk op en controleer welke documenten ze kunnen ontvangen.
 Looking up the recipient…,Ontvanger opzoeken…
-Manage identifiers,Identificaties beheren
 Manage,Beheren
 Marked as read,Gemarkeerd als gelezen
 Mode,Modus
@@ -1155,9 +779,7 @@ No confirmation from the recipient's side yet,Nog geen bevestiging van de kant v
 No deliveries yet,Nog geen afleveringen
 No deliveries yet. They show up here once an event matches this rule.,Nog geen afleveringen. Ze verschijnen hier zodra een gebeurtenis aan deze regel voldoet.
 No delivery records for this document,Geen afleverregistraties voor dit document
-No document types,Geen documenttypen
 No email,Geen e-mail
-No identifiers,Geen identificaties
 No options available.,Geen opties beschikbaar.
 No webhooks or rules yet,Nog geen webhooks of regels
 No,Nee
@@ -1174,16 +796,13 @@ One key per system,Eén sleutel per systeem
 Only if,Alleen als
 Only possible without companies,Alleen mogelijk zonder bedrijven
 Open full page,Volledige pagina openen
-Optional,Optioneel
 Optional. Keep the matching tag or status from your ERP here\, so your integration can map labels both ways.,Optioneel. Bewaar hier de overeenkomstige tag of status uit je ERP\, zodat je integratie labels in beide richtingen kan koppelen.
-Outcome unknown,Resultaat onbekend
 Overview,Overzicht
 POST to your endpoint,POST naar je endpoint
 Payment,Betaling
 Peppol ID,Peppol-ID
 Peppol and email,Peppol en e-mail
 Peppol identifiers,Peppol-identificaties
-Peppol only,Alleen Peppol
 Playground keys only reach your playground team and never the Peppol network.,Sleutels van een testomgeving hebben alleen toegang tot je testteam en nooit tot het Peppol-netwerk.
 Playground,Testomgeving
 Preview,Voorbeeld
@@ -1196,7 +815,6 @@ Read status,Leesstatus
 Received over Peppol,Ontvangen via Peppol
 Received,Ontvangen
 Receiver access point unreachable,Access Point van ontvanger onbereikbaar
-Receives on Peppol,Ontvangt via Peppol
 Receiving on Peppol,Ontvangst via Peppol
 Receiving,Ontvangst
 Recent deliveries,Recente afleveringen
@@ -1224,7 +842,6 @@ Rule deleted successfully,Regel succesvol verwijderd
 Rule disabled,Regel uitgeschakeld
 Rule enabled,Regel ingeschakeld
 Rule name\, URL or address,Regelnaam\, URL of adres
-Rule name,Regelnaam
 Rule updated successfully,Regel succesvol bijgewerkt
 Rule,Regel
 Rules and webhooks,Regels en webhooks
@@ -1242,8 +859,6 @@ Select event type,Selecteer gebeurtenistype
 Select values,Waarden selecteren
 Self-billing credit note,Self-billingcreditnota
 Self-billing invoice,Self-billingfactuur
-Self-billing,Self-billing
-Send & receive,Verzenden en ontvangen
 Send documents on behalf of the company through the API or the Console,Documenten namens het bedrijf verzenden via de API of de Console
 Send events to your systems by webhook or email · {0} rules\, {1} enabled,Stuur gebeurtenissen naar je systemen via webhook of e-mail · {0} regels\, {1} ingeschakeld
 Send events to your systems by webhook or email.,Stuur gebeurtenissen naar je systemen via webhook of e-mail.
@@ -1264,14 +879,11 @@ Sort labels,Labels sorteren
 Sort:,Sorteren:
 Start verification,Verificatie starten
 Succeeded,Geslaagd
-Suppliers can send documents to the company's Peppol addresses,Leveranciers kunnen documenten naar de Peppol-adressen van het bedrijf sturen
 Tag documents for your own workflow · assign them in Console or through the API,Label documenten voor je eigen workflow · wijs ze toe in de Console of via de API
 Teal,Blauwgroen
 Team-wide,Teambreed
 Test in the playground,Testen in de testomgeving
-The Peppol registration of this company only accepts the schemes listed above.,De Peppol-registratie van dit bedrijf accepteert alleen de hierboven vermelde schema's.
 The address is not registered on the network\, or the mailbox does not exist. Check the recipient before sending again.,Het adres is niet geregistreerd op het netwerk of de mailbox bestaat niet. Controleer de ontvanger voordat je opnieuw verzendt.
-The company is not registered as a recipient\, so others cannot send these document types to it yet.,Het bedrijf is niet als ontvanger geregistreerd\, dus anderen kunnen het deze documenttypen nog niet sturen.
 The condition matches,Aan de voorwaarde is voldaan
 The country can only be changed before verification starts and before the company is registered on the Peppol network. Saving replaces the default Peppol identifiers with those of the new country\, and any identifier you added yourself has to be valid there. Enter the VAT number of the new country as well. Afterwards\, create a new company instead\, or contact support@recommand.eu.,Het land kan alleen worden gewijzigd voordat de verificatie start en voordat het bedrijf op het Peppol-netwerk is geregistreerd. Bij het opslaan worden de standaard Peppol-identificaties vervangen door die van het nieuwe land\, en elke identificatie die je zelf hebt toegevoegd\, moet daar geldig zijn. Vul ook het btw-nummer van het nieuwe land in. Wil je het land later wijzigen\, maak dan een nieuw bedrijf aan of neem contact op met support@recommand.eu.
 The document broke a rule of its format. Correct it and send it again.,Het document overtreedt een regel van zijn formaat. Corrigeer het en verzend het opnieuw.
@@ -1316,7 +928,6 @@ Waiting for the recipient's side to confirm,Wacht op bevestiging van de kant van
 Waiting for verification,Wacht op verificatie
 Webhook request,Webhookverzoek
 Webhook,Webhook
-Webhooks,Webhooks
 What a webhook of this rule receives. The identifiers are examples.,Wat een webhook van deze regel ontvangt. De ID's zijn voorbeelden.
 What happens next,Wat er nu gebeurt
 When,Wanneer
@@ -1335,7 +946,6 @@ doesn't equal,is niet gelijk aan
 email,e-mail
 enabled,ingeschakeld
 equals,is gelijk aan
-excl. VAT,excl. btw
 exists,bestaat
 failed,mislukt
 from {0},van {0}
@@ -1362,7 +972,6 @@ to {0},aan {0}
 unknown party,onbekende partij
 unreachable,onbereikbaar
 {0} addresses,{0} adressen
-{0} attached,{0} bijgevoegd
 {0} attempts,{0} pogingen
 {0} companies,{0} bedrijven
 {0} contains {1},{0} bevat {1}
@@ -1384,7 +993,6 @@ Action needed,Actie vereist
 Active on Peppol,Actief op Peppol
 Change this in the company's notification settings.,Je kunt dit wijzigen in de meldingsinstellingen van het bedrijf.
 Deleted from Enhetsregisteret,Verwijderd uit Enhetsregisteret
-Great news! {0} has been manually verified and is now active on the Peppol network. You can now send and receive electronic documents through Peppol.,Goed nieuws! {0} is handmatig geverifieerd en nu actief op het Peppol-netwerk. Je kunt nu elektronische documenten verzenden en ontvangen via Peppol.
 Great news! {0} has been verified and is now active on the Peppol network. It can now send and receive electronic documents through Peppol.,Goed nieuws! {0} is geverifieerd en nu actief op het Peppol-netwerk. Het bedrijf kan nu elektronische documenten verzenden en ontvangen via Peppol.
 If the button does not work\, copy this link:,Werkt de knop niet? Kopieer dan deze link:
 Integration {0} failed,Integratie {0} mislukt
@@ -1417,7 +1025,6 @@ You receive this email because a rule in your team sends label removals for {0} 
 You receive this email because notifications for received documents are on for {0}.,Je ontvangt deze e-mail omdat meldingen voor ontvangen documenten zijn ingeschakeld voor {0}.
 You receive this email because notifications for sent documents are on for {0}.,Je ontvangt deze e-mail omdat meldingen voor verzonden documenten zijn ingeschakeld voor {0}.
 You receive this email because you are a member or the support contact of the team that owns {0}.,Je ontvangt deze e-mail omdat je lid of supportcontactpersoon bent van het team waartoe {0} behoort.
-You receive this email because you manage integrations for {0}.,Je ontvangt deze e-mail omdat je integraties beheert voor {0}.
 You receive this email because {0} ({1}) asked you to verify {2}. They receive a copy.,Je ontvangt deze e-mail omdat {0} ({1}) je heeft gevraagd {2} te verifiëren. Die persoon ontvangt een kopie.
 Your company {0} filed this report with the {1}. It has been accepted for processing by our approved reporting partner; the reported data is included with this email for your records.,Je bedrijf {0} heeft dit rapport ingediend bij {1}. Het is geaccepteerd voor verwerking door onze erkende rapportagepartner; de gerapporteerde gegevens zijn bij deze e-mail gevoegd voor je administratie.
 Your company {0} received this document via the Peppol network. The document and any attachments are included with this email. Please review it and take any necessary action.,Je bedrijf {0} heeft dit document ontvangen via het Peppol-netwerk. Het document en eventuele bijlagen zijn bij deze e-mail gevoegd. Bekijk het en onderneem indien nodig actie.
@@ -1426,7 +1033,6 @@ Your company {0} sent this document via the Peppol network. It has been delivere
 {0} can no longer receive documents on {1},{0} kan geen documenten meer ontvangen op {1}
 {0} could not be verified\, so it cannot send or receive documents on Peppol yet. Open the company to see what is needed and start the verification again.,{0} kon niet worden geverifieerd en kan daarom nog geen documenten verzenden of ontvangen via Peppol. Open het bedrijf om te zien wat er nodig is en start de verificatie opnieuw.
 {0} is live on Peppol,{0} is live op Peppol
-Certified Peppol Access Point,Gecertificeerd Peppol Access Point
 Attached: {0},Bijlage {0}
 Technical details,Technische details
 Your saved customers and suppliers,Je opgeslagen klanten en leveranciers
@@ -1449,9 +1055,7 @@ Great news! {0} has been verified. It can now send electronic documents through 
 You receive this email because a rule in your team sends received documents for {0} to this address.,Je ontvangt deze e-mail omdat een regel in je team ontvangen documenten voor {0} naar dit adres stuurt.
 You receive this email because a rule in your team sends sent documents for {0} to this address.,Je ontvangt deze e-mail omdat een regel in je team verzonden documenten voor {0} naar dit adres stuurt.
 Change this in the team's rules.,Wijzig dit in de regels van het team.
-For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol address under scheme 0240.,Vul voor Luxemburgse bedrijven het matricule van 11 cijfers in\, niet het RCS-nummer. Het matricule wordt je Peppol-adres onder schema 0240.
 The company register cannot be reached right now\, so we cannot check who represents this company. Please try again in a few minutes.,Het ondernemingsregister is op dit moment niet bereikbaar\, waardoor we niet kunnen nagaan wie dit bedrijf vertegenwoordigt. Probeer het over enkele minuten opnieuw.
-For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol address under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Vul voor Andorrese bedrijven het NRT in (bv. L712345A). Het wordt je Peppol-adres onder schema 9922\, met het prefix AD. Laat het btw-nummer leeg als je facturen niet aan btw onderworpen zijn.
 Pay €0.01 from the company's bank account,Betaal € 0\,01 vanaf de bankrekening van het bedrijf
 To confirm that you act for {0}\, pay €0.01 with iDEAL from the company's own business bank account. We compare the name of the account holder with the company's name.,Betaal € 0\,01 met iDEAL vanaf de eigen zakelijke bankrekening van het bedrijf om te bevestigen dat je namens {0} handelt. We vergelijken de naam van de rekeninghouder met de bedrijfsnaam.
 This payment only serves to verify the company. It is not a subscription or a charge for our services.,Deze betaling dient alleen om het bedrijf te verifiëren. Het is geen abonnement en geen betaling voor onze diensten.
@@ -1480,7 +1084,6 @@ Attempts,Pogingen
 Last error,Laatste fout
 Delete all documents,Alle documenten verwijderen
 Delete all,Alles verwijderen
-Delete documents,Documenten verwijderen
 Delete selected documents,Geselecteerde documenten verwijderen
 Each action of this rule is a delivery of its own: one event gives {0} deliveries.,Elke actie van deze regel is een aparte aflevering: één gebeurtenis geeft {0} afleveringen.
 Every document in this playground is removed for good. This cannot be undone.,Alle documenten in deze testomgeving worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
@@ -1557,16 +1160,12 @@ scheme:identifier,schema:identificatie
 {0} of 3 filled in,{0} van 3 ingevuld
 {0} payment methods,{0} betaalmethoden
 {0} problems: {1},{0} problemen: {1}
-Skip setup with a playground,Configuratie overslaan met een testomgeving
-Switch team,Ander team kiezen
 This team still has companies. Delete them first.,Dit team heeft nog bedrijven. Verwijder die eerst.
 Use Peppol test network,Gebruik het Peppol-testnetwerk
-Export documents,Documenten exporteren
 From (inclusive),Van (inclusief)
 Until (exclusive),Tot (exclusief)
 Output type,Uitvoertype
 Add document type,Documenttype toevoegen
-Add identifier,Identificatie toevoegen
 Add integration,Integratie toevoegen
 Back to companies,Terug naar bedrijven
 Company already verified,Bedrijf is al geverifieerd
@@ -1596,7 +1195,6 @@ Verification under review,Verificatie onder beoordeling
 View available plans,Beschikbare abonnementen bekijken
 View verification status,Bekijk verificatiestatus
 For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol ID under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Vul voor Andorrese bedrijven het NRT in (bv. L712345A). Het wordt je Peppol-ID onder schema 9922\, met het prefix AD. Laat het btw-nummer leeg als je facturen niet aan btw onderworpen zijn.
-For German businesses\, the VAT number (USt-IdNr.\, e.g. DE123456788) becomes your Peppol ID under scheme 9930 and\, as GEBA\, under scheme 0246. Without a VAT number\, add your GLN (scheme 0088) or IBAN (scheme 9918) as a company identifier after creating the company.,Voor Duitse bedrijven wordt het btw-nummer (USt-IdNr.\, bv. DE123456788) je Peppol-ID onder schema 9930 en\, als GEBA\, onder schema 0246. Zonder btw-nummer voeg je na het aanmaken van het bedrijf je GLN (schema 0088) of IBAN (schema 9918) toe als identificatie.
 For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol ID under scheme 0240.,Vul voor Luxemburgse bedrijven het matricule van 11 cijfers in\, niet het RCS-nummer. Het matricule wordt je Peppol-ID onder schema 0240.
 (always on),(altijd aan)
 Add email address,E-mailadres toevoegen
@@ -1777,3 +1375,5 @@ API request or preview,API-verzoek of voorbeeld
 Full size,Volledig formaat
 Generated PDF\, attached to the Peppol document. Updates as you type.,Gegenereerde PDF\, toegevoegd aan het Peppol-document. Wordt bijgewerkt terwijl je typt.
 The document as rendered; no PDF is attached. Updates as you type.,Het document zoals het wordt weergegeven; er wordt geen PDF toegevoegd. Wordt bijgewerkt terwijl je typt.
+Your first company,Je eerste bedrijf
+The legal entity you send and receive Peppol documents for.,De juridische entiteit waarvoor je Peppol-documenten verstuurt en ontvangt.
