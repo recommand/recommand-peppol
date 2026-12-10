@@ -167,6 +167,7 @@ server.post(
         await sendManualVerificationEmail({
           teamId: company.teamId,
           companyName: company.name,
+          isSmpRecipient: company.isSmpRecipient,
         });
       }
 

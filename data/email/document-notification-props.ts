@@ -3,7 +3,7 @@ import type { DocumentIncomingNotificationProps } from "@peppol/emails/document-
 import type { DocumentOutgoingNotificationProps } from "@peppol/emails/document-outgoing-notification";
 import { getCompanyById } from "@peppol/data/companies";
 import { getTeamExtensionAndCompanyByCompanyId } from "@peppol/data/teams";
-import { shouldInteractWithPeppolNetwork } from "@peppol/utils/playground";
+import { getPeppolUse } from "@peppol/utils/playground";
 import { getCompanyIdentifiers } from "@peppol/data/company-identifiers";
 import {
   documentXmlAttachmentFilename,
@@ -204,19 +204,13 @@ export async function buildCompanyVerificationNotificationProps(event: EventEnve
 
   const identifiers = company ? await getCompanyIdentifiers(company.id) : [];
 
-  // What being verified lets the company do: a playground team's documents
-  // never reach the network, and only a company that is set to receive is
-  // registered there as a recipient.
-  const peppolUse: "playground" | "sendAndReceive" | "sendOnly" | undefined = !company
-    ? undefined
-    : !shouldInteractWithPeppolNetwork({
-          isPlayground: found?.teamExtension?.isPlayground,
-          useTestNetwork: found?.teamExtension?.useTestNetwork,
-        })
-      ? "playground"
-      : company.isSmpRecipient
-        ? "sendAndReceive"
-        : "sendOnly";
+  const peppolUse = company
+    ? getPeppolUse({
+        isSmpRecipient: company.isSmpRecipient,
+        isPlayground: found?.teamExtension?.isPlayground,
+        useTestNetwork: found?.teamExtension?.useTestNetwork,
+      })
+    : undefined;
 
   return {
     peppolUse,

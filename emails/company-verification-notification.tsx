@@ -8,6 +8,7 @@ import {
   EmailText,
 } from "@core/emails/components/shared";
 import { fallbackT, type TranslationFunction } from "@core/lib/translations";
+import type { PeppolUse } from "@peppol/utils/playground";
 
 type VerificationStatus = "verified" | "rejected" | "error";
 
@@ -20,7 +21,7 @@ type Props = {
    * What a verified company can do on Peppol: send and receive, only send, or
    * neither because its team is a playground. Left out when it is not known.
    */
-  peppolUse?: "sendAndReceive" | "sendOnly" | "playground";
+  peppolUse?: PeppolUse;
   t?: TranslationFunction;
   event: {
     payload?: {

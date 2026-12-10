@@ -25,6 +25,29 @@ export function shouldInteractWithPeppolNetwork({
     }
 }
 
+/** What a verified company can do on Peppol. */
+export type PeppolUse = "playground" | "sendAndReceive" | "sendOnly";
+
+/**
+ * What being verified lets a company do: a playground team's documents never
+ * reach the network, and only a company that is set to receive is registered
+ * there as a recipient.
+ */
+export function getPeppolUse({
+    isSmpRecipient,
+    isPlayground,
+    useTestNetwork,
+}: {
+    isSmpRecipient: boolean;
+    isPlayground?: boolean | null;
+    useTestNetwork?: boolean | null;
+}): PeppolUse {
+    if (!shouldInteractWithPeppolNetwork({ isPlayground, useTestNetwork })) {
+        return "playground";
+    }
+    return isSmpRecipient ? "sendAndReceive" : "sendOnly";
+}
+
 /**
  * Whether a company has to be verified before it is published on its SMP or sends.
  * The team's verification level decides, except on the French production network:
