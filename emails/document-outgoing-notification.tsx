@@ -1,12 +1,15 @@
-import { Text } from "@react-email/components";
 import {
-  Button,
-  EmailLayout,
+  baseUrl,
+  EmailAction,
+  EmailDetails,
   EmailHeading,
-  InfoSection,
-  Section,
+  EmailLayout,
+  EmailLink,
+  EmailStatus,
+  EmailText,
 } from "@core/emails/components/shared";
 import { fallbackT, type TranslationFunction } from "@core/lib/translations";
+import { attachmentNote } from "@peppol/lib/email-attachment-note";
 
 export interface DocumentOutgoingNotificationProps {
   companyName: string;
@@ -16,6 +19,22 @@ export interface DocumentOutgoingNotificationProps {
   amount?: string;
   currency?: string;
   documentUrl?: string;
+  /** The recipient's Peppol address, such as 0208:0123456789. */
+  recipientAddress?: string | null;
+  /** The names of the files attached to the email. */
+  attachmentNames?: string[];
+  /** The name of the document's own XML among `attachmentNames`. */
+  documentXmlName?: string;
+  /**
+   * Why the email is sent: the company's notification settings (the default)
+   * or one of the team's rules. The footer names the cause and links to where
+   * it is changed.
+   */
+  cause?: "companySettings" | "rule";
+  /** Where the company's notification settings are changed. */
+  notificationSettingsUrl?: string;
+  /** Where the team's rules are changed. */
+  rulesUrl?: string;
   /**
    * How the document left the platform. Reports are filed with a tax
    * administration instead of being transmitted over the Peppol network.
@@ -32,6 +51,12 @@ export const DocumentOutgoingNotification = ({
   amount,
   currency,
   documentUrl,
+  recipientAddress,
+  attachmentNames,
+  documentXmlName,
+  cause = "companySettings",
+  notificationSettingsUrl,
+  rulesUrl,
   channel = "peppol",
   t = fallbackT,
 }: DocumentOutgoingNotificationProps) => {
@@ -47,44 +72,43 @@ export const DocumentOutgoingNotification = ({
           ? t`${typeLabel} filed with ${recipientName}`
           : t`${typeLabel} sent to ${recipientName}`
       }
+      reason={
+        cause === "rule" ? (
+          <>
+            {t`You receive this email because a rule in your team sends sent documents for ${companyName} to this address.`}{" "}
+            {rulesUrl ? <EmailLink href={rulesUrl}>{t`Change this in the team's rules.`}</EmailLink> : null}
+          </>
+        ) : (
+          <>
+            {t`You receive this email because notifications for sent documents are on for ${companyName}.`}{" "}
+            {notificationSettingsUrl ? (
+              <EmailLink href={notificationSettingsUrl}>{t`Change this in the company's notification settings.`}</EmailLink>
+            ) : null}
+          </>
+        )
+      }
       t={t}
     >
+      <EmailStatus tone="signal">{isReport ? t`Filed` : t`Delivered`}</EmailStatus>
       <EmailHeading>
-        {isReport ? t`${typeLabel} filed` : t`${typeLabel} sent`}
+        {isReport ? t`${typeLabel} filed with ${recipientName}` : t`${typeLabel} sent to ${recipientName}`}
       </EmailHeading>
-      <Text className="mb-4">
+      <EmailText>
         {isReport
-          ? t`Your company ${companyName} has successfully filed a ${typeLabel} with the ${recipientName}.`
-          : t`Your company ${companyName} has successfully sent a ${typeLabel} via the Peppol network.`}
-      </Text>
-      <InfoSection>
-        <Text className="my-1">
-          <strong>{t`To`}:</strong> {recipientName}
-        </Text>
-        {documentNumber && (
-          <Text className="my-1">
-            <strong>{isReport ? t`Reference` : t`Document number`}:</strong>{" "}
-            {documentNumber}
-          </Text>
-        )}
-        {amount && currency && (
-          <Text className="my-1">
-            <strong>{t`Amount`}:</strong> {amount} {currency}
-          </Text>
-        )}
-      </InfoSection>
-      <Text className="mb-4">
-        {isReport
-          ? t`The ${typeLabel} has been accepted for processing by our approved reporting partner. The reported data is included with this email for your records.`
-          : t`The ${typeLabel} has been delivered to the recipient through the Peppol network. The document and any attachments are included with this email for your records.`}
-      </Text>
-      {documentUrl ? (
-        <Section className="my-6 text-center">
-          <Button href={documentUrl}>
-            {isReport ? t`Open report` : t`Open document`}
-          </Button>
-        </Section>
-      ) : null}
+          ? t`Your company ${companyName} filed this report with the ${recipientName}. It has been accepted for processing by our approved reporting partner; the reported data is included with this email for your records.`
+          : t`Your company ${companyName} sent this document via the Peppol network. It has been delivered to the recipient; the document and its attachments are included with this email for your records.`}
+      </EmailText>
+      <EmailDetails
+        items={[
+          { label: t`To`, value: recipientName },
+          { label: isReport ? t`Reference` : t`Document number`, value: documentNumber, mono: true },
+          { label: t`Recipient`, value: recipientAddress, mono: true },
+          amount && currency ? { label: t`Amount`, value: `${amount} ${currency}`, strong: true } : null,
+        ]}
+      />
+      <EmailAction href={documentUrl} note={attachmentNote(t, attachmentNames, documentXmlName)}>
+        {isReport ? t`Open report` : t`Open document`}
+      </EmailAction>
     </EmailLayout>
   );
 };
@@ -112,13 +136,17 @@ export const subject = (props: DocumentOutgoingNotificationProps) => {
 };
 
 DocumentOutgoingNotification.PreviewProps = {
-  companyName: "Acme Corporation",
-  recipientName: "Customer Inc.",
+  companyName: "Noordhaven Logistics",
+  recipientName: "Atelier Verbeke BV",
   documentType: "Invoice",
-  documentNumber: "INV-2024-001",
-  amount: "1,250.00",
+  documentNumber: "INV-2026-0912",
+  amount: "4,120.05",
   currency: "EUR",
-  documentUrl: "https://app.recommand.eu/transmitted-documents/doc_123",
+  recipientAddress: "0208:0477889900",
+  attachmentNames: ["INV-2026-0912.pdf", "INV-2026-0912.xml"],
+  documentXmlName: "INV-2026-0912.xml",
+  documentUrl: `${baseUrl}/documents/doc_123`,
+  notificationSettingsUrl: `${baseUrl}/companies/c_123?tab=notifications`,
 } as DocumentOutgoingNotificationProps;
 
 export default DocumentOutgoingNotification;

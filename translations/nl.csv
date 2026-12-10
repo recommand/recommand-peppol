@@ -995,3 +995,455 @@ If you think this is a mistake\, contact,Denk je dat dit een vergissing is? Neem
 Peppol registration removed for {0},Peppol-registratie verwijderd voor {0}
 Is your name not on the list? Contact,Staat je naam niet in de lijst? Neem contact op met
 For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol address under scheme 9938\, next to your VAT number.,Vul voor Luxemburgse bedrijven het matricule van 11 cijfers in\, niet het RCS-nummer. Het matricule wordt je Peppol-adres onder schema 9938\, naast je btw-nummer.
+Docs,Documentatie
+Privacy,Privacy
+The legal entity you send and receive for,De juridische entiteit waarvoor je verstuurt en ontvangt
++ Add action,+ Actie toevoegen
++ Add condition,+ Voorwaarde toevoegen
++ Add line,+ Regel toevoegen
++ Add webhook,+ Webhook toevoegen
++ Add,+ Toevoegen
++ Label,+ Label
++ address,+ adres
+1 company,1 bedrijf
+1 endpoint,1 endpoint
+A document is received\, sent\, labelled or its delivery status changes; a company verification finishes.,Een document wordt ontvangen\, verzonden of gelabeld\, of de afleverstatus ervan wijzigt; een bedrijfsverificatie wordt afgerond.
+A rule for all supported webhook events runs for every event; it cannot have conditions.,Een regel voor alle ondersteunde webhookgebeurtenissen wordt bij elke gebeurtenis uitgevoerd en kan geen voorwaarden hebben.
+A signed webhook or an email with the XML\, PDF or document.json attached. Failed deliveries retry and show up in the delivery log.,Een ondertekende webhook of een e-mail met de XML\, PDF of document.json als bijlage. Mislukte afleveringen worden opnieuw geprobeerd en verschijnen in het afleverlogboek.
+API activity,API-activiteit
+AS4 message ID,AS4-bericht-ID
+Accepted document types,Geaccepteerde documenttypen
+Accepts,Accepteert
+Action #{0},Actie #{0}
+Actions,Acties
+Add at least one webhook or email.,Voeg minstens één webhook of e-mailadres toe.
+Add company,Bedrijf toevoegen
+Additional identifier,Extra identificatie
+After the sending and receiving step,Na de stap Verzenden en ontvangen
+All conditions must match,Aan alle voorwaarden moet worden voldaan
+All events,Alle gebeurtenissen
+All supported webhook events,Alle ondersteunde webhookgebeurtenissen
+All {0} deliveries,Alle {0} afleveringen
+All,Alle
+An event happens,Er vindt een gebeurtenis plaats
+And,En
+Are you sure you want to delete this document? This action cannot be undone.,Weet je zeker dat je dit document wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.
+Are you sure you want to delete this rule? This action cannot be undone.,Weet je zeker dat je deze regel wilt verwijderen? Dit kan niet ongedaan worden gemaakt.
+Assign from the API,Toewijzen via de API
+Attachments {0},Bijlagen {0}
+Automation,Automatisering
+Awaiting confirmation,Wacht op bevestiging
+Changing the country,Het land wijzigen
+Choose when this rule should run and what it should do.,Kies wanneer deze regel moet worden uitgevoerd en wat de regel moet doen.
+Close,Sluiten
+Colour,Kleur
+Company created,Bedrijf aangemaakt
+Condition,Voorwaarde
+Conversation ID,Gespreks-ID
+Copied to clipboard,Gekopieerd naar klembord
+Copy document ID,Document-ID kopiëren
+Copy label ID,Label-ID kopiëren
+Copy link,Link kopiëren
+Copy rule ID,Regel-ID kopiëren
+Copy,Kopiëren
+Could not be validated,Kon niet worden gevalideerd
+Counterparty,Tegenpartij
+Country and VAT,Land en btw
+Create a rule to send webhooks or trigger email automations when supported events happen.,Maak een regel om webhooks te verzenden of automatische e-mails te activeren wanneer ondersteunde gebeurtenissen plaatsvinden.
+Create label,Label aanmaken
+Created,Aangemaakt
+Credit note number,Creditnotanummer
+Credit note,Creditnota
+Credited invoices,Gecrediteerde facturen
+Custom colour,Aangepaste kleur
+Customers & suppliers,Klanten en leveranciers
+DELETE on the same path removes it again.,DELETE op hetzelfde pad verwijdert het weer.
+Date,Datum
+Delete company,Bedrijf verwijderen
+Delete label,Label verwijderen
+Delete rule,Regel verwijderen
+Delivered over {0},Afgeleverd via {0}
+Delivery log,Afleverlogboek
+Delivery options,Verzendopties
+Delivery queued,Aflevering in wachtrij
+Delivery,Aflevering
+Details,Details
+Disable rule,Regel uitschakelen
+Disabled,Uitgeschakeld
+Docs · 30d,Doc. · 30d
+Document type not accepted,Documenttype niet geaccepteerd
+Document types,Documenttypen
+Documents in the last 30 days,Documenten in de afgelopen 30 dagen
+Download PDF,PDF downloaden
+Download evidence ZIP,Bewijs-ZIP downloaden
+Download {0},{0} downloaden
+Due date,Vervaldatum
+Duplicate document,Dubbel document
+Each request carries X-Signature: sha256=<hex>\, an HMAC of the raw body with this secret.,Elk verzoek bevat X-Signature: sha256=<hex>\, een HMAC van de onbewerkte body met deze secret.
+Edit company,Bedrijf bewerken
+Edit rule,Regel bewerken
+Email a copy,Een kopie e-mailen
+Email address,E-mailadres
+Email notifications,E-mailmeldingen
+Email only if Peppol fails,Alleen e-mail als Peppol mislukt
+Email only,Alleen e-mail
+Enable rule,Regel inschakelen
+Enabled and disabled,In- en uitgeschakeld
+Enabled,Ingeschakeld
+Enterprise number,Ondernemingsnummer
+Every action runs,Elke actie wordt uitgevoerd
+Every company in this team shares the same set of labels.,Alle bedrijven in dit team delen dezelfde labels.
+Every delivery attempt of your documents and of your webhooks\, with its outcome.,Elke afleverpoging van je documenten en webhooks\, met het resultaat.
+Every event that can be sent as a webhook\, each with its own body.,Elke gebeurtenis die als webhook kan worden verzonden\, elk met een eigen body.
+Everything your company sent and received over Peppol and email.,Alles wat je bedrijf via Peppol en e-mail heeft verzonden en ontvangen.
+Everything your {0} companies sent and received over Peppol and email.,Alles wat je {0} bedrijven via Peppol en e-mail hebben verzonden en ontvangen.
+Export CSV,CSV exporteren
+Failed to copy the verification link: {0},Verificatielink kopiëren mislukt: {0}
+Failed to delete label,Label verwijderen mislukt
+Failed to delete rule,Regel verwijderen mislukt
+Failed to download PDF,PDF downloaden mislukt
+Failed to export,Exporteren mislukt
+Failed to load deliveries,Afleveringen laden mislukt
+Failed to load rules and event metadata,Regels en gebeurtenismetadata laden mislukt
+Failed to load supported document types,Ondersteunde documenttypen laden mislukt
+Failed to requeue delivery,Aflevering opnieuw in de wachtrij plaatsen mislukt
+Failed to save label,Label opslaan mislukt
+Failed to save rule,Regel opslaan mislukt
+Failing,Mislukt
+Fields map 1:1 to the API request.,De velden komen 1-op-1 overeen met het API-verzoek.
+Fill in from a customer,Invullen vanuit een klant
+Filter documents,Documenten filteren
+Filter on company\, document type\, sender or receiver address\, delivery status or failure category.,Filter op bedrijf\, documenttype\, adres van afzender of ontvanger\, afleverstatus of foutcategorie.
+Finish later,Later afronden
+Generated PDF included,Gegenereerde PDF toegevoegd
+Grey,Grijs
+History,Geschiedenis
+How a rule works,Zo werkt een regel
+How labels fit in,Zo werken labels
+ID check and mandate,Identiteitscontrole en mandaat
+Identifiers,Identificaties
+In SMP,In SMP
+Incoming mail copy,E-mailkopie van inkomende documenten
+Invoice number,Factuurnummer
+Issue date,Uitgiftedatum
+Label name or external ID,Labelnaam of externe ID
+Labels are shared by every company in this team.,Labels worden gedeeld door alle bedrijven in dit team.
+Last 30 days,Afgelopen 30 dagen
+Last 7 days,Afgelopen 7 dagen
+Last delivery,Laatste aflevering
+Last response,Laatste antwoord
+Leave empty to send by email only.,Laat leeg om alleen via e-mail te verzenden.
+Legacy,Verouderd
+Legal name,Officiële naam
+Line details,Regeldetails
+Look up participants on the Peppol network and check which documents they can receive.,Zoek deelnemers op het Peppol-netwerk op en controleer welke documenten ze kunnen ontvangen.
+Looking up the recipient…,Ontvanger opzoeken…
+Manage identifiers,Identificaties beheren
+Manage,Beheren
+Marked as read,Gemarkeerd als gelezen
+Mode,Modus
+Name\, VAT or Peppol ID,Naam\, btw-nummer of Peppol-ID
+Needs attention,Vereist aandacht
+Network tools,Netwerktools
+New label,Nieuw label
+New rule,Nieuwe regel
+No Peppol ID,Geen Peppol-ID
+No conditions yet. This rule will run for every event of the selected type.,Nog geen voorwaarden. Deze regel geldt voor elke gebeurtenis van het geselecteerde type.
+No confirmation from the recipient's side yet,Nog geen bevestiging van de kant van de ontvanger
+No deliveries yet,Nog geen afleveringen
+No deliveries yet. They show up here once an event matches this rule.,Nog geen afleveringen. Ze verschijnen hier zodra een gebeurtenis aan deze regel voldoet.
+No delivery records for this document,Geen afleverregistraties voor dit document
+No document types,Geen documenttypen
+No email,Geen e-mail
+No identifiers,Geen identificaties
+No options available.,Geen opties beschikbaar.
+No webhooks or rules yet,Nog geen webhooks of regels
+No,Nee
+None,Geen
+Not delivered over {0},Niet afgeleverd via {0}
+Not filled in,Niet ingevuld
+Not in SMP,Niet in SMP
+Not registered on the Peppol network,Niet geregistreerd op het Peppol-netwerk
+Not validated yet,Nog niet gevalideerd
+Not verified,Niet geverifieerd
+Number\, party or Peppol ID,Nummer\, partij of Peppol-ID
+On,Aan
+One key per system,Eén sleutel per systeem
+Only if,Alleen als
+Only possible without companies,Alleen mogelijk zonder bedrijven
+Open full page,Volledige pagina openen
+Optional,Optioneel
+Optional. Keep the matching tag or status from your ERP here\, so your integration can map labels both ways.,Optioneel. Bewaar hier de overeenkomstige tag of status uit je ERP\, zodat je integratie labels in beide richtingen kan koppelen.
+Outcome unknown,Resultaat onbekend
+Overview,Overzicht
+POST to your endpoint,POST naar je endpoint
+Payment,Betaling
+Peppol ID,Peppol-ID
+Peppol and email,Peppol en e-mail
+Peppol identifiers,Peppol-identificaties
+Peppol only,Alleen Peppol
+Playground keys only reach your playground team and never the Peppol network.,Sleutels van een testomgeving hebben alleen toegang tot je testteam en nooit tot het Peppol-netwerk.
+Playground,Testomgeving
+Preview,Voorbeeld
+Production,Productie
+Published in the SMP once the company is verified,Gepubliceerd in de SMP zodra het bedrijf is geverifieerd
+Published in the SMP when the company is created,Gepubliceerd in de SMP bij het aanmaken van het bedrijf
+Qty,Aantal
+Quantity,Aantal
+Read status,Leesstatus
+Received over Peppol,Ontvangen via Peppol
+Received,Ontvangen
+Receiver access point unreachable,Access Point van ontvanger onbereikbaar
+Receives on Peppol,Ontvangt via Peppol
+Receiving on Peppol,Ontvangst via Peppol
+Receiving,Ontvangst
+Recent deliveries,Recente afleveringen
+Recipient not found,Ontvanger niet gevonden
+Recipient,Ontvanger
+Recipients,Ontvangers
+Redeliver,Opnieuw afleveren
+References and notes,Referenties en opmerkingen
+Refused by a validation rule,Geweigerd door een validatieregel
+Refused by the recipient,Geweigerd door de ontvanger
+Registered on Peppol,Geregistreerd op Peppol
+Remove action,Actie verwijderen
+Remove condition,Voorwaarde verwijderen
+Remove line,Regel verwijderen
+Remove {0},{0} verwijderen
+Reporting,Rapportering
+Representative confirms,Vertegenwoordiger bevestigt
+Retry,Opnieuw proberen
+Retrying,Nieuwe poging
+Rose,Roze
+Rule ID copied to clipboard,Regel-ID gekopieerd naar klembord
+Rule actions,Regelacties
+Rule created successfully,Regel succesvol aangemaakt
+Rule deleted successfully,Regel succesvol verwijderd
+Rule disabled,Regel uitgeschakeld
+Rule enabled,Regel ingeschakeld
+Rule name\, URL or address,Regelnaam\, URL of adres
+Rule name,Regelnaam
+Rule updated successfully,Regel succesvol bijgewerkt
+Rule,Regel
+Rules and webhooks,Regels en webhooks
+Rules,Regels
+SMP pending,SMP in afwachting
+Same step over the API,Dezelfde stap via de API
+Sample payload,Voorbeeldpayload
+Save rule,Regel opslaan
+Save,Opslaan
+Schemes,Schema's
+Search labels,Labels zoeken
+Search...,Zoeken...
+Select a scheme,Selecteer een schema
+Select event type,Selecteer gebeurtenistype
+Select values,Waarden selecteren
+Self-billing credit note,Self-billingcreditnota
+Self-billing invoice,Self-billingfactuur
+Self-billing,Self-billing
+Send & receive,Verzenden en ontvangen
+Send documents on behalf of the company through the API or the Console,Documenten namens het bedrijf verzenden via de API of de Console
+Send events to your systems by webhook or email · {0} rules\, {1} enabled,Stuur gebeurtenissen naar je systemen via webhook of e-mail · {0} regels\, {1} ingeschakeld
+Send events to your systems by webhook or email.,Stuur gebeurtenissen naar je systemen via webhook of e-mail.
+Send only,Alleen verzenden
+Send or validate the document to see the API's answer.,Verzend of valideer het document om het antwoord van de API te zien.
+Sending and receiving,Verzenden en ontvangen
+Sending on Peppol,Verzenden via Peppol
+Sending,Verzenden
+Sent by email,Verzonden per e-mail
+Sent over Peppol,Verzonden via Peppol
+Sent over {0},Verzonden via {0}
+Sent,Verzonden
+Settings,Instellingen
+Signing secret,Signing secret
+Someone who represents {0} has to confirm this registration before the company can send or receive documents on Peppol.,Een vertegenwoordiger van {0} moet deze registratie bevestigen voordat het bedrijf documenten kan verzenden of ontvangen via Peppol.
+Someone who represents {0} has to confirm this registration. Without verification\, the company will soon be deactivated.,Een vertegenwoordiger van {0} moet deze registratie bevestigen. Zonder verificatie wordt het bedrijf binnenkort gedeactiveerd.
+Sort labels,Labels sorteren
+Sort:,Sorteren:
+Start verification,Verificatie starten
+Succeeded,Geslaagd
+Suppliers can send documents to the company's Peppol addresses,Leveranciers kunnen documenten naar de Peppol-adressen van het bedrijf sturen
+Tag documents for your own workflow · assign them in Console or through the API,Label documenten voor je eigen workflow · wijs ze toe in de Console of via de API
+Teal,Blauwgroen
+Team-wide,Teambreed
+Test in the playground,Testen in de testomgeving
+The Peppol registration of this company only accepts the schemes listed above.,De Peppol-registratie van dit bedrijf accepteert alleen de hierboven vermelde schema's.
+The address is not registered on the network\, or the mailbox does not exist. Check the recipient before sending again.,Het adres is niet geregistreerd op het netwerk of de mailbox bestaat niet. Controleer de ontvanger voordat je opnieuw verzendt.
+The company is not registered as a recipient\, so others cannot send these document types to it yet.,Het bedrijf is niet als ontvanger geregistreerd\, dus anderen kunnen het deze documenttypen nog niet sturen.
+The condition matches,Aan de voorwaarde is voldaan
+The country can only be changed before verification starts and before the company is registered on the Peppol network. Saving replaces the default Peppol identifiers with those of the new country\, and any identifier you added yourself has to be valid there. Enter the VAT number of the new country as well. Afterwards\, create a new company instead\, or contact support@recommand.eu.,Het land kan alleen worden gewijzigd voordat de verificatie start en voordat het bedrijf op het Peppol-netwerk is geregistreerd. Bij het opslaan worden de standaard Peppol-identificaties vervangen door die van het nieuwe land\, en elke identificatie die je zelf hebt toegevoegd\, moet daar geldig zijn. Vul ook het btw-nummer van het nieuwe land in. Wil je het land later wijzigen\, maak dan een nieuw bedrijf aan of neem contact op met support@recommand.eu.
+The document broke a rule of its format. Correct it and send it again.,Het document overtreedt een regel van zijn formaat. Corrigeer het en verzend het opnieuw.
+The document could not be transmitted to the recipient's access point. Nothing was delivered\, so sending it again is safe.,Het document kon niet naar het Access Point van de ontvanger worden verzonden. Er is niets afgeleverd\, dus opnieuw verzenden is veilig.
+The document could not be validated,Het document kon niet worden gevalideerd
+The document did not reach the recipient.,Het document heeft de ontvanger niet bereikt.
+The label is removed from every document and supplier it is on. This cannot be undone.,Het label wordt verwijderd van alle documenten en leveranciers waaraan het is toegewezen. Dit kan niet ongedaan worden gemaakt.
+The recipient already received a document with the same identifiers.,De ontvanger heeft al een document met dezelfde identificaties ontvangen.
+The recipient is registered\, but does not receive this type of document over Peppol. Send it by email instead.,De ontvanger is geregistreerd\, maar ontvangt dit type document niet via Peppol. Verzend het in plaats daarvan per e-mail.
+The recipient or their server refused the document.,De ontvanger of diens server heeft het document geweigerd.
+The requests your integration made to the API\, with their responses and errors.,De verzoeken die je integratie naar de API heeft gestuurd\, met de antwoorden en fouten.
+Then,Dan
+This rule does not exist or was deleted.,Deze regel bestaat niet of is verwijderd.
+This scheme is not accepted by the Peppol registration of this company. Remove or change this identifier.,Dit schema wordt niet geaccepteerd door de Peppol-registratie van dit bedrijf. Verwijder of wijzig deze identificatie.
+Time,Tijd
+To · Peppol ID,Aan · Peppol-ID
+Today,Vandaag
+Total,Totaal
+Transport evidence,Transportbewijs
+Trigger rules,Regels activeren
+Try the API with test documents\, without sending anything over the Peppol network.,Probeer de API uit met testdocumenten\, zonder iets via het Peppol-netwerk te verzenden.
+UBL as received from the network,UBL zoals ontvangen van het netwerk
+UBL as sent on the network,UBL zoals verzonden op het netwerk
+URL,URL
+Unit price,Eenheidsprijs
+Unknown outcome,Onbekend resultaat
+Usage this month,Gebruik deze maand
+Use them in Documents and in the documents API to build queues.,Gebruik ze in Documenten en in de documenten-API om wachtrijen op te bouwen.
+Used by,Gebruikt door
+VAT exemption reason,Reden voor btw-vrijstelling
+VAT number,Btw-nummer
+Validate only,Alleen valideren
+Validated against the Peppol rules · no issues,Gevalideerd volgens de Peppol-regels · geen problemen
+Validated,Gevalideerd
+Validation found {0} errors,Validatie vond {0} fouten
+Verification link copied,Verificatielink gekopieerd
+Verification needed,Verificatie vereist
+View deliveries,Afleveringen bekijken
+View documents,Documenten bekijken
+View,Bekijken
+Waiting for the recipient's side to confirm,Wacht op bevestiging van de kant van de ontvanger
+Waiting for verification,Wacht op verificatie
+Webhook request,Webhookverzoek
+Webhook,Webhook
+Webhooks,Webhooks
+What a webhook of this rule receives. The identifiers are examples.,Wat een webhook van deze regel ontvangt. De ID's zijn voorbeelden.
+What happens next,Wat er nu gebeurt
+When,Wanneer
+Where,Waarbij
+With a signing secret\, each request carries X-Signature: sha256=<hex>\, an HMAC of the raw body.,Met een signing secret bevat elk verzoek X-Signature: sha256=<hex>\, een HMAC van de onbewerkte body.
+With external ID,Met externe ID
+Yes,Ja
+attachment,bijlage
+contains,bevat
+created {0},aangemaakt op {0}
+credit notes,creditnota's
+disabled,uitgeschakeld
+document.label.assigned and .unassigned can call a webhook or send an email.,document.label.assigned en .unassigned kunnen een webhook aanroepen of een e-mail verzenden.
+documents,documenten
+doesn't equal,is niet gelijk aan
+email,e-mail
+enabled,ingeschakeld
+equals,is gelijk aan
+excl. VAT,excl. btw
+exists,bestaat
+failed,mislukt
+from {0},van {0}
+incoming and outgoing documents,inkomende en uitgaande documenten
+incoming documents,inkomende documenten
+invoices,facturen
+is not one of,is niet een van
+is one of,is een van
+last edited {0},laatst bewerkt op {0}
+metadata and parsed content,metadata en verwerkte inhoud
+name,naam
+newest,nieuwste
+not set,niet ingesteld
+on label assigned,bij toewijzing van label
+on label removed,bij verwijdering van label
+outgoing documents,uitgaande documenten
+received,ontvangen
+registered\, accepts {0},geregistreerd\, accepteert {0}
+registered\, does not accept {0},geregistreerd\, accepteert geen {0}
+self-billing documents,self-billingdocumenten
+sent,verzonden
+signed signal message,ondertekend signaalbericht
+to {0},aan {0}
+unknown party,onbekende partij
+unreachable,onbereikbaar
+{0} addresses,{0} adressen
+{0} attached,{0} bijgevoegd
+{0} attempts,{0} pogingen
+{0} companies,{0} bedrijven
+{0} contains {1},{0} bevat {1}
+{0} customers,{0} klanten
+{0} endpoints,{0} endpoints
+{0} from {1},{0} van {1}
+{0} in {1},{0} is een van {1}
+{0} is empty,{0} is leeg
+{0} is set,{0} is ingevuld
+{0} need attention,{0} vereisen aandacht
+{0} not in {1},{0} is niet een van {1}
+{0} receiving on Peppol,{0} met Peppol-ontvangst
+{0} suppliers,{0} leveranciers
+{0} to {1},{0} aan {1}
+{0} · scheme {1},{0} · schema {1}
+{0} · waiting for verification,{0} · wacht op verificatie
+and,en
+Action needed,Actie vereist
+Active on Peppol,Actief op Peppol
+Change this in the company's notification settings.,Je kunt dit wijzigen in de meldingsinstellingen van het bedrijf.
+Deleted from Enhetsregisteret,Verwijderd uit Enhetsregisteret
+Great news! {0} has been manually verified and is now active on the Peppol network. You can now send and receive electronic documents through Peppol.,Goed nieuws! {0} is handmatig geverifieerd en nu actief op het Peppol-netwerk. Je kunt nu elektronische documenten verzenden en ontvangen via Peppol.
+Great news! {0} has been verified and is now active on the Peppol network. It can now send and receive electronic documents through Peppol.,Goed nieuws! {0} is geverifieerd en nu actief op het Peppol-netwerk. Het bedrijf kan nu elektronische documenten verzenden en ontvangen via Peppol.
+If the button does not work\, copy this link:,Werkt de knop niet? Kopieer dan deze link:
+Integration {0} failed,Integratie {0} mislukt
+Label assigned,Label toegewezen
+Label removed,Label verwijderd
+Label “{0}” assigned to {1} {2},Label “{0}” toegewezen aan {1} {2}
+Label “{0}” removed from {1} {2},Label “{0}” verwijderd van {1} {2}
+New {0} from {1},Nieuw document van {1}: {0}
+Not active on Peppol,Niet actief op Peppol
+Open integration,Integratie openen
+Registration removed,Registratie verwijderd
+Requested by,Aangevraagd door
+Something went wrong while verifying {0}. Open the company to try again\, or contact support if it keeps failing.,Er ging iets mis bij het verifiëren van {0}. Open het bedrijf om het opnieuw te proberen\, of neem contact op met support als het blijft mislukken.
+The integration {0} for company {1} failed during {2}. Please review the integration configuration and ensure all required settings are correct.,De integratie {0} voor bedrijf {1} is mislukt tijdens {2}. Controleer de configuratie van de integratie en zorg dat alle vereiste instellingen correct zijn.
+The label {0} was assigned to a {1} for {2}. Open the document in Recommand to review the label assignment and continue processing it.,Het label {0} is toegewezen aan een document ({1}) van {2}. Open het document in Recommand om de toewijzing te controleren en het verder te verwerken.
+The label {0} was removed from a {1} for {2}. Open the document in Recommand to review the current labels and any follow-up actions.,Het label {0} is verwijderd van een document ({1}) van {2}. Open het document in Recommand om de huidige labels en eventuele vervolgacties te controleren.
+The manual verification for {0} was declined. This company is not active on the Peppol network yet. Please contact us if you believe this decision needs to be reviewed.,De handmatige verificatie voor {0} is afgewezen. Dit bedrijf is nog niet actief op het Peppol-netwerk. Neem contact met ons op als je vindt dat deze beslissing opnieuw moet worden bekeken.
+The manual verification for {0} was declined. This company is not active on the Peppol network yet. You can start a new verification with the link below.,De handmatige verificatie voor {0} is afgewezen. Dit bedrijf is nog niet actief op het Peppol-netwerk. Je kunt een nieuwe verificatie starten via de onderstaande link.
+The verification of {0} could not be completed,De verificatie van {0} kon niet worden voltooid
+The verification of {0} was declined,De verificatie van {0} is afgewezen
+The verification of {0} was rejected,De verificatie van {0} is geweigerd
+UBL attached,UBL bijgevoegd
+Verification declined,Verificatie afgewezen
+Verification request,Verificatieverzoek
+Verification update for {0},Verificatie-update voor {0}
+Verify {0} on the Peppol network,Verifieer {0} op het Peppol-netwerk
+You receive this email because a rule in your team sends company verification updates to this address.,Je ontvangt deze e-mail omdat een regel in je team updates over bedrijfsverificaties naar dit adres stuurt.
+You receive this email because a rule in your team sends label assignments for {0} to this address.,Je ontvangt deze e-mail omdat een regel in je team labeltoewijzingen voor {0} naar dit adres stuurt.
+You receive this email because a rule in your team sends label removals for {0} to this address.,Je ontvangt deze e-mail omdat een regel in je team labelverwijderingen voor {0} naar dit adres stuurt.
+You receive this email because notifications for received documents are on for {0}.,Je ontvangt deze e-mail omdat meldingen voor ontvangen documenten zijn ingeschakeld voor {0}.
+You receive this email because notifications for sent documents are on for {0}.,Je ontvangt deze e-mail omdat meldingen voor verzonden documenten zijn ingeschakeld voor {0}.
+You receive this email because you are a member or the support contact of the team that owns {0}.,Je ontvangt deze e-mail omdat je lid of supportcontactpersoon bent van het team waartoe {0} behoort.
+You receive this email because you manage integrations for {0}.,Je ontvangt deze e-mail omdat je integraties beheert voor {0}.
+You receive this email because {0} ({1}) asked you to verify {2}. They receive a copy.,Je ontvangt deze e-mail omdat {0} ({1}) je heeft gevraagd {2} te verifiëren. Die persoon ontvangt een kopie.
+Your company {0} filed this report with the {1}. It has been accepted for processing by our approved reporting partner; the reported data is included with this email for your records.,Je bedrijf {0} heeft dit rapport ingediend bij {1}. Het is geaccepteerd voor verwerking door onze erkende rapportagepartner; de gerapporteerde gegevens zijn bij deze e-mail gevoegd voor je administratie.
+Your company {0} received this document via the Peppol network. The document and any attachments are included with this email. Please review it and take any necessary action.,Je bedrijf {0} heeft dit document ontvangen via het Peppol-netwerk. Het document en eventuele bijlagen zijn bij deze e-mail gevoegd. Bekijk het en onderneem indien nodig actie.
+Your company {0} sent this document via the Peppol network. It has been delivered to the recipient; the document and its attachments are included with this email for your records.,Je bedrijf {0} heeft dit document verzonden via het Peppol-netwerk. Het is afgeleverd bij de ontvanger; het document en de bijlagen zijn bij deze e-mail gevoegd voor je administratie.
+{0} and UBL attached,{0} en UBL bijgevoegd
+{0} can no longer receive documents on {1},{0} kan geen documenten meer ontvangen op {1}
+{0} could not be verified\, so it cannot send or receive documents on Peppol yet. Open the company to see what is needed and start the verification again.,{0} kon niet worden geverifieerd en kan daarom nog geen documenten verzenden of ontvangen via Peppol. Open het bedrijf om te zien wat er nodig is en start de verificatie opnieuw.
+{0} is live on Peppol,{0} is live op Peppol
+Certified Peppol Access Point,Gecertificeerd Peppol Access Point
+Attached: {0},Bijlage {0}
+Technical details,Technische details
+Your saved customers and suppliers,Je opgeslagen klanten en leveranciers
+New customer,Nieuwe klant
+New supplier,Nieuwe leverancier
+Create customer,Klant aanmaken
+Create supplier,Leverancier aanmaken
+Delete customer,Klant verwijderen
+Delete supplier,Leverancier verwijderen
+Delete {0},{0} verwijderen
+Pick a saved customer when you send a document to fill in the recipient.,Kies een opgeslagen klant wanneer je een document verzendt om de ontvanger in te vullen.
+Suppliers are shared by every company in this team.,Leveranciers worden gedeeld door alle bedrijven in dit team.
+Supplier,Leverancier
+Failed to delete company,Bedrijf verwijderen mislukt
+Revoke one integration without touching the others.,Trek de toegang van één integratie in zonder de andere te raken.
+{0} is verified,{0} is geverifieerd
+Great news! {0} has been verified. It can now send electronic documents through Peppol. It is not registered to receive documents.,Goed nieuws! {0} is geverifieerd. Het bedrijf kan nu elektronische documenten verzenden via Peppol. Het is niet geregistreerd om documenten te ontvangen.
+{0} has been verified. It belongs to a playground team\, so its documents stay in the playground and are not exchanged on the Peppol network.,{0} is geverifieerd. Het bedrijf hoort bij een testteam\, dus de documenten blijven in de testomgeving en worden niet uitgewisseld op het Peppol-netwerk.
+{0} has been verified.,{0} is geverifieerd.
+You receive this email because a rule in your team sends received documents for {0} to this address.,Je ontvangt deze e-mail omdat een regel in je team ontvangen documenten voor {0} naar dit adres stuurt.
+You receive this email because a rule in your team sends sent documents for {0} to this address.,Je ontvangt deze e-mail omdat een regel in je team verzonden documenten voor {0} naar dit adres stuurt.
+Change this in the team's rules.,Wijzig dit in de regels van het team.

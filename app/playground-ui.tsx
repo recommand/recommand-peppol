@@ -20,8 +20,10 @@ export default function PlaygroundUI() {
     ? t`This playground is connected to the Peppol test network.`
     : t`This playground is not connected to the Peppol test network.`;
 
+  // A fixed yellow, the same in every theme and in dark mode: the banner warns
+  // that this is not production, so it must not take on the brand's colours.
   return (
-    <div className="absolute top-0 left-0 right-0 mx-auto z-50 bg-data dark:text-darkslate w-fit h-fit py-1 px-2 rounded-b-sm">
+    <div className="absolute top-0 left-0 right-0 mx-auto z-50 w-fit h-fit py-1 px-2 rounded-b-sm bg-[oklch(89.46%_0.1231_93.95)] text-[oklch(26.91%_0.027_148.96)]">
       <div className="flex items-center justify-center gap-2">
         <p className="text-sm font-medium">
           {playground.useTestNetwork

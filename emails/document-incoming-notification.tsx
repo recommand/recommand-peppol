@@ -1,12 +1,15 @@
-import { Text } from "@react-email/components";
 import {
-  Button,
-  EmailLayout,
+  baseUrl,
+  EmailAction,
+  EmailDetails,
   EmailHeading,
-  InfoSection,
-  Section,
+  EmailLayout,
+  EmailLink,
+  EmailStatus,
+  EmailText,
 } from "@core/emails/components/shared";
 import { fallbackT, type TranslationFunction } from "@core/lib/translations";
+import { attachmentNote } from "@peppol/lib/email-attachment-note";
 
 export interface DocumentIncomingNotificationProps {
   companyName: string;
@@ -16,6 +19,22 @@ export interface DocumentIncomingNotificationProps {
   amount?: string;
   currency?: string;
   documentUrl?: string;
+  /** The sender's Peppol address, such as 0208:0123456789. */
+  senderAddress?: string | null;
+  /** The names of the files attached to the email. */
+  attachmentNames?: string[];
+  /** The name of the document's own XML among `attachmentNames`. */
+  documentXmlName?: string;
+  /**
+   * Why the email is sent: the company's notification settings (the default)
+   * or one of the team's rules. The footer names the cause and links to where
+   * it is changed.
+   */
+  cause?: "companySettings" | "rule";
+  /** Where the company's notification settings are changed. */
+  notificationSettingsUrl?: string;
+  /** Where the team's rules are changed. */
+  rulesUrl?: string;
   t?: TranslationFunction;
   event?: {
     aggregateId: string;
@@ -31,6 +50,12 @@ export const DocumentIncomingNotification = ({
   amount,
   currency,
   documentUrl,
+  senderAddress,
+  attachmentNames,
+  documentXmlName,
+  cause = "companySettings",
+  notificationSettingsUrl,
+  rulesUrl,
   t = fallbackT,
 }: DocumentIncomingNotificationProps) => {
   // documentType arrives as its English label, which is also its translation
@@ -39,36 +64,40 @@ export const DocumentIncomingNotification = ({
 
   return (
     <EmailLayout
-      preview={t`New ${typeLabel} received from ${senderName}`}
+      preview={t`New ${typeLabel} from ${senderName}`}
+      reason={
+        cause === "rule" ? (
+          <>
+            {t`You receive this email because a rule in your team sends received documents for ${companyName} to this address.`}{" "}
+            {rulesUrl ? <EmailLink href={rulesUrl}>{t`Change this in the team's rules.`}</EmailLink> : null}
+          </>
+        ) : (
+          <>
+            {t`You receive this email because notifications for received documents are on for ${companyName}.`}{" "}
+            {notificationSettingsUrl ? (
+              <EmailLink href={notificationSettingsUrl}>{t`Change this in the company's notification settings.`}</EmailLink>
+            ) : null}
+          </>
+        )
+      }
       t={t}
     >
-      <EmailHeading>{t`New ${typeLabel} received`}</EmailHeading>
-      <Text className="mb-4">
-        {t`Your company ${companyName} has received a new ${typeLabel} via the Peppol network.`}
-      </Text>
-      <InfoSection>
-        <Text className="my-1">
-          <strong>{t`From`}:</strong> {senderName}
-        </Text>
-        {documentNumber && (
-          <Text className="my-1">
-            <strong>{t`Document number`}:</strong> {documentNumber}
-          </Text>
-        )}
-        {amount && currency && (
-          <Text className="my-1">
-            <strong>{t`Amount`}:</strong> {amount} {currency}
-          </Text>
-        )}
-      </InfoSection>
-      <Text className="mb-4">
-        {t`The document and any attachments are included with this email. Please review and take any necessary action.`}
-      </Text>
-      {documentUrl ? (
-        <Section className="my-6 text-center">
-          <Button href={documentUrl}>{t`Open document`}</Button>
-        </Section>
-      ) : null}
+      <EmailStatus tone="normal">{t`Received`}</EmailStatus>
+      <EmailHeading>{t`New ${typeLabel} from ${senderName}`}</EmailHeading>
+      <EmailText>
+        {t`Your company ${companyName} received this document via the Peppol network. The document and any attachments are included with this email. Please review it and take any necessary action.`}
+      </EmailText>
+      <EmailDetails
+        items={[
+          { label: t`From`, value: senderName },
+          { label: t`Document number`, value: documentNumber, mono: true },
+          { label: t`Sender`, value: senderAddress, mono: true },
+          amount && currency ? { label: t`Amount`, value: `${amount} ${currency}`, strong: true } : null,
+        ]}
+      />
+      <EmailAction href={documentUrl} note={attachmentNote(t, attachmentNames, documentXmlName)}>
+        {t`Open document`}
+      </EmailAction>
     </EmailLayout>
   );
 };
@@ -84,13 +113,17 @@ export const subject = (props: DocumentIncomingNotificationProps) => {
 };
 
 DocumentIncomingNotification.PreviewProps = {
-  companyName: "Acme Corporation",
-  senderName: "Supplier Ltd.",
+  companyName: "Noordhaven Logistics",
+  senderName: "Meulemans Staal NV",
   documentType: "Invoice",
-  documentNumber: "INV-2024-001",
-  amount: "1,250.00",
+  documentNumber: "2026/1187",
+  amount: "12,940.00",
   currency: "EUR",
-  documentUrl: "https://app.recommand.eu/transmitted-documents/doc_123",
+  senderAddress: "0208:0456789012",
+  attachmentNames: ["2026-1187.pdf", "2026-1187.xml"],
+  documentXmlName: "2026-1187.xml",
+  documentUrl: `${baseUrl}/documents/doc_123`,
+  notificationSettingsUrl: `${baseUrl}/companies/c_123?tab=notifications`,
 } as DocumentIncomingNotificationProps;
 
 export default DocumentIncomingNotification;

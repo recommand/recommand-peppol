@@ -995,3 +995,455 @@ If you think this is a mistake\, contact,Si vous pensez qu'il s'agit d'une erreu
 Peppol registration removed for {0},Enregistrement Peppol supprimé pour {0}
 Is your name not on the list? Contact,Votre nom ne figure pas dans la liste ? Contactez
 For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol address under scheme 9938\, next to your VAT number.,Pour les entreprises luxembourgeoises\, saisissez le matricule à 11 chiffres plutôt que le numéro RCS. Le matricule devient votre adresse Peppol sous le schéma 9938\, en plus de votre numéro de TVA.
+Docs,Documentation
+Privacy,Confidentialité
+The legal entity you send and receive for,L’entité juridique pour laquelle vous envoyez et recevez
++ Add action,+ Ajouter une action
++ Add condition,+ Ajouter une condition
++ Add line,+ Ajouter une ligne
++ Add webhook,+ Ajouter un webhook
++ Add,+ Ajouter
++ Label,+ Libellé
++ address,+ adresse
+1 company,1 entreprise
+1 endpoint,1 point de terminaison
+A document is received\, sent\, labelled or its delivery status changes; a company verification finishes.,Un document est reçu\, envoyé ou reçoit un libellé\, ou son statut de livraison change ; une vérification d'entreprise se termine.
+A rule for all supported webhook events runs for every event; it cannot have conditions.,Une règle portant sur tous les événements webhook pris en charge s'exécute pour chaque événement ; elle ne peut pas avoir de conditions.
+A signed webhook or an email with the XML\, PDF or document.json attached. Failed deliveries retry and show up in the delivery log.,Un webhook signé ou un e-mail avec le XML\, le PDF ou le document.json en pièce jointe. Les livraisons échouées sont relancées et apparaissent dans le journal des livraisons.
+API activity,Activité API
+AS4 message ID,ID de message AS4
+Accepted document types,Types de documents acceptés
+Accepts,Accepte
+Action #{0},Action nº {0}
+Actions,Actions
+Add at least one webhook or email.,Ajoutez au moins un webhook ou une adresse e-mail.
+Add company,Ajouter une entreprise
+Additional identifier,Identifiant supplémentaire
+After the sending and receiving step,Après l'étape d'envoi et de réception
+All conditions must match,Toutes les conditions doivent correspondre
+All events,Tous les événements
+All supported webhook events,Tous les événements webhook pris en charge
+All {0} deliveries,Les {0} livraisons
+All,Tous
+An event happens,Un événement se produit
+And,Et
+Are you sure you want to delete this document? This action cannot be undone.,Êtes-vous sûr de vouloir supprimer ce document ? Cette action est irréversible.
+Are you sure you want to delete this rule? This action cannot be undone.,Êtes-vous sûr de vouloir supprimer cette règle ? Cette action est irréversible.
+Assign from the API,Attribuer via l'API
+Attachments {0},Pièces jointes {0}
+Automation,Automatisation
+Awaiting confirmation,En attente de confirmation
+Changing the country,Changement de pays
+Choose when this rule should run and what it should do.,Choisissez quand cette règle doit s'exécuter et ce qu'elle doit faire.
+Close,Fermer
+Colour,Couleur
+Company created,Entreprise créée
+Condition,Condition
+Conversation ID,ID de conversation
+Copied to clipboard,Copié dans le presse-papiers
+Copy document ID,Copier l'ID du document
+Copy label ID,Copier l'ID du libellé
+Copy link,Copier le lien
+Copy rule ID,Copier l'ID de la règle
+Copy,Copier
+Could not be validated,Validation impossible
+Counterparty,Contrepartie
+Country and VAT,Pays et TVA
+Create a rule to send webhooks or trigger email automations when supported events happen.,Créez une règle pour envoyer des webhooks ou déclencher des automatisations par e-mail lorsque des événements pris en charge se produisent.
+Create label,Créer un libellé
+Created,Créé le
+Credit note number,Numéro de l'avoir
+Credit note,Avoir
+Credited invoices,Factures créditées
+Custom colour,Couleur personnalisée
+Customers & suppliers,Clients et fournisseurs
+DELETE on the same path removes it again.,DELETE sur le même chemin le retire à nouveau.
+Date,Date
+Delete company,Supprimer l'entreprise
+Delete label,Supprimer le libellé
+Delete rule,Supprimer la règle
+Delivered over {0},Livré via {0}
+Delivery log,Journal des livraisons
+Delivery options,Options de livraison
+Delivery queued,Livraison mise en file d'attente
+Delivery,Livraison
+Details,Détails
+Disable rule,Désactiver la règle
+Disabled,Désactivé
+Docs · 30d,Docs · 30 j
+Document type not accepted,Type de document non accepté
+Document types,Types de documents
+Documents in the last 30 days,Documents des 30 derniers jours
+Download PDF,Télécharger le PDF
+Download evidence ZIP,Télécharger le ZIP de preuves
+Download {0},Télécharger {0}
+Due date,Date d'échéance
+Duplicate document,Document en double
+Each request carries X-Signature: sha256=<hex>\, an HMAC of the raw body with this secret.,Chaque requête contient X-Signature: sha256=<hex>\, un HMAC du corps brut calculé avec ce secret.
+Edit company,Modifier l'entreprise
+Edit rule,Modifier la règle
+Email a copy,Envoyer une copie par e-mail
+Email address,Adresse e-mail
+Email notifications,Notifications par e-mail
+Email only if Peppol fails,E-mail uniquement si Peppol échoue
+Email only,E-mail uniquement
+Enable rule,Activer la règle
+Enabled and disabled,Activées et désactivées
+Enabled,Activé
+Enterprise number,Numéro d’entreprise
+Every action runs,Chaque action s'exécute
+Every company in this team shares the same set of labels.,Toutes les entreprises de cette équipe partagent le même ensemble de libellés.
+Every delivery attempt of your documents and of your webhooks\, with its outcome.,Chaque tentative de livraison de vos documents et de vos webhooks\, avec son résultat.
+Every event that can be sent as a webhook\, each with its own body.,Chaque événement pouvant être envoyé par webhook\, chacun avec son propre corps.
+Everything your company sent and received over Peppol and email.,Tout ce que votre entreprise a envoyé et reçu via Peppol et par e-mail.
+Everything your {0} companies sent and received over Peppol and email.,Tout ce que vos {0} entreprises ont envoyé et reçu via Peppol et par e-mail.
+Export CSV,Exporter en CSV
+Failed to copy the verification link: {0},Échec de la copie du lien de vérification : {0}
+Failed to delete label,Échec de la suppression du libellé
+Failed to delete rule,Échec de la suppression de la règle
+Failed to download PDF,Échec du téléchargement du PDF
+Failed to export,Échec de l'exportation
+Failed to load deliveries,Échec du chargement des livraisons
+Failed to load rules and event metadata,Échec du chargement des règles et des métadonnées d'événement
+Failed to load supported document types,Échec du chargement des types de documents pris en charge
+Failed to requeue delivery,Échec de la remise en file d'attente de la livraison
+Failed to save label,Échec de l'enregistrement du libellé
+Failed to save rule,Échec de l'enregistrement de la règle
+Failing,En échec
+Fields map 1:1 to the API request.,Les champs correspondent 1:1 à la requête API.
+Fill in from a customer,Remplir à partir d'un client
+Filter documents,Filtrer les documents
+Filter on company\, document type\, sender or receiver address\, delivery status or failure category.,Filtrez par entreprise\, type de document\, adresse de l'expéditeur ou du destinataire\, statut de livraison ou catégorie d'échec.
+Finish later,Terminer plus tard
+Generated PDF included,PDF généré inclus
+Grey,Gris
+History,Historique
+How a rule works,Fonctionnement d'une règle
+How labels fit in,Rôle des libellés
+ID check and mandate,Contrôle d'identité et mandat
+Identifiers,Identifiants
+In SMP,Dans le SMP
+Incoming mail copy,Copie du courrier entrant
+Invoice number,Numéro de facture
+Issue date,Date d'émission
+Label name or external ID,Nom du libellé ou ID externe
+Labels are shared by every company in this team.,Les libellés sont partagés par toutes les entreprises de cette équipe.
+Last 30 days,30 derniers jours
+Last 7 days,7 derniers jours
+Last delivery,Dernière livraison
+Last response,Dernière réponse
+Leave empty to send by email only.,Laissez vide pour envoyer uniquement par e-mail.
+Legacy,Ancien
+Legal name,Dénomination légale
+Line details,Détails de la ligne
+Look up participants on the Peppol network and check which documents they can receive.,Recherchez des participants sur le réseau Peppol et vérifiez quels documents ils peuvent recevoir.
+Looking up the recipient…,Recherche du destinataire…
+Manage identifiers,Gérer les identifiants
+Manage,Gérer
+Marked as read,Marqué comme lu
+Mode,Mode
+Name\, VAT or Peppol ID,Nom\, TVA ou ID Peppol
+Needs attention,Action requise
+Network tools,Outils réseau
+New label,Nouveau libellé
+New rule,Nouvelle règle
+No Peppol ID,Pas d'ID Peppol
+No conditions yet. This rule will run for every event of the selected type.,Aucune condition pour le moment. Cette règle s'exécutera pour chaque événement du type sélectionné.
+No confirmation from the recipient's side yet,Pas encore de confirmation du côté du destinataire
+No deliveries yet,Aucune livraison pour le moment
+No deliveries yet. They show up here once an event matches this rule.,Aucune livraison pour le moment. Elles apparaîtront ici dès qu'un événement correspondra à cette règle.
+No delivery records for this document,Aucun enregistrement de livraison pour ce document
+No document types,Aucun type de document
+No email,Pas d'e-mail
+No identifiers,Aucun identifiant
+No options available.,Aucune option disponible.
+No webhooks or rules yet,Aucun webhook ni aucune règle pour le moment
+No,Non
+None,Aucun
+Not delivered over {0},Non livré via {0}
+Not filled in,Non renseigné
+Not in SMP,Absent du SMP
+Not registered on the Peppol network,Non enregistré sur le réseau Peppol
+Not validated yet,Pas encore validé
+Not verified,Non vérifiée
+Number\, party or Peppol ID,Numéro\, partie ou ID Peppol
+On,Actif
+One key per system,Une clé par système
+Only if,Uniquement si
+Only possible without companies,Possible uniquement sans entreprises
+Open full page,Ouvrir en pleine page
+Optional,Facultatif
+Optional. Keep the matching tag or status from your ERP here\, so your integration can map labels both ways.,Facultatif. Indiquez ici le tag ou le statut correspondant dans votre ERP\, afin que votre intégration puisse faire correspondre les libellés dans les deux sens.
+Outcome unknown,Résultat inconnu
+Overview,Aperçu
+POST to your endpoint,POST vers votre point de terminaison
+Payment,Paiement
+Peppol ID,ID Peppol
+Peppol and email,Peppol et e-mail
+Peppol identifiers,Identifiants Peppol
+Peppol only,Peppol uniquement
+Playground keys only reach your playground team and never the Peppol network.,Les clés de l'environnement de test n'ont accès qu'à votre équipe de test et jamais au réseau Peppol.
+Playground,Environnement de test
+Preview,Aperçu
+Production,Production
+Published in the SMP once the company is verified,Publié dans le SMP une fois l'entreprise vérifiée
+Published in the SMP when the company is created,Publié dans le SMP dès la création de l'entreprise
+Qty,Qté
+Quantity,Quantité
+Read status,Statut de lecture
+Received over Peppol,Reçu via Peppol
+Received,Reçu
+Receiver access point unreachable,Access Point du destinataire injoignable
+Receives on Peppol,Reçoit sur Peppol
+Receiving on Peppol,Réception sur Peppol
+Receiving,Réception
+Recent deliveries,Livraisons récentes
+Recipient not found,Destinataire introuvable
+Recipient,Destinataire
+Recipients,Destinataires
+Redeliver,Renvoyer
+References and notes,Références et notes
+Refused by a validation rule,Refusé par une règle de validation
+Refused by the recipient,Refusé par le destinataire
+Registered on Peppol,Enregistré sur Peppol
+Remove action,Supprimer l'action
+Remove condition,Supprimer la condition
+Remove line,Supprimer la ligne
+Remove {0},Retirer {0}
+Reporting,Déclaration
+Representative confirms,Confirmation par le représentant
+Retry,Réessayer
+Retrying,Nouvelle tentative en cours
+Rose,Rose
+Rule ID copied to clipboard,Identifiant de la règle copié dans le presse-papiers
+Rule actions,Actions de la règle
+Rule created successfully,Règle créée avec succès
+Rule deleted successfully,Règle supprimée avec succès
+Rule disabled,Règle désactivée
+Rule enabled,Règle activée
+Rule name\, URL or address,Nom de règle\, URL ou adresse
+Rule name,Nom de la règle
+Rule updated successfully,Règle mise à jour avec succès
+Rule,Règle
+Rules and webhooks,Règles et webhooks
+Rules,Règles
+SMP pending,SMP en attente
+Same step over the API,La même étape via l'API
+Sample payload,Exemple de payload
+Save rule,Enregistrer la règle
+Save,Enregistrer
+Schemes,Schémas
+Search labels,Rechercher des libellés
+Search...,Rechercher...
+Select a scheme,Sélectionnez un schéma
+Select event type,Sélectionner un type d'événement
+Select values,Sélectionner des valeurs
+Self-billing credit note,Avoir d'autofacturation
+Self-billing invoice,Facture d'autofacturation
+Self-billing,Autofacturation
+Send & receive,Envoi et réception
+Send documents on behalf of the company through the API or the Console,Envoyer des documents au nom de l'entreprise via l'API ou la Console
+Send events to your systems by webhook or email · {0} rules\, {1} enabled,Envoyez des événements vers vos systèmes par webhook ou e-mail · {0} règles\, {1} activées
+Send events to your systems by webhook or email.,Envoyez des événements vers vos systèmes par webhook ou e-mail.
+Send only,Envoi uniquement
+Send or validate the document to see the API's answer.,Envoyez ou validez le document pour voir la réponse de l'API.
+Sending and receiving,Envoi et réception
+Sending on Peppol,Envoi sur Peppol
+Sending,Envoi
+Sent by email,Envoyé par e-mail
+Sent over Peppol,Envoyé via Peppol
+Sent over {0},Envoyé via {0}
+Sent,Envoyé
+Settings,Paramètres
+Signing secret,Secret de signature
+Someone who represents {0} has to confirm this registration before the company can send or receive documents on Peppol.,Une personne représentant {0} doit confirmer cet enregistrement avant que l'entreprise puisse envoyer ou recevoir des documents sur Peppol.
+Someone who represents {0} has to confirm this registration. Without verification\, the company will soon be deactivated.,Une personne représentant {0} doit confirmer cet enregistrement. Sans vérification\, l'entreprise sera bientôt désactivée.
+Sort labels,Trier les libellés
+Sort:,Trier :
+Start verification,Démarrer la vérification
+Succeeded,Réussi
+Suppliers can send documents to the company's Peppol addresses,Les fournisseurs peuvent envoyer des documents aux adresses Peppol de l'entreprise
+Tag documents for your own workflow · assign them in Console or through the API,Étiquetez les documents pour votre propre flux de travail · attribuez-les dans la Console ou via l'API
+Teal,Bleu canard
+Team-wide,À l'échelle de l'équipe
+Test in the playground,Tester dans l'environnement de test
+The Peppol registration of this company only accepts the schemes listed above.,L'enregistrement Peppol de cette entreprise n'accepte que les schémas listés ci-dessus.
+The address is not registered on the network\, or the mailbox does not exist. Check the recipient before sending again.,L'adresse n'est pas enregistrée sur le réseau\, ou la boîte aux lettres n'existe pas. Vérifiez le destinataire avant de renvoyer.
+The company is not registered as a recipient\, so others cannot send these document types to it yet.,L'entreprise n'est pas enregistrée comme destinataire : d'autres ne peuvent donc pas encore lui envoyer ces types de documents.
+The condition matches,La condition correspond
+The country can only be changed before verification starts and before the company is registered on the Peppol network. Saving replaces the default Peppol identifiers with those of the new country\, and any identifier you added yourself has to be valid there. Enter the VAT number of the new country as well. Afterwards\, create a new company instead\, or contact support@recommand.eu.,Le pays ne peut être modifié qu'avant le début de la vérification et avant l'enregistrement de l'entreprise sur le réseau Peppol. L'enregistrement remplace les identifiants Peppol par défaut par ceux du nouveau pays\, et tout identifiant que vous avez ajouté vous-même doit y être valide. Saisissez également le numéro de TVA du nouveau pays. Par la suite\, créez plutôt une nouvelle entreprise ou contactez support@recommand.eu.
+The document broke a rule of its format. Correct it and send it again.,Le document enfreint une règle de son format. Corrigez-le et renvoyez-le.
+The document could not be transmitted to the recipient's access point. Nothing was delivered\, so sending it again is safe.,Le document n'a pas pu être transmis à l'Access Point du destinataire. Rien n'a été livré : vous pouvez donc le renvoyer sans risque.
+The document could not be validated,Le document n'a pas pu être validé
+The document did not reach the recipient.,Le document n'est pas parvenu au destinataire.
+The label is removed from every document and supplier it is on. This cannot be undone.,Le libellé est retiré de tous les documents et fournisseurs auxquels il est attribué. Cette action est irréversible.
+The recipient already received a document with the same identifiers.,Le destinataire a déjà reçu un document avec les mêmes identifiants.
+The recipient is registered\, but does not receive this type of document over Peppol. Send it by email instead.,Le destinataire est enregistré\, mais ne reçoit pas ce type de document via Peppol. Envoyez-le plutôt par e-mail.
+The recipient or their server refused the document.,Le destinataire ou son serveur a refusé le document.
+The requests your integration made to the API\, with their responses and errors.,Les requêtes que votre intégration a envoyées à l'API\, avec leurs réponses et erreurs.
+Then,Alors
+This rule does not exist or was deleted.,Cette règle n'existe pas ou a été supprimée.
+This scheme is not accepted by the Peppol registration of this company. Remove or change this identifier.,Ce schéma n'est pas accepté par l'enregistrement Peppol de cette entreprise. Supprimez ou modifiez cet identifiant.
+Time,Heure
+To · Peppol ID,Destinataire · ID Peppol
+Today,Aujourd'hui
+Total,Total
+Transport evidence,Preuve de transport
+Trigger rules,Déclencher des règles
+Try the API with test documents\, without sending anything over the Peppol network.,Testez l'API avec des documents de test\, sans rien envoyer sur le réseau Peppol.
+UBL as received from the network,UBL tel que reçu du réseau
+UBL as sent on the network,UBL tel qu'envoyé sur le réseau
+URL,URL
+Unit price,Prix unitaire
+Unknown outcome,Résultat inconnu
+Usage this month,Utilisation ce mois-ci
+Use them in Documents and in the documents API to build queues.,Utilisez-les dans Documents et dans l'API des documents pour constituer des files de traitement.
+Used by,Utilisé par
+VAT exemption reason,Motif d'exonération de TVA
+VAT number,Numéro de TVA
+Validate only,Valider uniquement
+Validated against the Peppol rules · no issues,Validé selon les règles Peppol · aucun problème
+Validated,Validé
+Validation found {0} errors,La validation a trouvé {0} erreurs
+Verification link copied,Lien de vérification copié
+Verification needed,Vérification requise
+View deliveries,Afficher les livraisons
+View documents,Voir les documents
+View,Vue
+Waiting for the recipient's side to confirm,En attente de confirmation du côté du destinataire
+Waiting for verification,En attente de vérification
+Webhook request,Requête webhook
+Webhook,Webhook
+Webhooks,Webhooks
+What a webhook of this rule receives. The identifiers are examples.,Ce que reçoit un webhook de cette règle. Les identifiants sont des exemples.
+What happens next,Prochaines étapes
+When,Quand
+Where,Où
+With a signing secret\, each request carries X-Signature: sha256=<hex>\, an HMAC of the raw body.,Avec un secret de signature\, chaque requête contient X-Signature: sha256=<hex>\, un HMAC du corps brut.
+With external ID,Avec ID externe
+Yes,Oui
+attachment,pièce jointe
+contains,contient
+created {0},créé le {0}
+credit notes,avoirs
+disabled,désactivée
+document.label.assigned and .unassigned can call a webhook or send an email.,document.label.assigned et .unassigned peuvent appeler un webhook ou envoyer un e-mail.
+documents,documents
+doesn't equal,n'est pas égal à
+email,e-mail
+enabled,activée
+equals,est égal à
+excl. VAT,hors TVA
+exists,existe
+failed,en échec
+from {0},de {0}
+incoming and outgoing documents,documents entrants et sortants
+incoming documents,documents entrants
+invoices,factures
+is not one of,n'est aucun de
+is one of,est l'un de
+last edited {0},modifié le {0}
+metadata and parsed content,métadonnées et contenu analysé
+name,nom
+newest,plus récents
+not set,non défini
+on label assigned,à l'attribution du libellé
+on label removed,au retrait du libellé
+outgoing documents,documents sortants
+received,reçus
+registered\, accepts {0},enregistré\, accepte {0}
+registered\, does not accept {0},enregistré\, n'accepte pas {0}
+self-billing documents,documents d'autofacturation
+sent,envoyés
+signed signal message,message signal signé
+to {0},vers {0}
+unknown party,partie inconnue
+unreachable,injoignable
+{0} addresses,{0} adresses
+{0} attached,{0} pièce(s) jointe(s)
+{0} attempts,{0} tentatives
+{0} companies,{0} entreprises
+{0} contains {1},{0} contient {1}
+{0} customers,{0} clients
+{0} endpoints,{0} points de terminaison
+{0} from {1},{0} de {1}
+{0} in {1},{0} parmi {1}
+{0} is empty,{0} est vide
+{0} is set,{0} est renseigné
+{0} need attention,{0} nécessitent une action
+{0} not in {1},{0} hors de {1}
+{0} receiving on Peppol,{0} en réception sur Peppol
+{0} suppliers,{0} fournisseurs
+{0} to {1},{0} vers {1}
+{0} · scheme {1},{0} · schéma {1}
+{0} · waiting for verification,{0} · en attente de vérification
+and,et
+Action needed,Action requise
+Active on Peppol,Actif sur Peppol
+Change this in the company's notification settings.,Vous pouvez modifier ce choix dans les paramètres de notification de l'entreprise.
+Deleted from Enhetsregisteret,Supprimé de l'Enhetsregisteret
+Great news! {0} has been manually verified and is now active on the Peppol network. You can now send and receive electronic documents through Peppol.,Bonne nouvelle ! {0} a été vérifiée manuellement et est désormais active sur le réseau Peppol. Vous pouvez désormais envoyer et recevoir des documents électroniques via Peppol.
+Great news! {0} has been verified and is now active on the Peppol network. It can now send and receive electronic documents through Peppol.,Bonne nouvelle ! {0} a été vérifiée et est désormais active sur le réseau Peppol. Elle peut désormais envoyer et recevoir des documents électroniques via Peppol.
+If the button does not work\, copy this link:,Si le bouton ne fonctionne pas\, copiez ce lien :
+Integration {0} failed,Échec de l'intégration {0}
+Label assigned,Libellé attribué
+Label removed,Libellé retiré
+Label “{0}” assigned to {1} {2},Libellé « {0} » attribué à {1} {2}
+Label “{0}” removed from {1} {2},Libellé « {0} » retiré de {1} {2}
+New {0} from {1},Nouveau document de {1} : {0}
+Not active on Peppol,Inactif sur Peppol
+Open integration,Ouvrir l'intégration
+Registration removed,Enregistrement supprimé
+Requested by,Demandé par
+Something went wrong while verifying {0}. Open the company to try again\, or contact support if it keeps failing.,Un problème est survenu lors de la vérification de {0}. Ouvrez l'entreprise pour réessayer\, ou contactez le support si l'échec persiste.
+The integration {0} for company {1} failed during {2}. Please review the integration configuration and ensure all required settings are correct.,L'intégration {0} de l'entreprise {1} a échoué lors de {2}. Veuillez vérifier la configuration de l'intégration et vous assurer que tous les paramètres requis sont corrects.
+The label {0} was assigned to a {1} for {2}. Open the document in Recommand to review the label assignment and continue processing it.,Le libellé {0} a été attribué à un document ({1}) de {2}. Ouvrez le document dans Recommand pour vérifier l'attribution du libellé et poursuivre son traitement.
+The label {0} was removed from a {1} for {2}. Open the document in Recommand to review the current labels and any follow-up actions.,Le libellé {0} a été retiré d'un document ({1}) de {2}. Ouvrez le document dans Recommand pour vérifier les libellés actuels et les éventuelles actions de suivi.
+The manual verification for {0} was declined. This company is not active on the Peppol network yet. Please contact us if you believe this decision needs to be reviewed.,La vérification manuelle de {0} a été refusée. Cette entreprise n'est pas encore active sur le réseau Peppol. Veuillez nous contacter si vous estimez que cette décision doit être réexaminée.
+The manual verification for {0} was declined. This company is not active on the Peppol network yet. You can start a new verification with the link below.,La vérification manuelle de {0} a été refusée. Cette entreprise n'est pas encore active sur le réseau Peppol. Vous pouvez lancer une nouvelle vérification via le lien ci-dessous.
+The verification of {0} could not be completed,La vérification de {0} n'a pas pu être effectuée
+The verification of {0} was declined,La vérification de {0} a été refusée
+The verification of {0} was rejected,La vérification de {0} a été rejetée
+UBL attached,UBL joint
+Verification declined,Vérification refusée
+Verification request,Demande de vérification
+Verification update for {0},Mise à jour de la vérification de {0}
+Verify {0} on the Peppol network,Vérifiez {0} sur le réseau Peppol
+You receive this email because a rule in your team sends company verification updates to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les mises à jour de vérification d'entreprise à cette adresse.
+You receive this email because a rule in your team sends label assignments for {0} to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les attributions de libellés pour {0} à cette adresse.
+You receive this email because a rule in your team sends label removals for {0} to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les retraits de libellés pour {0} à cette adresse.
+You receive this email because notifications for received documents are on for {0}.,Vous recevez cet e-mail car les notifications de documents reçus sont activées pour {0}.
+You receive this email because notifications for sent documents are on for {0}.,Vous recevez cet e-mail car les notifications de documents envoyés sont activées pour {0}.
+You receive this email because you are a member or the support contact of the team that owns {0}.,Vous recevez cet e-mail car vous êtes membre ou contact support de l'équipe à laquelle appartient {0}.
+You receive this email because you manage integrations for {0}.,Vous recevez cet e-mail car vous gérez les intégrations de {0}.
+You receive this email because {0} ({1}) asked you to verify {2}. They receive a copy.,Vous recevez cet e-mail car {0} ({1}) vous a demandé de vérifier {2}. Cette personne reçoit une copie.
+Your company {0} filed this report with the {1}. It has been accepted for processing by our approved reporting partner; the reported data is included with this email for your records.,Votre entreprise {0} a déposé cette déclaration auprès de {1}. Elle a été acceptée pour traitement par notre partenaire de déclaration agréé ; les données déclarées sont jointes à cet e-mail pour vos archives.
+Your company {0} received this document via the Peppol network. The document and any attachments are included with this email. Please review it and take any necessary action.,Votre entreprise {0} a reçu ce document via le réseau Peppol. Le document et ses éventuelles pièces jointes sont joints à cet e-mail. Veuillez le consulter et prendre les mesures nécessaires.
+Your company {0} sent this document via the Peppol network. It has been delivered to the recipient; the document and its attachments are included with this email for your records.,Votre entreprise {0} a envoyé ce document via le réseau Peppol. Il a été remis au destinataire ; le document et ses pièces jointes sont joints à cet e-mail pour vos archives.
+{0} and UBL attached,{0} et UBL joints
+{0} can no longer receive documents on {1},{0} ne peut plus recevoir de documents sur {1}
+{0} could not be verified\, so it cannot send or receive documents on Peppol yet. Open the company to see what is needed and start the verification again.,{0} n'a pas pu être vérifiée et ne peut donc pas encore envoyer ni recevoir de documents via Peppol. Ouvrez l'entreprise pour voir ce qui est nécessaire et relancez la vérification.
+{0} is live on Peppol,{0} est en ligne sur Peppol
+Certified Peppol Access Point,Peppol Access Point certifié
+Attached: {0},Pièce jointe : {0}
+Technical details,Détails techniques
+Your saved customers and suppliers,Vos clients et fournisseurs enregistrés
+New customer,Nouveau client
+New supplier,Nouveau fournisseur
+Create customer,Créer le client
+Create supplier,Créer le fournisseur
+Delete customer,Supprimer le client
+Delete supplier,Supprimer le fournisseur
+Delete {0},Supprimer {0}
+Pick a saved customer when you send a document to fill in the recipient.,Choisissez un client enregistré lors de l'envoi d'un document pour remplir le destinataire.
+Suppliers are shared by every company in this team.,Les fournisseurs sont partagés par toutes les entreprises de cette équipe.
+Supplier,Fournisseur
+Failed to delete company,Échec de la suppression de l'entreprise
+Revoke one integration without touching the others.,Révoquez une intégration sans toucher aux autres.
+{0} is verified,{0} est vérifiée
+Great news! {0} has been verified. It can now send electronic documents through Peppol. It is not registered to receive documents.,Bonne nouvelle! {0} a été vérifiée. L'entreprise peut désormais envoyer des documents électroniques via Peppol. Elle n'est pas enregistrée pour recevoir des documents.
+{0} has been verified. It belongs to a playground team\, so its documents stay in the playground and are not exchanged on the Peppol network.,{0} a été vérifiée. L'entreprise appartient à une équipe de test\, ses documents restent donc dans l'environnement de test et ne sont pas échangés sur le réseau Peppol.
+{0} has been verified.,{0} a été vérifiée.
+You receive this email because a rule in your team sends received documents for {0} to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les documents reçus pour {0} à cette adresse.
+You receive this email because a rule in your team sends sent documents for {0} to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les documents envoyés pour {0} à cette adresse.
+Change this in the team's rules.,Vous pouvez modifier ce choix dans les règles de l'équipe.

@@ -1,100 +1,135 @@
+import { DetailSection } from "@core/components/detail-list";
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
-import { Button } from "@core/components/ui/button";
-import type { Label as LabelType } from "../types/label";
-import { AsyncButton } from "@core/components/async-button";
-import { FOLDER, WARNING, DATA, PROGRESS, CONST } from "@core/lib/config/colors";
 import { useTranslation } from "@core/hooks/use-translation";
+import { cn } from "@core/lib/utils";
+import { Plus } from "lucide-react";
+import { useMemo } from "react";
+import type { LabelFormData } from "../types/label";
 
-const COLOR_PRESETS = [
-  { name: "Green", value: FOLDER },
-  { name: "Orange", value: WARNING },
-  { name: "Yellow", value: DATA },
-  { name: "Blue", value: PROGRESS },
-  { name: "Purple", value: CONST },
+/**
+ * The colours the theme offers for labels, as `label-*` colour tokens. A
+ * label stores its colour as a hex code, so each swatch's value is read from
+ * the theme's custom properties; a theme without the token leaves it out.
+ */
+const LABEL_COLOR_TOKENS = [
+  { token: "green", className: "bg-label-green", ringClassName: "ring-label-green" },
+  { token: "blue", className: "bg-label-blue", ringClassName: "ring-label-blue" },
+  { token: "purple", className: "bg-label-purple", ringClassName: "ring-label-purple" },
+  { token: "rose", className: "bg-label-rose", ringClassName: "ring-label-rose" },
+  { token: "teal", className: "bg-label-teal", ringClassName: "ring-label-teal" },
+  { token: "neutral", className: "bg-label-neutral", ringClassName: "ring-label-neutral" },
 ] as const;
 
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+export type LabelColorPreset = { token: string; className: string; ringClassName: string; hex: string };
+
+export function getLabelColorPresets(): LabelColorPreset[] {
+  if (typeof window === "undefined") return [];
+  const styles = getComputedStyle(document.documentElement);
+  return LABEL_COLOR_TOKENS.flatMap((preset) => {
+    const hex = (
+      styles.getPropertyValue(`--color-label-${preset.token}`) ||
+      styles.getPropertyValue(`--label-${preset.token}`)
+    ).trim();
+    return HEX_COLOR.test(hex) ? [{ ...preset, hex: hex.toUpperCase() }] : [];
+  });
+}
+
+export function useLabelColorPresets() {
+  return useMemo(getLabelColorPresets, []);
+}
+
 type LabelFormProps = {
-    label: Partial<LabelType>;
-    onChange: (label: Partial<LabelType>) => void;
-    onSubmit: () => Promise<void>;
-    onCancel: () => void;
-    isEditing?: boolean;
+  value: LabelFormData;
+  onChange: (value: LabelFormData) => void;
 };
 
-export function LabelForm({ label, onChange, onSubmit, onCancel, isEditing = false }: LabelFormProps) {
-    const { t } = useTranslation();
-    return (
-        <div className="space-y-4">
-            <div className="space-y-2">
-                <Label htmlFor="name">{t`Label Name`}</Label>
-                <Input
-                    id="name"
-                    value={label.name || ""}
-                    onChange={(e) => onChange({ ...label, name: e.target.value })}
-                    required
-                />
-            </div>
-            <div className="space-y-2">
-                <Label htmlFor="colorHex">{t`Color`}</Label>
-                <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                        <Input
-                            id="colorHex"
-                            type="color"
-                            value={label.colorHex || FOLDER}
-                            onChange={(e) => onChange({ ...label, colorHex: e.target.value })}
-                            className="w-20 h-10"
-                        />
-                        <Input
-                            type="text"
-                            value={label.colorHex || FOLDER}
-                            onChange={(e) => onChange({ ...label, colorHex: e.target.value })}
-                            placeholder="#4ECB8E"
-                            pattern="^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$"
-                            className="flex-1"
-                        />
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 justify-end">
-                        {COLOR_PRESETS.map((preset) => {
-                            const presetName = preset.name === "Green" ? t`Green` : preset.name === "Orange" ? t`Orange` : preset.name === "Yellow" ? t`Yellow` : preset.name === "Blue" ? t`Blue` : t`Purple`;
-                            return <button
-                                key={preset.value}
-                                type="button"
-                                onClick={() => onChange({ ...label, colorHex: preset.value })}
-                                className={`w-5 h-5 rounded border-2 transition-all ${
-                                    label.colorHex === preset.value
-                                        ? "border-foreground scale-110"
-                                        : "border-border hover:border-foreground/50"
-                                }`}
-                                style={{ backgroundColor: preset.value }}
-                                title={presetName}
-                                aria-label={t`Select ${presetName} color`}
-                            />;
-                        })}
-                    </div>
-                </div>
-            </div>
-            <div className="space-y-2">
-                <Label htmlFor="externalId">{t`External ID (Optional)`}</Label>
-                <Input
-                    id="externalId"
-                    value={label.externalId || ""}
-                    onChange={(e) => onChange({ ...label, externalId: e.target.value || null })}
-                />
-            </div>
-            <div className="flex justify-end gap-2">
-                <Button
-                    type="button"
-                    variant="outline"
-                    onClick={onCancel}
-                >
-                    {t`Cancel`}
-                </Button>
-                <AsyncButton type="submit" onClick={onSubmit}>
-                    {isEditing ? t`Save Changes` : t`Create Label`}
-                </AsyncButton>
-            </div>
+/** A label's name, colour and external ID, as edited in the label panel. */
+export function LabelForm({ value, onChange }: LabelFormProps) {
+  const { t } = useTranslation();
+  const presets = useLabelColorPresets();
+  const current = value.colorHex.toUpperCase();
+  const isCustom = !presets.some((preset) => preset.hex === current);
+  const tokenNames: Record<string, string> = {
+    green: t`Green`,
+    blue: t`Blue`,
+    purple: t`Purple`,
+    rose: t`Rose`,
+    teal: t`Teal`,
+    neutral: t`Grey`,
+  };
+  const ring = "ring-2 ring-offset-2 ring-offset-background";
+
+  return (
+    <>
+      <DetailSection title={<label htmlFor="label-name">{t`Name`}</label>}>
+        <Input
+          id="label-name"
+          value={value.name}
+          onChange={(event) => onChange({ ...value, name: event.target.value })}
+          required
+          autoComplete="off"
+        />
+      </DetailSection>
+
+      <DetailSection title={t`Colour`}>
+        <div className="flex flex-wrap items-center gap-2 p-1" role="radiogroup" aria-label={t`Colour`}>
+          {presets.map((preset) => {
+            const selected = preset.hex === current;
+            const name = tokenNames[preset.token] ?? preset.token;
+            return (
+              <button
+                key={preset.token}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-label={name}
+                title={name}
+                onClick={() => onChange({ ...value, colorHex: preset.hex })}
+                className={cn(
+                  "size-5.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  preset.className,
+                  selected && ring,
+                  selected && preset.ringClassName
+                )}
+              />
+            );
+          })}
+          <label
+            title={t`Custom colour`}
+            className={cn(
+              "relative flex size-5.5 cursor-pointer items-center justify-center rounded-sm border border-input text-muted-foreground focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
+              isCustom && "border-transparent ring-foreground",
+              isCustom && ring
+            )}
+            style={isCustom ? { backgroundColor: value.colorHex } : undefined}
+          >
+            {!isCustom && <Plus className="size-3.5" />}
+            <input
+              type="color"
+              value={HEX_COLOR.test(value.colorHex) ? value.colorHex : "#000000"}
+              onChange={(event) => onChange({ ...value, colorHex: event.target.value.toUpperCase() })}
+              aria-label={t`Custom colour`}
+              className="absolute inset-0 cursor-pointer opacity-0"
+            />
+          </label>
+          {isCustom && <span className="font-mono text-xs text-muted-foreground">{value.colorHex}</span>}
         </div>
-    );
+      </DetailSection>
+
+      <DetailSection title={<label htmlFor="label-external-id">{t`External ID`}</label>}>
+        <Input
+          id="label-external-id"
+          value={value.externalId ?? ""}
+          onChange={(event) => onChange({ ...value, externalId: event.target.value || null })}
+          className="font-mono md:text-xs"
+          autoComplete="off"
+        />
+        <p className="text-xs text-muted-foreground">
+          {t`Optional. Keep the matching tag or status from your ERP here, so your integration can map labels both ways.`}
+        </p>
+      </DetailSection>
+    </>
+  );
 }
