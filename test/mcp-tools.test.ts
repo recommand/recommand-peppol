@@ -19,9 +19,12 @@ test("the MCP tools stay as models know them", () => {
 // can't do more than the API would let the same credential do
 test("the MCP tools need the permissions of the API routes that do the same work", () => {
   expect(Object.fromEntries(getRegisteredTools().map(({ name, permissions }) => [name, permissions]))).toEqual({
+    describe_document: [],
     find_recipient: [],
     get_document: ["exchange.documents.read"],
     list_companies: ["exchange.companies.read", "exchange.identifiers.read"],
+    prepare_send: ["exchange.documents.send"],
     search_documents: ["exchange.documents.read"],
+    send_document: ["exchange.documents.send"],
   });
 });
