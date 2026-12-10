@@ -1777,3 +1777,54 @@ API request or preview,API-Anfrage oder Vorschau
 Full size,Großansicht
 Generated PDF\, attached to the Peppol document. Updates as you type.,Generiertes PDF\, an das Peppol-Dokument angehängt. Wird während der Eingabe aktualisiert.
 The document as rendered; no PDF is attached. Updates as you type.,Das Dokument in gerenderter Form; es wird kein PDF angehängt. Wird während der Eingabe aktualisiert.
+1 company awaiting verification,1 Unternehmen wartet auf Verifizierung
+1 company on the Peppol network through your integration.,1 Unternehmen im Peppol-Netzwerk über Ihre Integration.
+1 delivery failed,1 Zustellung fehlgeschlagen
+1 delivery outcome unknown,1 Zustellergebnis unbekannt
+1 endpoint\, delivering,1 Endpunkt\, stellt zu
+API,API
+All documents,Alle Dokumente
+Check,Prüfen
+Documents per day,Dokumente pro Tag
+Failed delivery,Fehlgeschlagene Zustellung
+Failed to load document statistics,Die Dokumentstatistiken konnten nicht geladen werden
+French reporting,Französisches E-Reporting
+Integration health,Zustand der Integration
+Last {0} days,Letzte {0} Tage
+Log,Protokoll
+No confirmation after 4 h,Keine Bestätigung nach 4 Std.
+No deliveries in this period,Keine Zustellungen in diesem Zeitraum
+No documents yet.,Noch keine Dokumente.
+No filings today,Heute keine Meldungen
+No sends in the last 24 h,Keine Sendungen in den letzten 24 Std.
+None set up,Keine eingerichtet
+Not measured yet,Noch nicht gemessen
+Not set up,Nicht eingerichtet
+Nothing in the previous {0} days,Nichts in den vorherigen {0} Tagen
+Nothing needs your attention.,Nichts erfordert Ihre Aufmerksamkeit.
+Peppol network,Peppol-Netzwerk
+Period,Zeitraum
+Playgrounds have no document quota,Playgrounds haben kein Dokumentkontingent
+Quota,Kontingent
+Received · {0} days,Empfangen · {0} Tage
+Recent documents,Neueste Dokumente
+Review,Ansehen
+Sent · {0} days,Gesendet · {0} Tage
+Unavailable,Nicht verfügbar
+Unlimited,Unbegrenzt
+Webhook failing since {0},Webhook schlägt seit {0} fehl
+all filed,alle eingereicht
+{0} companies awaiting verification,{0} Unternehmen warten auf Verifizierung
+{0} companies on the Peppol network through your integration.,{0} Unternehmen im Peppol-Netzwerk über Ihre Integration.
+{0} deliveries failed,{0} Zustellungen fehlgeschlagen
+{0} delivery outcomes unknown,{0} Zustellergebnisse unbekannt
+{0} endpoints\, all delivering,{0} Endpunkte\, alle stellen zu
+{0} filings today,{0} Meldungen heute
+{0} of {1} endpoints failing,{0} von {1} Endpunkten schlagen fehl
+{0} pending · {1} failed,{0} ausstehend · {1} fehlgeschlagen
+{0} rejected,{0} abgelehnt
+{0} sends in 24 h · no errors,{0} Sendungen in 24 Std. · keine Fehler
+{0} sends in 24 h · {1} failed,{0} Sendungen in 24 Std. · {1} fehlgeschlagen
+{0} vs previous {1} days,{0} ggü. den vorherigen {1} Tagen
+{0} waiting,{0} ausstehend
+{0} webhooks failing,{0} Webhooks schlagen fehl
