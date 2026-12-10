@@ -11,7 +11,7 @@ import { COMPANY_ID, TEAM_ID, connectTestDatabase, seedTeamAndCompany, testDatab
 // the access it had. The migration gives every existing member and key the
 // permissions of the routes they could already use.
 
-const MIGRATION = new URL("../../db/drizzle/20261209100000_grant_permissions_on_existing_routes.sql", import.meta.url);
+const MIGRATION = new URL("../../db/drizzle/20261210130100_grant_permissions_on_existing_routes.sql", import.meta.url);
 
 let pool: Pool;
 let app: Hono;
