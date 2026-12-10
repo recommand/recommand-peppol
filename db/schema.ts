@@ -553,8 +553,9 @@ export const transmittedDocuments = pgTable(
     documentNumber: text("document_number"),
     // Important: after applying the migration for these columns, run
     // scripts/backfill-transmitted-document-search.ts to backfill search data
-    // and create the indexes. Those indexes are managed outside Drizzle
-    // migrations because they must be created concurrently on this large table.
+    // and create the trigram index on search_text. That index is managed outside
+    // Drizzle migrations because it must be created concurrently on this large
+    // table.
     searchText: text("search_text"),
 
     peppolMessageId: text("peppol_message_id"),
@@ -581,6 +582,17 @@ export const transmittedDocuments = pgTable(
       table.xmlLocation,
       table.createdAt,
       table.offloadClaimedAt
+    ),
+    // A team's documents by date: the document list, exports and statistics all
+    // read one team's documents over a range of dates. Its migration creates it
+    // only where it does not exist yet, because databases that ran
+    // scripts/backfill-transmitted-document-search.ts already have it under this
+    // name. A large table without it should get it from that script first
+    // (`--indexes-only`), which builds it concurrently instead of blocking writes
+    // while the migration builds it.
+    index("peppol_transmitted_documents_team_created_at_idx").on(
+      table.teamId,
+      table.createdAt.desc().nullsLast()
     ),
     // Unique: one transmitted document per access point transaction. Both the
     // sending pipeline and the provider webhooks write this id, and the
