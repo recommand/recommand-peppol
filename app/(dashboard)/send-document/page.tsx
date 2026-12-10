@@ -1,143 +1,117 @@
 import { PageTemplate } from "@core/components/page-template";
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { DocumentForm, type ApiResponse } from "../../../components/send-document/document-form";
 import { ApiPanel } from "../../../components/send-document/api-panel";
+import { hasUserInput, toSendPayload } from "../../../components/send-document/document-updates";
 import { DocumentType } from "@peppol/utils/parsing/send-document";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
 import { rc } from "@recommand/lib/client";
 import type { PreviewDocument as PreviewDocumentApi } from "@peppol/api/preview-document";
-import { useEffect, useMemo } from "react";
 import { useActiveTeam } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
+import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
+import { useIsLargeScreen } from "@core/hooks/use-media-query";
 
-type Kind = "invoice" | "creditNote" | "selfBilling" | "xml";
+const KINDS = {
+  invoice: DocumentType.INVOICE,
+  "credit-note": DocumentType.CREDIT_NOTE,
+  "self-billing-invoice": DocumentType.SELF_BILLING_INVOICE,
+  "self-billing-credit-note": DocumentType.SELF_BILLING_CREDIT_NOTE,
+  xml: DocumentType.XML,
+} as const;
 
-function getFormType(documentType: string): "invoice" | "creditNote" | "xml" {
-  switch (documentType) {
-    case DocumentType.INVOICE:
-    case DocumentType.SELF_BILLING_INVOICE:
-      return "invoice";
-    case DocumentType.CREDIT_NOTE:
-    case DocumentType.SELF_BILLING_CREDIT_NOTE:
+type Kind = keyof typeof KINDS;
+
+function parseKind(value: string | null): Kind {
+  return value && Object.hasOwn(KINDS, value) ? (value as Kind) : "invoice";
+}
+
+function getFormType(kind: Kind): "invoice" | "creditNote" | "xml" {
+  switch (kind) {
+    case "credit-note":
+    case "self-billing-credit-note":
       return "creditNote";
-    case DocumentType.XML:
+    case "xml":
       return "xml";
     default:
       return "invoice";
   }
 }
 
-function getKind(documentType: string): Kind {
-  switch (documentType) {
-    case DocumentType.CREDIT_NOTE:
-      return "creditNote";
-    case DocumentType.SELF_BILLING_INVOICE:
-    case DocumentType.SELF_BILLING_CREDIT_NOTE:
-      return "selfBilling";
-    case DocumentType.XML:
-      return "xml";
-    default:
-      return "invoice";
-  }
-}
-
-function emptyForm(): Partial<SendDocument> {
+function emptyForm(kind: Kind): Partial<SendDocument> {
+  const documentType = KINDS[kind];
   return {
-    documentType: DocumentType.INVOICE,
+    documentType,
     recipient: "",
-    document: {
-      invoiceNumber: "",
-      lines: [],
-    } as any,
+    document: (kind === "xml"
+      ? ""
+      : getFormType(kind) === "creditNote"
+        ? { creditNoteNumber: "", lines: [] }
+        : { invoiceNumber: "", lines: [] }) as any,
   };
 }
 
 export default function SendDocumentPage() {
   const activeTeam = useActiveTeam();
   const { t } = useTranslation();
-  const [documentType, setDocumentType] = useState<string>(
-    DocumentType.INVOICE
-  );
-  const [formData, setFormData] = useState<Partial<SendDocument>>(emptyForm);
+  const navigate = useNavigate();
+  const isLargeScreen = useIsLargeScreen();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const kind = parseKind(searchParams.get("kind"));
+  const [formData, setFormData] = useState<Partial<SendDocument>>(() => emptyForm(kind));
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
-  const [, setIsPreviewLoading] = useState(false);
   const [lastResponse, setLastResponse] = useState<ApiResponse | null>(null);
 
   const client = useMemo(() => rc<PreviewDocumentApi>("peppol"), []);
 
-  // Start over when the team changes. This happens while rendering, not in an
-  // effect: the form's own effects run before the page's and fill in the new
-  // document's defaults, which a reset in an effect would then wipe.
-  const [formTeamId, setFormTeamId] = useState(activeTeam?.id);
-  if (formTeamId !== activeTeam?.id) {
-    setFormTeamId(activeTeam?.id);
-    setDocumentType(DocumentType.INVOICE);
-    setSelectedCompanyId("");
-    setFormData(emptyForm());
+  // Start over when the team or the kind of document changes. This happens
+  // while rendering, not in an effect: the form's own effects run before the
+  // page's and fill in the new document's defaults, which a reset in an
+  // effect would then wipe.
+  const [formFor, setFormFor] = useState({ teamId: activeTeam?.id, kind });
+  if (formFor.teamId !== activeTeam?.id || formFor.kind !== kind) {
+    if (formFor.teamId !== activeTeam?.id) setSelectedCompanyId("");
+    setFormFor({ teamId: activeTeam?.id, kind });
+    setFormData(emptyForm(kind));
     setPreviewHtml(null);
-    setIsPreviewLoading(false);
     setLastResponse(null);
   }
 
-  const handleDocumentTypeChange = (value: string) => {
-    setDocumentType(value);
-    const newDocumentType =
-      value as (typeof DocumentType)[keyof typeof DocumentType];
+  const isSelfBilling = kind === "self-billing-invoice" || kind === "self-billing-credit-note";
+  const isDirty = hasUserInput(formData, isSelfBilling ? "seller" : "buyer");
+  const { guard, runUnguarded, prompt } = useUnsavedChanges(isDirty);
 
-    setFormData((prev) => ({
-      ...prev,
-      documentType: newDocumentType,
-      document:
-        newDocumentType === DocumentType.XML
-          ? ""
-          : newDocumentType === DocumentType.CREDIT_NOTE ||
-              newDocumentType === DocumentType.SELF_BILLING_CREDIT_NOTE
-            ? ({ creditNoteNumber: "", lines: [] } as any)
-            : ({ invoiceNumber: "", lines: [] } as any),
-      doctypeId:
-        newDocumentType === DocumentType.XML ? prev.doctypeId : undefined,
-      processId:
-        newDocumentType === DocumentType.XML ? prev.processId : undefined,
-    }));
-  };
+  const payload = useMemo(() => toSendPayload(formData), [formData]);
 
-  const kind = getKind(documentType);
   const handleKindChange = (next: Kind) => {
     if (next === kind) return;
-    handleDocumentTypeChange(
-      next === "creditNote"
-        ? DocumentType.CREDIT_NOTE
-        : next === "selfBilling"
-          ? DocumentType.SELF_BILLING_INVOICE
-          : next === "xml"
-            ? DocumentType.XML
-            : DocumentType.INVOICE
+    guard(() =>
+      setSearchParams(
+        (params) => {
+          const updated = new URLSearchParams(params);
+          if (next === "invoice") updated.delete("kind");
+          else updated.set("kind", next);
+          return updated;
+        },
+        { replace: true }
+      )
     );
   };
 
   useEffect(() => {
-    if (!selectedCompanyId) {
+    if (!selectedCompanyId || kind === "xml") {
       setPreviewHtml(null);
-      setIsPreviewLoading(false);
-      return;
-    }
-
-    if (
-      formData.documentType === DocumentType.XML ||
-      typeof formData.documentType !== "string"
-    ) {
-      setPreviewHtml(null);
-      setIsPreviewLoading(false);
       return;
     }
 
     const canPreview = (() => {
       const recipient =
-        typeof formData.recipient === "string" ? formData.recipient.trim() : "";
+        typeof payload.recipient === "string" ? payload.recipient : "";
       if (!recipient) return false;
-      const doc: any = formData.document;
+      const doc: any = payload.document;
       const hasLines =
         Array.isArray(doc?.lines) &&
         doc.lines.length > 0 &&
@@ -160,64 +134,29 @@ export default function SendDocumentPage() {
         p.postalZone.trim() &&
         typeof p.country === "string" &&
         p.country.trim().length === 2;
+      const number =
+        getFormType(kind) === "creditNote" ? doc?.creditNoteNumber : doc?.invoiceNumber;
 
-      if (
-        formData.documentType === DocumentType.INVOICE &&
-        typeof doc?.invoiceNumber === "string" &&
-        doc.invoiceNumber.trim() &&
-        hasParty(doc?.buyer) &&
+      return (
+        typeof number === "string" &&
+        !!number.trim() &&
+        hasParty(isSelfBilling ? doc?.seller : doc?.buyer) &&
         hasLines
-      ) {
-        return true;
-      }
-
-      if (
-        formData.documentType === DocumentType.CREDIT_NOTE &&
-        typeof doc?.creditNoteNumber === "string" &&
-        doc.creditNoteNumber.trim() &&
-        hasParty(doc?.buyer) &&
-        hasLines
-      ) {
-        return true;
-      }
-
-      if (
-        formData.documentType === DocumentType.SELF_BILLING_INVOICE &&
-        typeof doc?.invoiceNumber === "string" &&
-        doc.invoiceNumber.trim() &&
-        hasParty(doc?.seller) &&
-        hasLines
-      ) {
-        return true;
-      }
-
-      if (
-        formData.documentType === DocumentType.SELF_BILLING_CREDIT_NOTE &&
-        typeof doc?.creditNoteNumber === "string" &&
-        doc.creditNoteNumber.trim() &&
-        hasParty(doc?.seller) &&
-        hasLines
-      ) {
-        return true;
-      }
-
-      return false;
+      );
     })();
 
     if (!canPreview) {
       setPreviewHtml(null);
-      setIsPreviewLoading(false);
       return;
     }
 
     const handle = window.setTimeout(async () => {
       try {
-        setIsPreviewLoading(false);
         const response = await client[":companyId"]["previewDocument"][
           "render"
         ][":type"].$post({
           param: { companyId: selectedCompanyId, type: "html" },
-          json: formData as SendDocument,
+          json: payload as SendDocument,
         });
 
         if (!response.ok) {
@@ -225,19 +164,26 @@ export default function SendDocumentPage() {
           return;
         }
 
-        const html = await response.text();
-        setPreviewHtml(html);
+        setPreviewHtml(await response.text());
       } catch {
         setPreviewHtml(null);
-      } finally {
-        setIsPreviewLoading(false);
       }
     }, 500);
 
     return () => {
       window.clearTimeout(handle);
     };
-  }, [client, formData, selectedCompanyId]);
+  }, [client, payload, selectedCompanyId, kind, isSelfBilling]);
+
+  const apiPanel = (
+    <ApiPanel
+      formData={payload}
+      companyId={selectedCompanyId}
+      response={lastResponse}
+      previewHtml={previewHtml}
+      previewSupported={kind !== "xml"}
+    />
+  );
 
   return (
     <PageTemplate
@@ -248,45 +194,42 @@ export default function SendDocumentPage() {
       description={t`Fields map 1:1 to the API request.`}
       controls={
         <Tabs value={kind} onValueChange={(value) => handleKindChange(value as Kind)}>
-          <TabsList>
+          <TabsList className="max-w-full overflow-x-auto" aria-label={t`Kind of document`}>
             <TabsTrigger value="invoice">{t`Invoice`}</TabsTrigger>
-            <TabsTrigger value="creditNote">{t`Credit note`}</TabsTrigger>
-            <TabsTrigger value="selfBilling">{t`Self-billing`}</TabsTrigger>
-            <TabsTrigger value="xml">{t`Raw XML`}</TabsTrigger>
+            <TabsTrigger value="credit-note">{t`Credit note`}</TabsTrigger>
+            <TabsTrigger value="self-billing-invoice">{t`Self-billing invoice`}</TabsTrigger>
+            <TabsTrigger value="self-billing-credit-note">{t`Self-billing credit note`}</TabsTrigger>
+            <TabsTrigger value="xml">{t`XML`}</TabsTrigger>
           </TabsList>
         </Tabs>
       }
       mainClassName="flex flex-col pt-6 pb-0"
       asideClassName="w-[min(520px,44%)] border-l-0"
-      aside={
-        <ApiPanel
-          formData={formData}
-          companyId={selectedCompanyId}
-          response={lastResponse}
-          previewHtml={previewHtml}
-          showPreview={kind !== "xml"}
-        />
-      }
+      aside={isLargeScreen ? apiPanel : undefined}
     >
       <DocumentForm
-        key={activeTeam?.id ?? "no-team"}
-        type={getFormType(documentType)}
+        key={`${activeTeam?.id ?? "no-team"}-${kind}`}
+        type={getFormType(kind)}
         formData={formData}
         onFormChange={setFormData}
         selectedCompanyId={selectedCompanyId}
         onCompanyChange={setSelectedCompanyId}
         onResponse={setLastResponse}
-        header={
-          kind === "selfBilling" && (
-            <Tabs value={documentType} onValueChange={(value) => handleDocumentTypeChange(String(value))}>
-              <TabsList>
-                <TabsTrigger value={DocumentType.SELF_BILLING_INVOICE}>{t`Self-billing invoice`}</TabsTrigger>
-                <TabsTrigger value={DocumentType.SELF_BILLING_CREDIT_NOTE}>{t`Self-billing credit note`}</TabsTrigger>
-              </TabsList>
-            </Tabs>
+        onSent={(documentId) =>
+          runUnguarded(() =>
+            navigate(documentId ? `/documents?document=${documentId}` : "/documents")
           )
         }
       />
+      {!isLargeScreen && (
+        <section
+          aria-label={t`API request`}
+          className="mb-gutter h-[36rem] shrink-0 overflow-hidden rounded-lg"
+        >
+          {apiPanel}
+        </section>
+      )}
+      {prompt}
     </PageTemplate>
   );
 }

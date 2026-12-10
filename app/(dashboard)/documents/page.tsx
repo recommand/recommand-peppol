@@ -13,7 +13,7 @@ import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam } from "@core/hooks/user";
-import { Trash2, Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download } from "lucide-react";
+import { Trash2, Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown } from "lucide-react";
 import { useIsPlayground } from "@peppol/lib/client/playgrounds";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { TransmittedDocumentWithoutBody } from "@peppol/data/transmitted-documents";
@@ -28,13 +28,17 @@ import {
 import { LabelBadge } from "@peppol/components/label-badge";
 import { DocumentLabelPicker } from "@peppol/components/document-label-picker";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@core/components/ui/popover";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@core/components/ui/dropdown-menu";
 import type { Label } from "@peppol/types/label";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
+import { DateTime } from "@core/components/date-time";
+import { EntityPanel, useEntityPanel } from "@core/components/entity-panel";
+import { formatAmount, formatNumber } from "@core/lib/number-format";
 import { ExportDocumentsDialog } from "@peppol/components/export-documents-dialog";
 import type { ParsedOrUnknownDocumentType } from "@peppol/utils/type-repository/document-types/keys";
 import { Checkbox } from "@core/components/ui/checkbox";
@@ -52,7 +56,7 @@ import {
   getDocumentStatusLabel,
   getDocumentStatusPixel,
 } from "@peppol/lib/client/document-status";
-import { formatAmount, formatDocumentTime, getDocumentSummary } from "@peppol/lib/client/document-summary";
+import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 import { DocumentDetailPanel } from "@peppol/components/documents/document-detail-panel";
 
 const client = rc<TransmittedDocuments>("peppol");
@@ -87,8 +91,6 @@ const VIEW_STATUSES: Record<View, DocumentStatus[]> = {
 
 /** The filters the API takes one value for, so choosing a second value replaces the first. */
 const SINGLE_VALUE_FILTERS = ["status", "type", "createdAt"];
-
-const LG_QUERY = "(min-width: 1024px)";
 
 /** Combines two sets of conditions: both date bounds narrow, the rest of `b` wins. */
 function mergeQueries(a: DocumentsQuery, b: DocumentsQuery): DocumentsQuery {
@@ -142,11 +144,6 @@ function dateRangeQuery(range: DateRange | undefined): DocumentsQuery {
   return { from };
 }
 
-/** Clicks on the controls inside a row do not open the document. */
-function isInteractiveTarget(target: EventTarget | null) {
-  return target instanceof Element && Boolean(target.closest("button, a, input, label, [role=checkbox], [role=dialog]"));
-}
-
 export default function Page() {
   const { t, language } = useTranslation();
   const {
@@ -169,23 +166,14 @@ export default function Page() {
     },
   });
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";
-  const openDocumentId = searchParams.get("document");
+  const panel = useEntityPanel({ param: "document", fullPageHref: (id) => `/documents/${id}` });
+  const { openId: openDocumentId, isLargeScreen, toggle: togglePanel, close: closePanel } = panel;
   const setSearchParam = useCallback((key: string, value: string | null) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (value === null) next.delete(key);
       else next.set(key, value);
-      return next;
-    }, { replace: true });
-  }, [setSearchParams]);
-  // Opens the document beside the list, or closes it when it is the one open.
-  const toggleOpenDocument = useCallback((id: string) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (next.get("document") === id) next.delete("document");
-      else next.set("document", id);
       return next;
     }, { replace: true });
   }, [setSearchParams]);
@@ -229,7 +217,6 @@ export default function Page() {
   const [labels, setLabels] = useState<Label[]>([]);
   const activeTeam = useActiveTeam();
   const isPlayground = useIsPlayground();
-  const [isDeletingAll, setIsDeletingAll] = useState(false);
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const lastSelectedDocumentIdRef = useRef<string | null>(null);
@@ -512,49 +499,41 @@ export default function Page() {
     window.URL.revokeObjectURL(url);
   }, [t]);
 
+  // Throws when the document is not deleted, so the confirmation shows why.
   const handleDeleteDocument = useCallback(async (id: string) => {
-    if (!activeTeam?.id) return;
-
-    try {
-      const response = await client[":teamId"]["documents"][
-        ":documentId"
-      ].$delete({
-        param: {
-          teamId: activeTeam.id,
-          documentId: id,
-        },
+    if (!activeTeam?.id) throw new Error(t`No active team selected`);
+    const response = await client[":teamId"]["documents"][":documentId"]
+      .$delete({ param: { teamId: activeTeam.id, documentId: id } })
+      .catch((error) => {
+        console.error("Error deleting document:", error);
+        throw new Error(t`Failed to delete document`);
       });
-      const json = await response.json();
-      if (!json.success) {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-      toast.success(t`Document deleted successfully`);
-      refresh();
-    } catch (error) {
-      toast.error(t`Failed to delete document`);
+    const json = await response.json();
+    if (!json.success) {
+      throw new Error(stringifyActionFailure(json.errors));
     }
+    toast.success(t`Document deleted successfully`);
+    refresh();
   }, [activeTeam?.id, refresh, t]);
 
+  // Throws when the documents are not deleted, so the confirmation shows why.
   const handleDeleteAllDocuments = useCallback(async () => {
-    if (!activeTeam?.id || !isPlayground) return;
-
-    setIsDeletingAll(true);
-    try {
-      const response = await client[":teamId"]["documents"]["all"].$delete({
-        param: { teamId: activeTeam.id },
+    if (!activeTeam?.id) throw new Error(t`No active team selected`);
+    if (!isPlayground) return false;
+    const response = await client[":teamId"]["documents"]["all"]
+      .$delete({ param: { teamId: activeTeam.id } })
+      .catch((error) => {
+        console.error("Error deleting all documents:", error);
+        throw new Error(t`Failed to delete all documents`);
       });
-      const json = await response.json();
-      if (!json.success) {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-      toast.success(t`All documents deleted successfully`);
-      refresh();
-    } catch (error) {
-      toast.error(t`Failed to delete all documents`);
-    } finally {
-      setIsDeletingAll(false);
+    const json = await response.json();
+    if (!json.success) {
+      throw new Error(stringifyActionFailure(json.errors));
     }
-  }, [activeTeam?.id, isPlayground, refresh, t]);
+    toast.success(t`All documents deleted successfully`);
+    closePanel({ force: true });
+    refresh();
+  }, [activeTeam?.id, isPlayground, refresh, t, closePanel]);
 
   const handleToggleMarkAsRead = useCallback(async (id: string, currentReadAt: Date | null) => {
     if (!activeTeam?.id) return;
@@ -759,7 +738,11 @@ export default function Page() {
         throw new Error(stringifyActionFailure(json.errors));
       }
 
-      toast.success(t`${selectedDocumentIds.length} documents marked as read`);
+      toast.success(
+        selectedDocumentIds.length === 1
+          ? t`1 document marked as read`
+          : t`${selectedDocumentIds.length} documents marked as read`,
+      );
       refresh();
     } catch (error) {
       setDocuments((prev) =>
@@ -830,7 +813,11 @@ export default function Page() {
         throw new Error(stringifyActionFailure(json.errors));
       }
 
-      toast.success(t`Label added to ${selectedDocumentIds.length} documents`);
+      toast.success(
+        selectedDocumentIds.length === 1
+          ? t`Label added to 1 document`
+          : t`Label added to ${selectedDocumentIds.length} documents`,
+      );
       refresh();
     } catch (error) {
       setDocuments((prev) =>
@@ -891,15 +878,20 @@ export default function Page() {
         throw new Error(stringifyActionFailure(json.errors));
       }
 
-      toast.success(t`${selectedDocumentIds.length} documents deleted`);
+      toast.success(
+        selectedDocumentIds.length === 1
+          ? t`1 document deleted successfully`
+          : t`${selectedDocumentIds.length} documents deleted successfully`,
+      );
+      if (openDocumentId && selectedDocumentIds.includes(openDocumentId)) closePanel({ force: true });
       refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t`Failed to delete documents`);
-      throw error;
+      console.error("Error deleting documents:", error);
+      throw error instanceof Error ? error : new Error(t`Failed to delete documents`);
     } finally {
       setIsBulkDeleting(false);
     }
-  }, [activeTeam?.id, selectedDocumentIds, refresh, t]);
+  }, [activeTeam?.id, selectedDocumentIds, refresh, t, openDocumentId, closePanel]);
 
   const columns = useMemo<ColumnDef<TransmittedDocumentWithoutBody>[]>(() => [
     {
@@ -965,9 +957,9 @@ export default function Page() {
                 // A plain click or Enter does what clicking the row does. With
                 // a modifier key the browser opens the page in a new tab or window.
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                if (!window.matchMedia(LG_QUERY).matches) return;
+                if (!isLargeScreen) return;
                 event.preventDefault();
-                toggleOpenDocument(row.original.id);
+                togglePanel(row.original.id);
               }}
             >
               {summary.number ?? row.original.id.slice(0, 12)}
@@ -1030,17 +1022,13 @@ export default function Page() {
       accessorKey: "createdAt",
       header: () => <div className="text-right">{t`Time`}</div>,
       meta: { label: t`Time` },
-      cell: ({ row }) => {
-        const date = new Date(row.original.createdAt);
-        return (
-          <div
-            className="text-right text-xs whitespace-nowrap text-muted-foreground"
-            title={date.toLocaleString(language, { dateStyle: "medium", timeStyle: "medium" })}
-          >
-            {formatDocumentTime(date, language)}
-          </div>
-        );
-      },
+      cell: ({ row }) => (
+        <DateTime
+          value={row.original.createdAt}
+          format="compact"
+          className="block text-right text-xs whitespace-nowrap text-muted-foreground"
+        />
+      ),
       size: 64,
     },
     {
@@ -1065,9 +1053,8 @@ export default function Page() {
               labels={labels}
               assignedLabels={documentLabels}
               onAssign={(label) => handleAssignLabel(documentId, label.id)}
-              title={t`Assign Labels`}
               trigger={
-                <Button variant="ghost" size="icon-sm" title={t`Add label`}>
+                <Button variant="ghost" size="icon-sm" title={t`Add label`} aria-label={t`Add label`}>
                   <Tag className="h-4 w-4" />
                 </Button>
               }
@@ -1097,9 +1084,10 @@ export default function Page() {
     handleRowSelectionChange,
     handleUnassignLabel,
     labels,
+    isLargeScreen,
     language,
     t,
-    toggleOpenDocument,
+    togglePanel,
   ]);
 
   const table = useReactTable({
@@ -1134,6 +1122,7 @@ export default function Page() {
       ? [{
           id: "status",
           title: t`Status`,
+          single: true,
           options: VIEW_STATUSES[view].map((status) => ({
             label: getDocumentStatusLabel(t, status),
             value: status,
@@ -1143,6 +1132,7 @@ export default function Page() {
     {
       id: "type",
       title: t`Type`,
+      single: true,
       options: STORED_DOCUMENT_TYPE_KEYS.map((value) => ({
         label: getDocumentTypeLabel(t, value),
         value,
@@ -1159,6 +1149,7 @@ export default function Page() {
     {
       id: "createdAt",
       title: t`Date`,
+      single: true,
       options: [
         { label: t`Today`, value: "today" },
         { label: t`Last 7 days`, value: "7d" },
@@ -1199,6 +1190,7 @@ export default function Page() {
   };
 
   const companyCount = companies.length;
+  const isBulkBusy = isBulkMarkingAsRead || isBulkExporting || isBulkDeleting || bulkAssigningLabelId !== null;
 
   return (
     <PageTemplate
@@ -1221,43 +1213,40 @@ export default function Page() {
           ? [
               <ConfirmDialog
                 key="delete-all"
-                title={t`Delete All Documents`}
-                description={t`Are you sure you want to delete all documents? This action cannot be undone. All documents in this playground will be permanently removed.`}
-                confirmButtonText={t`Delete All`}
+                title={t`Delete all documents`}
+                description={t`Every document in this playground is removed for good. This cannot be undone.`}
+                confirmButtonText={t`Delete all`}
                 onConfirm={handleDeleteAllDocuments}
-                isLoading={isDeletingAll}
                 trigger={
-                  <Button variant="destructive" disabled={isDeletingAll}>
-                    {isDeletingAll ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        {t`Deleting...`}
-                      </>
-                    ) : (
-                      <>
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        {t`Delete All`}
-                      </>
-                    )}
+                  <Button variant="destructive">
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    {t`Delete all`}
                   </Button>
                 }
               />,
             ]
           : []),
       ]}
-      aside={openDocument && (
-        <DocumentDetailPanel
-          document={openDocument}
-          companyName={companiesById.get(openDocument.companyId)}
-          onClose={() => setSearchParam("document", null)}
-          onToggleRead={() => handleToggleMarkAsRead(openDocument.id, openDocument.readAt)}
-          onDownload={() => handleDownloadDocument(openDocument.id)}
-          onDelete={async () => {
-            await handleDeleteDocument(openDocument.id);
-            setSearchParam("document", null);
-          }}
-        />
-      )}
+      aside={
+        <EntityPanel panel={panel}>
+          {openDocument && (
+            <DocumentDetailPanel
+              document={openDocument}
+              companyName={companiesById.get(openDocument.companyId)}
+              labels={labels}
+              onClose={() => panel.close()}
+              onToggleRead={() => handleToggleMarkAsRead(openDocument.id, openDocument.readAt)}
+              onDownload={() => handleDownloadDocument(openDocument.id)}
+              onDelete={async () => {
+                await handleDeleteDocument(openDocument.id);
+                panel.close({ force: true });
+              }}
+              onAssignLabel={(label) => handleAssignLabel(openDocument.id, label.id)}
+              onUnassignLabel={(label) => handleUnassignLabel(openDocument.id, label.id)}
+            />
+          )}
+        </EntityPanel>
+      }
     >
       <Tabs
         value={view}
@@ -1281,7 +1270,7 @@ export default function Page() {
                       tab === "failed" && count > 0 && "text-warning-foreground"
                     )}
                   >
-                    {count.toLocaleString(language)}
+                    {formatNumber(count, language)}
                   </span>
                 )}
               </TabsTrigger>
@@ -1312,7 +1301,7 @@ export default function Page() {
                 variant="outline"
                 size="sm"
                 onClick={handleBulkMarkAsRead}
-                disabled={isBulkMarkingAsRead || isBulkExporting || isBulkDeleting || bulkAssigningLabelId !== null}
+                disabled={isBulkBusy}
               >
                 {isBulkMarkingAsRead ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1321,86 +1310,60 @@ export default function Page() {
                 )}
                 {t`Mark as read`}
               </Button>
-              <Popover>
-                <PopoverTrigger render={<Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isBulkMarkingAsRead || isBulkExporting || isBulkDeleting || bulkAssigningLabelId !== null} />}>
+              <DocumentLabelPicker
+                labels={labels}
+                assignedLabels={[]}
+                onAssign={(label) => handleBulkAssignLabel(label.id)}
+                title={t`Add label`}
+                emptyText={t`No labels available`}
+                trigger={
+                  <Button variant="outline" size="sm" disabled={isBulkBusy}>
                     {bulkAssigningLabelId ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
                       <Tag className="mr-2 h-4 w-4" />
                     )}
                     {t`Add label`}
-                  </PopoverTrigger>
-                <PopoverContent className="w-64 p-0" align="start">
-                  <div className="p-2">
-                    <div className="mb-2 text-sm font-medium">{t`Assign label`}</div>
-                    <div className="max-h-64 space-y-1 overflow-y-auto">
-                      {labels.map((label) => (
-                        <button
-                          key={label.id}
-                          onClick={() => handleBulkAssignLabel(label.id)}
-                          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
-                        >
-                          <div
-                            className="h-3 w-3 rounded-full"
-                            style={{ backgroundColor: label.colorHex }}
-                          />
-                          <span className="flex-1">{label.name}</span>
-                        </button>
-                      ))}
-                      {labels.length === 0 && (
-                        <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                          {t`No labels available`}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
-              <Popover>
-                <PopoverTrigger render={<Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isBulkMarkingAsRead || isBulkExporting || isBulkDeleting || bulkAssigningLabelId !== null} />}>
-                    {isBulkExporting ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Download className="mr-2 h-4 w-4" />
-                    )}
-                    {t`Download ZIP`}
-                  </PopoverTrigger>
-                <PopoverContent className="w-56 p-2" align="start">
-                  <div className="space-y-1">
-                    <button
-                      onClick={() => handleBulkExport("flat")}
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
-                    >
-                      <FolderArchive className="h-4 w-4" />
-                      <span>{t`Flat UBL ZIP`}</span>
-                    </button>
-                    <button
-                      onClick={() => handleBulkExport("nested")}
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
-                    >
-                      <FolderArchive className="h-4 w-4" />
-                      <span>{t`Nested ZIP`}</span>
-                    </button>
-                  </div>
-                </PopoverContent>
-              </Popover>
+                  </Button>
+                }
+              />
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant="outline" size="sm" disabled={isBulkBusy} />}
+                >
+                  {isBulkExporting ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="mr-2 h-4 w-4" />
+                  )}
+                  {t`Download ZIP`}
+                  <ChevronDown className="ml-1 h-4 w-4 text-muted-foreground" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem onClick={() => handleBulkExport("flat")}>
+                    <FolderArchive />
+                    {t`Flat UBL ZIP`}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleBulkExport("nested")}>
+                    <FolderArchive />
+                    {t`Nested ZIP`}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <ConfirmDialog
-                title={t`Delete Selected Documents`}
-                description={t`Are you sure you want to delete ${selectedDocumentIds.length} selected documents? This action cannot be undone.`}
-                confirmButtonText={t`Delete`}
+                title={t`Delete selected documents`}
+                description={
+                  selectedDocumentIds.length === 1
+                    ? t`The selected document and its delivery history are removed from Recommand. This cannot be undone.`
+                    : t`${selectedDocumentIds.length} documents and their delivery history are removed from Recommand. This cannot be undone.`
+                }
+                confirmButtonText={t`Delete documents`}
                 onConfirm={handleBulkDelete}
-                isLoading={isBulkDeleting}
                 trigger={
                   <Button
                     variant="destructive"
                     size="sm"
-                    disabled={isBulkMarkingAsRead || isBulkExporting || isBulkDeleting || bulkAssigningLabelId !== null}
+                    disabled={isBulkBusy}
                   >
                     <Trash2 className="mr-2 h-4 w-4" />
                     {t`Delete`}
@@ -1413,19 +1376,7 @@ export default function Page() {
             columns={columns}
             table={table}
             arrangement="edge"
-            rowClassName={(row) =>
-              cn("cursor-pointer", row.original.id === openDocumentId && "bg-active hover:bg-active")
-            }
-            rowProps={(row) => ({
-              onClick: (event) => {
-                if (isInteractiveTarget(event.target)) return;
-                if (!window.matchMedia(LG_QUERY).matches) {
-                  navigate(`/documents/${row.original.id}`);
-                  return;
-                }
-                toggleOpenDocument(row.original.id);
-              },
-            })}
+            rowProps={(row) => panel.rowProps(row.original.id)}
           />
           <DataTablePagination table={table} variant="compact" />
         </>

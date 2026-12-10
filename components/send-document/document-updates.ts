@@ -15,16 +15,50 @@ function asDraft(document: SendDocument["document"] | undefined): DocumentDraft 
   return document && typeof document === "object" ? (document as DocumentDraft) : {};
 }
 
+// Fields the form fills in by itself. What it filled in last travels with
+// each version of the document, so only a value the user changed counts as
+// their input.
+const FILLED_FIELDS = [
+  "invoiceNumber",
+  "creditNoteNumber",
+  "issueDate",
+  "dueDate",
+  "paymentMeans",
+] as const;
+const filledValues = new WeakMap<DocumentDraft, Record<string, unknown>>();
+
 /** Lifts an update of the structured document to an update of the whole form. */
 export function updateFormDocument(
   update: Updater<DocumentDraft>
 ): Updater<Partial<SendDocument>> {
   // A draft does not satisfy any one document type's schema yet.
-  return (prev) =>
+  return (prev) => {
     // A raw XML document is a string; a structured update never applies to it.
-    typeof prev.document === "string"
-      ? prev
-      : ({ ...prev, document: update(asDraft(prev.document)) } as Partial<SendDocument>);
+    if (typeof prev.document === "string") return prev;
+    const draft = asDraft(prev.document);
+    const next = update(draft);
+    const filled = filledValues.get(draft);
+    if (next !== draft && filled && !filledValues.has(next)) filledValues.set(next, filled);
+    return { ...prev, document: next } as Partial<SendDocument>;
+  };
+}
+
+/**
+ * Marks an update as the form filling in defaults, such as the next number,
+ * today's date or the company's account: the values it leaves in those fields
+ * do not count as the user's input until the user changes them.
+ */
+export function fillDefaults(update: Updater<DocumentDraft>): Updater<DocumentDraft> {
+  return (prev) => {
+    const next = update(prev);
+    if (next === prev) return prev;
+    const filled = { ...filledValues.get(prev) };
+    for (const field of FILLED_FIELDS) {
+      if (next[field] !== prev[field]) filled[field] = next[field];
+    }
+    filledValues.set(next, filled);
+    return next;
+  };
 }
 
 export function setDocumentField(field: string, value: unknown): Updater<DocumentDraft> {
@@ -52,4 +86,54 @@ export function applyCustomerParty(
     }
     return { ...prev, [key]: customer };
   };
+}
+
+/** The request the form adds up to: what is sent, and what the API panel shows. */
+export function toSendPayload(form: Partial<SendDocument>): Partial<SendDocument> {
+  return {
+    ...form,
+    recipient: typeof form.recipient === "string" ? form.recipient.trim() || null : form.recipient,
+  } as Partial<SendDocument>;
+}
+
+function hasText(value: unknown) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isEmpty(value: unknown) {
+  return (
+    value == null ||
+    (typeof value === "string" && !value.trim()) ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+function isUserValue(draft: DocumentDraft, field: (typeof FILLED_FIELDS)[number]) {
+  const filled = filledValues.get(draft);
+  if (filled && field in filled) {
+    return JSON.stringify(draft[field]) !== JSON.stringify(filled[field]);
+  }
+  return !isEmpty(draft[field]);
+}
+
+/**
+ * Whether the form holds something the user entered, as opposed to what the
+ * form fills in by itself (see `fillDefaults`): the next number, the dates,
+ * the sending company and its account.
+ */
+export function hasUserInput(form: Partial<SendDocument>, counterparty: "buyer" | "seller"): boolean {
+  if (hasText(form.recipient) || form.email || form.pdfGeneration?.enabled) return true;
+  if (hasText(form.doctypeId) || hasText(form.processId)) return true;
+  const document = form.document;
+  if (typeof document === "string") return hasText(document);
+  if (!document || typeof document !== "object") return false;
+  const draft = document as DocumentDraft;
+  if (["lines", "attachments", "invoiceReferences"].some((key) => Array.isArray(draft[key]) && draft[key].length > 0)) {
+    return true;
+  }
+  if (["buyerReference", "purchaseOrderReference", "note"].some((key) => hasText(draft[key]))) return true;
+  if (draft.vat && typeof draft.vat === "object" && hasText(draft.vat.exemptionReason)) return true;
+  if (FILLED_FIELDS.some((field) => isUserValue(draft, field))) return true;
+  const party = draft[counterparty];
+  return !!party && typeof party === "object" && Object.values(party).some(hasText);
 }

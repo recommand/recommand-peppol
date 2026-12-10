@@ -28,8 +28,8 @@ export function Step6Verification({ company, verificationUrl, verificationLogId,
             </p>
             <div className="space-y-3">
                 <Button onClick={handleVerify} className="w-full">
-                    <ShieldCheck className="h-4 w-4 mr-2" />
-                    {t`Start Verification`}
+                    <ShieldCheck />
+                    {t`Start verification`}
                 </Button>
                 <ForwardSection companyVerificationLogId={verificationLogId} onAction={() => setAction("forwarded")} />
                 {action !== null ? (

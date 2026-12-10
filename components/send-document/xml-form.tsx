@@ -1,11 +1,15 @@
 import { useState } from "react";
-import { Label } from "@core/components/ui/label";
+import { FormField, FormGrid } from "@core/components/form-section";
+import { Button } from "@core/components/ui/button";
 import { Input } from "@core/components/ui/input";
-import { Card } from "@core/components/ui/card";
-import { FileText } from "lucide-react";
-import { XmlUploadZone } from "./xml-upload-zone";
+import { toast } from "@core/components/ui/sonner";
+import { FileCode } from "lucide-react";
 import { CodeTextarea } from "./code-textarea";
+import { FileDropZone } from "./file-drop-zone";
+import { useFieldError } from "./send-errors";
 import { useTranslation } from "@core/hooks/use-translation";
+
+const MAX_XML_BYTES = 5 * 1024 * 1024;
 
 interface XmlFormProps {
   document: string;
@@ -26,72 +30,111 @@ export function XmlForm({
 }: XmlFormProps) {
   const { t } = useTranslation();
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const errors = {
+    document: useFieldError("document"),
+    doctypeId: useFieldError("doctypeId"),
+    processId: useFieldError("processId"),
+  };
+
+  const loadFile = async ([file]: File[]) => {
+    if (!file) return;
+    if (file.size > MAX_XML_BYTES) {
+      toast.error(t`XML file is too large (max 5MB)`);
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith(".xml") && !file.type.toLowerCase().includes("xml")) {
+      toast.error(t`Please upload an XML file`);
+      return;
+    }
+    try {
+      onChange(await file.text());
+      setUploadedFileName(file.name);
+    } catch {
+      toast.error(t`Failed to read file`);
+    }
+  };
 
   return (
-    <div className="space-y-4">
-      <Card className="p-4 bg-muted/50">
-        <div className="flex items-start gap-2">
-          <FileText className="h-5 w-5 mt-0.5 text-muted-foreground" />
-          <div className="flex-1 space-y-2">
-            <p className="text-sm font-medium">{t`Raw XML Document`}</p>
-            <p className="text-xs text-muted-foreground">
-              {t`Upload or paste your UBL-formatted XML document here. The document should be compliant with the Peppol BIS 3.0 standard.`}
-            </p>
-          </div>
-        </div>
-      </Card>
+    <div className="flex flex-col gap-4">
+      <FormGrid>
+        <FormField
+          label={t`Document type ID`}
+          htmlFor="doctypeId"
+          optional
+          help={t`Leave empty to detect it from the XML.`}
+          error={errors.doctypeId}
+        >
+          <Input
+            id="doctypeId"
+            className="font-mono"
+            value={doctypeId || ""}
+            onChange={(e) => onDoctypeIdChange(e.target.value)}
+            aria-invalid={!!errors.doctypeId || undefined}
+            aria-describedby="doctypeId-help"
+          />
+        </FormField>
+        <FormField
+          label={t`Process ID`}
+          htmlFor="processId"
+          optional
+          help={t`Leave empty to derive it from the document type.`}
+          error={errors.processId}
+        >
+          <Input
+            id="processId"
+            className="font-mono"
+            value={processId || ""}
+            onChange={(e) => onProcessIdChange(e.target.value)}
+            aria-invalid={!!errors.processId || undefined}
+            aria-describedby="processId-help"
+          />
+        </FormField>
+      </FormGrid>
 
-      <div>
-        <Label htmlFor="doctypeId">{t`Document Type ID (optional)`}</Label>
-        <Input
-          id="doctypeId"
-          value={doctypeId || ""}
-          onChange={(e) => onDoctypeIdChange(e.target.value)}
-          placeholder=""
-        />
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t`Leave blank to auto-detect from your XML (if possible)`}
-        </p>
-      </div>
-
-      <div>
-        <Label htmlFor="processId">{t`Process ID (optional)`}</Label>
-        <Input
-          id="processId"
-          value={processId || ""}
-          onChange={(e) => onProcessIdChange(e.target.value)}
-          placeholder=""
-        />
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t`Leave blank to auto-detect from the document type`}
-        </p>
-      </div>
-
-      <XmlUploadZone
-        loadedFileName={uploadedFileName}
-        onLoaded={(xml, fileName) => {
-          setUploadedFileName(fileName);
-          onChange(xml);
-        }}
-        onClear={() => {
-          setUploadedFileName(null);
-          onChange("");
-        }}
-      />
-
-      <div>
-        <Label htmlFor="xmlDocument">{t`XML Document *`}</Label>
-        <div className="mt-2">
+      <FormField
+        label={t`XML document`}
+        htmlFor="xmlDocument"
+        help={t`Upload or paste your UBL-formatted XML document here. The document should be compliant with the Peppol BIS 3.0 standard.`}
+        error={errors.document}
+      >
+        <div className="flex flex-col gap-3">
+          <FileDropZone
+            accept=".xml,text/xml,application/xml"
+            title={t`Drop an XML file here to load it`}
+            hint={t`Up to 5 MB. It replaces the XML below.`}
+            buttonLabel={t`Choose file`}
+            onFiles={loadFile}
+          />
+          {uploadedFileName && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border py-1.5 pr-1.5 pl-3">
+              <span className="flex min-w-0 items-center gap-2">
+                <FileCode className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="truncate text-sm" title={uploadedFileName}>
+                  {uploadedFileName}
+                </span>
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setUploadedFileName(null);
+                  onChange("");
+                }}
+              >
+                {t`Clear`}
+              </Button>
+            </div>
+          )}
           <CodeTextarea
             id="xmlDocument"
             value={document}
             onChange={onChange}
             language="xml"
             required
-            placeholder=""
           />
         </div>
-      </div>
+      </FormField>
     </div>
   );
 }

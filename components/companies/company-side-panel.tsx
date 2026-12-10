@@ -1,7 +1,7 @@
-import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DetailItem, DetailList, DetailSection } from "@core/components/detail-list";
 import { SidePanel } from "@core/components/side-panel";
-import { Button } from "@core/components/ui/button";
+import { ButtonLink } from "@core/components/ui/button";
+import { formatNumber } from "@core/lib/number-format";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { toast } from "@core/components/ui/sonner";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -47,13 +47,11 @@ export function CompanySidePanel({
   company,
   settings,
   onClose,
-  onDelete,
 }: {
   teamId: string;
   company: Company;
   settings: TeamVerificationSettings;
   onClose: () => void;
-  onDelete: () => Promise<void>;
 }) {
   const { t, language } = useTranslation();
   const modeLabel = useCompanyModeLabel();
@@ -92,24 +90,12 @@ export function CompanySidePanel({
       onClose={onClose}
       footer={
         <>
-          <Button variant="outline" render={<Link to="/documents" />} nativeButton={false}>
+          <ButtonLink size="sm" render={<Link to={`/companies/${company.id}`} />}>
+            {t`Open company`}
+          </ButtonLink>
+          <ButtonLink variant="outline" size="sm" render={<Link to="/documents" />}>
             {t`View documents`}
-          </Button>
-          <Button variant="outline" render={<Link to={`/companies/${company.id}`} />} nativeButton={false}>
-            {t`Edit`}
-          </Button>
-          <ConfirmDialog
-            title={t`Delete Company`}
-            description={t`Are you sure you want to delete this company? This action cannot be undone.`}
-            confirmButtonText={t`Delete`}
-            onConfirm={onDelete}
-            variant="destructive"
-            trigger={
-              <Button variant="ghost-destructive" className="ml-auto">
-                {t`Delete`}
-              </Button>
-            }
-          />
+          </ButtonLink>
         </>
       }
     >
@@ -117,11 +103,11 @@ export function CompanySidePanel({
         <VerificationCallout teamId={teamId} company={company} enforced={verification.enforced} />
       )}
 
-      <DetailSection title={t`Identifiers`}>
+      <DetailSection title={t`Peppol identifiers`}>
         {data.identifiers === undefined ? (
           <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
         ) : data.identifiers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t`No identifiers`}</p>
+          <p className="text-sm text-muted-foreground">{t`No Peppol identifiers yet.`}</p>
         ) : (
           <ul className="flex flex-col rounded-lg border">
             {data.identifiers.map((identifier) => (
@@ -179,7 +165,7 @@ export function CompanySidePanel({
 
       <DetailSection title={t`Settings`}>
         <DetailList>
-          <DetailItem label={t`Mode`}>{modeLabel(company)}</DetailItem>
+          <DetailItem label={t`Sending and receiving`}>{modeLabel(company)}</DetailItem>
           <DetailItem label={t`Incoming mail copy`}>
             {data.notifications === undefined
               ? "…"
@@ -226,7 +212,7 @@ export function CompanySidePanel({
             // in the figure's size, so the three line up whatever their values.
             <div key={label} className="flex w-[5.5ch] shrink-0 flex-col gap-0.5 text-3xl">
               <span className="font-semibold tracking-tight tabular-nums">
-                {value === undefined ? "–" : value.toLocaleString(language)}
+                {value === undefined ? "–" : formatNumber(value, language)}
               </span>
               <span className="text-xs text-muted-foreground">{label}</span>
             </div>

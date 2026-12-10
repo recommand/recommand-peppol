@@ -2,7 +2,7 @@ import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import type { Labels } from "@peppol/api/labels";
 import type { TransmittedDocuments } from "@peppol/api/documents";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { DataTable } from "@core/components/data-table";
 import { DataTablePagination } from "@core/components/data-table/pagination";
 import {
@@ -15,17 +15,16 @@ import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { Button } from "@core/components/ui/button";
 import { Input } from "@core/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
-import { Sheet, SheetContent } from "@core/components/ui/sheet";
 import { toast } from "@core/components/ui/sonner";
+import { EntityPanel, useEntityPanel } from "@core/components/entity-panel";
 import { FilterTabs } from "@core/components/filter-tabs";
 import { InfoStrip } from "@core/components/info-strip";
 import { requestJson } from "@core/components/rules/rules-api";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
-import { cn } from "@core/lib/utils";
+import { formatNumber } from "@core/lib/number-format";
 import { Loader2 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
 import type { Label, LabelFormData } from "@peppol/types/label";
 import { defaultLabelFormData } from "@peppol/types/label";
 import { LabelPanel, type LabelRuleUsage } from "@peppol/components/label-panel";
@@ -53,23 +52,9 @@ function ruleUsesLabel(rule: RuleResponse, label: Label) {
   return names("payload.labelId", label.id) || names("payload.labelExternalId", label.externalId);
 }
 
-const LG_QUERY = "(min-width: 1024px)";
-function useIsLargeScreen() {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(LG_QUERY);
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(LG_QUERY).matches,
-    () => true
-  );
-}
-
 export default function Page() {
   const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
-  const isLargeScreen = useIsLargeScreen();
   const presets = useLabelColorPresets();
   const defaultColorHex = presets[0]?.hex ?? defaultLabelFormData.colorHex;
   const { paginationState, onPaginationChange } = useDataTableState({
@@ -77,22 +62,11 @@ export default function Page() {
     defaultLimit: 25,
   });
 
-  const [searchParams, setSearchParams] = useSearchParams();
-  const openLabelId = searchParams.get("label");
-  const setOpenLabel = useCallback(
-    (value: string | null) => {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (value === null) next.delete("label");
-          else next.set("label", value);
-          return next;
-        },
-        { replace: true }
-      );
-    },
-    [setSearchParams]
-  );
+  const [isPanelDirty, setIsPanelDirty] = useState(false);
+  // A label just created, to open once its panel no longer counts as changed.
+  const [createdLabelId, setCreatedLabelId] = useState<string | null>(null);
+  const panel = useEntityPanel({ param: "label", isDirty: isPanelDirty });
+  const openLabelId = panel.openId;
 
   const [labels, setLabels] = useState<Label[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -131,6 +105,13 @@ export default function Page() {
   useEffect(() => {
     fetchLabels();
   }, [fetchLabels]);
+
+  const { open: openPanel } = panel;
+  useEffect(() => {
+    if (!createdLabelId || isPanelDirty) return;
+    setCreatedLabelId(null);
+    openPanel(createdLabelId);
+  }, [createdLabelId, isPanelDirty, openPanel]);
 
   const labelIds = useMemo(() => labels.map((label) => label.id).join(","), [labels]);
 
@@ -218,7 +199,7 @@ export default function Page() {
       } else {
         setLabels((prev) => [...prev, saved]);
         toast.success(t`Label created successfully`);
-        setOpenLabel(saved.id);
+        setCreatedLabelId(saved.id);
       }
       return true;
     } catch (error) {
@@ -228,24 +209,20 @@ export default function Page() {
     }
   };
 
+  // Throws when the label is not deleted, so the confirmation shows why.
   const handleDelete = async (label: Label) => {
-    if (!activeTeam?.id) return;
-    try {
-      const response = await client[":teamId"]["labels"][":labelId"].$delete({
-        param: { teamId: activeTeam.id, labelId: label.id },
+    if (!activeTeam?.id) throw new Error(t`No active team selected`);
+    const response = await client[":teamId"]["labels"][":labelId"]
+      .$delete({ param: { teamId: activeTeam.id, labelId: label.id } })
+      .catch((error) => {
+        console.error("Error deleting label:", error);
+        throw new Error(t`Failed to delete label`);
       });
-      const json = await response.json();
-      if (!json.success) {
-        toast.error(stringifyActionFailure(json.errors));
-        return;
-      }
-      toast.success(t`Label deleted successfully`);
-      setLabels((prev) => prev.filter((entry) => entry.id !== label.id));
-      setOpenLabel(null);
-    } catch (error) {
-      console.error("Error deleting label:", error);
-      toast.error(t`Failed to delete label`);
-    }
+    const json = await response.json();
+    if (!json.success) throw new Error(stringifyActionFailure(json.errors));
+    toast.success(t`Label deleted successfully`);
+    panel.close({ force: true });
+    setLabels((prev) => prev.filter((entry) => entry.id !== label.id));
   };
 
   const columns: ColumnDef<Label>[] = [
@@ -278,7 +255,7 @@ export default function Page() {
         const count = documentCounts[row.original.id];
         return (
           <span className="text-xs tabular-nums">
-            {count === undefined ? "—" : count.toLocaleString(language)}
+            {count === undefined ? "—" : formatNumber(count, language)}
           </span>
         );
       },
@@ -298,7 +275,7 @@ export default function Page() {
 
   const isCreating = openLabelId === "new";
   const openLabel = isCreating ? null : (labels.find((label) => label.id === openLabelId) ?? null);
-  const panel =
+  const panelContent =
     isCreating || openLabel ? (
       <LabelPanel
         key={openLabelId}
@@ -306,9 +283,10 @@ export default function Page() {
         defaultColorHex={defaultColorHex}
         documentCount={openLabel ? documentCounts[openLabel.id] : undefined}
         rules={openLabel ? rules.filter((rule) => ruleUsesLabel(rule, openLabel)) : []}
-        onClose={() => setOpenLabel(null)}
+        onClose={() => panel.close()}
         onSave={(data) => handleSave(openLabel, data)}
         onDelete={() => (openLabel ? handleDelete(openLabel) : Promise.resolve())}
+        onDirtyChange={setIsPanelDirty}
       />
     ) : null;
 
@@ -330,8 +308,8 @@ export default function Page() {
     <PageTemplate
       breadcrumbs={[{ label: t`Automation` }, { label: t`Labels` }]}
       description={t`Tag documents for your own workflow · assign them in Console or through the API`}
-      controls={<Button onClick={() => setOpenLabel("new")}>{t`New label`}</Button>}
-      aside={isLargeScreen ? panel : undefined}
+      controls={<Button onClick={() => panel.open("new")}>{t`New label`}</Button>}
+      aside={<EntityPanel panel={panel}>{panelContent}</EntityPanel>}
     >
       <div className="flex flex-wrap items-center gap-2">
         <Input
@@ -377,12 +355,7 @@ export default function Page() {
             columns={columns}
             table={table}
             arrangement="edge"
-            rowClassName={(row) =>
-              cn("cursor-pointer", row.original.id === openLabelId && "bg-active hover:bg-active")
-            }
-            rowProps={(row) => ({
-              onClick: () => setOpenLabel(row.original.id === openLabelId ? null : row.original.id),
-            })}
+            rowProps={(row) => panel.rowProps(row.original.id)}
           />
           {visibleLabels.length > paginationState.pageSize && <DataTablePagination table={table} variant="compact" />}
         </>
@@ -407,13 +380,6 @@ export default function Page() {
         ]}
       />
 
-      {!isLargeScreen && (
-        <Sheet open={Boolean(panel)} onOpenChange={(open) => !open && setOpenLabel(null)}>
-          <SheetContent showCloseButton={false} className="overflow-y-auto p-0">
-            {panel}
-          </SheetContent>
-        </Sheet>
-      )}
     </PageTemplate>
   );
 }

@@ -138,7 +138,9 @@ export function CompanyPeppolStatusLabel({ status, className }: { status: Compan
   );
 }
 
+/** The words of the choice between sending only, and sending and receiving, as `CompanyModeChoice` offers it. */
 export function useCompanyModeLabel() {
   const { t } = useTranslation();
-  return (company: Pick<Company, "isSmpRecipient">) => (company.isSmpRecipient ? t`Send & receive` : t`Send only`);
+  return (company: Pick<Company, "isSmpRecipient">) =>
+    company.isSmpRecipient ? t`Send and receive documents` : t`Send documents only`;
 }

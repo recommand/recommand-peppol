@@ -8,6 +8,7 @@ import { StatusMessage } from "@recommand/components/status-feedback";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { AlertCircle, ArrowLeft, Download, FileText, Loader2, PenLine, ShieldCheck } from "lucide-react";
 import { useTranslation } from "@core/hooks/use-translation";
+import { useDateFormat } from "@core/hooks/use-date-format";
 import type { VerificationCountrySpecific } from '@peppol/types/verification-country-specific';
 
 const client = rc<Companies>("v1");
@@ -38,7 +39,8 @@ export function MandateSection({
     onBack,
     onSign,
 }: MandateSectionProps) {
-    const { t, language } = useTranslation();
+    const { t } = useTranslation();
+    const { format } = useDateFormat();
     const [downloadError, setDownloadError] = useState<string | null>(null);
     const [hasAgreed, setHasAgreed] = useState(false);
     const [isDownloading, setIsDownloading] = useState(false);
@@ -46,11 +48,7 @@ export function MandateSection({
     const fullName = `${firstName} ${lastName}`.trim();
     // Older contexts predate the per-jurisdiction title, so fall back to ours.
     const documentTitle = mandateTitle ?? t`Mandate for electronic invoicing`;
-    const signatureDate = new Date().toLocaleDateString(language, {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-    });
+    const signatureDate = format(new Date(), "date");
 
     const handleDownload = async () => {
         try {

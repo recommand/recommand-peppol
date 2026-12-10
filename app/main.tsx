@@ -22,6 +22,10 @@ import { AUTH_ASIDE_UI_CONFIG, type AuthAsideUIConfig } from "@core/lib/auth-ui-
 import AddPlayground from "./add-playground";
 import PlaygroundUI from "./playground-ui";
 import { useTranslation } from "@core/hooks/use-translation";
+import { rc } from "@recommand/lib/client";
+import type { Companies } from "@peppol/api/companies";
+
+const companiesClient = rc<Companies>("peppol");
 
 const loginArtwork = new URL("./assets/login-undercurrent.png", import.meta.url).href;
 
@@ -55,6 +59,14 @@ export default function Main({ children }: { children: React.ReactNode }) {
     } satisfies AuthAsideUIConfig);
     setUIConfig(SETTINGS_UI_CONFIG, {
       deleteTeamHint: t`Only possible without companies`,
+      // The same rule as the server's: a team with companies cannot be deleted.
+      getDeleteTeamBlocker: async (teamId) => {
+        const response = await companiesClient[":teamId"].companies.$get({ param: { teamId }, query: {} });
+        const json = await response.json();
+        return json.success && json.companies.length > 0
+          ? t`This team still has companies. Delete them first.`
+          : null;
+      },
     } satisfies SettingsUIConfig);
     setUIConfig(API_KEYS_UI_CONFIG, {
       team: (team) => <TeamEnvironment team={team} place="inline" />,

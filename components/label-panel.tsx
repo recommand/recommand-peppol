@@ -1,12 +1,17 @@
 import { CodeBlock } from "@core/components/code-block";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DetailItem, DetailList, DetailSection } from "@core/components/detail-list";
+import { fieldLabelClassName } from "@core/components/form-section";
 import { SidePanel } from "@core/components/side-panel";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
+import { Spinner } from "@core/components/ui/spinner";
+import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
-import { Copy, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { formatNumber } from "@core/lib/number-format";
+import { cn } from "@core/lib/utils";
+import { Copy } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { LabelForm } from "./label-form";
 import type { Label, LabelFormData } from "../types/label";
@@ -21,7 +26,10 @@ type LabelPanelProps = {
   rules: LabelRuleUsage[];
   onClose: () => void;
   onSave: (data: LabelFormData) => Promise<boolean>;
+  /** Deletes the label; throws when it is not deleted. */
   onDelete: () => Promise<void>;
+  /** Reports whether the form has unsaved changes, so the page can ask before they are lost. */
+  onDirtyChange?: (isDirty: boolean) => void;
 };
 
 /**
@@ -36,26 +44,41 @@ export function LabelPanel({
   onClose,
   onSave,
   onDelete,
+  onDirtyChange,
 }: LabelPanelProps) {
   const { t, language } = useTranslation();
+  const { format } = useDateFormat();
   const initial: LabelFormData = label
     ? { name: label.name, colorHex: label.colorHex, externalId: label.externalId }
     : { name: "", colorHex: defaultColorHex, externalId: null };
   const [value, setValue] = useState<LabelFormData>(initial);
   const [isSaving, setIsSaving] = useState(false);
+  // A new label is saved once created; the page then opens it in its own panel.
+  const [isCreated, setIsCreated] = useState(false);
 
-  const isDirty =
+  const hasChanges =
     value.name !== initial.name ||
     value.colorHex.toUpperCase() !== initial.colorHex.toUpperCase() ||
     (value.externalId ?? "") !== (initial.externalId ?? "");
-  const canSave = value.name.trim().length > 0 && (!label || isDirty) && !isSaving;
+  const isDirty = hasChanges && !isCreated;
+  const canSave = value.name.trim().length > 0 && (!label || hasChanges) && !isSaving && !isCreated;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canSave) return;
     setIsSaving(true);
     try {
-      await onSave({ ...value, name: value.name.trim(), externalId: value.externalId?.trim() || null });
+      const normalized = { ...value, name: value.name.trim(), externalId: value.externalId?.trim() || null };
+      const saved = await onSave(normalized);
+      if (!saved) return;
+      // The form shows what was saved, so it matches the label again.
+      setValue(normalized);
+      if (!label) setIsCreated(true);
     } finally {
       setIsSaving(false);
     }
@@ -73,7 +96,7 @@ export function LabelPanel({
   return (
     <SidePanel
       eyebrow={
-        <span className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <span className={cn("flex items-center gap-2", fieldLabelClassName)}>
           <span className="size-2.5 shrink-0" style={{ backgroundColor: value.colorHex }} />
           {t`Label`}
         </span>
@@ -95,7 +118,7 @@ export function LabelPanel({
               <Copy className="size-3" />
             </button>
             {" · "}
-            {t`created ${new Date(label.createdAt).toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" })}`}
+            {t`created ${format(label.createdAt, "date")}`}
           </>
         ) : (
           t`Labels are shared by every company in this team.`
@@ -105,27 +128,30 @@ export function LabelPanel({
       footer={
         <>
           <Button type="submit" form="label-panel-form" size="sm" disabled={!canSave}>
-            {isSaving && <Loader2 className="animate-spin" />}
+            {isSaving && <Spinner aria-hidden />}
             {label ? t`Save` : t`Create label`}
           </Button>
-          {label ? (
-            <ConfirmDialog
-              title={t`Delete label`}
-              description={t`The label is removed from every document and supplier it is on. This cannot be undone.`}
-              confirmButtonText={t`Delete`}
-              onConfirm={onDelete}
-              trigger={
-                <Button variant="destructive" size="sm">
-                  {t`Delete`}
-                </Button>
-              }
-            />
-          ) : (
+          {!label && (
             <Button variant="outline" size="sm" onClick={onClose}>
               {t`Cancel`}
             </Button>
           )}
         </>
+      }
+      footerEnd={
+        label && (
+          <ConfirmDialog
+            title={t`Delete label`}
+            description={t`The label is removed from every document and supplier it is on. This cannot be undone.`}
+            confirmButtonText={t`Delete label`}
+            onConfirm={onDelete}
+            trigger={
+              <Button variant="destructive" size="sm">
+                {t`Delete`}
+              </Button>
+            }
+          />
+        )
       }
     >
       <form id="label-panel-form" onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -142,7 +168,7 @@ export function LabelPanel({
           <DetailSection title={t`Used by`}>
             <DetailList>
               <DetailItem label={t`Documents`}>
-                {documentCount === undefined ? "—" : documentCount.toLocaleString(language)}
+                {documentCount === undefined ? "—" : formatNumber(documentCount, language)}
               </DetailItem>
               {rules.length === 0 ? (
                 <DetailItem label={t`Rules`}>

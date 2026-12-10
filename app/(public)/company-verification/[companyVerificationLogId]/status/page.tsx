@@ -43,7 +43,7 @@ function DashboardLink() {
             nativeButton={false}
             render={<Link to="/companies" />}
         >
-            {t`Go to Companies`}
+            {t`Go to companies`}
         </Button>
     );
 }
@@ -183,7 +183,7 @@ export default function Page() {
                     <StatusHero
                         tone="success"
                         icon={ShieldCheck}
-                        title={t`Company Already Verified`}
+                        title={t`Company already verified`}
                         description={t`This link belongs to an earlier verification attempt. ${statusData.companyName} has since been verified, so there is nothing left to do here.`}
                     />
 
@@ -202,7 +202,7 @@ export default function Page() {
                     <StatusHero
                         tone="info"
                         icon={History}
-                        title={t`This Link Is No Longer Active`}
+                        title={t`This link is no longer active`}
                         description={followUp === "continue"
                             ? t`This link belongs to an earlier verification attempt for ${statusData.companyName}. A newer verification is already in progress: continue there to complete it.`
                             : t`This link belongs to an earlier verification attempt for ${statusData.companyName}. The company is not verified yet: start a new verification to continue.`}
@@ -224,7 +224,7 @@ export default function Page() {
                         tone="info"
                         icon={Loader2}
                         iconClassName="animate-spin"
-                        title={t`Verification in Progress`}
+                        title={t`Verification in progress`}
                         description={t`Your identity verification for ${statusData.companyName} is being processed. This page will update automatically.`}
                     />
 
@@ -279,7 +279,7 @@ export default function Page() {
                     <StatusHero
                         tone="info"
                         icon={Clock}
-                        title={statusData.activationPending ? t`Company activation in progress` : t`Verification Under Review`}
+                        title={statusData.activationPending ? t`Company activation in progress` : t`Verification under review`}
                         description={statusData.supportReviewPending
                             ? t`Your request is being processed by our support team. You will receive a message when there is an update.`
                             : statusData.activationPending
@@ -312,7 +312,7 @@ export default function Page() {
                     <StatusHero
                         tone="success"
                         icon={ShieldCheck}
-                        title={t`Verification Successful`}
+                        title={t`Verification successful`}
                         description={t`${statusData.companyName} has been successfully verified and is now active on the Peppol network.`}
                     />
 
@@ -335,7 +335,7 @@ export default function Page() {
                     <StatusHero
                         tone="error"
                         icon={AlertCircle}
-                        title={t`Verification Could Not Be Completed`}
+                        title={t`Verification could not be completed`}
                         description={t`We could not complete the verification flow for ${statusData.companyName}.`}
                     />
 
@@ -357,7 +357,7 @@ export default function Page() {
                 <StatusHero
                     tone="error"
                     icon={XCircle}
-                    title={t`Verification Rejected`}
+                    title={t`Verification rejected`}
                     description={t`The identity verification for ${statusData.companyName} was not successful.`}
                 />
 

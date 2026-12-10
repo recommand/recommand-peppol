@@ -4,7 +4,7 @@ import type { TransmittedDocuments } from "@peppol/api/documents";
 import type { Labels } from "@peppol/api/labels";
 import { useActiveTeam } from "@core/hooks/user";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { ChevronRight, Copy, ExternalLink, Loader2 } from "lucide-react";
@@ -12,6 +12,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@core/compo
 import { Button } from "@core/components/ui/button";
 import { AsyncButton } from "@core/components/async-button";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
+import { DateTime } from "@core/components/date-time";
+import { fieldLabelClassName } from "@core/components/form-section";
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
 import { StatusPixel } from "@core/components/ui/status-pixel";
@@ -33,7 +35,8 @@ import type { FrenchReportingStatusSummary } from "@peppol/data/fr-reporting-sub
 import type { DeliveryStatus, DeliverySummary } from "@peppol/data/deliveries/model";
 import { useTranslation } from "@core/hooks/use-translation";
 import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
-import { formatAmount, getDocumentSummary } from "@peppol/lib/client/document-summary";
+import { getDocumentSummary } from "@peppol/lib/client/document-summary";
+import { formatAmount } from "@core/lib/number-format";
 import { buildDocumentTimeline } from "@peppol/components/documents/document-timeline";
 import { DeliveryFailureCallout } from "@peppol/components/documents/delivery-failure-callout";
 
@@ -47,7 +50,16 @@ type DocumentWithLabels = TransmittedDocument & {
   deliveryStatus?: DeliveryStatus | null;
 };
 
-type View = "preview" | "json" | "xml" | "attachments";
+const VIEWS = ["preview", "json", "xml", "attachments"] as const;
+type View = (typeof VIEWS)[number];
+
+// The rendered document brings its own page colour around the sheet; without
+// it, the surround of the preview follows the app's theme.
+const TRANSPARENT_PAGE_STYLE = "<style>html,body{background:transparent!important}</style>";
+
+function withTransparentPage(html: string) {
+  return html.includes("</head>") ? html.replace("</head>", `${TRANSPARENT_PAGE_STYLE}</head>`) : TRANSPARENT_PAGE_STYLE + html;
+}
 
 type ParsedParty = { name?: string | null } | null | undefined;
 
@@ -74,7 +86,19 @@ export default function DocumentDetailPage() {
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [relatedDocuments, setRelatedDocuments] = useState<TransmittedDocumentWithoutBody[]>([]);
   const [labels, setLabels] = useState<Label[]>([]);
-  const [view, setView] = useState<View>("preview");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedView = searchParams.get("view") as View | null;
+  const setView = (next: View) => {
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous);
+        if (next === "preview") params.delete("view");
+        else params.set("view", next);
+        return params;
+      },
+      { replace: true }
+    );
+  };
 
   useEffect(() => {
     const fetchDocument = async () => {
@@ -204,24 +228,21 @@ export default function DocumentDetailPage() {
     fetchRelatedDocuments();
   }, [activeTeam?.id, doc?.id, doc?.envelopeId]);
 
+  // Throws when the document is not deleted, so the confirmation shows why.
   const handleDelete = async () => {
     if (!activeTeam?.id || !doc) return;
-
-    try {
-      const response = await client[":teamId"]["documents"][":documentId"].$delete({
-        param: { teamId: activeTeam.id, documentId: doc.id },
+    const response = await client[":teamId"]["documents"][":documentId"]
+      .$delete({ param: { teamId: activeTeam.id, documentId: doc.id } })
+      .catch((error) => {
+        console.error("Failed to delete document:", error);
+        throw new Error(t`Failed to delete document`);
       });
-      const json = await response.json();
-      if (!json.success) {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-
-      toast.success(t`Document deleted successfully`);
-      navigate("/documents");
-    } catch (error) {
-      console.error("Failed to delete document:", error);
-      toast.error(t`Failed to delete document`);
+    const json = await response.json();
+    if (!json.success) {
+      throw new Error(stringifyActionFailure(json.errors));
     }
+    toast.success(t`Document deleted successfully`);
+    navigate("/documents");
   };
 
   const handleUpdateLabel = async (label: Label, isAssigned: boolean) => {
@@ -351,11 +372,6 @@ export default function DocumentDetailPage() {
     .filter(Boolean)
     .join(" · ");
 
-  const time = (date: Date) =>
-    date.toDateString() === new Date().toDateString()
-      ? date.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
-      : date.toLocaleString(language, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const dateTime = (date: Date) => date.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
 
   const evidence: { file: string; description: string; download?: () => void }[] = [
     {
@@ -393,6 +409,11 @@ export default function DocumentDetailPage() {
     ...(hasStructuredData ? [{ value: "json" as const, label: "JSON" }] : []),
     ...(hasXml ? [{ value: "xml" as const, label: "UBL XML" }] : []),
   ];
+  // A view in the URL that this document does not have shows the preview.
+  const view: View =
+    requestedView && (views.some((item) => item.value === requestedView) || (requestedView === "attachments" && attachments.length > 0))
+      ? requestedView
+      : "preview";
 
   return (
     <PageTemplate
@@ -407,8 +428,8 @@ export default function DocumentDetailPage() {
           )}
           <ConfirmDialog
             title={t`Delete document`}
-            description={t`Are you sure you want to delete this document? This action cannot be undone.`}
-            confirmButtonText={t`Delete`}
+            description={t`The document and its delivery history are removed from Recommand. This cannot be undone.`}
+            confirmButtonText={t`Delete document`}
             onConfirm={handleDelete}
             trigger={<Button variant="destructive">{t`Delete`}</Button>}
           />
@@ -434,7 +455,7 @@ export default function DocumentDetailPage() {
                   </div>
                   <div className="flex min-w-0 flex-col gap-0.5 pr-3">
                     <span className="text-sm font-semibold">{event.label}</span>
-                    <span className="text-xs text-muted-foreground">{time(event.at)}</span>
+                    <DateTime value={event.at} format="eventTime" className="text-xs text-muted-foreground" />
                     {event.detail && (
                       <span
                         className={cn(
@@ -533,8 +554,14 @@ export default function DocumentDetailPage() {
               <DetailItem label={t`Recipient`} mono>
                 {doc.receiverId ?? doc.emailRecipients?.join(", ") ?? "—"}
               </DetailItem>
-              <DetailItem label={t`Created`}>{dateTime(new Date(doc.createdAt))}</DetailItem>
-              {doc.readAt && <DetailItem label={t`Read`}>{dateTime(new Date(doc.readAt))}</DetailItem>}
+              <DetailItem label={t`Created`}>
+                <DateTime value={doc.createdAt} format="dateTime" />
+              </DetailItem>
+              {doc.readAt && (
+                <DetailItem label={t`Read`}>
+                  <DateTime value={doc.readAt} format="dateTime" />
+                </DetailItem>
+              )}
               {doc.peppolMessageId && (
                 <DetailItem label={t`AS4 message ID`} mono>
                   {doc.peppolMessageId}
@@ -560,7 +587,7 @@ export default function DocumentDetailPage() {
           </DetailSection>
 
           <Collapsible>
-            <CollapsibleTrigger className="group flex w-full items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase hover:text-foreground">
+            <CollapsibleTrigger className={cn("group flex w-full items-center gap-1.5 hover:text-foreground", fieldLabelClassName)}>
               <ChevronRight className="size-3.5 transition-transform group-data-[panel-open]:rotate-90" />
               {t`Technical details`}
             </CollapsibleTrigger>
@@ -645,7 +672,11 @@ export default function DocumentDetailPage() {
                           {getDocumentTypeLabel(t, related.type)} · {related.direction === "incoming" ? t`incoming` : t`outgoing`}
                         </span>
                       </div>
-                      <span className="shrink-0 text-xs text-muted-foreground">{dateTime(new Date(related.createdAt))}</span>
+                      <DateTime
+                        value={related.createdAt}
+                        format="dateTime"
+                        className="shrink-0 text-xs text-muted-foreground"
+                      />
                     </li>
                   );
                 })}
@@ -712,11 +743,12 @@ function DocumentPreview({ html, loading }: { html: string | null; loading: bool
     return <p className="py-8 text-center text-sm text-muted-foreground">{t`No preview available for this document.`}</p>;
   }
   return (
-    <div className="mx-auto w-full max-w-[52rem] bg-background shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_rgb(0_0_0/0.08)]">
+    <div className="mx-auto w-full max-w-[52rem]">
+      {/* The same colour scheme as the rendered page, so the browser keeps the frame transparent in dark mode. */}
       <iframe
         title={t`Document preview`}
-        srcDoc={html}
-        className="block w-full border-0"
+        srcDoc={withTransparentPage(html)}
+        className="block w-full border-0 [color-scheme:light]"
         style={{ height }}
         onLoad={(event) => {
           const body = event.currentTarget.contentDocument?.documentElement;
