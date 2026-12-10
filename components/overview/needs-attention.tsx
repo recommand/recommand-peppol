@@ -79,6 +79,7 @@ export function NeedsAttention({
   companyIds,
   unverifiedCompanies,
   failingWebhooks,
+  emptyText,
 }: {
   teamId: string;
   companyIds: string[];
@@ -86,6 +87,8 @@ export function NeedsAttention({
   unverifiedCompanies: string[] | null;
   /** The team's webhooks whose last delivery failed, or null while unknown. */
   failingWebhooks: FailingWebhook[] | null;
+  /** What shows when nothing needs attention. */
+  emptyText?: string;
 }) {
   const { t, language } = useTranslation();
   const [failed, setFailed] = useState<DocumentsSample | null>(null);
@@ -232,7 +235,7 @@ export function NeedsAttention({
         </div>
       ) : (
         <ul className="flex flex-col">
-          {items.length > 0 ? items : <li className="py-3 text-sm text-muted-foreground">{t`Nothing needs your attention.`}</li>}
+          {items.length > 0 ? items : <li className="py-3 text-sm text-muted-foreground">{emptyText ?? t`Nothing needs your attention.`}</li>}
         </ul>
       )}
     </section>

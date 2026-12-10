@@ -25,6 +25,7 @@ import PlaygroundUI from "./playground-ui";
 import { useTranslation } from "@core/hooks/use-translation";
 import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
+import { CompanyChecklistDetail } from "@peppol/components/overview/onboarding/company-checklist-detail";
 
 const companiesClient = rc<Companies>("peppol");
 
@@ -165,6 +166,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Your first company`,
       description: t`The legal entity you send and receive Peppol documents for.`,
       summary: t`The legal entity you send and receive for`,
+      checklist: { title: t`Add your first company`, Detail: CompanyChecklistDetail },
       render: ({ onComplete }) => {
         return <CompanyOnboarding onComplete={onComplete} />;
       },

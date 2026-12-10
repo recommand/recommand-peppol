@@ -138,3 +138,35 @@ export const integrationHealthResponse = z
     frenchReporting: frenchReportingHealthResponse,
   })
   .openapi({ ref: "IntegrationHealth" });
+
+export const overviewOnboardingResponse = z
+  .object({
+    hasSentDocument: z.boolean().openapi({ description: "Whether the team sent at least one document." }),
+    playgroundTeamId: z
+      .string()
+      .nullable()
+      .openapi({ description: "A playground team of the user to try sending in, or null when the user has none." }),
+    hasSentPlaygroundDocument: z
+      .boolean()
+      .openapi({ description: "Whether the user sent a document from one of their playground teams." }),
+    companies: z.array(
+      z
+        .object({
+          id: z.string(),
+          name: z.string(),
+          country: z.string().openapi({ description: "The company's country, as an ISO 3166-1 alpha-2 code." }),
+          enterpriseNumber: z.string().nullable(),
+          vatNumber: z.string().nullable(),
+          isVerified: z.boolean(),
+          verification: z
+            .object({
+              status: z.enum(["opened", "idVerificationRequested", "inReview", "verified", "rejected", "error"]),
+              startedAt: z.string().openapi({ description: "When the session started, as an ISO 8601 timestamp." }),
+            })
+            .nullable()
+            .openapi({ ref: "OnboardingCompanyVerification", description: "The company's current verification session, or null when none was started." }),
+        })
+        .openapi({ ref: "OnboardingCompany" })
+    ),
+  })
+  .openapi({ ref: "OverviewOnboarding" });

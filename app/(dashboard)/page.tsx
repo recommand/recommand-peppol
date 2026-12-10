@@ -1,5 +1,6 @@
 import { PageTemplate } from "@core/components/page-template";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
+import { Skeleton } from "@core/components/ui/skeleton";
 import { toast } from "@core/components/ui/sonner";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useActiveTeam } from "@core/hooks/user";
@@ -12,6 +13,8 @@ import { DocumentsChart } from "@peppol/components/overview/documents-chart";
 import { IntegrationHealth } from "@peppol/components/overview/integration-health";
 import { KpiCard } from "@peppol/components/overview/kpi-card";
 import { NeedsAttention } from "@peppol/components/overview/needs-attention";
+import { OnboardingOverview } from "@peppol/components/overview/onboarding/onboarding-overview";
+import { useOverviewOnboarding } from "@peppol/components/overview/onboarding/use-overview-onboarding";
 import {
   DEFAULT_OVERVIEW_PERIOD,
   OVERVIEW_PERIODS,
@@ -49,7 +52,34 @@ type Stats = {
 
 const ALL_COMPANIES = "all";
 
+/**
+ * The home page: while the team is still getting to its first delivered
+ * document, a checklist of what is left; after that, the dashboard.
+ */
 export default function Page() {
+  const { t } = useTranslation();
+  const activeTeam = useActiveTeam();
+  const { state } = useOverviewOnboarding(activeTeam?.id ?? "");
+
+  if (activeTeam && state && !state.isComplete) {
+    return <OnboardingOverview teamId={activeTeam.id} teamName={activeTeam.name} state={state} />;
+  }
+  if (!activeTeam || !state) {
+    return (
+      <PageTemplate breadcrumbs={[{ label: t`Overview` }]}>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((index) => (
+            <Skeleton key={index} className="h-28 rounded-lg" />
+          ))}
+        </div>
+        <Skeleton className="h-80 rounded-lg" />
+      </PageTemplate>
+    );
+  }
+  return <Dashboard />;
+}
+
+function Dashboard() {
   const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
   const verificationSettings = useTeamVerificationSettings();
