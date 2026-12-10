@@ -20,6 +20,7 @@ const apiKeysClient = rc<ApiKeys>("core");
 export const COMPANY_SIGN_UP_STEP = "peppol.company";
 
 export const OVERVIEW_ONBOARDING_STEPS = {
+  VERIFICATION: "overview.verification",
   API_KEY: "overview.api-key",
   TEST_DOCUMENT: "overview.test-document",
   WEBHOOK_RULE: "overview.webhook-rule",
@@ -42,8 +43,13 @@ export type OverviewOnboardingState = {
   /** The sign-up steps the checklist lists as done. */
   signUpSteps: OnboardingStep[];
   companies: OnboardingCompany[];
-  /** The companies that still have to be verified. */
-  unverifiedCompanies: OnboardingCompany[];
+  /**
+   * The company to verify while the verify step is open: of those that still have
+   * to be verified, the one furthest along. One verified company completes the step.
+   */
+  companyToVerify: OnboardingCompany | null;
+  /** The verified company the done step names, if any. */
+  verifiedCompany: OnboardingCompany | null;
   /** The user's API keys in the team, or null when the user may not see them. */
   apiKeys: number | null;
   /** Webhook endpoints in the team's enabled rules, or null when the user may not see the rules. */
@@ -53,7 +59,7 @@ export type OverviewOnboardingState = {
   hasSentPlaygroundDocument: boolean;
   playgroundTeamId: string | null;
   skipped: Set<string>;
-  done: { apiKey: boolean; testDocument: boolean; webhookRule: boolean };
+  done: { verification: boolean; apiKey: boolean; testDocument: boolean; webhookRule: boolean };
   /** Every step is done or skipped: the overview shows the dashboard. */
   isComplete: boolean;
 };
@@ -160,8 +166,16 @@ export function useOverviewOnboarding(teamId: string): {
           verificationSettings
         ).required
     );
+    const verifiedCompany = facts.companies.find((company) => company.isVerified) ?? null;
+    const companyToVerify = verifiedCompany
+      ? null
+      : (unverifiedCompanies.find((company) => company.verification?.status === "inReview") ??
+        unverifiedCompanies.find((company) => company.verification !== null) ??
+        unverifiedCompanies[0] ??
+        null);
     const webhooks = webhookHealth.health?.webhooks ?? null;
     const done = {
+      verification: companyToVerify === null || skipped.has(OVERVIEW_ONBOARDING_STEPS.VERIFICATION),
       apiKey: facts.apiKeys === null || facts.apiKeys > 0 || skipped.has(OVERVIEW_ONBOARDING_STEPS.API_KEY),
       testDocument:
         facts.hasSentDocument || facts.hasSentPlaygroundDocument || skipped.has(OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT),
@@ -172,7 +186,8 @@ export function useOverviewOnboarding(teamId: string): {
       isPlayground: facts.isPlayground,
       signUpSteps,
       companies: facts.companies,
-      unverifiedCompanies,
+      companyToVerify,
+      verifiedCompany,
       apiKeys: facts.apiKeys,
       webhooks,
       failingWebhooks: webhookHealth.health?.failing ?? [],
@@ -183,7 +198,7 @@ export function useOverviewOnboarding(teamId: string): {
       done,
       isComplete:
         facts.failed ||
-        (facts.companies.length > 0 && unverifiedCompanies.length === 0 && done.apiKey && done.testDocument && done.webhookRule),
+        (facts.companies.length > 0 && done.verification && done.apiKey && done.testDocument && done.webhookRule),
     };
   }, [facts, teamId, verificationSettings, webhookHealth, completedSteps, signUpRegistry]);
 

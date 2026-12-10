@@ -90,25 +90,33 @@ export function OnboardingOverview({ teamId, teamName, state }: { teamId: string
         done: true,
       };
     }),
-    ...(state.unverifiedCompanies.length > 0
-      ? state.unverifiedCompanies.map((company) => ({
-          id: `verify-${company.id}`,
-          title: t`Verify ${company.name}`,
-          description: t`A director confirms their identity and signs the mandate. Receiving starts after that.`,
-          done: false,
-          panel: <VerificationPanel teamId={teamId} company={company} />,
-        }))
+    ...(state.companyToVerify && !state.done.verification
+      ? [
+          {
+            id: `verify-${state.companyToVerify.id}`,
+            title: t`Verify ${state.companyToVerify.name}`,
+            description: t`A director confirms their identity and signs the mandate. Receiving starts after that.`,
+            done: false,
+            panel: <VerificationPanel teamId={teamId} company={state.companyToVerify} />,
+            skipId: OVERVIEW_ONBOARDING_STEPS.VERIFICATION,
+          },
+        ]
       : state.companies.length > 0
         ? [
             {
               id: "verify",
-              title:
-                state.companies.length === 1
+              title: state.verifiedCompany
+                ? t`Verify ${state.verifiedCompany.name}`
+                : state.companyToVerify
+                  ? t`Verify ${state.companyToVerify.name}`
+                  : state.companies.length === 1
                   ? t`Verify ${state.companies[0].name}`
                   : t`Verify your companies`,
-              detail: state.companies.some((company) => company.isVerified)
+              detail: state.verifiedCompany
                 ? t`Verified`
-                : t`Not needed for this team`,
+                : state.companyToVerify
+                  ? t`Skipped`
+                  : t`Not needed for this team`,
               done: true,
             },
           ]
