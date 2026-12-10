@@ -92,6 +92,13 @@ export function RecipientSelector({
         ? t`self-billing documents`
         : t`invoices`;
 
+  // While the field shows its error and there is no lookup to report, the
+  // status line would only leave an empty row between the field and the error.
+  const showStatus = !(invalid && lookup.state === "idle");
+  const describedBy = [invalid && `${id}-error`, showStatus && `${id}-status`]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <div className="flex flex-col gap-2">
       <Input
@@ -102,9 +109,10 @@ export function RecipientSelector({
         className="font-mono"
         aria-required={!emailDelivery}
         aria-invalid={invalid || undefined}
-        aria-describedby={id ? (invalid ? `${id}-error ${id}-status` : `${id}-status`) : undefined}
+        aria-describedby={id && describedBy ? describedBy : undefined}
       />
-      <div id={id ? `${id}-status` : undefined} className="min-h-4 text-xs">
+      {showStatus && (
+        <div id={id ? `${id}-status` : undefined} className="min-h-4 text-xs">
         {lookup.state === "loading" && (
           <span className="text-muted-foreground">{t`Looking up the recipient…`}</span>
         )}
@@ -135,7 +143,8 @@ export function RecipientSelector({
               : t`A scheme code and an identifier, such as 0208:0123456789.`}
           </span>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
