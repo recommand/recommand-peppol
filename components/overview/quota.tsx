@@ -15,5 +15,15 @@ export type OverviewQuotaCard = ComponentType<OverviewQuotaCardProps>;
 /** A playground sends nothing over the network and has no quota. */
 export function PlaygroundQuotaCard() {
   const { t } = useTranslation();
-  return <KpiCard label={t`Quota`} value={t`Unlimited`} detail={t`Playgrounds have no document quota`} />;
+  return (
+    <KpiCard
+      label={t`Quota`}
+      value={
+        <span role="img" aria-label={t`Unlimited`}>
+          ∞
+        </span>
+      }
+      detail={t`Playgrounds have no document quota`}
+    />
+  );
 }
