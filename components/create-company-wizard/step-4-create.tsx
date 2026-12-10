@@ -14,6 +14,8 @@ type Step4Props = {
     teamId: string;
     data: CompanyFormData;
     onNext: (company: Company, verificationUrl: string, verificationLogId: string) => void;
+    /** Tells the flow whether the request to create the company is under way. */
+    onCreatingChange?: (isCreating: boolean) => void;
     onBack: () => void;
     onEdit: () => void;
     onSetUpLater?: () => void;
@@ -25,7 +27,7 @@ type CreateError = {
     needsEdit: boolean;
 };
 
-export function Step4Create({ teamId, data, onNext, onBack, onEdit, onSetUpLater }: Step4Props) {
+export function Step4Create({ teamId, data, onNext, onCreatingChange, onBack, onEdit, onSetUpLater }: Step4Props) {
     const { t } = useTranslation();
     const [error, setError] = useState<CreateError | null>(null);
     const [isCreating, setIsCreating] = useState(false);
@@ -39,6 +41,7 @@ export function Step4Create({ teamId, data, onNext, onBack, onEdit, onSetUpLater
 
     const createCompany = async () => {
         setIsCreating(true);
+        onCreatingChange?.(true);
         setError(null);
         try {
             const response = await client[":teamId"]["companies"].$post({
@@ -58,6 +61,7 @@ export function Step4Create({ teamId, data, onNext, onBack, onEdit, onSetUpLater
             setError({ message: err instanceof Error ? err.message : t`An unexpected error occurred`, needsEdit: false });
         } finally {
             setIsCreating(false);
+            onCreatingChange?.(false);
         }
     };
 

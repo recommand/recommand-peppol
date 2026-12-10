@@ -1,8 +1,10 @@
 import { PageTemplate } from "@core/components/page-template";
 import { DataTable } from "@core/components/data-table";
 import { DataTablePagination } from "@core/components/data-table/pagination";
-import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
 import { AsyncButton } from "@core/components/async-button";
+import { ConfirmDialog } from "@core/components/confirm-dialog";
+import { Button } from "@core/components/ui/button";
+import { Sheet, SheetContent } from "@core/components/ui/sheet";
 import { Input } from "@core/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { toast } from "@core/components/ui/sonner";
@@ -10,11 +12,13 @@ import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useActiveTeam } from "@core/hooks/user";
 import { rc } from "@recommand/lib/client";
+import { stringifyActionFailure } from "@recommand/lib/utils";
+import { AddressBookPanel, type AddressBookEntryInput } from "@peppol/components/address-book-panel";
 import type { Customers } from "@peppol/api/customers";
 import type { Suppliers } from "@peppol/api/suppliers";
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { Loader2, Lock } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Loader2, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router-dom";
 
 const customersClient = rc<Customers>("v1");
@@ -117,10 +121,22 @@ function Muted({ children }: { children: string }) {
   return <span className="text-xs text-muted-foreground">{children}</span>;
 }
 
+const LG_QUERY = "(min-width: 1024px)";
+function useIsLargeScreen() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(LG_QUERY);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(LG_QUERY).matches,
+    () => true
+  );
+}
+
 /**
- * The customer and supplier address books of the previous composer, on one
- * page with a tab for each. They are read-only: entries can be looked up and
- * exported, not added or edited.
+ * The customer and supplier address books on one page, with a tab for each.
+ * Entries can be looked up, added, deleted and exported.
  */
 export function AddressBooksPage() {
   const { t, language } = useTranslation();
@@ -137,6 +153,8 @@ export function AddressBooksPage() {
   const [data, setData] = useState<Page>({ entries: [], total: 0, totalPages: 0 });
   const [isLoading, setIsLoading] = useState(true);
   const [totals, setTotals] = useState<Record<AddressBook, number | null>>({ customers: null, suppliers: null });
+  const [isCreating, setIsCreating] = useState(false);
+  const isLargeScreen = useIsLargeScreen();
 
   useEffect(() => {
     const timeout = setTimeout(() => setQuery(search.trim()), 300);
@@ -165,8 +183,8 @@ export function AddressBooksPage() {
     fetchEntries();
   }, [fetchEntries]);
 
-  useEffect(() => {
-    if (!activeTeam?.id) return;
+  const fetchTotals = useCallback(() => {
+    if (!activeTeam?.id) return () => {};
     let cancelled = false;
     Promise.all(
       (["customers", "suppliers"] as const).map((name) =>
@@ -182,7 +200,76 @@ export function AddressBooksPage() {
     };
   }, [activeTeam?.id]);
 
+  useEffect(() => fetchTotals(), [fetchTotals]);
+
+  const handleCreate = async (entry: AddressBookEntryInput) => {
+    if (!activeTeam?.id) return false;
+    try {
+      const response =
+        book === "customers"
+          ? await customersClient[":teamId"]["customers"].$post({ param: { teamId: activeTeam.id }, json: entry })
+          : await suppliersClient[":teamId"]["suppliers"].$post({
+              param: { teamId: activeTeam.id },
+              json: {
+                name: entry.name,
+                externalId: entry.externalId,
+                vatNumber: entry.vatNumber,
+                peppolAddresses: entry.peppolAddresses,
+              },
+            });
+      const json = await response.json();
+      if (!json.success) {
+        toast.error(stringifyActionFailure(json.errors));
+        return false;
+      }
+      toast.success(book === "customers" ? t`Customer created successfully` : t`Supplier created successfully`);
+      setIsCreating(false);
+      // The newest entry is first on the first page of the unfiltered list.
+      setSearch("");
+      setQuery("");
+      if (page !== 1) setPage(1);
+      else if (!query) fetchEntries();
+      fetchTotals();
+      return true;
+    } catch (error) {
+      console.error("Error creating address book entry:", error);
+      toast.error(book === "customers" ? t`Failed to save customer` : t`Failed to save supplier`);
+      return false;
+    }
+  };
+
+  const handleDelete = useCallback(
+    async (entry: Entry) => {
+      if (!activeTeam?.id) return;
+      try {
+        const response =
+          book === "customers"
+            ? await customersClient[":teamId"]["customers"][":customerId"].$delete({
+                param: { teamId: activeTeam.id, customerId: entry.id },
+              })
+            : await suppliersClient[":teamId"]["suppliers"][":supplierId"].$delete({
+                param: { teamId: activeTeam.id, supplierId: entry.id },
+              });
+        const json = await response.json();
+        if (!json.success) {
+          toast.error(stringifyActionFailure(json.errors));
+          return;
+        }
+        toast.success(book === "customers" ? t`Customer deleted successfully` : t`Supplier deleted successfully`);
+        // Deleting the only entry on a later page leaves that page empty.
+        if (data.entries.length === 1 && page > 1) setPage(page - 1);
+        else fetchEntries();
+        fetchTotals();
+      } catch (error) {
+        console.error("Error deleting address book entry:", error);
+        toast.error(book === "customers" ? t`Failed to delete customer` : t`Failed to delete supplier`);
+      }
+    },
+    [activeTeam?.id, book, data.entries.length, page, setPage, fetchEntries, fetchTotals, t]
+  );
+
   const switchBook = (next: AddressBook) => {
+    setIsCreating(false);
     setSearch("");
     setQuery("");
     setSearchParams(
@@ -250,6 +337,30 @@ export function AddressBooksPage() {
       header: () => <div className="text-right">{t`Created`}</div>,
       cell: ({ row }) => <div className="text-right text-xs text-foreground/80">{formatDate(row.original.createdAt)}</div>,
     };
+    const actions: ColumnDef<Entry> = {
+      id: "actions",
+      header: () => <span className="sr-only">{t`Actions`}</span>,
+      size: 56,
+      cell: ({ row }) => (
+        <div className="flex justify-end">
+          <ConfirmDialog
+            title={book === "customers" ? t`Delete customer` : t`Delete supplier`}
+            description={
+              book === "customers"
+                ? t`Are you sure you want to delete customer "${row.original.name}"?`
+                : t`Are you sure you want to delete this supplier? This action cannot be undone.`
+            }
+            confirmButtonText={t`Delete`}
+            onConfirm={() => handleDelete(row.original)}
+            trigger={
+              <Button variant="ghost-destructive" size="icon-sm" title={t`Delete`} aria-label={t`Delete ${row.original.name}`}>
+                <Trash2 />
+              </Button>
+            }
+          />
+        </div>
+      ),
+    };
     if (book === "customers") {
       return [
         name,
@@ -273,6 +384,7 @@ export function AddressBooksPage() {
             ),
         },
         created,
+        actions,
       ];
     }
     return [
@@ -296,8 +408,9 @@ export function AddressBooksPage() {
         },
       },
       created,
+      actions,
     ];
-  }, [book, t, language]);
+  }, [book, t, language, handleDelete]);
 
   const table = useReactTable({
     data: data.entries,
@@ -312,31 +425,34 @@ export function AddressBooksPage() {
 
   const formatCount = (value: number) => value.toLocaleString(language);
   const summary = [
-    t`Address books from the previous composer`,
+    t`Your saved customers and suppliers`,
     totals.customers !== null && t`${formatCount(totals.customers)} customers`,
     totals.suppliers !== null && t`${formatCount(totals.suppliers)} suppliers`,
   ]
     .filter(Boolean)
     .join(" · ");
 
+  const panel = isCreating ? (
+    <AddressBookPanel key={book} book={book} onClose={() => setIsCreating(false)} onCreate={handleCreate} />
+  ) : null;
+
   return (
     <PageTemplate
       breadcrumbs={[{ label: t`Legacy` }, { label: t`Customers & suppliers` }]}
       description={summary}
       controls={
-        <AsyncButton variant="outline" onClick={exportCsv} disabled={!activeTeam?.id}>
-          {t`Export CSV`}
-        </AsyncButton>
+        <>
+          <AsyncButton variant="outline" onClick={exportCsv} disabled={!activeTeam?.id}>
+            {t`Export CSV`}
+          </AsyncButton>
+          <Button onClick={() => setIsCreating(true)} disabled={!activeTeam?.id}>
+            {book === "customers" ? t`New customer` : t`New supplier`}
+          </Button>
+        </>
       }
+      aside={isLargeScreen ? panel : undefined}
     >
       <div className="flex flex-col gap-4">
-        <Alert variant="info" className="rounded-lg px-5 py-4">
-          <Lock />
-          <AlertTitle className="font-semibold">{t`These address books are read-only`}</AlertTitle>
-          <AlertDescription className="text-foreground/80">
-            {t`They are kept for teams that used them with the previous composer. You can look up and export entries, but adding and editing is turned off. To send, enter the recipient's Peppol ID or VAT number directly.`}
-          </AlertDescription>
-        </Alert>
         <div className="-mx-gutter flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-gutter">
           <Tabs value={book} onValueChange={(value) => switchBook(value as AddressBook)}>
             <TabsList variant="line" className="border-0">
@@ -360,8 +476,8 @@ export function AddressBooksPage() {
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder={book === "customers" ? t`Search customers` : t`Search suppliers`}
-            aria-label={book === "customers" ? t`Search customers` : t`Search suppliers`}
+            placeholder={book === "customers" ? t`Search customers...` : t`Search suppliers...`}
+            aria-label={book === "customers" ? t`Search customers...` : t`Search suppliers...`}
             className="w-60"
           />
         </div>
@@ -372,10 +488,17 @@ export function AddressBooksPage() {
         ) : (
           <div className="-mt-4 flex flex-col gap-4">
             <DataTable columns={columns} table={table} arrangement="edge" />
-            <DataTablePagination table={table} variant="compact" note={t`Read-only`} />
+            <DataTablePagination table={table} variant="compact" />
           </div>
         )}
       </div>
+      {!isLargeScreen && (
+        <Sheet open={Boolean(panel)} onOpenChange={(open) => !open && setIsCreating(false)}>
+          <SheetContent showCloseButton={false} className="overflow-y-auto p-0">
+            {panel}
+          </SheetContent>
+        </Sheet>
+      )}
     </PageTemplate>
   );
 }

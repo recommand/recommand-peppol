@@ -23,8 +23,18 @@ export interface DocumentIncomingNotificationProps {
   senderAddress?: string | null;
   /** The names of the files attached to the email. */
   attachmentNames?: string[];
+  /** The name of the document's own XML among `attachmentNames`. */
+  documentXmlName?: string;
+  /**
+   * Why the email is sent: the company's notification settings (the default)
+   * or one of the team's rules. The footer names the cause and links to where
+   * it is changed.
+   */
+  cause?: "companySettings" | "rule";
   /** Where the company's notification settings are changed. */
   notificationSettingsUrl?: string;
+  /** Where the team's rules are changed. */
+  rulesUrl?: string;
   t?: TranslationFunction;
   event?: {
     aggregateId: string;
@@ -42,7 +52,10 @@ export const DocumentIncomingNotification = ({
   documentUrl,
   senderAddress,
   attachmentNames,
+  documentXmlName,
+  cause = "companySettings",
   notificationSettingsUrl,
+  rulesUrl,
   t = fallbackT,
 }: DocumentIncomingNotificationProps) => {
   // documentType arrives as its English label, which is also its translation
@@ -53,12 +66,19 @@ export const DocumentIncomingNotification = ({
     <EmailLayout
       preview={t`New ${typeLabel} from ${senderName}`}
       reason={
-        <>
-          {t`You receive this email because notifications for received documents are on for ${companyName}.`}{" "}
-          {notificationSettingsUrl ? (
-            <EmailLink href={notificationSettingsUrl}>{t`Change this in the company's notification settings.`}</EmailLink>
-          ) : null}
-        </>
+        cause === "rule" ? (
+          <>
+            {t`You receive this email because a rule in your team sends received documents for ${companyName} to this address.`}{" "}
+            {rulesUrl ? <EmailLink href={rulesUrl}>{t`Change this in the team's rules.`}</EmailLink> : null}
+          </>
+        ) : (
+          <>
+            {t`You receive this email because notifications for received documents are on for ${companyName}.`}{" "}
+            {notificationSettingsUrl ? (
+              <EmailLink href={notificationSettingsUrl}>{t`Change this in the company's notification settings.`}</EmailLink>
+            ) : null}
+          </>
+        )
       }
       t={t}
     >
@@ -75,7 +95,7 @@ export const DocumentIncomingNotification = ({
           amount && currency ? { label: t`Amount`, value: `${amount} ${currency}`, strong: true } : null,
         ]}
       />
-      <EmailAction href={documentUrl} note={attachmentNote(t, attachmentNames)}>
+      <EmailAction href={documentUrl} note={attachmentNote(t, attachmentNames, documentXmlName)}>
         {t`Open document`}
       </EmailAction>
     </EmailLayout>
@@ -101,6 +121,7 @@ DocumentIncomingNotification.PreviewProps = {
   currency: "EUR",
   senderAddress: "0208:0456789012",
   attachmentNames: ["2026-1187.pdf", "2026-1187.xml"],
+  documentXmlName: "2026-1187.xml",
   documentUrl: `${baseUrl}/documents/doc_123`,
   notificationSettingsUrl: `${baseUrl}/companies/c_123?tab=notifications`,
 } as DocumentIncomingNotificationProps;

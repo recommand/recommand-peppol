@@ -74,6 +74,7 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
     const [verificationUrl, setVerificationUrl] = useState<string | null>(null);
     const [verificationLogId, setVerificationLogId] = useState<string | null>(null);
     const [identifierSummary, setIdentifierSummary] = useState<string | null>(null);
+    const [isCreating, setIsCreating] = useState(false);
 
     const verificationEnforced = isVerificationEnforced({ verificationRequirements, country: createdCompany?.country ?? formData.country, useTestNetwork });
     const verificationRequired = verificationRequirements === "lax" || verificationEnforced;
@@ -138,7 +139,9 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
 
     const editTarget = (displayStep: DisplayStep): number | null => {
         if (displayStep.key === "identifiers") return step === 6 ? 5 : null;
-        if (createdCompany) return null;
+        // While the company is being created the answer still moves the flow
+        // on, so a step opened now would be closed again and its edits lost.
+        if (createdCompany || isCreating) return null;
         return displayStep.internal[0];
     };
 
@@ -187,6 +190,7 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
                     <Step4Create
                         teamId={teamId}
                         data={formData}
+                        onCreatingChange={setIsCreating}
                         onNext={(company, url, logId) => {
                             setCreatedCompany(company);
                             setVerificationUrl(url);

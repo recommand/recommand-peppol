@@ -23,8 +23,18 @@ export interface DocumentOutgoingNotificationProps {
   recipientAddress?: string | null;
   /** The names of the files attached to the email. */
   attachmentNames?: string[];
+  /** The name of the document's own XML among `attachmentNames`. */
+  documentXmlName?: string;
+  /**
+   * Why the email is sent: the company's notification settings (the default)
+   * or one of the team's rules. The footer names the cause and links to where
+   * it is changed.
+   */
+  cause?: "companySettings" | "rule";
   /** Where the company's notification settings are changed. */
   notificationSettingsUrl?: string;
+  /** Where the team's rules are changed. */
+  rulesUrl?: string;
   /**
    * How the document left the platform. Reports are filed with a tax
    * administration instead of being transmitted over the Peppol network.
@@ -43,7 +53,10 @@ export const DocumentOutgoingNotification = ({
   documentUrl,
   recipientAddress,
   attachmentNames,
+  documentXmlName,
+  cause = "companySettings",
   notificationSettingsUrl,
+  rulesUrl,
   channel = "peppol",
   t = fallbackT,
 }: DocumentOutgoingNotificationProps) => {
@@ -60,12 +73,19 @@ export const DocumentOutgoingNotification = ({
           : t`${typeLabel} sent to ${recipientName}`
       }
       reason={
-        <>
-          {t`You receive this email because notifications for sent documents are on for ${companyName}.`}{" "}
-          {notificationSettingsUrl ? (
-            <EmailLink href={notificationSettingsUrl}>{t`Change this in the company's notification settings.`}</EmailLink>
-          ) : null}
-        </>
+        cause === "rule" ? (
+          <>
+            {t`You receive this email because a rule in your team sends sent documents for ${companyName} to this address.`}{" "}
+            {rulesUrl ? <EmailLink href={rulesUrl}>{t`Change this in the team's rules.`}</EmailLink> : null}
+          </>
+        ) : (
+          <>
+            {t`You receive this email because notifications for sent documents are on for ${companyName}.`}{" "}
+            {notificationSettingsUrl ? (
+              <EmailLink href={notificationSettingsUrl}>{t`Change this in the company's notification settings.`}</EmailLink>
+            ) : null}
+          </>
+        )
       }
       t={t}
     >
@@ -86,7 +106,7 @@ export const DocumentOutgoingNotification = ({
           amount && currency ? { label: t`Amount`, value: `${amount} ${currency}`, strong: true } : null,
         ]}
       />
-      <EmailAction href={documentUrl} note={attachmentNote(t, attachmentNames)}>
+      <EmailAction href={documentUrl} note={attachmentNote(t, attachmentNames, documentXmlName)}>
         {isReport ? t`Open report` : t`Open document`}
       </EmailAction>
     </EmailLayout>
@@ -124,6 +144,7 @@ DocumentOutgoingNotification.PreviewProps = {
   currency: "EUR",
   recipientAddress: "0208:0477889900",
   attachmentNames: ["INV-2026-0912.pdf", "INV-2026-0912.xml"],
+  documentXmlName: "INV-2026-0912.xml",
   documentUrl: `${baseUrl}/documents/doc_123`,
   notificationSettingsUrl: `${baseUrl}/companies/c_123?tab=notifications`,
 } as DocumentOutgoingNotificationProps;

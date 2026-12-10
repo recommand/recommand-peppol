@@ -16,6 +16,11 @@ type Props = {
   companyUrl?: string | null;
   /** The company's Peppol identifiers, such as 0208:0123456789. */
   peppolIds?: string[];
+  /**
+   * What a verified company can do on Peppol: send and receive, only send, or
+   * neither because its team is a playground. Left out when it is not known.
+   */
+  peppolUse?: "sendAndReceive" | "sendOnly" | "playground";
   t?: TranslationFunction;
   event: {
     payload?: {
@@ -67,7 +72,9 @@ export default function CompanyVerificationNotification(props: Props) {
       </EmailStatus>
       <EmailHeading>
         {status === "verified"
-          ? t`${companyName} is live on Peppol`
+          ? props.peppolUse === "sendAndReceive"
+            ? t`${companyName} is live on Peppol`
+            : t`${companyName} is verified`
           : status === "rejected"
             ? t`The verification of ${companyName} was rejected`
             : status === "error"
@@ -76,7 +83,13 @@ export default function CompanyVerificationNotification(props: Props) {
       </EmailHeading>
       <EmailText>
         {status === "verified"
-          ? t`Great news! ${companyName} has been verified and is now active on the Peppol network. It can now send and receive electronic documents through Peppol.`
+          ? props.peppolUse === "sendAndReceive"
+            ? t`Great news! ${companyName} has been verified and is now active on the Peppol network. It can now send and receive electronic documents through Peppol.`
+            : props.peppolUse === "sendOnly"
+              ? t`Great news! ${companyName} has been verified. It can now send electronic documents through Peppol. It is not registered to receive documents.`
+              : props.peppolUse === "playground"
+                ? t`${companyName} has been verified. It belongs to a playground team, so its documents stay in the playground and are not exchanged on the Peppol network.`
+                : t`${companyName} has been verified.`
           : status === "rejected"
             ? t`${companyName} could not be verified, so it cannot send or receive documents on Peppol yet. Open the company to see what is needed and start the verification again.`
             : status === "error"
@@ -99,5 +112,6 @@ CompanyVerificationNotification.PreviewProps = {
   companyName: "Noordhaven Logistics NV",
   companyUrl: `${baseUrl}/companies/c_123`,
   peppolIds: ["0208:0456123987"],
+  peppolUse: "sendAndReceive",
   event: { payload: { companyId: "c_123", status: "verified" } },
 } as Props;

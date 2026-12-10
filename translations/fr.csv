@@ -1019,8 +1019,6 @@ Actions,Actions
 Add at least one webhook or email.,Ajoutez au moins un webhook ou une adresse e-mail.
 Add company,Ajouter une entreprise
 Additional identifier,Identifiant supplémentaire
-Address books from the previous composer,Carnets d'adresses de l'ancien éditeur
-Administrators get a reminder to revoke keys nobody uses any more.,Les administrateurs reçoivent un rappel pour révoquer les clés que plus personne n'utilise.
 After the sending and receiving step,Après l'étape d'envoi et de réception
 All conditions must match,Toutes les conditions doivent correspondre
 All events,Tous les événements
@@ -1216,7 +1214,6 @@ Reporting,Déclaration
 Representative confirms,Confirmation par le représentant
 Retry,Réessayer
 Retrying,Nouvelle tentative en cours
-Revoke one integration without touching the others. API activity shows which key did what.,Révoquez une intégration sans toucher aux autres. L'activité API indique quelle clé a fait quoi.
 Rose,Rose
 Rule ID copied to clipboard,Identifiant de la règle copié dans le presse-papiers
 Rule actions,Actions de la règle
@@ -1285,7 +1282,6 @@ The recipient is registered\, but does not receive this type of document over Pe
 The recipient or their server refused the document.,Le destinataire ou son serveur a refusé le document.
 The requests your integration made to the API\, with their responses and errors.,Les requêtes que votre intégration a envoyées à l'API\, avec leurs réponses et erreurs.
 Then,Alors
-These address books are read-only,Ces carnets d'adresses sont en lecture seule
 This rule does not exist or was deleted.,Cette règle n'existe pas ou a été supprimée.
 This scheme is not accepted by the Peppol registration of this company. Remove or change this identifier.,Ce schéma n'est pas accepté par l'enregistrement Peppol de cette entreprise. Supprimez ou modifiez cet identifiant.
 Time,Heure
@@ -1300,7 +1296,6 @@ UBL as sent on the network,UBL tel qu'envoyé sur le réseau
 URL,URL
 Unit price,Prix unitaire
 Unknown outcome,Résultat inconnu
-Unused for 90 days,Inutilisée depuis 90 jours
 Usage this month,Utilisation ce mois-ci
 Use them in Documents and in the documents API to build queues.,Utilisez-les dans Documents et dans l'API des documents pour constituer des files de traitement.
 Used by,Utilisé par
@@ -1431,3 +1426,24 @@ Your company {0} sent this document via the Peppol network. It has been delivere
 {0} is live on Peppol,{0} est en ligne sur Peppol
 Certified Peppol Access Point,Peppol Access Point certifié
 Attached: {0},Pièce jointe : {0}
+Technical details,Détails techniques
+Your saved customers and suppliers,Vos clients et fournisseurs enregistrés
+New customer,Nouveau client
+New supplier,Nouveau fournisseur
+Create customer,Créer le client
+Create supplier,Créer le fournisseur
+Delete customer,Supprimer le client
+Delete supplier,Supprimer le fournisseur
+Delete {0},Supprimer {0}
+Pick a saved customer when you send a document to fill in the recipient.,Choisissez un client enregistré lors de l'envoi d'un document pour remplir le destinataire.
+Suppliers are shared by every company in this team.,Les fournisseurs sont partagés par toutes les entreprises de cette équipe.
+Supplier,Fournisseur
+Failed to delete company,Échec de la suppression de l'entreprise
+Revoke one integration without touching the others.,Révoquez une intégration sans toucher aux autres.
+{0} is verified,{0} est vérifiée
+Great news! {0} has been verified. It can now send electronic documents through Peppol. It is not registered to receive documents.,Bonne nouvelle! {0} a été vérifiée. L'entreprise peut désormais envoyer des documents électroniques via Peppol. Elle n'est pas enregistrée pour recevoir des documents.
+{0} has been verified. It belongs to a playground team\, so its documents stay in the playground and are not exchanged on the Peppol network.,{0} a été vérifiée. L'entreprise appartient à une équipe de test\, ses documents restent donc dans l'environnement de test et ne sont pas échangés sur le réseau Peppol.
+{0} has been verified.,{0} a été vérifiée.
+You receive this email because a rule in your team sends received documents for {0} to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les documents reçus pour {0} à cette adresse.
+You receive this email because a rule in your team sends sent documents for {0} to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les documents envoyés pour {0} à cette adresse.
+Change this in the team's rules.,Vous pouvez modifier ce choix dans les règles de l'équipe.
