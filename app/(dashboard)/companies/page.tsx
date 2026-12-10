@@ -148,17 +148,22 @@ export default function Page() {
 
   const handleDeleteCompany = async (id: string) => {
     if (!activeTeam?.id) return;
-    const response = await client[":teamId"]["companies"][":companyId"].$delete({
-      param: { teamId: activeTeam.id, companyId: id },
-    });
-    const json = await response.json();
-    if (!json.success) {
-      toast.error(stringifyActionFailure(json.errors));
-      return;
+    try {
+      const response = await client[":teamId"]["companies"][":companyId"].$delete({
+        param: { teamId: activeTeam.id, companyId: id },
+      });
+      const json = await response.json();
+      if (!json.success) {
+        toast.error(stringifyActionFailure(json.errors));
+        return;
+      }
+      toast.success(t`Company deleted successfully`);
+      if (openCompanyId === id) setSearchParam("company", null);
+      fetchCompanies();
+    } catch (error) {
+      console.error("Error deleting company:", error);
+      toast.error(t`Failed to delete company`);
     }
-    toast.success(t`Company deleted successfully`);
-    if (openCompanyId === id) setSearchParam("company", null);
-    fetchCompanies();
   };
 
   const rows = useMemo<CompanyRow[]>(

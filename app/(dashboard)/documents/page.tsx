@@ -8,7 +8,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import type { RowSelectionState, SortingState } from "@tanstack/react-table";
+import type { ColumnFiltersState, RowSelectionState, SortingState, Updater } from "@tanstack/react-table";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
@@ -33,7 +33,7 @@ import {
   PopoverTrigger,
 } from "@core/components/ui/popover";
 import type { Label } from "@peppol/types/label";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { ExportDocumentsDialog } from "@peppol/components/export-documents-dialog";
 import type { ParsedOrUnknownDocumentType } from "@peppol/utils/type-repository/document-types/keys";
@@ -71,6 +71,24 @@ type DocumentsQuery = {
   from?: Date;
   to?: Date;
 };
+
+/**
+ * The statuses a document in each view can have, which are the ones the status
+ * filter offers there. Sent documents are never "received", and the other
+ * views are each a single status already, so they have no status filter.
+ */
+const VIEW_STATUSES: Record<View, DocumentStatus[]> = {
+  all: DOCUMENT_STATUSES,
+  sent: DOCUMENT_STATUSES.filter((status) => status !== "received"),
+  received: [],
+  failed: [],
+  unknown: [],
+};
+
+/** The filters the API takes one value for, so choosing a second value replaces the first. */
+const SINGLE_VALUE_FILTERS = ["status", "type", "createdAt"];
+
+const LG_QUERY = "(min-width: 1024px)";
 
 /** Combines two sets of conditions: both date bounds narrow, the rest of `b` wins. */
 function mergeQueries(a: DocumentsQuery, b: DocumentsQuery): DocumentsQuery {
@@ -162,7 +180,42 @@ export default function Page() {
       return next;
     }, { replace: true });
   }, [setSearchParams]);
+  // Opens the document beside the list, or closes it when it is the one open.
+  const toggleOpenDocument = useCallback((id: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (next.get("document") === id) next.delete("document");
+      else next.set("document", id);
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
   const [counts, setCounts] = useState<Partial<Record<View, number>>>({});
+
+  const handleColumnFiltersChange = useCallback((updater: Updater<ColumnFiltersState>) => {
+    setColumnFilters((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      return next.map((filter) => {
+        const values = filter.value;
+        if (!SINGLE_VALUE_FILTERS.includes(filter.id) || !Array.isArray(values) || values.length < 2) return filter;
+        const before = (prev.find((entry) => entry.id === filter.id)?.value as unknown[] | undefined) ?? [];
+        const added = values.filter((value) => !before.includes(value));
+        return { ...filter, value: [added.at(-1) ?? values.at(-1)] };
+      });
+    });
+  }, [setColumnFilters]);
+
+  // A status chosen in another view, or kept from an earlier visit, is dropped
+  // when the current view cannot show it, so the filter never names a status
+  // the list is not narrowed to.
+  useEffect(() => {
+    const allowed = VIEW_STATUSES[view];
+    const chosen = (columnFilters.find((filter) => filter.id === "status")?.value as DocumentStatus[] | undefined) ?? [];
+    const kept = chosen.filter((status) => allowed.includes(status)).slice(-1);
+    if (kept.length === chosen.length) return;
+    setColumnFilters((prev) =>
+      prev.flatMap((filter) => (filter.id !== "status" ? [filter] : kept.length > 0 ? [{ ...filter, value: kept }] : []))
+    );
+  }, [view, columnFilters, setColumnFilters]);
 
   const [documents, setDocuments] = useState<TransmittedDocumentWithoutBody[]>(
     []
@@ -233,14 +286,21 @@ export default function Page() {
     };
   }, [columnFilters, globalFilter]);
 
-  const filterQuery = useMemo(() => {
+  // The status and date filters as conditions for a view. A status only counts
+  // in a view that offers it, which also keeps the counts on the other tabs
+  // equal to what opening them shows.
+  const filterQuery = useCallback((forView: View) => {
     const single = (id: string) => {
       const values = (columnFilters.find((f) => f.id === id)?.value as string[] | undefined) ?? [];
       return values.length === 1 ? values[0] : undefined;
     };
+    const status = single("status") as DocumentStatus | undefined;
     return mergeQueries(
-      statusQuery(single("status") as DocumentStatus | undefined),
-      dateRangeQuery(single("createdAt") as DateRange | undefined)
+      mergeQueries(
+        statusQuery(status && VIEW_STATUSES[forView].includes(status) ? status : undefined),
+        dateRangeQuery(single("createdAt") as DateRange | undefined)
+      ),
+      viewQuery(forView)
     );
   }, [columnFilters]);
 
@@ -256,7 +316,7 @@ export default function Page() {
         param: { teamId: activeTeam.id },
         query: {
           ...baseQuery,
-          ...mergeQueries(filterQuery, viewQuery(view)),
+          ...filterQuery(view),
           page: page,
           limit: limit,
         },
@@ -298,7 +358,7 @@ export default function Page() {
             param: { teamId: activeTeam.id },
             query: {
               ...baseQuery,
-              ...mergeQueries(filterQuery, viewQuery(countedView)),
+              ...filterQuery(countedView),
               page: 1,
               limit: 1,
             },
@@ -897,8 +957,21 @@ export default function Page() {
         const summary = getDocumentSummary(row.original);
         const outgoing = row.original.direction === "outgoing";
         return (
-          <div className="flex flex-col">
-            <span className="font-mono text-sm">{summary.number ?? row.original.id.slice(0, 12)}</span>
+          <div className="flex flex-col items-start">
+            <Link
+              to={`/documents/${row.original.id}`}
+              className="rounded-sm font-mono text-sm outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={(event) => {
+                // A plain click or Enter does what clicking the row does. With
+                // a modifier key the browser opens the page in a new tab or window.
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                if (!window.matchMedia(LG_QUERY).matches) return;
+                event.preventDefault();
+                toggleOpenDocument(row.original.id);
+              }}
+            >
+              {summary.number ?? row.original.id.slice(0, 12)}
+            </Link>
             <span className="text-xs text-muted-foreground">
               <span aria-hidden="true">{outgoing ? "↗" : "↙"}</span>
               <span className="sr-only">{outgoing ? t`Sent` : t`Received`}</span>{" "}
@@ -1026,6 +1099,7 @@ export default function Page() {
     labels,
     language,
     t,
+    toggleOpenDocument,
   ]);
 
   const table = useReactTable({
@@ -1035,7 +1109,7 @@ export default function Page() {
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
+    onColumnFiltersChange: handleColumnFiltersChange,
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
     enableRowSelection: true,
@@ -1056,14 +1130,16 @@ export default function Page() {
   });
 
   const filterConfigs = useMemo<FilterConfig<TransmittedDocumentWithoutBody>[]>(() => [
-    {
-      id: "status",
-      title: t`Status`,
-      options: DOCUMENT_STATUSES.map((status) => ({
-        label: getDocumentStatusLabel(t, status),
-        value: status,
-      })),
-    },
+    ...(VIEW_STATUSES[view].length > 0
+      ? [{
+          id: "status",
+          title: t`Status`,
+          options: VIEW_STATUSES[view].map((status) => ({
+            label: getDocumentStatusLabel(t, status),
+            value: status,
+          })),
+        }]
+      : []),
     {
       id: "type",
       title: t`Type`,
@@ -1107,7 +1183,7 @@ export default function Page() {
           })),
         }]
       : []),
-  ], [companies, labels, t]);
+  ], [companies, labels, t, view]);
 
   const openDocument = useMemo(
     () => documents.find((document) => document.id === openDocumentId) ?? null,
@@ -1190,7 +1266,9 @@ export default function Page() {
           onPaginationChange({ pageIndex: 0, pageSize: limit });
         }}
       >
-        <TabsList variant="line" className="-mx-gutter w-auto justify-start px-gutter">
+        {/* On a narrow screen the tabs are wider than the page, so they scroll in their own strip. */}
+        <div className="-mx-gutter max-md:overflow-x-auto max-md:[scrollbar-width:none]">
+        <TabsList variant="line" className="w-max min-w-full justify-start px-gutter">
           {VIEWS.map((tab) => {
             const count = counts[tab];
             return (
@@ -1210,6 +1288,7 @@ export default function Page() {
             );
           })}
         </TabsList>
+        </div>
       </Tabs>
       {isLoading ? (
         <div className="flex items-center justify-center py-8">
@@ -1340,11 +1419,11 @@ export default function Page() {
             rowProps={(row) => ({
               onClick: (event) => {
                 if (isInteractiveTarget(event.target)) return;
-                if (!window.matchMedia("(min-width: 1024px)").matches) {
+                if (!window.matchMedia(LG_QUERY).matches) {
                   navigate(`/documents/${row.original.id}`);
                   return;
                 }
-                setSearchParam("document", row.original.id === openDocumentId ? null : row.original.id);
+                toggleOpenDocument(row.original.id);
               },
             })}
           />

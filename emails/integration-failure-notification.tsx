@@ -44,7 +44,7 @@ export const IntegrationFailureNotification = ({
   return (
     <EmailLayout
       preview={t`Integration ${integrationName} failed for ${companyName}`}
-      reason={t`You receive this email because you manage integrations for ${companyName}.`}
+      reason={t`You receive this email because you are a member or the support contact of the team that owns ${companyName}.`}
       t={t}
     >
       <EmailStatus tone="warning">{t`Action needed`}</EmailStatus>

@@ -1,7 +1,6 @@
 import { CircleX, TriangleAlert } from "lucide-react";
 import type { ValidationResponse } from "@peppol/types/validation";
 import { useTranslation } from "@core/hooks/use-translation";
-import { Badge } from "@core/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -54,22 +53,6 @@ export function ValidationDetails({ validation }: ValidationDetailsProps) {
 
 interface ValidationStatusProps {
   validation: ValidationResponse | null | undefined;
-}
-
-/** The validation result next to the document's title; nothing for a valid document. */
-export function ValidationStatusBadge({ validation }: ValidationStatusProps) {
-  const { t } = useTranslation();
-  const status = getValidationStatus(t, validation);
-  if (!status) return null;
-
-  return (
-    <Badge
-      variant={status.kind === "invalid" ? "destructive" : "outline"}
-      className="text-sm"
-    >
-      {status.label}
-    </Badge>
-  );
 }
 
 /**

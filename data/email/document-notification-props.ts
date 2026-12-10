@@ -1,6 +1,8 @@
 import type { DocumentIncomingNotificationProps } from "@peppol/emails/document-incoming-notification";
 import type { DocumentOutgoingNotificationProps } from "@peppol/emails/document-outgoing-notification";
 import { getCompanyById } from "@peppol/data/companies";
+import { getTeamExtensionAndCompanyByCompanyId } from "@peppol/data/teams";
+import { shouldInteractWithPeppolNetwork } from "@peppol/utils/playground";
 import { getCompanyIdentifiers } from "@peppol/data/company-identifiers";
 import { extractDocumentAttachments } from "@peppol/data/email/document-attachments";
 import { labels, transmittedDocuments } from "@peppol/db/schema";
@@ -71,7 +73,9 @@ export async function buildIncomingDocumentNotificationProps(
     currency,
     documentUrl: `${getAppBaseUrl()}/documents/${document.id}`,
     senderAddress: document.senderId,
-    notificationSettingsUrl: `${getAppBaseUrl()}/companies/${company.id}?tab=notifications`,
+    // These props are built for an email a rule sends, not the company's notification settings.
+    cause: "rule",
+    rulesUrl: `${getAppBaseUrl()}/webhooks`,
   };
 }
 
@@ -115,7 +119,8 @@ export async function buildOutgoingDocumentNotificationProps(
     currency,
     documentUrl: `${getAppBaseUrl()}/documents/${document.id}`,
     recipientAddress: document.receiverId,
-    notificationSettingsUrl: `${getAppBaseUrl()}/companies/${company.id}?tab=notifications`,
+    cause: "rule",
+    rulesUrl: `${getAppBaseUrl()}/webhooks`,
     channel: getDocumentType(document.type)?.class === "reporting" ? "reporting" : "peppol",
   };
 }
@@ -188,13 +193,29 @@ export async function buildCompanyVerificationNotificationProps(event: EventEnve
         })
       : undefined;
 
-  const company = payload?.companyId
-    ? await getCompanyById(payload.companyId)
+  const found = payload?.companyId
+    ? await getTeamExtensionAndCompanyByCompanyId(payload.companyId)
     : null;
+  const company = found?.company ?? null;
 
   const identifiers = company ? await getCompanyIdentifiers(company.id) : [];
 
+  // What being verified lets the company do: a playground team's documents
+  // never reach the network, and only a company that is set to receive is
+  // registered there as a recipient.
+  const peppolUse: "playground" | "sendAndReceive" | "sendOnly" | undefined = !company
+    ? undefined
+    : !shouldInteractWithPeppolNetwork({
+          isPlayground: found?.teamExtension?.isPlayground,
+          useTestNetwork: found?.teamExtension?.useTestNetwork,
+        })
+      ? "playground"
+      : company.isSmpRecipient
+        ? "sendAndReceive"
+        : "sendOnly";
+
   return {
+    peppolUse,
     companyName: company?.name ?? payload?.companyId ?? "Unknown",
     companyUrl: payload?.companyId
       ? `${getAppBaseUrl()}/companies/${payload.companyId}`

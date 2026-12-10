@@ -1019,8 +1019,6 @@ Actions,Acties
 Add at least one webhook or email.,Voeg minstens één webhook of e-mailadres toe.
 Add company,Bedrijf toevoegen
 Additional identifier,Extra identificatie
-Address books from the previous composer,Adresboeken uit het vorige verzendscherm
-Administrators get a reminder to revoke keys nobody uses any more.,Beheerders krijgen een herinnering om sleutels in te trekken die niemand meer gebruikt.
 After the sending and receiving step,Na de stap Verzenden en ontvangen
 All conditions must match,Aan alle voorwaarden moet worden voldaan
 All events,Alle gebeurtenissen
@@ -1216,7 +1214,6 @@ Reporting,Rapportering
 Representative confirms,Vertegenwoordiger bevestigt
 Retry,Opnieuw proberen
 Retrying,Nieuwe poging
-Revoke one integration without touching the others. API activity shows which key did what.,Trek de toegang van één integratie in zonder de andere te raken. API-activiteit toont welke sleutel wat heeft gedaan.
 Rose,Roze
 Rule ID copied to clipboard,Regel-ID gekopieerd naar klembord
 Rule actions,Regelacties
@@ -1285,7 +1282,6 @@ The recipient is registered\, but does not receive this type of document over Pe
 The recipient or their server refused the document.,De ontvanger of diens server heeft het document geweigerd.
 The requests your integration made to the API\, with their responses and errors.,De verzoeken die je integratie naar de API heeft gestuurd\, met de antwoorden en fouten.
 Then,Dan
-These address books are read-only,Deze adresboeken zijn alleen-lezen
 This rule does not exist or was deleted.,Deze regel bestaat niet of is verwijderd.
 This scheme is not accepted by the Peppol registration of this company. Remove or change this identifier.,Dit schema wordt niet geaccepteerd door de Peppol-registratie van dit bedrijf. Verwijder of wijzig deze identificatie.
 Time,Tijd
@@ -1300,7 +1296,6 @@ UBL as sent on the network,UBL zoals verzonden op het netwerk
 URL,URL
 Unit price,Eenheidsprijs
 Unknown outcome,Onbekend resultaat
-Unused for 90 days,90 dagen ongebruikt
 Usage this month,Gebruik deze maand
 Use them in Documents and in the documents API to build queues.,Gebruik ze in Documenten en in de documenten-API om wachtrijen op te bouwen.
 Used by,Gebruikt door
@@ -1431,3 +1426,24 @@ Your company {0} sent this document via the Peppol network. It has been delivere
 {0} is live on Peppol,{0} is live op Peppol
 Certified Peppol Access Point,Gecertificeerd Peppol Access Point
 Attached: {0},Bijlage {0}
+Technical details,Technische details
+Your saved customers and suppliers,Je opgeslagen klanten en leveranciers
+New customer,Nieuwe klant
+New supplier,Nieuwe leverancier
+Create customer,Klant aanmaken
+Create supplier,Leverancier aanmaken
+Delete customer,Klant verwijderen
+Delete supplier,Leverancier verwijderen
+Delete {0},{0} verwijderen
+Pick a saved customer when you send a document to fill in the recipient.,Kies een opgeslagen klant wanneer je een document verzendt om de ontvanger in te vullen.
+Suppliers are shared by every company in this team.,Leveranciers worden gedeeld door alle bedrijven in dit team.
+Supplier,Leverancier
+Failed to delete company,Bedrijf verwijderen mislukt
+Revoke one integration without touching the others.,Trek de toegang van één integratie in zonder de andere te raken.
+{0} is verified,{0} is geverifieerd
+Great news! {0} has been verified. It can now send electronic documents through Peppol. It is not registered to receive documents.,Goed nieuws! {0} is geverifieerd. Het bedrijf kan nu elektronische documenten verzenden via Peppol. Het is niet geregistreerd om documenten te ontvangen.
+{0} has been verified. It belongs to a playground team\, so its documents stay in the playground and are not exchanged on the Peppol network.,{0} is geverifieerd. Het bedrijf hoort bij een testteam\, dus de documenten blijven in de testomgeving en worden niet uitgewisseld op het Peppol-netwerk.
+{0} has been verified.,{0} is geverifieerd.
+You receive this email because a rule in your team sends received documents for {0} to this address.,Je ontvangt deze e-mail omdat een regel in je team ontvangen documenten voor {0} naar dit adres stuurt.
+You receive this email because a rule in your team sends sent documents for {0} to this address.,Je ontvangt deze e-mail omdat een regel in je team verzonden documenten voor {0} naar dit adres stuurt.
+Change this in the team's rules.,Wijzig dit in de regels van het team.
