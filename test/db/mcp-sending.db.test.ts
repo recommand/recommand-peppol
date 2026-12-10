@@ -10,7 +10,8 @@ import { COMPANY_ID, TEAM_ID, connectTestDatabase, seedTeamAndCompany, testDatab
 // point and the mail service stand in for the real ones.
 
 const PEPPOL_RECIPIENT = "0208:0428643097";
-const SEND_TOOLS = ["describe_document", "prepare_send", "send_document"];
+// Describing a document type needs no permission, so it isn't one of them
+const SEND_TOOLS = ["prepare_send", "send_document"];
 const BIS3_INVOICE =
   "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1";
 const BILLING_PROCESS = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
@@ -183,11 +184,13 @@ describe.skipIf(!testDatabaseUrl)("sending through the MCP server against Postgr
     await pool?.end();
   });
 
-  it("offers the send tools only to a credential that may send", async () => {
+  it("offers the send tools only to a credential that may send, and describing a document type to any", async () => {
     const names = async (as: string) => (await rpc("tools/list", {}, as)).result.tools.map((tool: { name: string }) => tool.name);
 
-    expect(await names(sender)).toEqual(expect.arrayContaining(SEND_TOOLS));
-    expect((await names(reader)).filter((name: string) => SEND_TOOLS.includes(name))).toEqual([]);
+    expect(await names(sender)).toEqual(expect.arrayContaining(["describe_document", ...SEND_TOOLS]));
+    const readerTools = await names(reader);
+    expect(readerTools).toContain("describe_document");
+    expect(readerTools.filter((name: string) => SEND_TOOLS.includes(name))).toEqual([]);
   });
 
   it("describes a document type's fields, and raw XML as a string", async () => {
@@ -546,10 +549,21 @@ describe.skipIf(!testDatabaseUrl)("sending through the MCP server against Postgr
     transmit = async () => ({ ok: true });
     const { handle } = (await callTool("prepare_send", { companyId: COMPANY_ID, ...peppolInvoice(), document: invoice("INV-AUDIT").document }))
       .structuredContent;
-    await rpc("tools/call", { arguments: { handle }, name: "send_document" }, sender, {
-      "User-Agent": "mcp-audit-check",
-      "X-Forwarded-For": "203.0.113.7",
-    });
+    // The address only counts from the header the proxy in front of the app is configured to set
+    const clientIpHeader = process.env.CLIENT_IP_HEADER;
+    process.env.CLIENT_IP_HEADER = "x-forwarded-for";
+    try {
+      await rpc("tools/call", { arguments: { handle }, name: "send_document" }, sender, {
+        "User-Agent": "mcp-audit-check",
+        "X-Forwarded-For": "203.0.113.7",
+      });
+    } finally {
+      if (clientIpHeader === undefined) {
+        delete process.env.CLIENT_IP_HEADER;
+      } else {
+        process.env.CLIENT_IP_HEADER = clientIpHeader;
+      }
+    }
 
     const { rows } = await pool.query(
       `SELECT actor_api_key_id, actor_ip, actor_user_agent, team_id FROM audit_events
