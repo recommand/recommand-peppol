@@ -1781,28 +1781,19 @@ The document as rendered; no PDF is attached. Updates as you type.,Le document t
 1 company on the Peppol network through your integration.,1 entreprise sur le réseau Peppol via votre intégration.
 1 delivery failed,1 livraison en échec
 1 delivery outcome unknown,1 résultat de livraison inconnu
-1 endpoint\, delivering,1 point de terminaison\, livraisons OK
-API,API
 All documents,Tous les documents
 Check,Vérifier
 Documents per day,Documents par jour
 Failed delivery,Livraison en échec
 Failed to load document statistics,Impossible de charger les statistiques des documents
-French reporting,E-reporting France
-Integration health,État de l'intégration
 Last {0} days,{0} derniers jours
 Log,Journal
 No confirmation after 4 h,Aucune confirmation après 4 h
 No deliveries in this period,Aucune livraison sur cette période
 No documents yet.,Aucun document pour l'instant.
-No filings today,Aucun dépôt aujourd'hui
-No sends in the last 24 h,Aucun envoi au cours des dernières 24 h
-None set up,Aucun configuré
-Not measured yet,Pas encore mesuré
 Not set up,Non configuré
 Nothing in the previous {0} days,Rien au cours des {0} jours précédents
 Nothing needs your attention.,Rien ne requiert votre attention.
-Peppol network,Réseau Peppol
 Period,Période
 Playgrounds have no document quota,Les playgrounds n'ont pas de quota de documents
 Quota,Quota
@@ -1813,20 +1804,12 @@ Sent · {0} days,Envoyés · {0} jours
 Unavailable,Indisponible
 Unlimited,Illimité
 Webhook failing since {0},Webhook en échec depuis {0}
-all filed,tous déposés
 {0} companies awaiting verification,{0} entreprises en attente de vérification
 {0} companies on the Peppol network through your integration.,{0} entreprises sur le réseau Peppol via votre intégration.
 {0} deliveries failed,{0} livraisons en échec
 {0} delivery outcomes unknown,{0} résultats de livraison inconnus
-{0} endpoints\, all delivering,{0} points de terminaison\, toutes les livraisons OK
-{0} filings today,{0} dépôts aujourd'hui
-{0} of {1} endpoints failing,{0} points de terminaison sur {1} en échec
 {0} pending · {1} failed,{0} en attente · {1} en échec
-{0} rejected,{0} rejetés
-{0} sends in 24 h · no errors,{0} envois en 24 h · aucune erreur
-{0} sends in 24 h · {1} failed,{0} envois en 24 h · {1} en échec
 {0} vs previous {1} days,{0} par rapport aux {1} jours précédents
-{0} waiting,{0} en attente
 {0} webhooks failing,{0} webhooks en échec
 1 key,1 clé
 {0} keys,{0} clés

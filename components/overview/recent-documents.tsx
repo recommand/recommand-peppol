@@ -1,3 +1,4 @@
+import { DateTime } from "@core/components/date-time";
 import { Skeleton } from "@core/components/ui/skeleton";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -99,7 +100,7 @@ export function RecentDocuments({
               <li key={document.id} className="border-t">
                 <Link
                   to={`/documents/${document.id}`}
-                  className="grid h-10 grid-cols-[7.5rem_minmax(0,9.5rem)_minmax(0,1fr)_auto] items-center gap-4 outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[7.5rem_minmax(0,9.5rem)_minmax(0,1fr)_minmax(0,10rem)_6rem]"
+                  className="grid h-10 grid-cols-[7.5rem_minmax(0,9.5rem)_minmax(0,1fr)_auto] items-center gap-4 outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[7.5rem_minmax(0,9.5rem)_minmax(0,1fr)_minmax(0,10rem)_6rem] xl:grid-cols-[7.5rem_minmax(0,11rem)_minmax(0,1fr)_minmax(0,14rem)_8rem_7rem]"
                 >
                   <StatusLabel {...getDocumentStatusPixel(status)} className="whitespace-nowrap">
                     {getDocumentStatusLabel(t, status)}
@@ -118,6 +119,11 @@ export function RecentDocuments({
                   <span className="text-right text-xs whitespace-nowrap tabular-nums">
                     {summary.amount !== null ? formatAmount(summary.amount, summary.currency, language) : "—"}
                   </span>
+                  <DateTime
+                    value={document.createdAt}
+                    format="compact"
+                    className="hidden text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums xl:block"
+                  />
                 </Link>
               </li>
             );

@@ -10,7 +10,6 @@ import type { Companies } from "@peppol/api/companies";
 import type { Overview } from "@peppol/api/overview";
 import { getCompanyVerificationState, useTeamVerificationSettings } from "@peppol/components/companies/peppol-status";
 import { DocumentsChart } from "@peppol/components/overview/documents-chart";
-import { IntegrationHealth } from "@peppol/components/overview/integration-health";
 import { KpiCard } from "@peppol/components/overview/kpi-card";
 import { NeedsAttention } from "@peppol/components/overview/needs-attention";
 import { OnboardingOverview } from "@peppol/components/overview/onboarding/onboarding-overview";
@@ -30,7 +29,7 @@ import {
   type OverviewQuotaCard,
   PlaygroundQuotaCard,
 } from "@peppol/components/overview/quota";
-import { useIntegrationHealth, useWebhookHealth } from "@peppol/components/overview/use-overview-health";
+import { useWebhookHealth } from "@peppol/components/overview/use-overview-health";
 import { getPlayground } from "@peppol/lib/client/playgrounds";
 import type { DocumentStatsDay } from "@peppol/data/document-stats";
 import { rc } from "@recommand/lib/client";
@@ -205,7 +204,6 @@ function Dashboard() {
   }, [activeTeam?.id, period, companyIds, timeZone, t]);
 
   const webhookHealth = useWebhookHealth(activeTeam?.id ?? "");
-  const integrationHealth = useIntegrationHealth(activeTeam?.id ?? "", companyIds, timeZone);
 
   const companiesById = useMemo(
     () => new Map((companies ?? []).map((company) => [company.id, company.name])),
@@ -338,14 +336,7 @@ function Dashboard() {
               failingWebhooks={webhookHealth.isLoading ? null : (webhookHealth.health?.failing ?? [])}
             />
           </div>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <RecentDocuments teamId={activeTeam.id} companyIds={companyIds} companiesById={companiesById} />
-            <IntegrationHealth
-              webhooks={webhookHealth.health}
-              health={integrationHealth.health}
-              isLoading={webhookHealth.isLoading || integrationHealth.isLoading}
-            />
-          </div>
+          <RecentDocuments teamId={activeTeam.id} companyIds={companyIds} companiesById={companiesById} />
         </>
       )}
     </PageTemplate>

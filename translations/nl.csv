@@ -1781,28 +1781,19 @@ The document as rendered; no PDF is attached. Updates as you type.,Het document 
 1 company on the Peppol network through your integration.,1 bedrijf op het Peppol-netwerk via je integratie.
 1 delivery failed,1 aflevering mislukt
 1 delivery outcome unknown,1 afleverstatus onbekend
-1 endpoint\, delivering,1 endpoint\, levert af
-API,API
 All documents,Alle documenten
 Check,Controleren
 Documents per day,Documenten per dag
 Failed delivery,Mislukte aflevering
 Failed to load document statistics,Laden van de documentstatistieken mislukt
-French reporting,Franse e-reporting
-Integration health,Status van de integratie
 Last {0} days,Laatste {0} dagen
 Log,Log
 No confirmation after 4 h,Geen bevestiging na 4 u
 No deliveries in this period,Geen afleveringen in deze periode
 No documents yet.,Nog geen documenten.
-No filings today,Vandaag geen aangiftes
-No sends in the last 24 h,Geen verzendingen in de laatste 24 u
-None set up,Geen ingesteld
-Not measured yet,Nog niet gemeten
 Not set up,Niet ingesteld
 Nothing in the previous {0} days,Niets in de vorige {0} dagen
 Nothing needs your attention.,Niets vraagt je aandacht.
-Peppol network,Peppol-netwerk
 Period,Periode
 Playgrounds have no document quota,Playgrounds hebben geen documentquotum
 Quota,Quotum
@@ -1813,20 +1804,12 @@ Sent · {0} days,Verzonden · {0} dagen
 Unavailable,Niet beschikbaar
 Unlimited,Onbeperkt
 Webhook failing since {0},Webhook faalt sinds {0}
-all filed,alles aangegeven
 {0} companies awaiting verification,{0} bedrijven wachten op verificatie
 {0} companies on the Peppol network through your integration.,{0} bedrijven op het Peppol-netwerk via je integratie.
 {0} deliveries failed,{0} afleveringen mislukt
 {0} delivery outcomes unknown,{0} afleverstatussen onbekend
-{0} endpoints\, all delivering,{0} endpoints\, alle leveren af
-{0} filings today,{0} aangiftes vandaag
-{0} of {1} endpoints failing,{0} van {1} endpoints falen
 {0} pending · {1} failed,{0} in afwachting · {1} mislukt
-{0} rejected,{0} afgewezen
-{0} sends in 24 h · no errors,{0} verzendingen in 24 u · geen fouten
-{0} sends in 24 h · {1} failed,{0} verzendingen in 24 u · {1} mislukt
 {0} vs previous {1} days,{0} t.o.v. vorige {1} dagen
-{0} waiting,{0} in afwachting
 {0} webhooks failing,{0} webhooks falen
 1 key,1 sleutel
 {0} keys,{0} sleutels
