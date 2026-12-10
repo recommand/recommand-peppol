@@ -9,7 +9,7 @@ import { stringifyActionFailure } from "@recommand/lib/utils";
 
 const client = rc<Companies>("peppol");
 
-async function createVerificationSession(teamId: string, companyId: string) {
+export async function createVerificationSession(teamId: string, companyId: string) {
   const response = await client[":teamId"]["companies"][":companyId"]["verify"].$post({
     param: { teamId, companyId },
   });

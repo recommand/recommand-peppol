@@ -29,6 +29,7 @@
       "@recommand/*": ["../framework/*"],
       "@core/*": ["../core/*"],
       "@peppol/*": ["./*"],
+      "virtual:recommand-file-based-router": ["../framework/app/src/vite-env.d.ts"]
     }
   }
 }

@@ -205,7 +205,7 @@ export default function SendDocumentPage() {
         </Tabs>
       }
       mainClassName="flex flex-col pt-6 pb-0"
-      asideClassName="w-[min(520px,44%)] border-l-0"
+      asideClassName="w-[clamp(400px,38%,880px)] border-l-0"
       aside={isLargeScreen ? apiPanel(false) : undefined}
     >
       <DocumentForm

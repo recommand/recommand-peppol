@@ -1375,6 +1375,81 @@ API request or preview,Requête API ou aperçu
 Full size,Grand format
 Generated PDF\, attached to the Peppol document. Updates as you type.,PDF généré\, joint au document Peppol. Se met à jour pendant la saisie.
 The document as rendered; no PDF is attached. Updates as you type.,Le document tel qu'il est rendu ; aucun PDF n'est joint. Se met à jour pendant la saisie.
+1 company awaiting verification,1 entreprise en attente de vérification
+1 company on the Peppol network through your integration.,1 entreprise sur le réseau Peppol via votre intégration.
+1 delivery failed,1 livraison en échec
+1 delivery outcome unknown,1 résultat de livraison inconnu
+All documents,Tous les documents
+Check,Vérifier
+Documents per day,Documents par jour
+Failed delivery,Livraison en échec
+Failed to load document statistics,Impossible de charger les statistiques des documents
+Last {0} days,{0} derniers jours
+Log,Journal
+No confirmation after 4 h,Aucune confirmation après 4 h
+No deliveries in this period,Aucune livraison sur cette période
+No documents yet.,Aucun document pour l'instant.
+Not set up,Non configuré
+Nothing in the previous {0} days,Rien au cours des {0} jours précédents
+Nothing needs your attention.,Rien ne requiert votre attention.
+Period,Période
+Playgrounds have no document quota,Les playgrounds n'ont pas de quota de documents
+Quota,Quota
+Received · {0} days,Reçus · {0} jours
+Recent documents,Documents récents
+Review,Examiner
+Sent · {0} days,Envoyés · {0} jours
+Unavailable,Indisponible
+Unlimited,Illimité
+Webhook failing since {0},Webhook en échec depuis {0}
+{0} companies awaiting verification,{0} entreprises en attente de vérification
+{0} companies on the Peppol network through your integration.,{0} entreprises sur le réseau Peppol via votre intégration.
+{0} deliveries failed,{0} livraisons en échec
+{0} delivery outcomes unknown,{0} résultats de livraison inconnus
+{0} pending · {1} failed,{0} en attente · {1} en échec
+{0} vs previous {1} days,{0} par rapport aux {1} jours précédents
+{0} webhooks failing,{0} webhooks en échec
+1 key,1 clé
+{0} keys,{0} clés
+A director confirms their identity and signs the mandate. Receiving starts after that.,Un dirigeant confirme son identité et signe le mandat. La réception commence ensuite.
+A playground team has its own API keys. Simulate an incoming invoice\, a delivery failure or a verification result.,Un environnement de test a ses propres clés API. Simulez une facture entrante\, un échec de livraison ou un résultat de vérification.
+A playground team simulates the network\, including failures.,Un environnement de test simule le réseau\, échecs compris.
+Add a webhook rule,Ajouter une règle de webhook
+Add rule,Ajouter une règle
+Add your first company,Ajouter votre première entreprise
+Create an API key,Créer une clé API
+Create playground team,Créer un environnement de test
+Failed to skip the step,Impossible de passer l'étape
+Get document.received and delivery updates in your system.,Recevez document.received et les mises à jour de livraison dans votre système.
+Get to your first delivered document,Jusqu'à votre premier document livré
+In review,En cours d'examen
+Keys belong to the team. You see the secret once.,Les clés appartiennent à l'équipe. Le secret n'est affiché qu'une fois.
+No documents yet. Sent and received documents appear here as soon as the first one moves.,Aucun document pour l'instant. Les documents envoyés et reçus apparaissent ici dès le premier échange.
+Not needed for this team,Pas nécessaire pour cette équipe
+Not started,Pas commencée
+Nothing has failed yet. Delivery problems and unknown outcomes show up here.,Rien n'a échoué pour l'instant. Les problèmes de livraison et les résultats inconnus apparaissent ici.
+Nothing leaves Recommand: the playground simulates the network\, including failures.,Rien ne quitte Recommand : l'environnement de test simule le réseau\, échecs compris.
+Open playground,Ouvrir l'environnement de test
+Open the link to verify yourself\, or copy it for a director of {0}.,Ouvrez le lien pour vérifier vous-même\, ou copiez-le pour un dirigeant de {0}.
+Read the quickstart,Lire le guide de démarrage
+Send a test document,Envoyer un document de test
+Send a test document in the playground,Envoyer un document de test dans l'environnement de test
+Sent from a playground,Envoyé depuis un environnement de test
+Sent from this team,Envoyé depuis cette équipe
+Skip,Passer
+Skipped,Passée
+Start a new verification\, or contact support@recommand.eu if it fails again.,Lancez une nouvelle vérification\, ou contactez support@recommand.eu si elle échoue à nouveau.
+Test without touching the network,Tester sans toucher au réseau
+The legal entity you send and receive Peppol documents for.,L'entité juridique pour laquelle vous envoyez et recevez des documents Peppol.
+Verification failed,Échec de la vérification
+Verify your companies,Vérifier vos entreprises
+Verify {0},Vérifier {0}
+Waiting for the representative,En attente du représentant
+We are checking the verification. Receiving starts once it is approved.,Nous vérifions la demande. La réception commence dès son approbation.
+Welcome,Bienvenue
 Your first company,Votre première entreprise
-The legal entity you send and receive Peppol documents for.,L’entité juridique pour laquelle vous envoyez et recevez des documents Peppol.
+started {0},commencée {0}
+{0} is set up. One step left before your first document moves.,{0} est configurée. Plus qu'une étape avant votre premier document.
+{0} is set up. {1} steps left before your first document moves.,{0} est configurée. Plus que {1} étapes avant votre premier document.
+{0} of {1} done,{0} sur {1} terminées
 Certified Peppol Access Point,Peppol Access Point certifié
