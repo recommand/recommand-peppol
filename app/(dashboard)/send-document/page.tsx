@@ -175,13 +175,14 @@ export default function SendDocumentPage() {
     };
   }, [client, payload, selectedCompanyId, kind, isSelfBilling]);
 
-  const apiPanel = (
+  const apiPanel = (inline: boolean) => (
     <ApiPanel
       formData={payload}
       companyId={selectedCompanyId}
       response={lastResponse}
       previewHtml={previewHtml}
       previewSupported={kind !== "xml"}
+      inline={inline}
     />
   );
 
@@ -205,7 +206,7 @@ export default function SendDocumentPage() {
       }
       mainClassName="flex flex-col pt-6 pb-0"
       asideClassName="w-[min(520px,44%)] border-l-0"
-      aside={isLargeScreen ? apiPanel : undefined}
+      aside={isLargeScreen ? apiPanel(false) : undefined}
     >
       <DocumentForm
         key={`${activeTeam?.id ?? "no-team"}-${kind}`}
@@ -223,10 +224,10 @@ export default function SendDocumentPage() {
       />
       {!isLargeScreen && (
         <section
-          aria-label={t`API request`}
+          aria-label={t`API request or preview`}
           className="mb-gutter h-[36rem] shrink-0 overflow-hidden rounded-lg"
         >
-          {apiPanel}
+          {apiPanel(true)}
         </section>
       )}
       {prompt}
