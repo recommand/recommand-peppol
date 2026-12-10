@@ -862,6 +862,13 @@
       "when": 1796907660000,
       "tag": "20261210130100_grant_permissions_on_existing_routes",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796914074290,
+      "tag": "20261210144754_transmitted_documents_team_created_at_index",
+      "breakpoints": true
     }
   ]
 }
