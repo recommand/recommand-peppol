@@ -565,32 +565,34 @@ export function AddressBooksPage() {
       aside={<EntityPanel panel={panel}>{panelContent}</EntityPanel>}
     >
       <div className="flex flex-col gap-4">
-        <div className="-mx-gutter flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-gutter">
-          <Tabs value={book} onValueChange={(value) => panel.guard(() => switchBook(value as AddressBook))}>
-            <TabsList variant="line" className="border-0">
+        <Tabs value={book} onValueChange={(value) => panel.guard(() => switchBook(value as AddressBook))}>
+          <div className="-mx-gutter max-md:overflow-x-auto max-md:[scrollbar-width:none]">
+            <TabsList variant="line" className="w-max min-w-full justify-start px-gutter">
               <TabsTrigger value="customers" className="font-normal">
                 {t`Customers`}
                 {totals.customers !== null && (
-                  <span className="text-micro text-muted-foreground">{formatCount(totals.customers)}</span>
+                  <span className="text-xs tabular-nums text-muted-foreground">{formatCount(totals.customers)}</span>
                 )}
               </TabsTrigger>
               <TabsTrigger value="suppliers" className="font-normal">
                 {t`Suppliers`}
                 {totals.suppliers !== null && (
-                  <span className="text-micro text-muted-foreground">{formatCount(totals.suppliers)}</span>
+                  <span className="text-xs tabular-nums text-muted-foreground">{formatCount(totals.suppliers)}</span>
                 )}
               </TabsTrigger>
             </TabsList>
-          </Tabs>
+          </div>
+        </Tabs>
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
               setPage(1);
             }}
-            placeholder={isCustomers ? t`Search customers...` : t`Search suppliers...`}
-            aria-label={isCustomers ? t`Search customers...` : t`Search suppliers...`}
-            className="w-60"
+            placeholder={t`Name, VAT or external ID`}
+            aria-label={isCustomers ? t`Search customers` : t`Search suppliers`}
+            className="w-full sm:w-[250px]"
           />
         </div>
         {isLoading ? (
@@ -598,7 +600,7 @@ export function AddressBooksPage() {
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="-mt-4 flex flex-col gap-4">
+          <div className="flex flex-col gap-4">
             <DataTable
               columns={columns}
               table={table}

@@ -446,8 +446,9 @@ export default function DocumentDetailPage() {
           {timeline.length > 0 && (
             <ol className="flex flex-col gap-4 rounded-lg border p-5 sm:flex-row sm:gap-1">
               {timeline.map((event, index) => (
-                <li key={event.key} className="flex min-w-0 flex-1 flex-col gap-2">
-                  <div className="flex items-center gap-2">
+                <li key={event.key} className="flex min-w-0 flex-1 gap-3 sm:flex-col sm:gap-2">
+                  {/* Beside the label on a narrow screen, above it with the connector from sm. */}
+                  <div className="flex h-5 shrink-0 items-center gap-2">
                     <StatusPixel {...event.pixel} size="lg" />
                     {index < timeline.length - 1 && (
                       <div className="hidden h-[1.5px] flex-1 bg-status-normal sm:block" />
