@@ -180,7 +180,8 @@ const modeTriggerClassName =
 
 /**
  * The document as rendered, on the panel's surface. On a narrow panel the
- * sheet gets small; "Full size" shows it as large as the screen allows.
+ * sheet gets small; "Full size" shows it at its own size, in a dialog that
+ * ends where the sheet ends.
  */
 function PreviewPanel({
   modeSwitch,
@@ -220,7 +221,7 @@ function PreviewPanel({
       </div>
 
       {html ? (
-        <div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
           <DocumentSheet html={html} title={t`Document preview`} />
         </div>
       ) : (
@@ -240,12 +241,12 @@ function PreviewPanel({
       )}
 
       <Dialog open={fullSize && !!html} onOpenChange={setFullSize}>
-        <DialogContent className="flex h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden bg-muted p-0 sm:max-w-4xl">
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden bg-muted p-0 sm:max-w-4xl">
           <DialogHeader className="shrink-0 border-b bg-background px-6 py-4 pr-14">
             <DialogTitle>{t`Document preview`}</DialogTitle>
           </DialogHeader>
           {html && (
-            <div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
               <DocumentSheet html={html} title={t`Document preview`} />
             </div>
           )}

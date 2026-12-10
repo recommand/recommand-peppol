@@ -5,6 +5,7 @@ const SHEET_WIDTH = 794;
 const SHEET_HEIGHT = 1123;
 const SHEET_GUTTER = 32;
 const FRAME_WIDTH = SHEET_WIDTH + 2 * SHEET_GUTTER;
+const FRAME_HEIGHT = SHEET_HEIGHT + 2 * SHEET_GUTTER;
 
 // The rendered document draws its own sheet on a coloured page. Here the page
 // is the panel's surface, and the sheet takes A4 proportions so it reads as
@@ -23,36 +24,39 @@ function withSheetStyle(html: string) {
 }
 
 /**
- * A rendered document as a sheet, scaled to the width of its container and
- * never above its own size; a longer document scrolls inside the sheet's frame.
+ * A rendered document as one A4 sheet, scaled to the width of its container
+ * and never above its own size. The sheet keeps A4 proportions, so whatever
+ * holds it can size itself to the sheet; a document longer than a page
+ * scrolls inside the sheet.
  *
  * The frame is sandboxed without exceptions: the render holds text chosen by
  * whoever filled in the document, so it gets an opaque origin in which no
- * script runs. That also means its height can't be read from here, which is
- * why the frame fills its container and scrolls on its own.
+ * script runs. That also means the document's own height can't be read from
+ * here, which is why the sheet is one page tall rather than as tall as the
+ * document.
  */
 export function DocumentSheet({ html, title }: { html: string; title: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [width, setWidth] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const { width, height } = container.getBoundingClientRect();
-    setSize({ width, height });
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setSize({ width, height });
-    });
+    setWidth(container.getBoundingClientRect().width);
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     observer.observe(container);
     return () => observer.disconnect();
   }, []);
 
-  const scale = size ? Math.min(1, size.width / FRAME_WIDTH) : 0;
+  const scale = width ? Math.min(1, width / FRAME_WIDTH) : 0;
 
   return (
-    <div ref={containerRef} className="relative min-h-0 flex-1 overflow-hidden">
-      {size && scale > 0 && (
+    <div
+      ref={containerRef}
+      className="relative w-full shrink-0 overflow-hidden"
+      style={{ height: scale > 0 ? FRAME_HEIGHT * scale : undefined }}
+    >
+      {scale > 0 && (
         // The same colour scheme as the render, so the browser keeps the frame transparent in dark mode.
         <iframe
           title={title}
@@ -61,7 +65,7 @@ export function DocumentSheet({ html, title }: { html: string; title: string }) 
           className="absolute top-0 left-1/2 origin-top border-0 [color-scheme:light]"
           style={{
             width: FRAME_WIDTH,
-            height: size.height / scale,
+            height: FRAME_HEIGHT,
             transform: `translateX(-50%) scale(${scale})`,
           }}
         />
