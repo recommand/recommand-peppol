@@ -23,7 +23,7 @@ export function ValidationDetails({ validation }: ValidationDetailsProps) {
           <div className="text-sm font-medium mb-2">{t`Errors:`}</div>
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {validation.errors.map((error, index) => (
-              <div key={index} className="text-xs border-l-2 border-destructive pl-2 break-words">
+              <div key={index} className="rounded-md bg-background/70 px-2.5 py-2 text-xs break-words">
                 {error.fieldName && (
                   <div className="font-medium text-foreground mb-0.5 break-words">
                     {error.fieldName}
