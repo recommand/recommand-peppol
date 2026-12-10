@@ -7,10 +7,22 @@ import { Button } from "@core/components/ui/button";
 import { Input } from "@core/components/ui/input";
 import { Label } from "@core/components/ui/label";
 import { Checkbox } from "@core/components/ui/checkbox";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@core/components/ui/radio-group";
-import { StatusHero, StatusMessage } from "@recommand/components/status-feedback";
-import { Loader2, AlertCircle, ShieldCheck, XCircle, FileSignature, ScanFace, Landmark, CheckCircle2 } from "lucide-react";
+import { StatusMessage } from "@recommand/components/status-feedback";
+import { Loader2, AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
+import { StatusPixel } from "@core/components/ui/status-pixel";
+import { cn } from "@core/lib/utils";
+import {
+    FactRow,
+    SectionLabel,
+    SupportLink,
+    VerificationHeading,
+    VerificationLayout,
+    VerificationStatusCard,
+    VerificationStatusPage,
+    VerificationSteps,
+    formatPeppolIdentifier,
+} from "@peppol/components/company-verification/layout";
 import { ForwardSection } from "./forward-section";
 import { MandateSection } from "./mandate-section";
 import { PaymentSection } from "./payment-section";
@@ -45,7 +57,10 @@ type VerificationContext = {
         name: string;
         enterpriseNumber: string | null;
         country: string;
+        isSmpRecipient?: boolean;
     };
+    requestedBy?: string | null;
+    peppolIdentifiers?: { scheme: string; identifier: string }[];
     isRepresentativeSelectionRequired: boolean;
     representatives: Representative[];
     nameWithoutRepresentatives: "unknown" | "typed";
@@ -59,6 +74,21 @@ type VerificationContext = {
 };
 
 type VerificationStep = "payment" | "details" | "mandate";
+
+// The representatives sit all in one row when the column is wide enough for each
+// name, and otherwise all under each other: never a row with one left over.
+function representativeColumns(count: number) {
+    switch (count) {
+        case 2:
+            return "@md:grid-cols-2";
+        case 3:
+            return "@xl:grid-cols-3";
+        case 4:
+            return "@2xl:grid-cols-4";
+        default:
+            return "";
+    }
+}
 
 export default function Page() {
     const { t } = useTranslation();
@@ -282,27 +312,24 @@ export default function Page() {
 
     if (isLoading) {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30">
-                <div className="text-center space-y-4">
-                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">{t`Loading verification...`}</p>
+            <VerificationLayout>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
+                    {t`Loading verification...`}
                 </div>
-            </div>
+            </VerificationLayout>
         );
     }
 
     if (loadError || !context) {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4">
-                <div className="w-full max-w-md">
-                    <StatusHero
-                        tone="error"
-                        icon={AlertCircle}
-                        title={t`Verification unavailable`}
-                        description={loadError || t`Verification data could not be loaded.`}
-                    />
-                </div>
-            </div>
+            <VerificationStatusPage>
+                <VerificationStatusCard
+                    state="attention"
+                    title={t`Verification unavailable`}
+                    description={loadError || t`Verification data could not be loaded.`}
+                />
+            </VerificationStatusPage>
         );
     }
 
@@ -318,74 +345,52 @@ export default function Page() {
     if (context.verificationLog.status === "idVerificationRequested") {
         const representativeName = context.verificationLog.representativeName;
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-                <div className="w-full max-w-lg space-y-8">
-                    <StatusHero
-                        tone="info"
-                        icon={ScanFace}
-                        title={t`Complete the identity check`}
-                        description={representativeName
-                            ? t`The identity check for ${companyName} is ready for ${representativeName}. Only ${representativeName} can complete it.`
-                            : t`The identity check for ${companyName} was started but not completed yet.`}
-                    />
-
-                    {restartError && (
-                        <StatusMessage tone="error" icon={AlertCircle} description={restartError} />
-                    )}
-
-                    <div className="space-y-3">
-                        <Button
-                            onClick={handleRestart}
-                            disabled={isRestarting}
-                            className="w-full"
-                            size="lg"
-                        >
-                            {isRestarting ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                                <ScanFace className="h-4 w-4" />
-                            )}
+            <VerificationStatusPage eyebrow={companyName}>
+                <VerificationStatusCard
+                    state="progress"
+                    title={t`Complete the identity check`}
+                    description={representativeName
+                        ? t`The identity check for ${companyName} is ready for ${representativeName}. Only ${representativeName} can complete it.`
+                        : t`The identity check for ${companyName} was started but not completed yet.`}
+                >
+                    {restartError && <StatusMessage tone="error" icon={AlertCircle} description={restartError} />}
+                    <div className="flex">
+                        <Button onClick={handleRestart} disabled={isRestarting} size="lg" className="font-semibold">
+                            {isRestarting && <Loader2 className="animate-spin" />}
                             {t`Start identity check`}
                         </Button>
-
-                        {representativeName && (
-                            <p className="text-center text-xs text-pretty text-muted-foreground">
-                                {t`Should another representative complete it? Contact`} <a href={`mailto:support@recommand.eu?subject=Company Verification Assistance for ${context.company.id}`} className="underline underline-offset-4 hover:text-primary/80">support@recommand.eu</a>.
-                            </p>
-                        )}
                     </div>
-
-                    <ForwardSection companyVerificationLogId={companyVerificationLogId!} />
-                </div>
-            </div>
+                    {representativeName && (
+                        <p className="text-[13px] leading-[18px] text-pretty text-muted-foreground">
+                            {t`Should another representative complete it? Contact`} <SupportLink companyId={context.company.id} />.
+                        </p>
+                    )}
+                    <div className="border-t pt-4">
+                        <ForwardSection companyVerificationLogId={companyVerificationLogId!} layout="aside" />
+                    </div>
+                </VerificationStatusCard>
+            </VerificationStatusPage>
         );
     }
 
     // Asking to verify a company again continues the session already under review.
     if (context.verificationLog.status === "inReview") {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-                <div className="w-full max-w-lg space-y-8">
-                    <StatusHero
-                        tone="info"
-                        icon={ShieldCheck}
-                        title={t`Verification under review`}
-                        description={t`This may take some time. You can safely close this page and check back later.`}
-                    />
-
+            <VerificationStatusPage eyebrow={companyName}>
+                <VerificationStatusCard
+                    state="progress"
+                    title={t`Verification under review`}
+                    description={t`This may take some time. You can safely close this page and check back later.`}
+                >
                     {statusPageUrl && (
-                        <Button
-                            className="w-full"
-                            size="lg"
-                            onClick={() => {
-                                window.location.href = statusPageUrl;
-                            }}
-                        >
-                            {t`View verification status`}
-                        </Button>
+                        <div className="flex">
+                            <Button size="lg" className="font-semibold" onClick={() => { window.location.href = statusPageUrl; }}>
+                                {t`View verification status`}
+                            </Button>
+                        </div>
                     )}
-                </div>
-            </div>
+                </VerificationStatusCard>
+            </VerificationStatusPage>
         );
     }
 
@@ -395,25 +400,30 @@ export default function Page() {
         return <Navigate to={statusPageUrl} replace />;
     }
 
+    const steps: { id: VerificationStep | "identity"; label: string }[] = [
+        ...(context.isPaymentRequired ? [{ id: "payment" as const, label: t`Bank payment` }] : []),
+        { id: "details", label: t`Your details` },
+        ...(context.isMandateRequired ? [{ id: "mandate" as const, label: t`Mandate` }] : []),
+        { id: "identity", label: t`Identity check` },
+    ];
+    const currentStep = steps.findIndex((s) => s.id === step);
+
+    const eyebrow = context.company.enterpriseNumber
+        ? `${companyName} · ${context.company.country} ${context.company.enterpriseNumber}`
+        : companyName;
+
+    const representativeFunction = selectedRepresentative?.function;
+    const representativeName = noRepresentativesFound ? null : `${effectiveFirstName} ${effectiveLastName}`.trim() || null;
+
     return (
-        <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-            <div className="w-full max-w-lg space-y-8">
-                <div className="text-center space-y-2">
-                    <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 mb-2">
-                        {step === "mandate" ? (
-                            <FileSignature className="h-6 w-6 text-primary" />
-                        ) : step === "payment" ? (
-                            <Landmark className="h-6 w-6 text-primary" />
-                        ) : (
-                            <ShieldCheck className="h-6 w-6 text-primary" />
-                        )}
-                    </div>
-                    <h1 className="text-2xl font-semibold tracking-tight">
-                        {step === "mandate" ? t`Sign the mandate` : t`Company verification`}
-                    </h1>
-                    <p className="text-sm text-muted-foreground max-w-sm mx-auto text-balance">
-                        {step === "mandate" ? (
-                            t`Sign the mandate that lets us act for ${companyName} on the Peppol network, then confirm your identity.`
+        <VerificationLayout>
+            <div className="flex flex-col items-start gap-8 lg:flex-row lg:gap-10 2xl:gap-16">
+                <div className="flex w-full min-w-0 flex-1 flex-col gap-6 [@media(max-height:820px)]:gap-5">
+                    <VerificationHeading
+                        eyebrow={eyebrow}
+                        title={step === "mandate" ? t`Sign the mandate` : t`Company verification`}
+                        description={step === "mandate" ? (
+                            t`Read the mandate you are about to sign on behalf of ${companyName}. It authorises us to send, receive and register electronic invoices for the company.`
                         ) : step === "payment" ? (
                             t`Confirm that you act for ${companyName} with a payment from its bank account, then verify your identity to activate this company on the Peppol network.`
                         ) : context.isPlayground ? (
@@ -421,69 +431,36 @@ export default function Page() {
                         ) : (
                             t`Verify your identity as a representative of ${companyName} to activate this company on the Peppol network.`
                         )}
-                    </p>
-                </div>
+                    />
 
-                {context.isPlayground ? (
-                    <>
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-base">{t`Simulate verification result`}</CardTitle>
-                                <CardDescription>
-                                    {t`This is a playground team, so identity verification is simulated. Choose whether the verification for ${companyName} should be accepted or rejected.`}
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-3">
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <Button
-                                        onClick={() => void handlePlaygroundSubmit("verified")}
-                                        disabled={isSubmitting}
-                                        className="w-full"
-                                        size="lg"
-                                    >
-                                        {isSubmitting && submittingPlaygroundOutcome === "verified" ? (
-                                            <>
-                                                <Loader2 className="h-4 w-4 animate-spin" />
-                                                {t`Accepting...`}
-                                            </>
-                                        ) : (
-                                            <>
-                                                <ShieldCheck className="h-4 w-4" />
-                                                {t`Accept`}
-                                            </>
-                                        )}
-                                    </Button>
+                    {!context.isPlayground && <VerificationSteps steps={steps.map((s) => s.label)} current={currentStep} />}
 
-                                    <Button
-                                        onClick={() => void handlePlaygroundSubmit("rejected")}
-                                        disabled={isSubmitting}
-                                        className="w-full"
-                                        size="lg"
-                                        variant="destructive"
-                                    >
-                                        {isSubmitting && submittingPlaygroundOutcome === "rejected" ? (
-                                            <>
-                                                <Loader2 className="h-4 w-4 animate-spin" />
-                                                {t`Rejecting...`}
-                                            </>
-                                        ) : (
-                                            <>
-                                                <XCircle className="h-4 w-4" />
-                                                {t`Reject`}
-                                            </>
-                                        )}
-                                    </Button>
+                    {context.isPlayground ? (
+                        <>
+                            <div className="flex flex-col gap-2 rounded-lg border border-dashed border-input bg-muted p-5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="rounded-sm border border-warning-line bg-warning-soft px-1.5 font-mono text-[11px] leading-4 tracking-[0.02em] text-warning-text uppercase">
+                                        {t`Playground`}
+                                    </span>
+                                    <p className="text-base font-semibold text-foreground">{t`Simulate verification result`}</p>
                                 </div>
-                            </CardContent>
-                        </Card>
-
-                        {submitError && (
-                            <StatusMessage tone="error" icon={AlertCircle} description={submitError} />
-                        )}
-                        <ForwardSection companyVerificationLogId={companyVerificationLogId!} />
-                    </>
-                ) : step === "payment" ? (
-                    <>
+                                <p className="text-sm text-pretty text-foreground/80">
+                                    {t`This is a playground team, so identity verification is simulated. Choose whether the verification for ${companyName} should be accepted or rejected.`}
+                                </p>
+                            </div>
+                            {submitError && <StatusMessage tone="error" icon={AlertCircle} description={submitError} />}
+                            <div className="flex flex-wrap gap-2">
+                                <Button onClick={() => void handlePlaygroundSubmit("verified")} disabled={isSubmitting} size="lg" className="font-semibold">
+                                    {isSubmitting && submittingPlaygroundOutcome === "verified" && <Loader2 className="animate-spin" />}
+                                    {isSubmitting && submittingPlaygroundOutcome === "verified" ? t`Accepting...` : t`Accept`}
+                                </Button>
+                                <Button onClick={() => void handlePlaygroundSubmit("rejected")} disabled={isSubmitting} size="lg" variant="destructive">
+                                    {isSubmitting && submittingPlaygroundOutcome === "rejected" && <Loader2 className="animate-spin" />}
+                                    {isSubmitting && submittingPlaygroundOutcome === "rejected" ? t`Rejecting...` : t`Reject`}
+                                </Button>
+                            </div>
+                        </>
+                    ) : step === "payment" ? (
                         <PaymentSection
                             companyVerificationLogId={companyVerificationLogId!}
                             companyName={companyName}
@@ -492,183 +469,211 @@ export default function Page() {
                             onRefresh={() => void handleRefreshPayment()}
                             onContinue={() => setStep("details")}
                         />
-                        <ForwardSection companyVerificationLogId={companyVerificationLogId!} />
-                    </>
-                ) : step === "mandate" ? (
-                    <MandateSection
-                        companyVerificationLogId={companyVerificationLogId!}
-                        companyName={companyName}
-                        mandateTitle={context.mandateTitle}
-                        firstName={effectiveFirstName}
-                        lastName={effectiveLastName}
-                        countrySpecific={countrySpecific}
-                        isSigning={isSubmitting}
-                        signError={submitError}
-                        onBack={() => setStep("details")}
-                        onSign={() => void handleSubmit(true)}
-                    />
-                ) : (
-                    <>
-                        {context.isPaymentRequired && context.paymentStatus === "paid" && (
-                            <StatusMessage tone="success" icon={CheckCircle2} description={t`We received your payment.`} />
-                        )}
-                        <CountrySpecificFields requirements={context.countryRequirements} value={countrySpecific} onChange={setCountrySpecific} />
-                        {registerUnavailable ? (
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="text-base">{t`Representative details`}</CardTitle>
-                                    <CardDescription>
-                                        {t`The company register cannot be reached right now, so we cannot check who represents this company. Please try again in a few minutes.`}
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent>
-                                    <Button variant="outline" onClick={() => window.location.reload()}>
-                                        {t`Try again`}
-                                    </Button>
-                                </CardContent>
-                            </Card>
-                        ) : noRepresentativesFound ? (
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="text-base">{t`Representative details`}</CardTitle>
-                                    <CardDescription>
-                                        {t`No registered representatives could be found for this company in the CBE registry. You can still proceed with identity verification but your request will be manually reviewed.`}
-                                    </CardDescription>
-                                </CardHeader>
-                            </Card>
-                        ) : (
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="text-base">{t`Representative details`}</CardTitle>
-                                    <CardDescription>
-                                        {showRepresentativeSelection
-                                            ? t`Select your name from the list of registered representatives.`
-                                            : t`Enter the name of the person authorised to represent this company.`
-                                        }
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-4">
-                                    {showRepresentativeSelection && (
-                                        <>
-                                        <RadioGroup
-                                            value={selectedRepresentativeIndex ?? ""}
-                                            onValueChange={(value) => setSelectedRepresentativeIndex(value)}
-                                        >
-                                            {context.representatives.map((rep, index) => (
-                                                <label
-                                                    key={index}
-                                                    className="flex items-center gap-3 rounded-lg border p-3 cursor-pointer transition-colors hover:bg-muted/50 has-data-checked:border-primary has-data-checked:bg-active"
-                                                >
-                                                    <RadioGroupItem value={String(index)} />
-                                                    <div className="flex-1 min-w-0">
-                                                        <p className="text-sm font-medium leading-none">
-                                                            {rep.firstName} {rep.lastName}
-                                                        </p>
-                                                        {rep.function && (
-                                                            <p className="text-xs text-muted-foreground mt-1">{rep.function}</p>
-                                                        )}
-                                                    </div>
-                                                </label>
-                                            ))}
-                                        </RadioGroup>
-                                        <p className="text-xs text-muted-foreground">
-                                            {t`Is your name not on the list? Contact`} <a href={`mailto:support@recommand.eu?subject=Company Verification Assistance for ${context.company.id}`} className="underline underline-offset-4 hover:text-primary/80">support@recommand.eu</a>.
-                                        </p>
-                                        </>
-                                    )}
-                                    {showNameInputs && (
-                                        <div className="grid gap-4 sm:grid-cols-2">
-                                            <div className="space-y-2">
-                                                <Label htmlFor="firstName">{t`First name`}</Label>
-                                                <Input
-                                                    id="firstName"
-                                                    value={firstName}
-                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)}
-                                                    placeholder="John"
-                                                />
-                                            </div>
-                                            <div className="space-y-2">
-                                                <Label htmlFor="lastName">{t`Last name`}</Label>
-                                                <Input
-                                                    id="lastName"
-                                                    value={lastName}
-                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)}
-                                                    placeholder="Doe"
-                                                />
-                                            </div>
-                                        </div>
-                                    )}
-                                </CardContent>
-                            </Card>
-                        )}
+                    ) : step === "mandate" ? (
+                        <MandateSection
+                            companyVerificationLogId={companyVerificationLogId!}
+                            companyName={companyName}
+                            mandateTitle={context.mandateTitle}
+                            firstName={effectiveFirstName}
+                            lastName={effectiveLastName}
+                            countrySpecific={countrySpecific}
+                            isSigning={isSubmitting}
+                            signError={submitError}
+                            onBack={() => setStep("details")}
+                            onSign={() => void handleSubmit(true)}
+                        />
+                    ) : (
+                        <>
+                            {context.isPaymentRequired && context.paymentStatus === "paid" && (
+                                <StatusMessage tone="success" icon={CheckCircle2} description={t`We received your payment.`} />
+                            )}
 
-                        <Card>
-                            <CardContent className="pt-6 space-y-4">
-                                <label className="flex items-start gap-3 cursor-pointer">
+                            <div className="flex flex-col gap-3">
+                                <SectionLabel>{t`Representative details`}</SectionLabel>
+                                {registerUnavailable ? (
+                                    <div className="flex flex-col items-start gap-3">
+                                        <StatusMessage
+                                            tone="warning"
+                                            icon={AlertCircle}
+                                            description={t`The company register cannot be reached right now, so we cannot check who represents this company. Please try again in a few minutes.`}
+                                        />
+                                        <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+                                            <RefreshCw />
+                                            {t`Try again`}
+                                        </Button>
+                                    </div>
+                                ) : noRepresentativesFound ? (
+                                    <div className="flex items-start gap-2.5 rounded-md bg-muted px-4 py-3">
+                                        <StatusPixel shape="outline" className="mt-[5px]" />
+                                        <p className="text-[13px] leading-[18px] text-pretty text-foreground/80">
+                                            {t`No registered representatives could be found for this company in the CBE registry. You can still proceed with identity verification but your request will be manually reviewed.`}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <p className="text-sm text-foreground/80">
+                                            {showRepresentativeSelection
+                                                ? t`Select your name from the list of registered representatives.`
+                                                : t`Enter the name of the person authorised to represent this company.`}
+                                        </p>
+                                        {showRepresentativeSelection && (
+                                            <>
+                                                <div className="@container">
+                                                <RadioGroup
+                                                    className={cn("grid gap-2", representativeColumns(context.representatives.length))}
+                                                    value={selectedRepresentativeIndex ?? ""}
+                                                    onValueChange={(value) => setSelectedRepresentativeIndex(value)}
+                                                >
+                                                    {context.representatives.map((rep, index) => (
+                                                        <label
+                                                            key={index}
+                                                            className="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors hover:bg-accent has-data-checked:border-primary has-data-checked:bg-active has-data-checked:ring-[0.5px] has-data-checked:ring-primary"
+                                                        >
+                                                            <RadioGroupItem value={String(index)} className="mt-0.5" />
+                                                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                                                <span className="text-sm font-semibold text-foreground">
+                                                                    {rep.firstName} {rep.lastName}
+                                                                </span>
+                                                                {rep.function && <span className="text-[13px] leading-[18px] text-muted-foreground">{rep.function}</span>}
+                                                            </span>
+                                                        </label>
+                                                    ))}
+                                                </RadioGroup>
+                                                </div>
+                                                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                                                    {t`Is your name not on the list? Contact`} <SupportLink companyId={context.company.id} />.
+                                                </p>
+                                            </>
+                                        )}
+                                        {showNameInputs && (
+                                            <div className="grid gap-4 sm:grid-cols-2">
+                                                <div className="flex flex-col gap-2">
+                                                    <Label htmlFor="firstName">{t`First name`}</Label>
+                                                    <Input
+                                                        id="firstName"
+                                                        value={firstName}
+                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)}
+                                                        placeholder="John"
+                                                    />
+                                                </div>
+                                                <div className="flex flex-col gap-2">
+                                                    <Label htmlFor="lastName">{t`Last name`}</Label>
+                                                    <Input
+                                                        id="lastName"
+                                                        value={lastName}
+                                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)}
+                                                        placeholder="Doe"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+
+                            <CountrySpecificFields requirements={context.countryRequirements} value={countrySpecific} onChange={setCountrySpecific} />
+
+                            <div className="flex flex-col gap-3">
+                                <label className="flex cursor-pointer items-start gap-2">
                                     <Checkbox
                                         checked={acceptTerms}
                                         onCheckedChange={(checked) => setAcceptTerms(checked === true)}
                                         className="mt-0.5"
                                     />
-                                    <span className="text-sm leading-snug text-muted-foreground">
+                                    <span className="text-[13px] leading-[18px] text-foreground/80">
                                         {t`I accept the`}{" "}
-                                        <a href="https://recommand.eu/en/legal/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4 hover:text-primary/80">
+                                        <a href="https://recommand.eu/en/legal/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline decoration-1 [text-underline-position:from-font] hover:text-primary/80">
                                             {t`terms and conditions`}
                                         </a>{" "}
                                         {t`of Recommand on behalf of ${companyName}.`}
                                     </span>
                                 </label>
-
-                                <label className="flex items-start gap-3 cursor-pointer">
+                                <label className="flex cursor-pointer items-start gap-2">
                                     <Checkbox
                                         checked={confirmPermission}
                                         onCheckedChange={(checked) => setConfirmPermission(checked === true)}
                                         className="mt-0.5"
                                     />
-                                    <span className="text-sm leading-snug text-muted-foreground">
+                                    <span className="text-[13px] leading-[18px] text-foreground/80">
                                         {t`I confirm that I am authorised to act on behalf of ${companyName} on the Peppol network.`}
                                     </span>
                                 </label>
-                            </CardContent>
-                        </Card>
+                            </div>
 
-                        {submitError && (
-                            <StatusMessage tone="error" icon={AlertCircle} description={submitError} />
+                            {submitError && <StatusMessage tone="error" icon={AlertCircle} description={submitError} />}
+
+                            <div className="flex flex-col gap-2">
+                                <div className="flex">
+                                    <Button onClick={handleContinue} disabled={!isFormComplete || isSubmitting} size="lg" className="font-semibold">
+                                        {isSubmitting && <Loader2 className="animate-spin" />}
+                                        {isSubmitting
+                                            ? t`Verifying...`
+                                            : context.isMandateRequired
+                                                ? t`Continue to the mandate`
+                                                : t`Continue to identity verification`}
+                                    </Button>
+                                </div>
+                                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                                    {context.isMandateRequired
+                                        ? t`You will read and sign the mandate for this company before your identity is checked.`
+                                        : t`You will be redirected to our verification partner to complete the identity check.`}
+                                </p>
+                            </div>
+                        </>
+                    )}
+                </div>
+
+                <aside className="flex w-full flex-col gap-6 rounded-lg bg-muted p-6 lg:w-[320px] lg:shrink-0 xl:w-[380px] [@media(max-height:820px)]:gap-5 [@media(max-height:820px)]:p-5">
+                    {context.requestedBy && (
+                        <>
+                            <div className="flex flex-col gap-1.5">
+                                <SectionLabel>{t`Requested by`}</SectionLabel>
+                                <p className="text-base font-semibold text-foreground">{context.requestedBy}</p>
+                                <p className="text-[13px] leading-[18px] text-foreground/80">
+                                    {t`${context.requestedBy} connects ${companyName} to the Peppol network through Recommand. Nothing is activated until you complete this verification.`}
+                                </p>
+                            </div>
+                            <div className="h-px bg-border" aria-hidden />
+                        </>
+                    )}
+
+                    <div className="flex flex-col gap-2">
+                        <SectionLabel>{t`What you confirm`}</SectionLabel>
+                        <FactRow label={t`Company`} value={companyName} />
+                        {context.company.enterpriseNumber && (
+                            <FactRow label={t`Enterprise number`} value={context.company.enterpriseNumber} mono />
                         )}
+                        {representativeName && (
+                            <FactRow
+                                label={t`Representative`}
+                                value={representativeFunction ? `${representativeName} · ${representativeFunction}` : representativeName}
+                            />
+                        )}
+                    </div>
 
-                        <Button
-                            onClick={handleContinue}
-                            disabled={!isFormComplete || isSubmitting}
-                            className="w-full"
-                            size="lg"
-                        >
-                            {isSubmitting ? (
-                                <>
-                                    <Loader2 className="h-4 w-4 animate-spin" />
-                                    {t`Verifying...`}
-                                </>
-                            ) : context.isMandateRequired ? (
-                                <>
-                                    <FileSignature className="h-4 w-4" />
-                                    {t`Continue to the mandate`}
-                                </>
-                            ) : (
-                                <>
-                                    <ShieldCheck className="h-4 w-4" />
-                                    {t`Continue to identity verification`}
-                                </>
-                            )}
-                        </Button>
+                    {context.peppolIdentifiers && context.peppolIdentifiers.length > 0 && (
+                        <div className="flex flex-col gap-1">
+                            <SectionLabel>{t`Peppol IDs to activate`}</SectionLabel>
+                            <div className="flex flex-col [&>*:not(:last-child)]:border-b">
+                                {context.peppolIdentifiers.map((identifier) => (
+                                    <div key={formatPeppolIdentifier(identifier)} className="flex items-center justify-between gap-3 py-2">
+                                        <span className="min-w-0 font-mono text-xs leading-[18px] break-all text-foreground">
+                                            {formatPeppolIdentifier(identifier)}
+                                        </span>
+                                        <span className="shrink-0 text-table-head text-muted-foreground uppercase">
+                                            {context.company.isSmpRecipient === false ? t`Send` : t`Receive + send`}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
 
-                        <p className="text-xs text-center text-muted-foreground">
-                            {context.isMandateRequired
-                                ? t`You will read and sign the mandate for this company before your identity is checked.`
-                                : t`You will be redirected to our verification partner to complete the identity check.`}
-                        </p>
-                        <ForwardSection companyVerificationLogId={companyVerificationLogId!} />
-                    </>
-                )}
+                    <div className="h-px bg-border" aria-hidden />
+
+                    <ForwardSection companyVerificationLogId={companyVerificationLogId!} layout="aside" />
+                </aside>
             </div>
-        </div>
+        </VerificationLayout>
     );
 }

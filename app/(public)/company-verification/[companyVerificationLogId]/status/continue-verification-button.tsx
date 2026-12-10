@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { Button } from "@core/components/ui/button";
 import { StatusMessage } from "@recommand/components/status-feedback";
-import { AlertCircle, ArrowRight, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { useTranslation } from "@core/hooks/use-translation";
 
 const client = rc<Companies>("v1");
@@ -49,17 +49,11 @@ export function ContinueVerificationButton({
     };
 
     return (
-        <div className="space-y-3">
+        <div className="flex flex-col items-start gap-3">
             {error && <StatusMessage tone="error" icon={AlertCircle} description={error} />}
 
-            <Button className="w-full" size="lg" onClick={handleContinue} disabled={isContinuing}>
-                {isContinuing ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                ) : followUp === "continue" ? (
-                    <ArrowRight className="h-4 w-4" />
-                ) : (
-                    <RefreshCw className="h-4 w-4" />
-                )}
+            <Button size="lg" className="font-semibold" onClick={handleContinue} disabled={isContinuing}>
+                {isContinuing && <Loader2 className="animate-spin" />}
                 {followUp === "continue" ? t`Continue verification` : followUp === "retry" ? t`Try again` : t`Start new verification`}
             </Button>
         </div>

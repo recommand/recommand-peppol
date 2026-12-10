@@ -50,7 +50,11 @@ function toVerificationPayment(payment: MolliePayment): VerificationPayment {
   };
 }
 
-/** Mollie cannot reach a webhook on this machine, and refuses to create the payment for one. */
+/**
+ * The webhook for the payment, at WEBHOOK_BASE_URL when it is set (such as a
+ * public tunnel to a development machine) and at the base URL otherwise. Mollie
+ * cannot reach a webhook on localhost, and refuses to create the payment for one.
+ */
 function webhookUrl(baseUrl: string): string | undefined {
   const { hostname } = new URL(baseUrl);
   return hostname === "localhost" || hostname === "127.0.0.1" ? undefined : `${baseUrl}/api/v1/internal/mollie-verification`;
@@ -122,7 +126,7 @@ export async function startVerificationPayment(
     description: "Verificatie Recommand Peppol",
     method: "ideal",
     redirectUrl: `${baseUrl}/company-verification/${log.id}/verify`,
-    webhookUrl: webhookUrl(baseUrl),
+    webhookUrl: webhookUrl(process.env.WEBHOOK_BASE_URL || baseUrl),
     metadata: { companyVerificationLogId: log.id },
   });
   const checkoutUrl = payment._links?.checkout?.href;

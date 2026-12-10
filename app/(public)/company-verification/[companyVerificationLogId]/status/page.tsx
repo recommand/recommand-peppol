@@ -4,10 +4,19 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useUser } from "@core/hooks/user";
-import { Button } from "@core/components/ui/button";
-import { Card, CardContent } from "@core/components/ui/card";
-import { StatusHero, StatusMessage } from "@recommand/components/status-feedback";
-import { Loader2, AlertCircle, ShieldCheck, XCircle, RefreshCw, Clock, History } from "lucide-react";
+import { Button, ButtonLink } from "@core/components/ui/button";
+import { StatusLabel, StatusPixel } from "@core/components/ui/status-pixel";
+import { StatusMessage } from "@recommand/components/status-feedback";
+import { AlertCircle, Loader2 } from "lucide-react";
+import {
+    StatusNote,
+    StatusRow,
+    StatusRows,
+    SupportLink,
+    VerificationStatusCard,
+    VerificationStatusPage,
+    formatPeppolIdentifier,
+} from "@peppol/components/company-verification/layout";
 import { useTranslation } from "@core/hooks/use-translation";
 import { WithdrawnNotice } from "../verify/withdrawn-notice";
 import { ContinueVerificationButton } from "./continue-verification-button";
@@ -30,6 +39,8 @@ type StatusData = {
     followUp?: VerificationFollowUp | null;
     activationPending?: boolean;
     supportReviewPending?: boolean;
+    peppolIdentifiers?: { scheme: string; identifier: string }[];
+    mandateSigned?: boolean;
 };
 
 function DashboardLink() {
@@ -37,14 +48,11 @@ function DashboardLink() {
     const { t } = useTranslation();
     if (!user) return null;
     return (
-        <Button
-            variant="outline"
-            className="w-full"
-            nativeButton={false}
-            render={<Link to="/companies" />}
-        >
-            {t`Go to companies`}
-        </Button>
+        <div className="flex">
+            <ButtonLink variant="outline" size="sm" render={<Link to="/companies" />}>
+                {t`Go to companies`}
+            </ButtonLink>
+        </div>
     );
 }
 
@@ -84,6 +92,8 @@ export default function Page() {
                 followUp?: VerificationFollowUp | null;
                 activationPending?: boolean;
                 supportReviewPending?: boolean;
+                peppolIdentifiers?: { scheme: string; identifier: string }[];
+                mandateSigned?: boolean;
             };
 
             const status = data.status;
@@ -146,27 +156,24 @@ export default function Page() {
 
     if (isLoading) {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30">
-                <div className="text-center space-y-4">
-                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">{t`Loading verification status...`}</p>
+            <VerificationStatusPage>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
+                    {t`Loading verification status...`}
                 </div>
-            </div>
+            </VerificationStatusPage>
         );
     }
 
     if (loadError || !statusData) {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4">
-                <div className="w-full max-w-md">
-                    <StatusHero
-                        tone="error"
-                        icon={AlertCircle}
-                        title={t`Status unavailable`}
-                        description={loadError || t`Verification status could not be loaded.`}
-                    />
-                </div>
-            </div>
+            <VerificationStatusPage>
+                <VerificationStatusCard
+                    state="attention"
+                    title={t`Status unavailable`}
+                    description={loadError || t`Verification status could not be loaded.`}
+                />
+            </VerificationStatusPage>
         );
     }
 
@@ -175,21 +182,19 @@ export default function Page() {
     }
 
     const followUp = statusData.followUp ?? null;
+    const { companyName, companyId } = statusData;
 
     if (followUp === "companyVerified") {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-                <div className="w-full max-w-lg space-y-8">
-                    <StatusHero
-                        tone="success"
-                        icon={ShieldCheck}
-                        title={t`Company already verified`}
-                        description={t`This link belongs to an earlier verification attempt. ${statusData.companyName} has since been verified, so there is nothing left to do here.`}
-                    />
-
+            <VerificationStatusPage eyebrow={companyName}>
+                <VerificationStatusCard
+                    state="success"
+                    title={t`Company already verified`}
+                    description={t`This link belongs to an earlier verification attempt. ${companyName} has since been verified, so there is nothing left to do here.`}
+                >
                     <DashboardLink />
-                </div>
-            </div>
+                </VerificationStatusCard>
+            </VerificationStatusPage>
         );
     }
 
@@ -197,195 +202,174 @@ export default function Page() {
     // the visitor needs is the way on to the company's verification as it stands.
     if (companyVerificationLogId && (followUp === "continue" || followUp === "startNew")) {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-                <div className="w-full max-w-lg space-y-8">
-                    <StatusHero
-                        tone="info"
-                        icon={History}
-                        title={t`This link is no longer active`}
-                        description={followUp === "continue"
-                            ? t`This link belongs to an earlier verification attempt for ${statusData.companyName}. A newer verification is already in progress: continue there to complete it.`
-                            : t`This link belongs to an earlier verification attempt for ${statusData.companyName}. The company is not verified yet: start a new verification to continue.`}
-                    />
-
+            <VerificationStatusPage eyebrow={companyName}>
+                <VerificationStatusCard
+                    state="info"
+                    title={t`This link is no longer active`}
+                    description={followUp === "continue"
+                        ? t`This link belongs to an earlier verification attempt for ${companyName}. A newer verification is already in progress: continue there to complete it.`
+                        : t`This link belongs to an earlier verification attempt for ${companyName}. The company is not verified yet: start a new verification to continue.`}
+                >
                     <ContinueVerificationButton companyVerificationLogId={companyVerificationLogId} followUp={followUp} />
-
                     <DashboardLink />
-                </div>
-            </div>
+                </VerificationStatusCard>
+            </VerificationStatusPage>
         );
     }
 
+    const polling = (
+        <p className="flex items-center gap-2 text-micro text-muted-foreground">
+            <StatusPixel shape="half" />
+            {t`Checking status every few seconds...`}
+        </p>
+    );
+
     if (statusData.status === "idVerificationRequested") {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-                <div className="w-full max-w-lg space-y-8">
-                    <StatusHero
-                        tone="info"
-                        icon={Loader2}
-                        iconClassName="animate-spin"
-                        title={t`Verification in progress`}
-                        description={t`Your identity verification for ${statusData.companyName} is being processed. This page will update automatically.`}
-                    />
-
-                    <Card>
-                        <CardContent className="pt-6">
-                            <div className="flex items-center gap-3">
-                                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground shrink-0" />
-                                <div>
-                                    <p className="text-sm font-medium">{t`Awaiting verification result`}</p>
-                                    <p className="text-xs text-muted-foreground">{t`Checking status every few seconds...`}</p>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {restartError && (
-                        <StatusMessage tone="error" icon={AlertCircle} description={restartError} />
-                    )}
-
-                    <div className="text-center space-y-2">
-                        <p className="text-xs text-muted-foreground">{t`Did not complete the identity check?`}</p>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleRestart}
-                            disabled={isRestarting}
-                        >
-                            {isRestarting ? (
-                                <>
-                                    <Loader2 className="h-4 w-4 animate-spin" />
-                                    {t`Restarting...`}
-                                </>
-                            ) : (
-                                <>
-                                    <RefreshCw className="h-4 w-4" />
-                                    {t`Restart identity verification`}
-                                </>
-                            )}
+            <VerificationStatusPage eyebrow={companyName}>
+                <VerificationStatusCard
+                    state="progress"
+                    title={t`Verification in progress`}
+                    description={t`Your identity verification for ${companyName} is being processed. This page will update automatically.`}
+                >
+                    {polling}
+                    {restartError && <StatusMessage tone="error" icon={AlertCircle} description={restartError} />}
+                    <div className="flex flex-col items-start gap-2 border-t pt-4">
+                        <p className="text-[13px] leading-[18px] text-foreground/80">{t`Did not complete the identity check?`}</p>
+                        <Button variant="outline" size="sm" onClick={handleRestart} disabled={isRestarting}>
+                            {isRestarting && <Loader2 className="animate-spin" />}
+                            {isRestarting ? t`Restarting...` : t`Restart identity verification`}
                         </Button>
                     </div>
-
                     <DashboardLink />
-                </div>
-            </div>
+                </VerificationStatusCard>
+            </VerificationStatusPage>
         );
     }
 
     if (statusData.status === "inReview") {
+        if (statusData.activationPending) {
+            return (
+                <VerificationStatusPage eyebrow={companyName}>
+                    <VerificationStatusCard
+                        state="progress"
+                        title={t`Company activation in progress`}
+                        description={t`Your identity has been verified. We are completing your company's network registration. This page will update automatically when activation is complete.`}
+                    >
+                        <StatusRows>
+                            <StatusRow label={<StepLabel shape="filled">{t`Identity verified`}</StepLabel>} status={<StepStatus>{t`Done`}</StepStatus>} />
+                            {statusData.mandateSigned && (
+                                <StatusRow label={<StepLabel shape="filled">{t`Mandate signed`}</StepLabel>} status={<StepStatus>{t`Done`}</StepStatus>} />
+                            )}
+                            <StatusRow label={<StepLabel shape="half">{t`Peppol network registration`}</StepLabel>} status={<StepStatus>{t`In progress`}</StepStatus>} />
+                        </StatusRows>
+                        {polling}
+                        <DashboardLink />
+                    </VerificationStatusCard>
+                </VerificationStatusPage>
+            );
+        }
+
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-                <div className="w-full max-w-lg space-y-8">
-                    <StatusHero
-                        tone="info"
-                        icon={Clock}
-                        title={statusData.activationPending ? t`Company activation in progress` : t`Verification under review`}
-                        description={statusData.supportReviewPending
-                            ? t`Your request is being processed by our support team. You will receive a message when there is an update.`
-                            : statusData.activationPending
-                            ? t`Your identity has been verified. We are completing your company's network registration. This page will update automatically when activation is complete.`
-                            : t`Your identity verification for ${statusData.companyName} is being reviewed manually. This page will update automatically once the review is complete.`}
-                    />
-
-                    <Card>
-                        <CardContent className="pt-6">
-                            <div className="flex items-center gap-3">
-                                <Clock className="h-5 w-5 text-muted-foreground shrink-0" />
-                                <div>
-                                    <p className="text-sm font-medium">{statusData.activationPending ? t`Company activation in progress` : t`Manual review in progress`}</p>
-                                    <p className="text-xs text-muted-foreground">{t`This may take some time. You can safely close this page and check back later.`}</p>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
+            <VerificationStatusPage eyebrow={companyName}>
+                <VerificationStatusCard
+                    state="progress"
+                    title={t`Verification under review`}
+                    description={statusData.supportReviewPending
+                        ? t`Your request is being processed by our support team. You will receive a message when there is an update.`
+                        : t`Your identity verification for ${companyName} is being reviewed manually. This page will update automatically once the review is complete.`}
+                >
+                    <StatusNote>
+                        {t`This may take some time. You can safely close this page and check back later. Questions?`} <SupportLink companyId={companyId} />
+                    </StatusNote>
                     <DashboardLink />
-                </div>
-            </div>
+                </VerificationStatusCard>
+            </VerificationStatusPage>
         );
     }
 
     if (statusData.status === "verified") {
+        const identifiers = statusData.peppolIdentifiers ?? [];
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-                <div className="w-full max-w-lg space-y-8">
-                    <StatusHero
-                        tone="success"
-                        icon={ShieldCheck}
-                        title={t`Verification successful`}
-                        description={t`${statusData.companyName} has been successfully verified and is now active on the Peppol network.`}
-                    />
-
-                    <StatusMessage
-                        tone="success"
-                        icon={ShieldCheck}
-                        description={t`Identity verification completed successfully. You can close this page.`}
-                    />
-
+            <VerificationStatusPage eyebrow={companyName}>
+                <VerificationStatusCard
+                    state="success"
+                    title={t`Verification successful`}
+                    description={t`${companyName} has been successfully verified and is now active on the Peppol network. You can close this page.`}
+                >
+                    {identifiers.length > 0 && (
+                        <StatusRows>
+                            {identifiers.map((identifier) => (
+                                <StatusRow
+                                    key={formatPeppolIdentifier(identifier)}
+                                    mono
+                                    label={formatPeppolIdentifier(identifier)}
+                                    status={<StatusLabel tone="positive">{t`Active`}</StatusLabel>}
+                                />
+                            ))}
+                        </StatusRows>
+                    )}
                     <DashboardLink />
-                </div>
-            </div>
+                </VerificationStatusCard>
+            </VerificationStatusPage>
         );
     }
 
     if (statusData.status === "error") {
         return (
-            <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-                <div className="w-full max-w-lg space-y-8">
-                    <StatusHero
-                        tone="error"
-                        icon={AlertCircle}
-                        title={t`Verification could not be completed`}
-                        description={t`We could not complete the verification flow for ${statusData.companyName}.`}
-                    />
-
-                    <StatusMessage tone="error" icon={AlertCircle}>
-                        <div className="text-sm text-pretty text-muted-foreground">
-                            {statusData.errorMessage || t`Identity verification may have succeeded, but we could not activate this company on the Peppol network. Please contact support@recommand.eu for assistance.`}
-                        </div>
-                    </StatusMessage>
-
+            <VerificationStatusPage eyebrow={companyName}>
+                <VerificationStatusCard
+                    state="attention"
+                    title={t`Verification could not be completed`}
+                    description={t`We could not complete the verification flow for ${companyName}.`}
+                >
+                    <StatusNote>
+                        {statusData.errorMessage || t`Identity verification may have succeeded, but we could not activate this company on the Peppol network. Please contact support@recommand.eu for assistance.`}
+                    </StatusNote>
                     <DashboardLink />
-                </div>
-            </div>
+                </VerificationStatusCard>
+            </VerificationStatusPage>
         );
     }
 
     return (
-        <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-            <div className="w-full max-w-lg space-y-8">
-                <StatusHero
-                    tone="error"
-                    icon={XCircle}
-                    title={t`Verification rejected`}
-                    description={t`The identity verification for ${statusData.companyName} was not successful.`}
-                />
-
+        <VerificationStatusPage eyebrow={companyName}>
+            <VerificationStatusCard
+                state="attention"
+                title={t`Verification rejected`}
+                description={t`The identity verification for ${companyName} was not successful.`}
+            >
                 {companyVerificationLogId && followUp === "retry" ? (
                     <>
-                        <StatusMessage tone="error" icon={XCircle} description={statusData.errorMessage || t`Your identity could not be verified.`} />
-
-                        <div className="space-y-3">
-                            <ContinueVerificationButton companyVerificationLogId={companyVerificationLogId} followUp="retry" />
-                            <p className="text-center text-xs text-pretty text-muted-foreground">
-                                {t`Questions? Contact`} <a href={`mailto:support@recommand.eu?subject=Company Verification Assistance for ${statusData.companyId}`} className="underline underline-offset-4 hover:text-primary/80">support@recommand.eu</a>.
-                            </p>
-                        </div>
+                        <StatusNote>
+                            {statusData.errorMessage || t`Your identity could not be verified.`} {t`Questions?`} <SupportLink companyId={companyId} />
+                        </StatusNote>
+                        <ContinueVerificationButton companyVerificationLogId={companyVerificationLogId} followUp="retry" />
                     </>
                 ) : (
-                    <StatusMessage tone="error" icon={XCircle}>
-                        <div className="text-sm text-pretty text-muted-foreground">
-                            {statusData.errorMessage || (
-                                <>
-                                    {t`Your identity could not be verified. Please contact`} <a href={`mailto:support@recommand.eu?subject=Company Verification Assistance for ${statusData.companyId}`} className="underline underline-offset-4 hover:text-primary/80">support@recommand.eu</a> {t`for assistance.`}
-                                </>
-                            )}
-                        </div>
-                    </StatusMessage>
+                    <StatusNote>
+                        {statusData.errorMessage || (
+                            <>
+                                {t`Your identity could not be verified. Please contact`} <SupportLink companyId={companyId} /> {t`for assistance.`}
+                            </>
+                        )}
+                    </StatusNote>
                 )}
-
                 <DashboardLink />
-            </div>
-        </div>
+            </VerificationStatusCard>
+        </VerificationStatusPage>
     );
+}
+
+function StepLabel({ shape, children }: { shape: "filled" | "half" | "outline"; children: React.ReactNode }) {
+    return (
+        <span className="flex items-center gap-2">
+            <StatusPixel shape={shape} />
+            {children}
+        </span>
+    );
+}
+
+function StepStatus({ children }: { children: React.ReactNode }) {
+    return <span className="shrink-0 text-xs font-medium text-muted-foreground">{children}</span>;
 }

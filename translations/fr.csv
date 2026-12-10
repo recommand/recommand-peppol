@@ -1453,3 +1453,21 @@ started {0},commencée {0}
 {0} is set up. {1} steps left before your first document moves.,{0} est configurée. Plus que {1} étapes avant votre premier document.
 {0} of {1} done,{0} sur {1} terminées
 Certified Peppol Access Point,Peppol Access Point certifié
+Bank payment,Paiement bancaire
+Identity check,Contrôle d'identité
+Identity verified,Identité vérifiée
+In progress,En cours
+Mandate,Mandat
+Mandate signed,Mandat signé
+Peppol IDs to activate,Identifiants Peppol à activer
+Peppol network registration,Enregistrement sur le réseau Peppol
+Questions?,Des questions ?
+Receive + send,Réception + envoi
+Representative,Représentant
+Send,Envoi
+Terms,Conditions
+This may take some time. You can safely close this page and check back later. Questions?,Cela peut prendre un certain temps. Vous pouvez fermer cette page en toute sécurité et revenir plus tard. Des questions ?
+What you confirm,Ce que vous confirmez
+Your details,Vos informations
+{0} connects {1} to the Peppol network through Recommand. Nothing is activated until you complete this verification.,{0} connecte {1} au réseau Peppol via Recommand. Rien n'est activé tant que vous n'avez pas terminé cette vérification.
+{0} has been successfully verified and is now active on the Peppol network. You can close this page.,{0} a été vérifiée avec succès et est désormais active sur le réseau Peppol. Vous pouvez fermer cette page.
