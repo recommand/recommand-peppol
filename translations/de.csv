@@ -1380,13 +1380,11 @@ The document as rendered; no PDF is attached. Updates as you type.,Das Dokument 
 1 delivery failed,1 Zustellung fehlgeschlagen
 1 delivery outcome unknown,1 Zustellergebnis unbekannt
 All documents,Alle Dokumente
-Check,Prüfen
 Documents per day,Dokumente pro Tag
 Failed delivery,Fehlgeschlagene Zustellung
 Failed to load document statistics,Die Dokumentstatistiken konnten nicht geladen werden
 Last {0} days,Letzte {0} Tage
 Log,Protokoll
-No confirmation after 4 h,Keine Bestätigung nach 4 Std.
 No deliveries in this period,Keine Zustellungen in diesem Zeitraum
 No documents yet.,Noch keine Dokumente.
 Not set up,Nicht eingerichtet
@@ -1435,7 +1433,6 @@ Read the quickstart,Schnellstart lesen
 Send a test document,Ein Testdokument senden
 Send a test document in the playground,Ein Testdokument in der Testumgebung senden
 Sent from a playground,Aus einer Testumgebung gesendet
-Sent from this team,Aus diesem Team gesendet
 Skip,Überspringen
 Skipped,Übersprungen
 Start a new verification\, or contact support@recommand.eu if it fails again.,Starten Sie eine neue Verifizierung oder wenden Sie sich an support@recommand.eu\, falls sie erneut fehlschlägt.
@@ -1453,3 +1450,7 @@ started {0},begonnen {0}
 {0} is set up. {1} steps left before your first document moves.,{0} ist eingerichtet. Noch {1} Schritte bis zu Ihrem ersten Dokument.
 {0} of {1} done,{0} von {1} erledigt
 Certified Peppol Access Point,Zertifizierter Peppol Access Point
+This team's documents aren't available to you.,Die Dokumente dieses Teams sind für Sie nicht verfügbar.
+No confirmation after {0} h,Keine Bestätigung nach {0} Std.
+Create key,Schlüssel erstellen
+Open verification link,Verifizierungslink öffnen

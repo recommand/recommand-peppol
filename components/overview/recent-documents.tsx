@@ -102,10 +102,10 @@ export function RecentDocuments({
                   to={`/documents/${document.id}`}
                   className="grid h-10 grid-cols-[7.5rem_minmax(0,9.5rem)_minmax(0,1fr)_auto] items-center gap-4 outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[7.5rem_minmax(0,9.5rem)_minmax(0,1fr)_minmax(0,10rem)_6rem] xl:grid-cols-[7.5rem_minmax(0,11rem)_minmax(0,1fr)_minmax(0,14rem)_8rem_7rem]"
                 >
-                  <StatusLabel {...getDocumentStatusPixel(status)} className="whitespace-nowrap">
+                  <StatusLabel {...getDocumentStatusPixel(status)} className="text-sm font-normal whitespace-nowrap">
                     {getDocumentStatusLabel(t, status)}
                   </StatusLabel>
-                  <span className="truncate font-mono text-xs">
+                  <span className="truncate font-mono text-sm">
                     <span aria-hidden="true">{outgoing ? "↗" : "↙"}</span>
                     <span className="sr-only">{outgoing ? t`Sent` : t`Received`}</span>{" "}
                     {summary.number ?? document.id.slice(0, 12)}
@@ -116,7 +116,7 @@ export function RecentDocuments({
                   <span className="hidden truncate text-sm text-muted-foreground md:block">
                     {companiesById.get(document.companyId) ?? ""}
                   </span>
-                  <span className="text-right text-xs whitespace-nowrap tabular-nums">
+                  <span className="text-right text-sm whitespace-nowrap tabular-nums">
                     {summary.amount !== null ? formatAmount(summary.amount, summary.currency, language) : "—"}
                   </span>
                   <DateTime

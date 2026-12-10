@@ -1,6 +1,7 @@
 import { Skeleton } from "@core/components/ui/skeleton";
 import { StatusPixel } from "@core/components/ui/status-pixel";
 import { useTranslation } from "@core/hooks/use-translation";
+import { formatDate } from "@core/lib/date-format";
 import { formatNumber } from "@core/lib/number-format";
 import type { TransmittedDocuments } from "@peppol/api/documents";
 import { UNKNOWN_OUTCOME_AFTER_MS } from "@peppol/lib/client/document-status";
@@ -16,8 +17,17 @@ const client = rc<TransmittedDocuments>("peppol");
 type DocumentsQuery = {
   deliveryFailed?: "true";
   deliveryStatus?: "pending";
+  from?: Date;
   to?: Date;
 };
+
+/**
+ * How far back sends count. A send that failed long ago and was never sent
+ * again would otherwise stay here for good, with nothing to clear it; the
+ * documents list keeps every one of them.
+ */
+const ATTENTION_WINDOW_DAYS = 30;
+const ATTENTION_WINDOW_MS = ATTENTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
 type DocumentsSample = {
   total: number;
@@ -70,9 +80,9 @@ function webhookFailure(webhook: FailingWebhook): string | null {
 }
 
 /**
- * What the team should look at: sends that failed, sends whose outcome is
- * still unknown, companies that still have to be verified and webhooks that
- * fail. These do not depend on the period: they stay until they are dealt with.
+ * What the team should look at: sends of the last 30 days that failed or whose
+ * outcome is still unknown, companies that still have to be verified and
+ * webhooks that fail. These do not follow the overview's period.
  */
 export function NeedsAttention({
   teamId,
@@ -101,11 +111,14 @@ export function NeedsAttention({
     setIsLoading(true);
     (async () => {
       try {
+        const now = Date.now();
+        const from = new Date(now - ATTENTION_WINDOW_MS);
         const [failedSample, unknownSample] = await Promise.all([
-          sampleDocuments(teamId, companyIds, { deliveryFailed: "true" }),
+          sampleDocuments(teamId, companyIds, { deliveryFailed: "true", from }),
           sampleDocuments(teamId, companyIds, {
             deliveryStatus: "pending",
-            to: new Date(Date.now() - UNKNOWN_OUTCOME_AFTER_MS),
+            from,
+            to: new Date(now - UNKNOWN_OUTCOME_AFTER_MS),
           }),
         ]);
         if (cancelled) return;
@@ -161,8 +174,10 @@ export function NeedsAttention({
             ? t`1 delivery outcome unknown`
             : t`${formatNumber(unknown.total, language)} delivery outcomes unknown`
         }
-        detail={[t`No confirmation after 4 h`, first].filter(Boolean).join(" · ")}
-        action={t`Check`}
+        detail={[t`No confirmation after ${formatNumber(UNKNOWN_OUTCOME_AFTER_MS / 3_600_000, language)} h`, first]
+          .filter(Boolean)
+          .join(" · ")}
+        action={t`Review`}
         to="/documents?view=unknown"
       />
     );
@@ -189,12 +204,7 @@ export function NeedsAttention({
   if (failingWebhooks && failingWebhooks.length > 0) {
     count += failingWebhooks.length;
     const [first] = failingWebhooks;
-    const since = new Date(first.failingSince);
-    const sinceToday = since.toDateString() === new Date().toDateString();
-    const sinceText = new Intl.DateTimeFormat(
-      language,
-      sinceToday ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }
-    ).format(since);
+    const sinceText = formatDate(first.failingSince, "eventTime", language);
     items.push(
       <AttentionItem
         key="webhooks"
