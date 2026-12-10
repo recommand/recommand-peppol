@@ -621,7 +621,7 @@ export default function CompanyDetailPage() {
         {tab === "identifiers" && activeTeam && (
           <div className="max-w-3xl">
             <CompanyIdentifiersManager
-              key={`${company.id}:${company.country}`}
+              key={`${company.id}:${company.country}:${company.isSmpRecipient}`}
               teamId={activeTeam.id}
               companyId={company.id}
               isSmpRecipient={company.isSmpRecipient}

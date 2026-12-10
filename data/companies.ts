@@ -9,12 +9,11 @@ import { createCompanyDocumentType } from "./company-document-types";
 import { assertIdentifiersFreeForRecipient, canUpsertCompanyIdentifier, createCompanyIdentifier } from "./company-identifiers";
 import { COUNTRIES, getCountrySupportLevel } from "@peppol/utils/countries";
 import { shouldRegisterWithSmp } from "@peppol/utils/playground";
-import { createVerificationSession, type VerificationExpectedDetails } from "./didit/client";
+import { createVerificationSession, getDiditWorkflowId, type VerificationExpectedDetails } from "./didit/client";
 import { getCompanyVerificationLog, revokeOpenCompanyVerificationSessions } from "./company-verification";
 import { companyDocumentsS3Prefix } from "./offload/storage";
 import { enqueueS3PrefixDeletions } from "./s3-deletion";
-import { derivedDefaultIdentifiers, enterpriseNumberIdentifierScheme, validateCompanyNumbers } from "@peppol/utils/identifier-validation";
-import { vatNumberIdentifier } from "@peppol/utils/identifiers/vat-number";
+import { defaultVatNumberIdentifier, derivedDefaultIdentifiers, enterpriseNumberIdentifierScheme, validateCompanyNumbers } from "@peppol/utils/identifier-validation";
 import { publishCompanyVerificationEvent } from "./company-verification-webhooks";
 import { resolveDefaultPeppolProviders } from "./peppol-providers";
 import { getSmpProviderDescriptor } from "./smp-providers/descriptors";
@@ -232,7 +231,7 @@ async function setupCompanyDefaults({ company, isPlayground, useTestNetwork, ver
       console.error(`Failed to create enterprise number identifier for company ${company.id}: ${error}`);
     }
   }
-  const vatIdentifier = vatNumberIdentifier(company.country, company.vatNumber);
+  const vatIdentifier = defaultVatNumberIdentifier(company.country, company);
   if (vatIdentifier) {
     try {
       await createCompanyIdentifier({
@@ -682,7 +681,7 @@ export async function verifyCompany({
   expectedDetails,
 }: {
   companyVerificationLogId: string;
-  company: Pick<Company, "id" | "name" | "enterpriseNumber" | "vatNumber">;
+  company: Pick<Company, "id" | "name" | "country" | "enterpriseNumber" | "vatNumber">;
   callback?: string;
   expectedDetails?: VerificationExpectedDetails;
 }): Promise<string> {
@@ -696,10 +695,7 @@ export async function verifyCompany({
     throw new Error("DIDIT_API_KEY environment variable is not set");
   }
 
-  const workflowId = process.env.DIDIT_WORKFLOW_ID;
-  if (!workflowId) {
-    throw new Error("DIDIT_WORKFLOW_ID environment variable is not set");
-  }
+  const workflowId = getDiditWorkflowId(company.country);
 
   const session = await createVerificationSession({
     apiKey,

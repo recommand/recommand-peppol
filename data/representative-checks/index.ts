@@ -1,9 +1,13 @@
 import { getEnterpriseData } from "../cbe-public-search/client";
 import { fetchSigningAuthority } from "../bronnoysund/signing-authority";
+import { checkVatNumber } from "../vies/client";
 import { belgianRepresentativeCheck } from "./belgium";
+import { dutchRepresentativeCheck } from "./netherlands";
 import { norwegianRepresentativeCheck } from "./norway";
+import { UserFacingError } from "@peppol/utils/util";
 import type {
   CheckedCompany,
+  CheckedSession,
   CountryRepresentativeCheck,
   ListedRepresentative,
   ManualReview,
@@ -22,6 +26,10 @@ import type {
 //   register cannot settle on its own is held for support instead of verified. The
 //   identity is proven by then, so support only decides on the authority.
 //
+// Without a register that names who may sign, the check after the identity check
+// needs another link between the person and the company: for the Netherlands, the
+// €0.01 iDEAL payment from the company's bank account.
+//
 // Countries without a register check rely on the identity check alone.
 
 export type { ListedRepresentative, RepresentativeCheckDependencies } from "./shared";
@@ -29,12 +37,14 @@ export { NORWEGIAN_JOINT_SIGNATURE_POLICY, type JointSignaturePolicy } from "./n
 
 const representativeChecks: Partial<Record<string, CountryRepresentativeCheck>> = {
   BE: belgianRepresentativeCheck,
+  NL: dutchRepresentativeCheck,
   NO: norwegianRepresentativeCheck,
 };
 
 const defaultDependencies: RepresentativeCheckDependencies = {
   getEnterpriseData,
   fetchSigningAuthority: (organisationNumber) => fetchSigningAuthority(organisationNumber),
+  checkVatNumber: (vatNumber) => checkVatNumber(vatNumber),
 };
 
 /**
@@ -54,36 +64,51 @@ export async function checkRepresentative(
 /**
  * The people to offer on the verification form, or null when the company's country
  * has no register to list them from and the representative types their name. A
- * register that cannot be reached lists nobody.
+ * register that cannot be reached lists nobody; `registerUnavailable` says so when
+ * the check before the identity check would refuse the representative for it.
  */
 export async function listRepresentatives(
   company: CheckedCompany,
   dependencies: RepresentativeCheckDependencies = defaultDependencies
-): Promise<{ representatives: ListedRepresentative[]; nameWithoutList: "unknown" | "typed" } | null> {
+): Promise<{ representatives: ListedRepresentative[]; nameWithoutList: "unknown" | "typed"; registerUnavailable: boolean } | null> {
   const check = representativeChecks[company.country];
   if (!check) {
     return null;
   }
   let representatives: ListedRepresentative[] = [];
+  let registerUnavailable = false;
   try {
     representatives = await check.listRepresentatives(company, dependencies);
   } catch (error) {
     console.error(`Failed to list the representatives of company ${company.id}:`, error);
+    // A company without an enterprise number is not the register's failure; the
+    // context route asks for the company details instead.
+    registerUnavailable = check.refusesWithoutRegister && !(error instanceof UserFacingError);
   }
-  return { representatives, nameWithoutList: check.nameWithoutList };
+  return { representatives, nameWithoutList: check.nameWithoutList, registerUnavailable };
 }
 
 /**
- * After a successful identity check: why the verification has to wait for support,
- * or null when it can be verified.
+ * Whether the company's country checks its representative against a register that
+ * needs the company's enterprise number, which then has to be filled in first.
+ */
+export function representativeCheckNeedsEnterpriseNumber(company: CheckedCompany): boolean {
+  const check = representativeChecks[company.country];
+  return !!check && !check.withoutEnterpriseNumber;
+}
+
+/**
+ * After a successful identity check of the session: why the verification has to wait
+ * for support, or null when it can be verified.
  */
 export async function findRepresentativeReview(
   company: CheckedCompany,
   name: RepresentativeName,
+  session: CheckedSession,
   dependencies: RepresentativeCheckDependencies = defaultDependencies
 ): Promise<string | null> {
   const afterIdentity = representativeChecks[company.country]?.afterIdentity;
-  return afterIdentity ? await afterIdentity(company, name, dependencies) : null;
+  return afterIdentity ? await afterIdentity(company, name, dependencies, session) : null;
 }
 
 /** Tells support about a verification held for review, the way the company's country does. */

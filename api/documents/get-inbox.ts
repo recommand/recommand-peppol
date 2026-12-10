@@ -12,8 +12,9 @@ import {
     describeErrorResponse,
     describeSuccessResponse,
 } from "@core/lib/api-docs";
-import { requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { requireDocumentAccess, requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
 import { transmittedDocumentResponse } from "./shared";
+import { withDocumentDeliveries } from "@peppol/data/deliveries";
 
 const server = new Server();
 
@@ -49,6 +50,7 @@ type GetInboxContext = Context<AuthenticatedUserContext & AuthenticatedTeamConte
 const _getInboxMinimal = server.get(
     "/inbox",
     requireIntegrationSupportedTeamAccess(),
+    requireDocumentAccess(),
     getInboxRouteDescription,
     zodValidator("query", getInboxQuerySchema),
     _getInboxImplementation,
@@ -57,6 +59,7 @@ const _getInboxMinimal = server.get(
 const _getInbox = server.get(
     "/:teamId/inbox",
     requireIntegrationSupportedTeamAccess(),
+    requireDocumentAccess(),
     describeRoute({hide: true}),
     zodValidator("query", getInboxQuerySchema),
     zodValidator("param", z.object({
@@ -70,7 +73,7 @@ const _getInbox = server.get(
 async function _getInboxImplementation(c: GetInboxContext) {
     try {
         const { companyId } = c.req.valid("query");
-        const documents = await getInbox(c.var.team.id, companyId);
+        const documents = await withDocumentDeliveries(await getInbox(c.var.team.id, companyId));
         return c.json(actionSuccess({ documents }));
     } catch (error) {
         return c.json(actionFailure("Failed to fetch inbox documents"), 500);

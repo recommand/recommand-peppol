@@ -25,6 +25,7 @@ export function getDocumentTypeLabel(
     selfBillingCreditNote: t("Self Billing Credit Note"),
     messageLevelResponse: t("Message Level Response"),
     frenchInvoicingCdar: t("French Invoicing CDAR"),
+    invoiceResponse: t("Invoice Response"),
     frenchB2CSalesReport: t("French B2C Sales Report"),
     frenchB2CPaymentReport: t("French B2C Payment Report"),
     frenchB2BiInvoiceReport: t("French Cross-Border Invoice Report"),

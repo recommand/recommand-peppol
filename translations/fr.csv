@@ -897,11 +897,14 @@ Where this document stands with each recipient it was sent to.,Où en est ce doc
 Migration key (optional),Clé de migration (facultatif)
 Migration key,Clé de migration
 Moving this identifier from another Peppol provider? Ask them for a migration key and enter it here. The identifier then moves to Recommand without a gap in reception.,Cet identifiant vient d'un autre fournisseur Peppol ? Demandez-lui une clé de migration et saisissez-la ici. L'identifiant passe alors chez Recommand sans interruption de la réception.
+Want to receive through Recommand on an identifier another Peppol provider holds? Ask them for a migration key and enter it here. It is used when you register the company as a recipient and\, where required\, the company is verified\, so the identifier moves without a gap in reception.,Vous souhaitez recevoir via Recommand sur un identifiant géré par un autre fournisseur Peppol ? Demandez-lui une clé de migration et saisissez-la ici. Elle sera utilisée lorsque vous enregistrerez l'entreprise comme destinataire et que celle-ci sera vérifiée\, si nécessaire\, afin que l'identifiant soit transféré sans interruption de la réception.
 Enter the migration key your current Peppol provider issued for this identifier. The registration moves to Recommand without a gap in reception.,Saisissez la clé de migration que votre fournisseur Peppol actuel a émise pour cet identifiant. L'enregistrement passe chez Recommand sans interruption de la réception.
+Enter the migration key your current Peppol provider issued for this identifier. It is used when you register the company as a recipient and\, where required\, the company is verified\, so the identifier moves to Recommand without a gap in reception.,Saisissez la clé de migration que votre fournisseur Peppol actuel a émise pour cet identifiant. Elle sera utilisée lorsque vous enregistrerez l'entreprise comme destinataire et que celle-ci sera vérifiée\, si nécessaire\, afin que l'identifiant soit transféré vers Recommand sans interruption de la réception.
 Migrate to Recommand,Migrer vers Recommand
 Move to Recommand,Transférer chez Recommand
 Migration key is required,La clé de migration est obligatoire
 Identifier moved to Recommand,Identifiant transféré chez Recommand
+Migration key stored. It is used as soon as you register the company as a recipient and\, where required\, the company is verified.,Clé de migration enregistrée. Elle sera utilisée dès que vous enregistrerez l'entreprise comme destinataire et que celle-ci sera vérifiée\, si nécessaire.
 Migration key stored. It is used as soon as the company is verified and registered.,Clé de migration enregistrée. Elle sera utilisée dès que l'entreprise sera vérifiée et enregistrée.
 Failed to migrate identifier: {0},Échec de la migration de l'identifiant : {0}
 Migration key stored and waiting for the company's registration.,Clé de migration enregistrée et en attente de l'enregistrement de l'entreprise.
@@ -994,7 +997,6 @@ The Peppol rules for Norway require the registration of a deleted organisation t
 If you think this is a mistake\, contact,Si vous pensez qu'il s'agit d'une erreur\, contactez
 Peppol registration removed for {0},Enregistrement Peppol supprimé pour {0}
 Is your name not on the list? Contact,Votre nom ne figure pas dans la liste ? Contactez
-For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol address under scheme 9938\, next to your VAT number.,Pour les entreprises luxembourgeoises\, saisissez le matricule à 11 chiffres plutôt que le numéro RCS. Le matricule devient votre adresse Peppol sous le schéma 9938\, en plus de votre numéro de TVA.
 Docs,Documentation
 Privacy,Confidentialité
 The legal entity you send and receive for,L’entité juridique pour laquelle vous envoyez et recevez
@@ -1447,3 +1449,18 @@ Great news! {0} has been verified. It can now send electronic documents through 
 You receive this email because a rule in your team sends received documents for {0} to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les documents reçus pour {0} à cette adresse.
 You receive this email because a rule in your team sends sent documents for {0} to this address.,Vous recevez cet e-mail car une règle de votre équipe envoie les documents envoyés pour {0} à cette adresse.
 Change this in the team's rules.,Vous pouvez modifier ce choix dans les règles de l'équipe.
+For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol address under scheme 0240.,Pour les entreprises luxembourgeoises\, saisissez le matricule à 11 chiffres plutôt que le numéro RCS. Le matricule devient votre adresse Peppol sous le schéma 0240.
+The company register cannot be reached right now\, so we cannot check who represents this company. Please try again in a few minutes.,Le registre des entreprises est actuellement inaccessible\, nous ne pouvons donc pas vérifier qui représente cette entreprise. Veuillez réessayer dans quelques minutes.
+For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol address under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Pour les entreprises andorranes\, saisissez le NRT (p. ex. L712345A). Il devient votre adresse Peppol sous le schéma 9922\, avec le préfixe AD. Laissez le numéro de TVA vide si vos factures ne sont pas soumises à la TVA.
+Pay €0.01 from the company's bank account,Payez 0\,01 € depuis le compte bancaire de l'entreprise
+To confirm that you act for {0}\, pay €0.01 with iDEAL from the company's own business bank account. We compare the name of the account holder with the company's name.,Pour confirmer que vous agissez au nom de {0}\, payez 0\,01 € avec iDEAL depuis le compte bancaire professionnel de l'entreprise. Nous comparons le nom du titulaire du compte avec le nom de l'entreprise.
+This payment only serves to verify the company. It is not a subscription or a charge for our services.,Ce paiement sert uniquement à vérifier l'entreprise. Il ne s'agit ni d'un abonnement ni d'une facturation de nos services.
+We received your payment.,Nous avons reçu votre paiement.
+We are waiting for your bank to confirm the payment. This usually takes a few seconds.,Nous attendons la confirmation du paiement par votre banque. Cela prend généralement quelques secondes.
+The payment was not completed. You can try again\, or continue without paying.,Le paiement n'a pas abouti. Vous pouvez réessayer ou continuer sans payer.
+Pay again with iDEAL,Payer à nouveau avec iDEAL
+Pay €0.01 with iDEAL,Payer 0\,01 € avec iDEAL
+Check the payment again,Vérifier à nouveau le paiement
+Continue without paying,Continuer sans payer
+Confirm that you act for {0} with a payment from its bank account\, then verify your identity to activate this company on the Peppol network.,Confirmez que vous agissez au nom de {0} par un paiement depuis son compte bancaire\, puis vérifiez votre identité afin d'activer cette entreprise sur le réseau Peppol.
+The payment has not been completed yet. You can continue paying\, or continue without paying.,Le paiement n'est pas encore terminé. Vous pouvez poursuivre le paiement ou continuer sans payer.

@@ -1,3 +1,4 @@
+import { answeredByIdempotency } from "@core/lib/idempotency";
 import { createMiddleware } from "hono/factory";
 import { ulid } from "ulid";
 
@@ -82,8 +83,21 @@ export const captureSendDocumentRecording =
       return;
     }
 
-    const request = structuredClone(await c.req.json());
+    let request: unknown;
+    try {
+      request = structuredClone(await c.req.json());
+    } catch {
+      // A body that is not JSON is the request validator's to refuse, with a 400.
+      // There is no send to record.
+      await next();
+      return;
+    }
     await next();
+
+    // A replay or a refused Idempotency-Key didn't send anything to record
+    if (answeredByIdempotency(c)) {
+      return;
+    }
 
     const response = c.res.clone();
     const routing = c.get("sendDocumentRecordingRouting");

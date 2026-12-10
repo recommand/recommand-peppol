@@ -1,6 +1,6 @@
 import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { Button } from "@core/components/ui/button";
@@ -10,9 +10,10 @@ import { Checkbox } from "@core/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@core/components/ui/radio-group";
 import { StatusHero, StatusMessage } from "@recommand/components/status-feedback";
-import { Loader2, AlertCircle, ShieldCheck, XCircle, FileSignature, ScanFace } from "lucide-react";
+import { Loader2, AlertCircle, ShieldCheck, XCircle, FileSignature, ScanFace, Landmark, CheckCircle2 } from "lucide-react";
 import { ForwardSection } from "./forward-section";
 import { MandateSection } from "./mandate-section";
+import { PaymentSection } from "./payment-section";
 import { WithdrawnNotice } from "./withdrawn-notice";
 import { useTranslation } from "@core/hooks/use-translation";
 import { CountrySpecificFields } from './country-specific-fields';
@@ -48,13 +49,16 @@ type VerificationContext = {
     isRepresentativeSelectionRequired: boolean;
     representatives: Representative[];
     nameWithoutRepresentatives: "unknown" | "typed";
+    isRegisterUnavailable: boolean;
     isPlayground: boolean;
+    isPaymentRequired: boolean;
+    paymentStatus: string | null;
     isMandateRequired: boolean;
     mandateTitle: string | null;
     countryRequirements: VerificationCountryRequirements;
 };
 
-type VerificationStep = "details" | "mandate";
+type VerificationStep = "payment" | "details" | "mandate";
 
 export default function Page() {
     const { t } = useTranslation();
@@ -63,6 +67,7 @@ export default function Page() {
     const [context, setContext] = useState<VerificationContext | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const [isRefreshingPayment, setIsRefreshingPayment] = useState(false);
 
     const [selectedRepresentativeIndex, setSelectedRepresentativeIndex] = useState<string | null>(null);
     const [firstName, setFirstName] = useState("");
@@ -72,19 +77,23 @@ export default function Page() {
     const [confirmPermission, setConfirmPermission] = useState(false);
 
     const [step, setStep] = useState<VerificationStep>("details");
+    // The context reloads when the language changes; the step is only chosen on the first load.
+    const isStepChosen = useRef(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submittingPlaygroundOutcome, setSubmittingPlaygroundOutcome] = useState<PlaygroundVerificationOutcome | null>(null);
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [isRestarting, setIsRestarting] = useState(false);
     const [restartError, setRestartError] = useState<string | null>(null);
 
+    // The register could not be read and the representative would be refused for it.
+    const registerUnavailable = context?.isRegisterUnavailable === true;
     const showRepresentativeSelection = context?.isRepresentativeSelectionRequired && context.representatives.length > 0;
     // A listed representative picks their name. When the register lists nobody, the
     // identity check runs on an unknown name and is reviewed, or the representative
     // types their name, depending on the country.
-    const noRepresentativesFound = context?.isRepresentativeSelectionRequired && context.representatives.length === 0
+    const noRepresentativesFound = !registerUnavailable && context?.isRepresentativeSelectionRequired && context.representatives.length === 0
         && context.nameWithoutRepresentatives === "unknown";
-    const showNameInputs = !showRepresentativeSelection && !noRepresentativesFound;
+    const showNameInputs = !registerUnavailable && !showRepresentativeSelection && !noRepresentativesFound;
 
     const selectedRepresentative = useMemo(() => {
         if (!showRepresentativeSelection || selectedRepresentativeIndex === null) return null;
@@ -103,6 +112,7 @@ export default function Page() {
             : (selectedRepresentative?.lastName ?? "");
 
     const isFormComplete =
+        !registerUnavailable &&
         effectiveFirstName.trim() !== "" &&
         effectiveLastName.trim() !== "" &&
         acceptTerms &&
@@ -126,7 +136,15 @@ export default function Page() {
                     setLoadError(stringifyActionFailure(json.errors));
                     return;
                 }
-                setContext(json as unknown as VerificationContext & { success: true; errors: undefined });
+                const loaded = json as unknown as VerificationContext & { success: true; errors: undefined };
+                setContext(loaded);
+                // A Dutch company pays from its bank account first, unless it already has.
+                if (!isStepChosen.current) {
+                    isStepChosen.current = true;
+                    if (loaded.isPaymentRequired && loaded.paymentStatus !== "paid") {
+                        setStep("payment");
+                    }
+                }
             } catch (error) {
                 setLoadError(t`Failed to load verification data. Please try again.`);
             } finally {
@@ -136,6 +154,25 @@ export default function Page() {
 
         fetchContext();
     }, [companyVerificationLogId, t]);
+
+    // Asks again for the payment's state, which the context route takes from Mollie.
+    const handleRefreshPayment = async () => {
+        if (!companyVerificationLogId) return;
+        try {
+            setIsRefreshingPayment(true);
+            const response = await client["companies"]["verification"][":companyVerificationLogId"]["context"].$get({
+                param: { companyVerificationLogId },
+            });
+            const json = await response.json();
+            if (json.success) {
+                setContext(json as unknown as VerificationContext & { success: true; errors: undefined });
+            }
+        } catch {
+            // The current state stays on screen; the representative can try again.
+        } finally {
+            setIsRefreshingPayment(false);
+        }
+    };
 
     const handlePlaygroundSubmit = async (outcome: PlaygroundVerificationOutcome) => {
         if (!companyVerificationLogId) return;
@@ -365,6 +402,8 @@ export default function Page() {
                     <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 mb-2">
                         {step === "mandate" ? (
                             <FileSignature className="h-6 w-6 text-primary" />
+                        ) : step === "payment" ? (
+                            <Landmark className="h-6 w-6 text-primary" />
                         ) : (
                             <ShieldCheck className="h-6 w-6 text-primary" />
                         )}
@@ -375,6 +414,8 @@ export default function Page() {
                     <p className="text-sm text-muted-foreground max-w-sm mx-auto text-balance">
                         {step === "mandate" ? (
                             t`Sign the mandate that lets us act for ${companyName} on the Peppol network, then confirm your identity.`
+                        ) : step === "payment" ? (
+                            t`Confirm that you act for ${companyName} with a payment from its bank account, then verify your identity to activate this company on the Peppol network.`
                         ) : context.isPlayground ? (
                             t`Choose the simulated verification outcome for ${companyName} in this playground environment.`
                         ) : (
@@ -441,6 +482,18 @@ export default function Page() {
                         )}
                         <ForwardSection companyVerificationLogId={companyVerificationLogId!} />
                     </>
+                ) : step === "payment" ? (
+                    <>
+                        <PaymentSection
+                            companyVerificationLogId={companyVerificationLogId!}
+                            companyName={companyName}
+                            paymentStatus={context.paymentStatus}
+                            isRefreshing={isRefreshingPayment}
+                            onRefresh={() => void handleRefreshPayment()}
+                            onContinue={() => setStep("details")}
+                        />
+                        <ForwardSection companyVerificationLogId={companyVerificationLogId!} />
+                    </>
                 ) : step === "mandate" ? (
                     <MandateSection
                         companyVerificationLogId={companyVerificationLogId!}
@@ -456,8 +509,25 @@ export default function Page() {
                     />
                 ) : (
                     <>
+                        {context.isPaymentRequired && context.paymentStatus === "paid" && (
+                            <StatusMessage tone="success" icon={CheckCircle2} description={t`We received your payment.`} />
+                        )}
                         <CountrySpecificFields requirements={context.countryRequirements} value={countrySpecific} onChange={setCountrySpecific} />
-                        {noRepresentativesFound ? (
+                        {registerUnavailable ? (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-base">{t`Representative Details`}</CardTitle>
+                                    <CardDescription>
+                                        {t`The company register cannot be reached right now, so we cannot check who represents this company. Please try again in a few minutes.`}
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <Button variant="outline" onClick={() => window.location.reload()}>
+                                        {t`Try again`}
+                                    </Button>
+                                </CardContent>
+                            </Card>
+                        ) : noRepresentativesFound ? (
                             <Card>
                                 <CardHeader>
                                     <CardTitle className="text-base">{t`Representative Details`}</CardTitle>

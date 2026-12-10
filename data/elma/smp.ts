@@ -11,6 +11,7 @@ import {
   type ElmaParticipantForm,
 } from "./client";
 import { getElmaProcessCatalogue, mapDocumentTypesToElmaProcesses } from "./processes";
+import { ParticipantClaimedInSmlError } from "@peppol/data/smp-providers/errors";
 
 // ELMA as the SMP of a company. ELMA registers Norwegian organisation numbers (ICD
 // 0192) only; the identifier policy keeps other schemes off companies on ELMA. The
@@ -25,6 +26,18 @@ export type PublishOutcome = "added" | "updated" | "transferred";
 /** Whether ELMA refused an add because the participant is already registered. */
 function isAlreadyRegistered(error: unknown): boolean {
   return error instanceof ElmaApiError && (error.status === 409 || (error.status === 400 && /exist/i.test(error.body)));
+}
+
+/**
+ * The SMP that the SML names for a participant ELMA refused to add, if that is why
+ * it refused. ELMA looks the participant up in the SML before it adds it, and does
+ * not add one that another SMP still publishes.
+ */
+function smpClaimingInSml(error: unknown): string | null {
+  if (!(error instanceof ElmaApiError) || error.status !== 400) {
+    return null;
+  }
+  return /claimed by SMP ([^\s,"]+)/i.exec(error.body)?.[1] ?? null;
 }
 
 /** Whether ELMA refused an update because the participant is not ours to change. */
@@ -64,6 +77,12 @@ export async function publishParticipant({
       await client.addParticipant(ELMA_ICD, organisationNumber, name, form);
       return "added";
     } catch (error) {
+      const claimedBy = smpClaimingInSml(error);
+      if (claimedBy) {
+        throw new ParticipantClaimedInSmlError(
+          `${ELMA_ICD}:${organisationNumber} is still registered on the Peppol network through another SMP (${claimedBy}), so ELMA, the Norwegian receiver register, cannot register it. Have it removed there first; ELMA accepts it about a minute after that.`
+        );
+      }
       // Another service provider's participant may not be visible to us; ELMA then
       // only says so when we try to add it.
       if (!isAlreadyRegistered(error)) {

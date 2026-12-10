@@ -107,6 +107,19 @@ function contradictingProfile(
  * document the check itself fails on: an error in reading it is no reason to stop a
  * send that would otherwise go out.
  */
+/**
+ * The process a Peppol BIS document declares as its profile, when it is one the format
+ * the document was recognised as is sent over. A format with more than one process then
+ * travels over the one the document names instead of the first one the format lists.
+ */
+export function declaredProcessIdAmong(
+  xml: string,
+  processIds: readonly string[],
+): string | undefined {
+  const declared = declaredPeppolBisProfile(xml)?.value;
+  return declared && processIds.includes(declared) ? declared : undefined;
+}
+
 export function assertProcessIdMatchesDocument(xml: string, processId: string): void {
   let requested: string;
   let declared: { value: string; element: string } | undefined;

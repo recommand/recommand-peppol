@@ -1,9 +1,10 @@
 import { getCompanyById } from "@peppol/data/companies";
 import { getCompanyVerificationLog } from "@peppol/data/company-verification";
-import { listRepresentatives } from "@peppol/data/representative-checks";
+import { listRepresentatives, representativeCheckNeedsEnterpriseNumber } from "@peppol/data/representative-checks";
 import { requiresArratechKycReview } from "@peppol/data/at/kyc";
 import { getMandateDocument } from "@peppol/data/at/mandate";
 import { isPlayground } from "@peppol/data/teams";
+import { refreshVerificationPayment, requiresVerificationPayment } from "@peppol/data/verification-payment";
 import { Server, type Context } from "@recommand/lib/api";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { z } from "zod";
@@ -48,11 +49,18 @@ async function _getVerificationContextImplementation(c: GetVerificationContextCo
         // Where the company's register lists who may act for it, the representative
         // picks their name from that list; playground teams type any name.
         const listed = teamIsPlayground ? null : await listRepresentatives(company);
-        if (listed && !company.enterpriseNumber) {
+        if (listed && !company.enterpriseNumber && representativeCheckNeedsEnterpriseNumber(company)) {
             return c.json(actionFailure("Company does not have an enterprise number. Please complete the company details first."), 400);
         }
         const isRepresentativeSelectionRequired = listed !== null;
         const representatives = listed?.representatives ?? [];
+
+        // A Dutch company pays €0.01 by iDEAL before the identity check; the
+        // representative may be back from paying before Mollie's webhook is.
+        const isPaymentRequired = requiresVerificationPayment(company, teamIsPlayground);
+        const payment = isPaymentRequired && verificationLog.status === "opened"
+            ? await refreshVerificationPayment(verificationLog)
+            : verificationLog.verificationPayment;
 
         return c.json(actionSuccess({
             verificationLog: {
@@ -76,7 +84,12 @@ async function _getVerificationContextImplementation(c: GetVerificationContextCo
             representatives,
             // What the form asks when the register lists nobody.
             nameWithoutRepresentatives: listed?.nameWithoutList ?? "typed",
+            // The register could not be read and the representative would be refused
+            // for it; the form asks to try again later.
+            isRegisterUnavailable: listed?.registerUnavailable ?? false,
             isPlayground: teamIsPlayground,
+            isPaymentRequired,
+            paymentStatus: isPaymentRequired ? payment?.status ?? null : null,
             isMandateRequired,
             countryRequirements: getVerificationCountryRequirements(company.country, isMandateRequired, company.isSmpRecipient),
             // The signatory reads the mandate under the name the document

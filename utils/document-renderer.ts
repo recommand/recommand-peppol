@@ -1,15 +1,18 @@
 import type { PublicTransmittedDocument } from "@peppol/data/transmitted-documents";
 import { BILLING_DOCUMENT_TEMPLATE } from "@peppol/templates/billing-document";
 import { FRANCE_CDAR_TEMPLATE } from "@peppol/templates/france-cdar";
+import { INVOICE_RESPONSE_TEMPLATE } from "@peppol/templates/invoice-response";
 import { MESSAGE_LEVEL_RESPONSE_TEMPLATE } from "@peppol/templates/message-level-response";
 import { PAYMENT_MEANS } from "@peppol/utils/payment-means";
 import { getUnitCodeName } from "@peppol/utils/unit-codes";
 import type {
   FranceCdar,
   FranceCdarCollectedAmount,
+  FranceCdarRequestedActionCode,
   FranceCdarRoleCode,
   FranceCdarStatusCode,
 } from "@peppol/utils/parsing/france-cdar/schemas";
+import type { InvoiceResponse } from "@peppol/utils/parsing/invoice-response/schemas";
 import type { MessageLevelResponse } from "@peppol/utils/parsing/message-level-response/schemas";
 import type { StoredFrenchB2BiReport } from "@peppol/utils/parsing/b2bi-reporting/france";
 import type { FrenchB2CReport } from "@peppol/utils/parsing/b2c-reporting/france";
@@ -18,6 +21,11 @@ import { FRANCE_B2BI_REPORT_TEMPLATE } from "@peppol/templates/france-b2bi-repor
 import { FRANCE_B2C_REPORT_TEMPLATE } from "@peppol/templates/france-b2c-report";
 import { renderTailwindTemplate } from "@peppol/utils/tailwind-pdf";
 import { Decimal } from "decimal.js";
+import {
+  findInvoiceResponseClarification,
+  findInvoiceResponseStatus,
+  getInvoiceResponseStatusCodeByKey,
+} from "@peppol/utils/invoice-responses";
 
 export type ParsedBillingDocument =
   | import("@peppol/utils/parsing/invoice/schemas").Invoice
@@ -55,6 +63,7 @@ type TemplateParty = {
   city?: string | null;
   country?: string | null;
   vatNumber?: string | null;
+  taxRegistrationId?: string | null;
   email?: string | null;
   phone?: string | null;
 };
@@ -126,7 +135,7 @@ type FranceCdarTemplateData = {
   documentTypeLabel: string;
   responseId: string;
   issueDate: string;
-  businessProcess: string;
+  businessProcess?: string;
   phase: string;
   phaseLabel: string;
   senderRole: string;
@@ -151,6 +160,11 @@ type FranceCdarTemplateData = {
   reason?: string;
   reasonNote?: string;
   hasReason: boolean;
+  requestedActionCode?: string;
+  requestedActionLabel?: string;
+  requestedAction?: string;
+  hasRequestedAction: boolean;
+  isStatusOnLifecycleStatus: boolean;
   collectedAmounts?: FranceCdarCollectedAmount[];
   hasCollectedAmounts: boolean;
   isPositive: boolean;
@@ -255,7 +269,25 @@ const FRANCE_CDAR_STATUS_LABELS: Record<FranceCdarStatusCode, string> = {
   "212": "Payment received",
   "213": "Rejected",
   "214": "Endorsed",
+  "220": "Cancelled",
+  "221": "Routing error",
+  "224": "Direct payment requested",
+  "225": "Factored",
+  "226": "Factored (confidential)",
+  "227": "Account to pay changed",
+  "228": "No longer factored",
   "501": "Inadmissible",
+  "601": "Lifecycle status rejected",
+};
+
+const FRANCE_CDAR_REQUESTED_ACTION_LABELS: Record<FranceCdarRequestedActionCode, string> = {
+  NOA: "No action required",
+  PIN: "Provide the missing information",
+  NIN: "Issue a corrected invoice",
+  CNF: "Issue a credit note for the full invoice",
+  CNP: "Issue a partial credit note",
+  CNA: "Repay the amount paid",
+  OTH: "Other",
 };
 
 const FRANCE_CDAR_ROLE_LABELS: Record<FranceCdarRoleCode, string> = {
@@ -346,6 +378,7 @@ function buildTemplateData(
       city: p.city ?? null,
       country: p.country ?? null,
       vatNumber: p.vatNumber ?? null,
+      taxRegistrationId: p.taxRegistrationId ?? null,
       email: p.email ?? null,
       phone: p.phone ?? null,
     };
@@ -532,10 +565,13 @@ function buildFranceCdarTemplateData(
 ): FranceCdarTemplateData {
   const isNegative = parsed.statusCode === "210"
     || parsed.statusCode === "213"
-    || parsed.statusCode === "501";
+    || parsed.statusCode === "221"
+    || parsed.statusCode === "501"
+    || parsed.statusCode === "601";
   const isWarning = parsed.statusCode === "206"
     || parsed.statusCode === "207"
-    || parsed.statusCode === "208";
+    || parsed.statusCode === "208"
+    || parsed.statusCode === "220";
   const isPositive = parsed.statusCode === "205"
     || parsed.statusCode === "209"
     || parsed.statusCode === "211"
@@ -575,6 +611,14 @@ function buildFranceCdarTemplateData(
     reason: parsed.reason,
     reasonNote: parsed.reasonNote,
     hasReason: Boolean(parsed.reasonCode || parsed.reason || parsed.reasonNote),
+    requestedActionCode: parsed.requestedActionCode,
+    requestedActionLabel: parsed.requestedActionCode
+      ? FRANCE_CDAR_REQUESTED_ACTION_LABELS[parsed.requestedActionCode]
+      : undefined,
+    requestedAction: parsed.requestedAction,
+    hasRequestedAction: Boolean(parsed.requestedActionCode || parsed.requestedAction),
+    isStatusOnLifecycleStatus:
+      parsed.invoiceTypeCode === "305" || parsed.statusCode === "601",
     collectedAmounts: parsed.collectedAmounts,
     hasCollectedAmounts: Boolean(parsed.collectedAmounts?.length),
     isPositive,
@@ -724,6 +768,103 @@ export async function renderMessageLevelResponse<F extends "html" | "pdf">(
   return renderTemplate(
     MESSAGE_LEVEL_RESPONSE_TEMPLATE,
     buildMessageLevelResponseTemplateData(parsed, context),
+    options,
+  );
+}
+
+// UNCL1001, the codes EN 16931 reads as a credit note; every other one is an invoice.
+const CREDIT_NOTE_TYPE_CODES = new Set([
+  "81", "83", "261", "262", "296", "308", "381", "396", "420", "458", "532",
+]);
+
+// The code as the document carries it, with its name when its list has one.
+function clarificationCode(clarification: InvoiceResponse["clarifications"][number]) {
+  if (!clarification.code) return { code: null, codeLabel: "" };
+  const entry = clarification.type
+    ? findInvoiceResponseClarification(clarification.type, clarification.code)
+    : undefined;
+  return { code: entry?.code ?? clarification.code, codeLabel: entry?.name ?? "" };
+}
+
+function buildInvoiceResponseTemplateData(
+  parsed: InvoiceResponse,
+  context: DocumentRenderContext,
+) {
+  const formatIdentifier = (
+    value: { scheme?: string | null; identifier: string } | null | undefined,
+  ) => (value ? [value.scheme, value.identifier].filter(Boolean).join(":") : null);
+  const party = (
+    label: string,
+    value: InvoiceResponse["seller"] | InvoiceResponse["sender"],
+  ) => {
+    if (!value) return [];
+    const contact = "contact" in value ? value.contact : null;
+    return [{
+      label,
+      name: value.name,
+      electronicAddress:
+        "electronicAddress" in value ? formatIdentifier(value.electronicAddress) : null,
+      partyIdentifier: formatIdentifier(value.partyIdentifier),
+      contact: contact
+        ? [contact.name, contact.phone, contact.email].filter(Boolean).join(" · ") || null
+        : null,
+    }];
+  };
+  const status = parsed.status;
+  const clarifications = parsed.clarifications.map((clarification) => ({
+    typeLabel:
+      clarification.type === "reason" ? "Reason"
+      : clarification.type === "action" ? "Action"
+      : null,
+    ...clarificationCode(clarification),
+    description: clarification.description ?? null,
+    conditions: clarification.conditions.map((condition) => ({
+      attributeId: condition.attributeId,
+      description: condition.description ?? null,
+    })),
+  }));
+
+  return {
+    documentId: context.documentId,
+    documentType: context.type,
+    documentTypeLabel: context.documentTypeTitle,
+    responseId: parsed.invoiceResponseNumber,
+    issueDate: parsed.issueDate,
+    issueTime: parsed.issueTime ?? null,
+    note: parsed.note ?? null,
+    responseCode: getInvoiceResponseStatusCodeByKey(status),
+    responseCodeLabel: findInvoiceResponseStatus(status)?.name ?? status,
+    effectiveDate: parsed.effectiveDate ?? null,
+    isPositive: status === "accepted" || status === "paid",
+    isNegative: status === "rejected",
+    isPending: status === "under_query" || status === "conditionally_accepted",
+    isNeutral: status === "acknowledged" || status === "in_process",
+    referenceLabel:
+      CREDIT_NOTE_TYPE_CODES.has(parsed.documentReference.documentTypeCode.trim())
+        ? "Credit note"
+        : "Invoice",
+    referenceId: parsed.documentReference.id,
+    referenceIssueDate: parsed.documentReference.issueDate ?? null,
+    hasClarifications: clarifications.length > 0,
+    clarifications,
+    parties: [
+      ...party("Sender", parsed.sender),
+      ...party("Receiver", parsed.receiver),
+      ...party("Buyer", parsed.buyer),
+      ...party("Seller", parsed.seller),
+    ],
+  };
+}
+
+/** Renders an Invoice Response from its parsed form. */
+export async function renderInvoiceResponse<F extends "html" | "pdf">(
+  parsed: InvoiceResponse,
+  options: { format: F; pdfa?: boolean },
+  context: DocumentRenderContext,
+): Promise<F extends "pdf" ? Buffer : string> {
+  return renderTemplate(
+    INVOICE_RESPONSE_TEMPLATE,
+    buildInvoiceResponseTemplateData(parsed, context),
     options,
   );
 }

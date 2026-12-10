@@ -10,6 +10,20 @@ export function fetchDidit(url: string, options: { apiKey: string } & RequestIni
   });
 }
 
+/**
+ * The Didit workflow for a company's representative. Dutch companies get the one with
+ * face match and liveness on top of the ID check, which the Dutch Peppol Authority
+ * asks for; they double the cost of a check, so other countries keep the plain one.
+ */
+export function getDiditWorkflowId(country: string): string {
+  const variable = country === "NL" ? "DIDIT_MATCH_LIVENESS_WORKFLOW_ID" : "DIDIT_WORKFLOW_ID";
+  const workflowId = process.env[variable];
+  if (!workflowId) {
+    throw new Error(`${variable} environment variable is not set`);
+  }
+  return workflowId;
+}
+
 export type CreateVerificationSessionResponse = {
   session_id: string;
   session_number: number;

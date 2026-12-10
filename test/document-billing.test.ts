@@ -43,7 +43,7 @@ const cdar = (statusCode: string) => {
 
 describe("Document billing", () => {
   it("charges business documents and reports", () => {
-    for (const type of ["invoice", "creditNote", "selfBillingInvoice", "frenchB2CSalesReport", "frenchB2BiInvoiceReport"] as const) {
+    for (const type of ["invoice", "creditNote", "selfBillingInvoice", "invoiceResponse", "frenchB2CSalesReport", "frenchB2BiInvoiceReport"] as const) {
       expect(isBillableDocument(type, null)).toBe(true);
     }
   });
@@ -72,6 +72,12 @@ describe("Document billing", () => {
     expect(isBillableDocument("frenchInvoicingCdar", { statusCode: "205" } as never)).toBe(true);
     expect(isBillableDocument("frenchInvoicingCdar", { statusCode: "202" } as never)).toBe(false);
     expect(isBillableDocument("frenchInvoicingCdar", null)).toBe(false);
+  });
+
+  it("classifies by the status when the declared phase contradicts it", () => {
+    expect(isBillableDocument("frenchInvoicingCdar", { phase: "23", statusCode: "202" } as never)).toBe(false);
+    expect(isBillableDocument("frenchInvoicingCdar", { phase: "23", statusCode: "203" } as never)).toBe(false);
+    expect(isBillableDocument("frenchInvoicingCdar", { phase: "305", statusCode: "205" } as never)).toBe(true);
   });
 
   it("writes no transfer event for a status a platform generated, however it was sent", () => {
