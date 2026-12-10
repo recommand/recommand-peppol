@@ -139,7 +139,7 @@ async function _verifyRecipientImplementation(c: VerifyRecipientContext) {
 // The same lookup for the dashboard, whose session does not carry a team the way
 // an API key does: the team is named in the path instead.
 const _verifyRecipientForTeam = server.post(
-    "/:teamId/verifyRecipient",
+    "/:teamId/verify",
     requireIntegrationSupportedTeamAccess(),
     describeRoute({ hide: true }),
     zodValidator("json", verifyRecipientJsonBodySchema),

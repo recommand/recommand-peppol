@@ -51,7 +51,7 @@ export function RecipientSelector({
     setLookup({ state: "loading" });
     const handle = window.setTimeout(async () => {
       try {
-        const response = await client[":teamId"]["verifyRecipient"].$post({
+        const response = await client[":teamId"]["verify"].$post({
           param: { teamId: activeTeam.id },
           json: { peppolAddress: address, includeBusinessCard: true },
         });
