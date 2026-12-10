@@ -1,6 +1,7 @@
 import { type ChartConfig, ChartContainer, ChartTooltip } from "@core/components/ui/chart";
 import { Skeleton } from "@core/components/ui/skeleton";
 import { useTranslation } from "@core/hooks/use-translation";
+import { toIntlLocale } from "@core/lib/intl-locale";
 import { formatNumber } from "@core/lib/number-format";
 import type { DocumentStatsDay } from "@peppol/data/document-stats";
 import { useMemo } from "react";
@@ -46,11 +47,12 @@ export function DocumentsChart({ days, isLoading }: { days: DocumentStatsDay[]; 
   );
 
   const shortDate = useMemo(
-    () => new Intl.DateTimeFormat(language, { day: "numeric", month: "short", timeZone: "UTC" }),
+    () => new Intl.DateTimeFormat(toIntlLocale(language), { day: "numeric", month: "short", timeZone: "UTC" }),
     [language]
   );
   const longDate = useMemo(
-    () => new Intl.DateTimeFormat(language, { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" }),
+    () =>
+      new Intl.DateTimeFormat(toIntlLocale(language), { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" }),
     [language]
   );
   // About five date labels, starting at the first day, keep the axis readable for every period.

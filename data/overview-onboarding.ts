@@ -22,8 +22,8 @@ export type OnboardingCompany = {
 };
 
 export type OverviewOnboarding = {
-  /** The team sent at least one document. */
-  hasSentDocument: boolean;
+  /** The team sent or received at least one document: it is past onboarding. */
+  hasDocument: boolean;
   /** A playground team of the user, to try sending in, or null when the user has none. */
   playgroundTeamId: string | null;
   /** The user sent a document from one of their playground teams. */
@@ -31,7 +31,20 @@ export type OverviewOnboarding = {
   companies: OnboardingCompany[];
 };
 
-/** Whether a team sent a document; read through the (team_id, created_at) index. */
+/**
+ * Whether a team has any document. The (team_id, created_at) index answers
+ * this with its first entry, however many documents the team has.
+ */
+function documentExists(teamId: SQLWrapper | string) {
+  return sql<boolean>`exists (
+    select 1 from ${transmittedDocuments} where ${transmittedDocuments.teamId} = ${teamId}
+  )`;
+}
+
+/**
+ * Whether a playground team sent a document. Playground teams hold few
+ * documents, so filtering them on direction stays cheap.
+ */
 function sentDocumentExists(teamId: SQLWrapper | string) {
   return sql<boolean>`exists (
     select 1 from ${transmittedDocuments}
@@ -39,9 +52,13 @@ function sentDocumentExists(teamId: SQLWrapper | string) {
   )`;
 }
 
+/**
+ * The playground fields describe the user's other teams, so they are only
+ * filled in for a signed-in user (`userId`); an API key or app gets none.
+ */
 export async function getOverviewOnboarding(teamId: string, userId: string | null): Promise<OverviewOnboarding> {
   const [teamResult, playgrounds, teamCompanies] = await Promise.all([
-    db.execute<{ has_sent_document: boolean }>(sql`select ${sentDocumentExists(teamId)} as has_sent_document`),
+    db.execute<{ has_document: boolean }>(sql`select ${documentExists(teamId)} as has_document`),
     userId
       ? db
           .select({ teamId: teamExtensions.id, hasSentDocument: sentDocumentExists(teamExtensions.id) })
@@ -88,7 +105,7 @@ export async function getOverviewOnboarding(teamId: string, userId: string | nul
 
   const sentFrom = playgrounds.find((playground) => playground.hasSentDocument);
   return {
-    hasSentDocument: teamResult.rows[0]?.has_sent_document ?? false,
+    hasDocument: teamResult.rows[0]?.has_document ?? false,
     playgroundTeamId: (sentFrom ?? playgrounds[0])?.teamId ?? null,
     hasSentPlaygroundDocument: sentFrom !== undefined,
     companies: teamCompanies.map((company) => {

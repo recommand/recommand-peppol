@@ -25,7 +25,7 @@ const _getOverviewOnboarding = server.get(
     operationId: "getOverviewOnboarding",
     summary: "Get Overview Onboarding",
     description:
-      "What the overview's checklist needs for a team that has not sent its first document yet: whether it sent one, whether the user sent one from a playground, and where its companies' verifications stand.",
+      "What the overview's checklist needs for a team that has no documents yet: whether it has one, whether the signed-in user sent one from a playground, and where its companies' verifications stand.",
     tags: ["Documents"],
     responses: {
       ...describeSuccessResponse(
@@ -40,7 +40,10 @@ const _getOverviewOnboarding = server.get(
   zodValidator("param", z.object({ teamId: z.string() })),
   async (c) => {
     try {
-      const onboarding = await getOverviewOnboarding(c.var.team.id, c.var.user?.id ?? null);
+      // Only a signed-in user gets the playground fields: they describe the
+      // user's other teams, which an API key or app for this team may not reach.
+      const userId = c.get("authenticationMethod") === "cookie" ? (c.var.user?.id ?? null) : null;
+      const onboarding = await getOverviewOnboarding(c.var.team.id, userId);
       return c.json(
         actionSuccess({
           onboarding: {

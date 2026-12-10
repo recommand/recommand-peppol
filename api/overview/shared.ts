@@ -89,14 +89,20 @@ export const documentStatsResponse = z
 
 export const overviewOnboardingResponse = z
   .object({
-    hasSentDocument: z.boolean().openapi({ description: "Whether the team sent at least one document." }),
+    hasDocument: z.boolean().openapi({ description: "Whether the team sent or received at least one document." }),
     playgroundTeamId: z
       .string()
       .nullable()
-      .openapi({ description: "A playground team of the user to try sending in, or null when the user has none." }),
+      .openapi({
+        description:
+          "A playground team of the signed-in user to try sending in, or null when the user has none or the request is not made by a signed-in user.",
+      }),
     hasSentPlaygroundDocument: z
       .boolean()
-      .openapi({ description: "Whether the user sent a document from one of their playground teams." }),
+      .openapi({
+        description:
+          "Whether the signed-in user sent a document from one of their playground teams. Always false when the request is not made by a signed-in user.",
+      }),
     companies: z.array(
       z
         .object({

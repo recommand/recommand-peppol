@@ -84,7 +84,10 @@ export async function getDocumentStats(
   // document with several deliveries is counted once. The document's id is written
   // with its table name: unqualified, it would name the delivery's own id inside the
   // subquery.
-  const deliveryStatus = sql<DeliveryStatus | null>`(
+  // Only the outgoing documents of the period need one: the previous period only
+  // counts, and incoming documents have no deliveries of ours.
+  const inPeriod = sql<boolean>`${transmittedDocuments.createdAt} >= ${from}`;
+  const deliveryStatus = sql<DeliveryStatus | null>`case when ${inPeriod} and ${transmittedDocuments.direction} = 'outgoing' then (
     select case
       when count(*) = 0 then null
       when bool_or(${documentDeliveries.status} = 'delivered') then 'delivered'
@@ -93,8 +96,7 @@ export async function getDocumentStats(
     end
     from ${documentDeliveries}
     where ${documentDeliveries.transmittedDocumentId} = ${transmittedDocuments}.${sql.identifier(transmittedDocuments.id.name)}
-  )`;
-  const inPeriod = sql<boolean>`${transmittedDocuments.createdAt} >= ${from}`;
+  ) end`;
   const date = sql<string>`to_char((${transmittedDocuments.createdAt} at time zone ${timeZone})::date, 'YYYY-MM-DD')`;
 
   // One pass over both periods, grouped by period, day, direction and delivery
