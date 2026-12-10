@@ -10,6 +10,7 @@ import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-do
 import {
   requireDocumentAccess,
   requireIntegrationSupportedTeamAccess,
+  requirePermission,
 } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
@@ -18,6 +19,7 @@ const _getOverviewStats = server.get(
   "/:teamId/overview/stats",
   requireIntegrationSupportedTeamAccess(),
   requireDocumentAccess(),
+  requirePermission("exchange.documents.read"),
   describeRoute({
     hide: true,
     operationId: "getDocumentStats",
