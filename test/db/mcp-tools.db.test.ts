@@ -96,12 +96,14 @@ describe.skipIf(!testDatabaseUrl)("the Exchange MCP tools against PostgreSQL", (
 
   it("lists the tools the grant's permissions allow", async () => {
     const { tools } = await rpc("tools/list");
+    // Describing a document type needs no permission, unlike preparing and sending one
     expect(tools.map((tool: { name: string }) => tool.name)).toEqual([
       "list_teams",
       "list_companies",
       "search_documents",
       "get_document",
       "find_recipient",
+      "describe_document",
     ]);
   });
 
