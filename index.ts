@@ -43,6 +43,7 @@ import { addBackendEventListener, CORE_BACKEND_EVENTS } from "@core/lib/backend-
 import { oauth2SecurityScheme } from "@core/lib/oauth/security-scheme";
 import { registerPeppolEventTypes } from "./lib/event-types";
 import "./lib/permissions";
+import "./mcp";
 import { initializeMetricsServer } from "./utils/metrics";
 
 export let logger: Logger;
