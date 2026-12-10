@@ -2,14 +2,17 @@ import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import type { Integrations } from "@peppol/api/integrations";
 import type { Companies } from "@peppol/api/companies";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useId } from "react";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam } from "@core/hooks/user";
-import { Loader2, CheckCircle2, XCircle, Save, Trash2, RotateCcw } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, RotateCcw } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
+import { Section } from "@core/components/section";
+import { DateTime } from "@core/components/date-time";
+import { Spinner } from "@core/components/ui/spinner";
+import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
 import { DataTable } from "@core/components/data-table";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@core/components/ui/table";
@@ -30,8 +33,6 @@ import BearerAuthentication from "@peppol/components/integrations/authentication
 import CapabilitiesConfiguration from "@peppol/components/integrations/capabilities/capabilities-configuration";
 import FieldsConfiguration from "@peppol/components/integrations/fields/fields-configuration";
 import type { Integration, IntegrationTaskLog } from "@peppol/types/integration";
-import { AsyncButton } from "@core/components/async-button";
-import { Popover, PopoverContent, PopoverTrigger } from "@core/components/ui/popover";
 import { useTranslation } from "@core/hooks/use-translation";
 
 const integrationsClient = rc<Integrations>("peppol");
@@ -42,8 +43,35 @@ type Company = {
   name: string;
 };
 
+/** A log message: one line, and the whole message once opened. */
+function MessageCell({ message }: { message: string }) {
+  const { t } = useTranslation();
+  const [isExpanded, setIsExpanded] = useState(false);
+  const id = useId();
+  if (!message) return <span className="text-muted-foreground">-</span>;
+  return (
+    <div className="flex max-w-[300px] flex-col items-start gap-1">
+      <button
+        type="button"
+        aria-expanded={isExpanded}
+        aria-controls={id}
+        onClick={() => setIsExpanded((current) => !current)}
+        className="max-w-full truncate rounded-sm text-left underline decoration-dotted decoration-1 underline-offset-2 hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        title={isExpanded ? t`Hide the full message` : t`Show the full message`}
+      >
+        {message}
+      </button>
+      {isExpanded && (
+        <div id={id} className="text-xs whitespace-pre-wrap break-words text-muted-foreground">
+          {message}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function IntegrationDetailPage() {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const { companyId, id } = useParams<{ companyId: string; id: string }>();
   const navigate = useNavigate();
 
@@ -68,9 +96,15 @@ export default function IntegrationDetailPage() {
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
   const [totalPages, setTotalPages] = useState(0);
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
+  // The configuration as it was last loaded or saved, to tell whether there are changes to save.
+  const [savedConfiguration, setSavedConfiguration] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const activeTeam = useActiveTeam();
+  const isDirty = integration !== null && savedConfiguration !== null && JSON.stringify(integration.configuration ?? null) !== savedConfiguration;
+  // Paging through the task logs changes the query string; only leaving the page drops the changes.
+  const { runUnguarded, prompt } = useUnsavedChanges(isDirty, {
+    shouldBlock: (current, next) => current.pathname !== next.pathname,
+  });
 
   const fetchIntegration = useCallback(async () => {
     if (!id || !activeTeam?.id) return;
@@ -100,6 +134,7 @@ export default function IntegrationDetailPage() {
       }
       
       setIntegration(integrationData);
+      setSavedConfiguration(JSON.stringify(integrationData.configuration ?? null));
 
       const companyResponse = await companiesClient[":teamId"]["companies"][":companyId"].$get({
         param: {
@@ -178,6 +213,7 @@ export default function IntegrationDetailPage() {
     }
 
     try {
+      setIsSaving(true);
       const response = await integrationsClient[":teamId"]["integrations"][":integrationId"].$put({
         param: {
           teamId: activeTeam.id,
@@ -197,91 +233,55 @@ export default function IntegrationDetailPage() {
 
       const updatedIntegration = json.integration as Integration;
       setIntegration(updatedIntegration);
+      setSavedConfiguration(JSON.stringify(updatedIntegration.configuration ?? null));
       toast.success(t`Integration updated successfully`);
     } catch (error) {
       console.error("Error updating integration:", error);
       toast.error(t`Failed to update integration: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setIsSaving(false);
     }
   }, [id, activeTeam?.id, integration, t]);
 
-  const handleDeleteIntegration = useCallback(async () => {
-    if (!id || !activeTeam?.id) return;
+  const handleDeleteIntegration = async () => {
+    if (!id || !activeTeam?.id) return false;
 
-    try {
-      setIsDeleting(true);
-      const response = await integrationsClient[":teamId"]["integrations"][":integrationId"].$delete({
-        param: {
-          teamId: activeTeam.id,
-          integrationId: id,
-        },
-      });
+    const response = await integrationsClient[":teamId"]["integrations"][":integrationId"].$delete({
+      param: {
+        teamId: activeTeam.id,
+        integrationId: id,
+      },
+    });
 
-      const json = await response.json();
+    const json = await response.json();
 
-      if (!json.success) {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-
-      toast.success(t`Integration deleted successfully`);
-      navigate(`/companies/${company?.id || ""}`);
-    } catch (error) {
-      console.error("Error deleting integration:", error);
-      toast.error(t`Failed to delete integration: ${error instanceof Error ? error.message : String(error)}`);
-    } finally {
-      setIsDeleting(false);
+    if (!json.success) {
+      throw new Error(stringifyActionFailure(json.errors));
     }
-  }, [id, activeTeam?.id, navigate, company?.id, t]);
 
-  const handleResetState = useCallback(async () => {
-    if (!id || !activeTeam?.id) return;
+    toast.success(t`Integration deleted successfully`);
+    runUnguarded(() => navigate(`/companies/${company?.id ?? ""}?tab=integrations`));
+  };
 
-    try {
-      setIsResetting(true);
-      const response = await integrationsClient[":teamId"]["integrations"][":integrationId"]["reset-state"].$post({
-        param: {
-          teamId: activeTeam.id,
-          integrationId: id,
-        },
-      });
+  const handleResetState = async () => {
+    if (!id || !activeTeam?.id) return false;
 
-      const json = await response.json();
+    const response = await integrationsClient[":teamId"]["integrations"][":integrationId"]["reset-state"].$post({
+      param: {
+        teamId: activeTeam.id,
+        integrationId: id,
+      },
+    });
 
-      if (!json.success) {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
+    const json = await response.json();
 
-      toast.success(t`Integration state reset successfully`);
-      await fetchIntegration();
-    } catch (error) {
-      console.error("Error resetting integration state:", error);
-      toast.error(t`Failed to reset integration state: ${error instanceof Error ? error.message : String(error)}`);
-    } finally {
-      setIsResetting(false);
+    if (!json.success) {
+      throw new Error(stringifyActionFailure(json.errors));
     }
-  }, [id, activeTeam?.id, fetchIntegration, t]);
 
-  function MessageCell({ message }: { message: string }) {
-    const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-
-    return (
-      <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-        <PopoverTrigger nativeButton={false} render={<div
-            className="max-w-[300px] truncate cursor-pointer"
-            onMouseEnter={() => setIsPopoverOpen(true)}
-            onMouseLeave={() => setIsPopoverOpen(false)} />}>
-            {message}
-          </PopoverTrigger>
-        <PopoverContent
-          className="w-96 max-w-[90vw]"
-          align="start"
-          onMouseEnter={() => setIsPopoverOpen(true)}
-          onMouseLeave={() => setIsPopoverOpen(false)}
-        >
-          <div className="text-sm whitespace-pre-wrap break-words">{message}</div>
-        </PopoverContent>
-      </Popover>
-    );
-  }
+    toast.success(t`Integration state reset successfully`);
+    await fetchIntegration();
+  };
 
   const columns: ColumnDef<IntegrationTaskLog>[] = [
     {
@@ -342,18 +342,10 @@ export default function IntegrationDetailPage() {
     },
     {
       accessorKey: "createdAt",
-      header: ({ column }) => <ColumnHeader column={column} title={t`Created At`} />,
-      cell: ({ row }) => {
-        const date = row.getValue("createdAt") as string;
-        return (
-          <div>
-            {new Date(date).toLocaleString(language, {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}
-          </div>
-        );
-      },
+      header: ({ column }) => <ColumnHeader column={column} title={t`Created`} />,
+      cell: ({ row }) => (
+        <DateTime value={row.getValue("createdAt") as string} format="dateTime" className="whitespace-nowrap" />
+      ),
     },
   ];
 
@@ -381,7 +373,6 @@ export default function IntegrationDetailPage() {
     return (
       <PageTemplate
         breadcrumbs={[
-          { label: "Peppol", href: "/" },
           { label: t`Companies`, href: "/companies" },
           { label: t`Loading...` },
         ]}
@@ -401,9 +392,8 @@ export default function IntegrationDetailPage() {
     return (
       <PageTemplate
         breadcrumbs={[
-          { label: "Peppol", href: "/" },
           { label: t`Companies`, href: "/companies" },
-          { label: t`Not Found` },
+          { label: t`Not found` },
         ]}
         description={t`Integration not found`}
       >
@@ -411,7 +401,7 @@ export default function IntegrationDetailPage() {
           <div className="text-center">
             <div className="text-lg mb-4">{t`Integration not found`}</div>
             <Button onClick={() => navigate("/companies")}>
-              {t`Back to Companies`}
+              {t`Back to companies`}
             </Button>
           </div>
         </div>
@@ -419,170 +409,111 @@ export default function IntegrationDetailPage() {
     );
   }
 
+  const integrationName = t(integration.manifest.name);
+
   return (
     <PageTemplate
       breadcrumbs={[
-        { label: "Peppol", href: "/" },
         { label: t`Companies`, href: "/companies" },
-        { label: company.name, href: `/companies/${company.id}` },
-        { label: t(integration.manifest.name) },
+        { label: company.name, href: `/companies/${company.id}?tab=integrations` },
+        { label: integrationName },
       ]}
       description={
         getBuiltInIntegration(integration.manifest.url)?.description
           ? t(getBuiltInIntegration(integration.manifest.url)!.description)
           : ""
       }
-      buttons={[
-        <ConfirmDialog
-          key="delete-button"
-          title={t`Delete Integration`}
-          description={t`Are you sure you want to delete this integration? This action cannot be undone.`}
-          confirmButtonText={t`Delete`}
-          onConfirm={handleDeleteIntegration}
-          isLoading={isDeleting}
-          variant="destructive"
-          trigger={
-            <Button variant="destructive">
-              <Trash2 className="h-4 w-4 mr-2" />
-              {t`Delete`}
-            </Button>
-          }
-        />,
-        <AsyncButton
-          key="save-button"
-          onClick={handleSaveIntegration}
-        >
-          <Save className="h-4 w-4 mr-2" />
-          {t`Save Changes`}
-        </AsyncButton>,
-      ]}
+      controls={
+        <>
+          <ConfirmDialog
+            title={t`Delete integration`}
+            description={t`${integrationName} stops processing documents for this company. Its configuration and state are deleted.`}
+            confirmButtonText={t`Delete integration`}
+            onConfirm={handleDeleteIntegration}
+            trigger={<Button variant="outline">{t`Delete`}</Button>}
+          />
+          <Button onClick={handleSaveIntegration} disabled={isSaving}>
+            {isSaving && <Spinner aria-hidden />}
+            {t`Save integration`}
+          </Button>
+        </>
+      }
     >
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>{t`Authentication`}</CardTitle>
-                <CardDescription>
-                  {t`Configure authentication settings`}
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <BearerAuthentication integration={integration} onChange={setIntegration} />
-            </CardContent>
-          </Card>
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          <Section title={t`Authentication`} description={t`Configure authentication settings`}>
+            <BearerAuthentication integration={integration} onChange={setIntegration} />
+          </Section>
 
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>{t`Configuration`}</CardTitle>
-                <CardDescription>
-                  {t`Make configuration changes to the integration`}
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent>
+          <Section title={t`Configuration`} description={t`Make configuration changes to the integration`}>
+            <div className="flex flex-col gap-4">
               <FieldsConfiguration integration={integration} onChange={setIntegration} />
-            </CardContent>
-          </Card>
+            </div>
+          </Section>
 
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>{t`Capabilities`}</CardTitle>
-                <CardDescription>
-                  {t`Enable or disable integration capabilities`}
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <CapabilitiesConfiguration integration={integration} onChange={setIntegration} />
-            </CardContent>
-          </Card>
+          <Section title={t`Capabilities`} description={t`Enable or disable integration capabilities`}>
+            <CapabilitiesConfiguration integration={integration} onChange={setIntegration} />
+          </Section>
         </div>
 
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>{t`Task Logs`}</CardTitle>
-                <CardDescription>
-                  {t`Recent integration task execution logs`}
-                </CardDescription>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Section title={t`Task logs`} description={t`Recent integration task execution logs`}>
+            {isLoadingLogs ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="size-6 animate-spin text-muted-foreground" />
               </div>
-            </CardHeader>
-            <CardContent>
-              {isLoadingLogs ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : taskLogs.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p>{t`No task logs available`}</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <DataTable columns={columns} table={table} />
-                  <DataTablePagination table={table} />
-                </div>
-              )}
-            </CardContent>
-          </Card>
+            ) : taskLogs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t`No task logs yet.`}</p>
+            ) : (
+              <div className="flex flex-col gap-4">
+                <DataTable columns={columns} table={table} />
+                <DataTablePagination table={table} />
+              </div>
+            )}
+          </Section>
 
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>{t`Advanced`}</CardTitle>
-                <CardDescription>
-                  {t`View and manage integration state`}
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <div className="mb-2 text-sm font-medium">{t`Integration State`}</div>
-                {integration.state && typeof integration.state === "object" && integration.state !== null && Object.keys(integration.state as IntegrationState).length > 0 ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t`Key`}</TableHead>
-                        <TableHead>{t`Value`}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {Object.entries(integration.state as IntegrationState).map(([key, value]) => (
-                        <TableRow key={key}>
-                          <TableCell className="font-mono text-xs">{key}</TableCell>
-                          <TableCell className="font-mono text-xs break-all">{value}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <p>{t`No state data available`}</p>
-                  </div>
-                )}
-              </div>
+          <Section
+            title={t`Integration state`}
+            description={t`View and manage integration state`}
+            action={
               <ConfirmDialog
-                title={t`Reset Integration State`}
-                description={t`Are you sure you want to reset the integration state? This will clear all stored state data.`}
-                confirmButtonText={t`Reset State`}
+                title={t`Reset integration state`}
+                description={t`All state data the integration has stored is cleared. It starts again as if it were new.`}
+                confirmButtonText={t`Reset state`}
                 onConfirm={handleResetState}
-                isLoading={isResetting}
-                variant="default"
                 trigger={
-                  <Button variant="outline">
-                    <RotateCcw className="h-4 w-4 mr-2" />
-                    {t`Reset State`}
+                  <Button variant="outline" size="sm">
+                    <RotateCcw />
+                    {t`Reset state`}
                   </Button>
                 }
               />
-            </CardContent>
-          </Card>
+            }
+          >
+            {integration.state && typeof integration.state === "object" && Object.keys(integration.state as IntegrationState).length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t`Key`}</TableHead>
+                    <TableHead>{t`Value`}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {Object.entries(integration.state as IntegrationState).map(([key, value]) => (
+                    <TableRow key={key}>
+                      <TableCell className="font-mono text-xs">{key}</TableCell>
+                      <TableCell className="font-mono text-xs break-all">{value}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t`No state data yet.`}</p>
+            )}
+          </Section>
         </div>
       </div>
+      {prompt}
     </PageTemplate>
   );
 }

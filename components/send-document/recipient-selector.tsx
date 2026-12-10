@@ -21,6 +21,7 @@ interface RecipientSelectorProps {
   /** The kind of document being sent, to say whether the recipient accepts it. */
   documentKind?: "invoice" | "creditNote" | "selfBilling" | null;
   id?: string;
+  invalid?: boolean;
 }
 
 const PEPPOL_ADDRESS = /^\d{4}:\S+$/;
@@ -36,6 +37,7 @@ export function RecipientSelector({
   optional = false,
   documentKind = null,
   id,
+  invalid = false,
 }: RecipientSelectorProps) {
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
@@ -95,11 +97,13 @@ export function RecipientSelector({
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="0208:1234567894"
+        placeholder={t`scheme:identifier`}
         className="font-mono"
         required={!optional}
+        aria-invalid={invalid || undefined}
+        aria-describedby={id ? (invalid ? `${id}-error ${id}-status` : `${id}-status`) : undefined}
       />
-      <div className="min-h-4 text-xs">
+      <div id={id ? `${id}-status` : undefined} className="min-h-4 text-xs">
         {lookup.state === "loading" && (
           <span className="text-muted-foreground">{t`Looking up the recipient…`}</span>
         )}

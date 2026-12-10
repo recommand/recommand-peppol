@@ -79,7 +79,6 @@ export function Step1Vat({ teamId, data, onNext, onCancel, offerSetUpLater }: St
             <CompanyIdentityFields
                 value={identityData}
                 onChange={mergeIdentityData}
-                vatNumberLabel={t`VAT Number`}
             />
             <div className="flex justify-between gap-2 pt-2">
                 <Button type="button" variant="outline" onClick={onCancel}>

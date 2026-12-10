@@ -2,8 +2,9 @@ import { AsyncButton } from "@core/components/async-button";
 import { CodeBlock } from "@core/components/code-block";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DetailSection } from "@core/components/detail-list";
+import { DateTime } from "@core/components/date-time";
+import { FormLabel } from "@core/components/form-section";
 import { PageTemplate } from "@core/components/page-template";
-import { RuleDeliveriesDialog } from "@core/components/rules/rule-deliveries-dialog";
 import {
   emptyEmailAction,
   emptyWebhookAction,
@@ -12,6 +13,7 @@ import {
 import { buildCondition, flattenCondition } from "@core/components/rules/rule-helpers";
 import { requestJson } from "@core/components/rules/rules-api";
 import type {
+  RuleConditionRow,
   RuleDeliveriesPageDto,
   RuleDeliveryDto,
   RuleDto,
@@ -32,18 +34,16 @@ import {
 import { toast } from "@core/components/ui/sonner";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { Switch } from "@core/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { useActiveTeam } from "@core/hooks/user";
+import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
+import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
 import { cn } from "@core/lib/utils";
-import {
-  ActionsStep,
-  ConditionsStep,
-  FieldLabel,
-  StepCard,
-} from "@peppol/components/rules/rule-editor";
+import { canRedeliver, RuleDeliveries } from "@peppol/components/rules/rule-deliveries";
+import { ActionsStep, ConditionsStep, StepCard } from "@peppol/components/rules/rule-editor";
 import {
   describeActionTarget,
-  formatDeliveryTime,
   getDeliveryDisplay,
   getEventName,
   useRuleContext,
@@ -52,9 +52,33 @@ import { formatSampleWebhookBody, getSampleWebhookBody } from "@peppol/lib/clien
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { type Location, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 const RECENT_DELIVERIES = 10;
+const TABS = ["rule", "deliveries"] as const;
+type Tab = (typeof TABS)[number];
+
+const EMPTY_DRAFT: RuleEditorDraft = {
+  name: "",
+  enabled: true,
+  eventType: "",
+  conditionRows: [],
+  actions: [structuredClone(emptyWebhookAction)],
+};
+
+/** What a draft saves as, to tell whether it changed; row IDs only exist in the editor. */
+function draftSnapshot(draft: RuleEditorDraft) {
+  return JSON.stringify({
+    name: draft.name,
+    enabled: draft.enabled,
+    eventType: draft.eventType,
+    conditionRows: draft.conditionRows.map(({ id: _id, ...row }: RuleConditionRow) => row),
+    actions: draft.actions,
+  });
+}
+
+// Switching between the rule and its deliveries keeps the draft; only leaving the page loses it.
+const leavesPage = (current: Location, next: Location) => current.pathname !== next.pathname;
 
 function draftFromRule(rule: RuleDto): RuleEditorDraft {
   return {
@@ -71,46 +95,60 @@ export default function Page() {
   const { id } = useParams<{ id: string }>();
   const isNew = !id || id === "new";
   const navigate = useNavigate();
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
+  const { format } = useDateFormat();
   const activeTeam = useActiveTeam();
   const nameId = useId();
   const { eventTypes, conditionOptions, wildcardAvailable, loaded } = useRuleContext();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab") as Tab | null;
+  const tab: Tab = !isNew && tabParam && TABS.includes(tabParam) ? tabParam : "rule";
 
   const [rule, setRule] = useState<RuleDto | null>(null);
   const [isLoading, setIsLoading] = useState(!isNew);
   const [isSaving, setIsSaving] = useState(false);
-  const [draft, setDraft] = useState<RuleEditorDraft>({
-    name: "",
-    enabled: true,
-    eventType: "",
-    conditionRows: [],
-    actions: [structuredClone(emptyWebhookAction)],
-  });
+  const [draft, setDraft] = useState<RuleEditorDraft>(EMPTY_DRAFT);
+  // The draft as last loaded or saved, to tell unsaved changes apart.
+  const [savedDraft, setSavedDraft] = useState<RuleEditorDraft>(EMPTY_DRAFT);
+  const isDirty = useMemo(() => draftSnapshot(draft) !== draftSnapshot(savedDraft), [draft, savedDraft]);
+  const { runUnguarded, prompt } = useUnsavedChanges(isDirty, { shouldBlock: leavesPage });
 
   const [recent, setRecent] = useState<RuleDeliveryDto[]>([]);
   const [recentTotal, setRecentTotal] = useState(0);
-  const [deliveriesOpen, setDeliveriesOpen] = useState(false);
-  const [deliveries, setDeliveries] = useState<RuleDeliveryDto[]>([]);
-  const [deliveriesPage, setDeliveriesPage] = useState(1);
-  const [deliveriesPageCount, setDeliveriesPageCount] = useState(1);
-  const [deliveriesTotal, setDeliveriesTotal] = useState(0);
 
   const eventType = eventTypes.find((entry) => entry.type === draft.eventType);
 
   // A new rule starts on the first event type once they are known.
   useEffect(() => {
     if (isNew && !draft.eventType && eventTypes.length > 0) {
-      setDraft((current) => ({ ...current, eventType: eventTypes[0].type }));
+      const start = (current: RuleEditorDraft) => ({ ...current, eventType: eventTypes[0].type });
+      setDraft(start);
+      setSavedDraft(start);
     }
   }, [isNew, draft.eventType, eventTypes]);
+
+  const setTab = (next: Tab) => {
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous);
+        if (next === "rule") params.delete("tab");
+        else params.set("tab", next);
+        params.delete("page");
+        return params;
+      },
+      { replace: true }
+    );
+  };
 
   const fetchRule = useCallback(async () => {
     if (isNew || !activeTeam?.id) return;
     try {
       const json = await requestJson(`/${activeTeam.id}/rules/${id}`);
       if (!json.success) throw new Error(stringifyActionFailure(json.errors));
+      const loadedDraft = draftFromRule(json.rule as RuleDto);
       setRule(json.rule as RuleDto);
-      setDraft(draftFromRule(json.rule as RuleDto));
+      setDraft(loadedDraft);
+      setSavedDraft(loadedDraft);
     } catch (error) {
       console.error(error);
       setRule(null);
@@ -146,36 +184,36 @@ export default function Page() {
     fetchRecent();
   }, [fetchRule, fetchRecent]);
 
-  async function openDeliveryLog(page = 1) {
-    try {
-      const result = await fetchDeliveries(page, 25);
-      if (!result) return;
-      setDeliveries(result.deliveries);
-      setDeliveriesPage(result.pagination.page);
-      setDeliveriesPageCount(Math.max(1, result.pagination.totalPages));
-      setDeliveriesTotal(result.pagination.total);
-      setDeliveriesOpen(true);
-    } catch (error) {
-      console.error(error);
-      toast.error(t`Failed to load deliveries`);
-    }
-  }
+  const fetchDeliveriesPage = useCallback(
+    async (page: number, limit: number) => {
+      try {
+        return await fetchDeliveries(page, limit);
+      } catch (error) {
+        console.error(error);
+        toast.error(t`Failed to load deliveries`);
+        return null;
+      }
+    },
+    [fetchDeliveries, t]
+  );
 
-  async function retryDelivery(deliveryId: string) {
-    if (!activeTeam?.id || isNew) return;
-    try {
-      const json = await requestJson(`/${activeTeam.id}/rules/${id}/deliveries/${deliveryId}/retry`, {
-        method: "POST",
-      });
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      toast.success(t`Delivery queued`);
-      await fetchRecent();
-      if (deliveriesOpen) await openDeliveryLog(deliveriesPage);
-    } catch (error) {
-      console.error(error);
-      toast.error(t`Failed to requeue delivery`);
-    }
-  }
+  const retryDelivery = useCallback(
+    async (deliveryId: string) => {
+      if (!activeTeam?.id || isNew) return;
+      try {
+        const json = await requestJson(`/${activeTeam.id}/rules/${id}/deliveries/${deliveryId}/retry`, {
+          method: "POST",
+        });
+        if (!json.success) throw new Error(stringifyActionFailure(json.errors));
+        toast.success(t`Delivery queued`);
+        await fetchRecent();
+      } catch (error) {
+        console.error(error);
+        toast.error(t`Failed to requeue delivery`);
+      }
+    },
+    [activeTeam?.id, isNew, id, t, fetchRecent]
+  );
 
   function changeEventType(nextEventType: string) {
     if (nextEventType === wildcardEventType) {
@@ -214,6 +252,7 @@ export default function Page() {
       actions: draft.actions,
     };
 
+    const sent = draft;
     setIsSaving(true);
     try {
       const json = isNew
@@ -223,8 +262,9 @@ export default function Page() {
 
       toast.success(isNew ? t`Rule created successfully` : t`Rule updated successfully`);
       setRule(json.rule as RuleDto);
+      setSavedDraft(sent);
       if (isNew) {
-        navigate(`/webhooks/${(json.rule as RuleDto).id}`, { replace: true });
+        runUnguarded(() => navigate(`/webhooks/${(json.rule as RuleDto).id}`, { replace: true }));
       }
     } catch (error) {
       console.error(error);
@@ -234,17 +274,16 @@ export default function Page() {
     }
   }
 
+  // Throws when the rule is not deleted, so the confirmation shows why.
   async function deleteRule() {
     if (!activeTeam?.id || isNew) return;
-    try {
-      const json = await requestJson(`/${activeTeam.id}/rules/${id}`, { method: "DELETE" });
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      toast.success(t`Rule deleted successfully`);
-      navigate("/webhooks");
-    } catch (error) {
+    const json = await requestJson(`/${activeTeam.id}/rules/${id}`, { method: "DELETE" }).catch((error) => {
       console.error(error);
-      toast.error(t`Failed to delete rule`);
-    }
+      throw new Error(t`Failed to delete rule`);
+    });
+    if (!json.success) throw new Error(stringifyActionFailure(json.errors));
+    toast.success(t`Rule deleted successfully`);
+    runUnguarded(() => navigate("/webhooks"));
   }
 
   const groupedEventTypes = useMemo(() => {
@@ -262,7 +301,7 @@ export default function Page() {
         ? (eventTypes.find((entry) => entry.webhook)?.webhook?.eventType ?? "document.received")
         : eventType?.webhook?.eventType;
     if (!webhookEventType) return null;
-    const body = getSampleWebhookBody(webhookEventType, activeTeam?.id);
+    const body = getSampleWebhookBody(webhookEventType);
     if (!body) return null;
     const webhook = draft.actions.find((action) => action.type === "webhook");
     const lines = [
@@ -274,13 +313,13 @@ export default function Page() {
       formatSampleWebhookBody(body),
     ];
     return lines.join("\n");
-  }, [draft.eventType, draft.actions, eventType, eventTypes, activeTeam?.id]);
+  }, [draft.eventType, draft.actions, eventType, eventTypes]);
 
-  const listCrumb = { label: t`Rules and webhooks`, href: "/webhooks" };
+  const crumbs = [{ label: t`Automation` }, { label: t`Rules and webhooks`, href: "/webhooks" }];
 
   if (!isNew && (isLoading || !rule)) {
     return (
-      <PageTemplate breadcrumbs={[listCrumb, { label: isLoading ? t`Loading...` : t`Not found` }]}>
+      <PageTemplate breadcrumbs={[...crumbs, { label: isLoading ? t`Loading...` : t`Not found` }]}>
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="size-6 animate-spin text-muted-foreground" />
@@ -297,24 +336,24 @@ export default function Page() {
     ? [
         rule.id,
         rule.enabled ? t`enabled` : t`disabled`,
-        t`last edited ${new Date(rule.updatedAt ?? rule.createdAt).toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" })}`,
+        t`last edited ${format(rule.updatedAt ?? rule.createdAt, "date")}`,
       ].join(" · ")
     : t`Choose when this rule should run and what it should do.`;
 
   return (
     <PageTemplate
-      breadcrumbs={[listCrumb, { label: isNew ? t`New rule` : (rule?.name ?? "") }]}
+      breadcrumbs={[...crumbs, { label: isNew ? t`New rule` : (rule?.name ?? "") }]}
       title={title}
       description={description}
       controls={
         <>
-          {!isNew && (
+          {!isNew && rule && (
             <ConfirmDialog
               title={t`Delete rule`}
-              description={t`Are you sure you want to delete this rule? This action cannot be undone.`}
-              confirmButtonText={t`Delete`}
+              description={t`"${rule.name}" stops running and its delivery history is deleted. This cannot be undone.`}
+              confirmButtonText={t`Delete rule`}
               onConfirm={deleteRule}
-              trigger={<Button variant="outline">{t`Delete`}</Button>}
+              trigger={<Button variant="destructive">{t`Delete`}</Button>}
             />
           )}
           <Button onClick={save} disabled={isSaving || !loaded}>
@@ -325,167 +364,172 @@ export default function Page() {
       }
       mainClassName="pt-6"
     >
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <FieldLabel htmlFor={nameId}>{t`Name`}</FieldLabel>
-              <Input
-                id={nameId}
-                value={draft.name}
-                onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
-                placeholder={t`Rule name`}
-              />
+      {!isNew && rule && (
+        <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
+          <TabsList variant="line" className="-mx-gutter w-auto justify-start overflow-x-auto px-gutter">
+            <TabsTrigger value="rule" className="font-normal">
+              {t`Rule`}
+            </TabsTrigger>
+            <TabsTrigger value="deliveries" className="font-normal">
+              {t`Deliveries`}
+              {recentTotal > 0 && <span className="text-xs text-muted-foreground tabular-nums">{recentTotal}</span>}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
+      {tab === "deliveries" && rule ? (
+        <RuleDeliveries rule={rule} eventTypes={eventTypes} fetchPage={fetchDeliveriesPage} onRetry={retryDelivery} />
+      ) : (
+        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <FormLabel htmlFor={nameId}>{t`Name`}</FormLabel>
+                <Input
+                  id={nameId}
+                  required
+                  value={draft.name}
+                  onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                />
+              </div>
+              <label className="flex h-control items-center gap-2 text-sm">
+                <Switch
+                  checked={draft.enabled}
+                  onCheckedChange={(checked) => setDraft((current) => ({ ...current, enabled: checked }))}
+                />
+                {t`Enabled`}
+              </label>
             </div>
-            <label className="flex h-control items-center gap-2 text-sm">
-              <Switch
-                checked={draft.enabled}
-                onCheckedChange={(checked) => setDraft((current) => ({ ...current, enabled: checked }))}
-              />
-              {t`Enabled`}
-            </label>
+
+            <StepCard step={1} title={t`When`}>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <div className="flex flex-col gap-1.5 sm:w-72 sm:shrink-0">
+                  <FormLabel htmlFor={`${nameId}-event`}>{t`Event`}</FormLabel>
+                  <Select value={draft.eventType} onValueChange={(value) => changeEventType(String(value))}>
+                    <SelectTrigger id={`${nameId}-event`} className="w-full">
+                      <SelectValue placeholder={t`Select event type`} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {wildcardAvailable && (
+                        <SelectItem value={wildcardEventType}>{t`All supported webhook events`}</SelectItem>
+                      )}
+                      {groupedEventTypes.map(([group, entries]) => (
+                        <SelectGroup key={group}>
+                          {group && <SelectLabel>{group}</SelectLabel>}
+                          {entries.map((entry) => (
+                            <SelectItem key={entry.type} value={entry.type}>
+                              {entry.ui?.label ?? entry.type}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5 sm:pt-5">
+                  {draft.eventType === wildcardEventType ? (
+                    <p className="text-sm text-foreground/80">
+                      {t`Every event that can be sent as a webhook, each with its own body.`}
+                    </p>
+                  ) : (
+                    <>
+                      {eventType?.ui?.description && (
+                        <p className="text-sm text-foreground/80">{eventType.ui.description}</p>
+                      )}
+                      {draft.eventType && (
+                        <span className="font-mono text-xs text-muted-foreground">{draft.eventType}</span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            </StepCard>
+
+            <ConditionsStep
+              draft={draft}
+              eventType={eventType}
+              conditionOptions={conditionOptions}
+              setDraft={setDraft}
+            />
+
+            <ActionsStep draft={draft} eventType={eventType} setDraft={setDraft} />
           </div>
 
-          <StepCard step={1} title={t`When`}>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="flex flex-col gap-1.5 sm:w-72 sm:shrink-0">
-                <FieldLabel>{t`Event`}</FieldLabel>
-                <Select value={draft.eventType} onValueChange={(value) => changeEventType(String(value))}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder={t`Select event type`} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {wildcardAvailable && (
-                      <SelectItem value={wildcardEventType}>{t`All supported webhook events`}</SelectItem>
-                    )}
-                    {groupedEventTypes.map(([group, entries]) => (
-                      <SelectGroup key={group}>
-                        {group && <SelectLabel>{group}</SelectLabel>}
-                        {entries.map((entry) => (
-                          <SelectItem key={entry.type} value={entry.type}>
-                            {entry.ui?.label ?? entry.type}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex min-w-0 flex-col gap-1.5 sm:pt-5">
-                {draft.eventType === wildcardEventType ? (
-                  <p className="text-sm text-foreground/80">
-                    {t`Every event that can be sent as a webhook, each with its own body.`}
+          <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-[calc(var(--spacing-topbar)+1.5rem)] xl:self-start">
+            {!isNew && (
+              <DetailSection
+                title={t`Recent deliveries`}
+                action={
+                  recentTotal > 0 && (
+                    <Button variant="link" className="text-xs" onClick={() => setTab("deliveries")}>
+                      {recentTotal === 1 ? t`View delivery` : t`All ${recentTotal} deliveries`}
+                    </Button>
+                  )
+                }
+              >
+                {recent.length === 0 ? (
+                  <p className="rounded-lg border px-4 py-3 text-sm text-muted-foreground">
+                    {t`No deliveries yet. They show up here once an event matches this rule.`}
                   </p>
                 ) : (
-                  <>
-                    {eventType?.ui?.description && (
-                      <p className="text-sm text-foreground/80">{eventType.ui.description}</p>
-                    )}
-                    {draft.eventType && (
-                      <span className="font-mono text-xs text-muted-foreground">{draft.eventType}</span>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-          </StepCard>
-
-          <ConditionsStep
-            draft={draft}
-            eventType={eventType}
-            conditionOptions={conditionOptions}
-            setDraft={setDraft}
-          />
-
-          <ActionsStep draft={draft} eventType={eventType} setDraft={setDraft} />
-        </div>
-
-        <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-[calc(var(--spacing-topbar)+1.5rem)] xl:self-start">
-          {!isNew && (
-            <DetailSection
-              title={t`Recent deliveries`}
-              action={
-                recentTotal > 0 && (
-                  <Button variant="link" className="text-xs" onClick={() => openDeliveryLog(1)}>
-                    {t`All ${recentTotal} deliveries`}
-                  </Button>
-                )
-              }
-            >
-              {recent.length === 0 ? (
-                <p className="rounded-lg border px-4 py-3 text-sm text-muted-foreground">
-                  {t`No deliveries yet. They show up here once an event matches this rule.`}
-                </p>
-              ) : (
-                <ul className="flex flex-col rounded-lg border">
-                  {recent.map((delivery) => {
-                    const display = getDeliveryDisplay(delivery, t);
-                    const action = rule?.actions[delivery.actionIndex];
-                    const canRedeliver = ["succeeded", "failed", "giving_up"].includes(delivery.status);
-                    return (
-                      <li
-                        key={delivery.id}
-                        className="flex items-center justify-between gap-3 border-b px-4 py-2.5 last:border-b-0"
-                      >
-                        <div className="flex min-w-0 flex-col gap-1">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <Badge variant="tag">{delivery.actionType === "webhook" ? t`Webhook` : t`Email`}</Badge>
-                            <span
-                              className={cn("truncate text-xs", delivery.actionType === "webhook" && "font-mono")}
-                              title={action ? describeActionTarget(action) : undefined}
-                            >
-                              {action ? describeActionTarget(action) : t`Action #${delivery.actionIndex + 1}`}
+                  <ul className="flex flex-col rounded-lg border">
+                    {recent.map((delivery) => {
+                      const display = getDeliveryDisplay(delivery, t);
+                      const action = rule?.actions[delivery.actionIndex];
+                      return (
+                        <li
+                          key={delivery.id}
+                          className="flex items-center justify-between gap-3 border-b px-4 py-2.5 last:border-b-0"
+                        >
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <Badge variant="tag">{delivery.actionType === "webhook" ? t`Webhook` : t`Email`}</Badge>
+                              <span
+                                className={cn("truncate text-xs", delivery.actionType === "webhook" && "font-mono")}
+                                title={action ? describeActionTarget(action) : undefined}
+                              >
+                                {action ? describeActionTarget(action) : t`Action #${delivery.actionIndex + 1}`}
+                              </span>
+                            </div>
+                            <span className="text-xs text-muted-foreground">
+                              {getEventName(delivery.eventType, eventTypes)} ·{" "}
+                              <DateTime value={delivery.processedAt ?? delivery.updatedAt} format="eventTime" />
+                              {delivery.attempts > 1 && ` · ${t`${delivery.attempts} attempts`}`}
                             </span>
+                            {delivery.lastError && delivery.status !== "succeeded" && (
+                              <span className="text-xs text-warning-foreground">{delivery.lastError}</span>
+                            )}
                           </div>
-                          <span className="text-xs text-muted-foreground">
-                            {getEventName(delivery.eventType, eventTypes)} ·{" "}
-                            {formatDeliveryTime(delivery.processedAt ?? delivery.updatedAt, language)}
-                            {delivery.attempts > 1 && ` · ${t`${delivery.attempts} attempts`}`}
-                          </span>
-                          {delivery.lastError && delivery.status !== "succeeded" && (
-                            <span className="text-xs text-warning-foreground">{delivery.lastError}</span>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <StatusLabel shape={display.shape} tone={display.tone} className={cn(display.mono && "font-mono")}>
-                            {display.label}
-                          </StatusLabel>
-                          {canRedeliver && (
-                            <AsyncButton variant="outline" size="sm" onClick={() => retryDelivery(delivery.id)}>
-                              {delivery.status === "succeeded" ? t`Redeliver` : t`Retry`}
-                            </AsyncButton>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </DetailSection>
-          )}
+                          <div className="flex shrink-0 items-center gap-2">
+                            <StatusLabel shape={display.shape} tone={display.tone} className={cn(display.mono && "font-mono")}>
+                              {display.label}
+                            </StatusLabel>
+                            {canRedeliver(delivery) && (
+                              <AsyncButton variant="ghost" size="sm" onClick={() => retryDelivery(delivery.id)}>
+                                {delivery.status === "succeeded" ? t`Redeliver` : t`Retry`}
+                              </AsyncButton>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </DetailSection>
+            )}
 
-          {sampleRequest && (
-            <DetailSection title={t`Sample payload`}>
-              <CodeBlock code={sampleRequest} copyable />
-              <p className="text-xs text-muted-foreground">
-                {t`What a webhook of this rule receives. The identifiers are examples.`}
-              </p>
-            </DetailSection>
-          )}
-        </aside>
-      </div>
-
-      <RuleDeliveriesDialog
-        open={deliveriesOpen}
-        deliveriesRule={rule}
-        deliveries={deliveries}
-        deliveriesPage={deliveriesPage}
-        deliveriesPageCount={deliveriesPageCount}
-        deliveriesTotal={deliveriesTotal}
-        onOpenChange={setDeliveriesOpen}
-        onFetchDeliveries={async (_rule, page) => openDeliveryLog(page ?? 1)}
-        onRetryDelivery={async (_ruleId, deliveryId) => retryDelivery(deliveryId)}
-      />
+            {sampleRequest && (
+              <DetailSection title={t`Sample payload`}>
+                <CodeBlock code={sampleRequest} copyable />
+                <p className="text-xs text-muted-foreground">
+                  {t`What a webhook of this rule receives. The identifiers are examples.`}
+                </p>
+              </DetailSection>
+            )}
+          </aside>
+        </div>
+      )}
+      {prompt}
     </PageTemplate>
   );
 }

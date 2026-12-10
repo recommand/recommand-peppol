@@ -68,7 +68,7 @@ export function ValidationStatusCard({ validation }: ValidationStatusProps) {
     return (
       <Card className="border-destructive/30 bg-destructive/5 dark:border-destructive/50 dark:bg-destructive/10">
         <CardHeader>
-          <CardTitle>{t`Document Validation Issues`}</CardTitle>
+          <CardTitle>{t`Document validation issues`}</CardTitle>
           <CardDescription className="text-foreground">
             {status.description}
           </CardDescription>

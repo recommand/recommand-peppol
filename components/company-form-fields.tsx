@@ -1,7 +1,7 @@
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
 import { Combobox } from "@core/components/ui/combobox";
+import { FormField, FormGrid } from "@core/components/form-section";
 import { AlertTriangle } from "lucide-react";
 import { StatusMessage } from "@recommand/components/status-feedback";
 import { COUNTRIES } from "@peppol/utils/countries";
@@ -11,6 +11,7 @@ import { zodValidCountryCodes } from "@peppol/db/schema";
 import { z } from "zod";
 import { useTranslation } from "@core/hooks/use-translation";
 import { createRegionNames, regionDisplayName, sortByRegionDisplayName } from "@core/lib/regions";
+import { schemeOptionLabel, useSchemeName } from "@peppol/components/companies/scheme-names";
 
 type CountryCode = z.infer<typeof zodValidCountryCodes>;
 
@@ -22,24 +23,12 @@ type CompanyIdentityFieldsProps = {
     onChange: (updates: Partial<CompanyIdentityFieldsValue>) => void;
     showEnterpriseNumberForBelgianCompanies?: boolean;
     showDutchEnterpriseNumberSchemeAlert?: boolean;
-    vatNumberLabel?: string;
 };
 
 type CompanyDetailsFieldsProps = {
     value: Partial<CompanyDetailsFieldsValue>;
     onChange: (updates: Partial<CompanyDetailsFieldsValue>) => void;
 };
-
-const enterpriseNumberSchemeOptions = ISO_ICD_SCHEME_IDENTIFIERS.map((scheme) => {
-    const truncatedName = scheme.name.length > 30
-        ? scheme.name.substring(0, 30) + "..."
-        : scheme.name;
-
-    return {
-        value: scheme.key,
-        label: `${scheme.key} - ${truncatedName}`,
-    };
-});
 
 export function getCompanyCountryDefaults(country: CountryCode): CompanyIdentityFieldsValue {
     const countryInfo = COUNTRIES.find((entry) => entry.code === country);
@@ -59,16 +48,19 @@ export function hasRequiredCompanyDetails(value: Partial<CompanyDetailsFieldsVal
     return Boolean(value.name?.trim() && value.address?.trim() && String(value.postalCode ?? "").trim() && String(value.city ?? "").trim());
 }
 
+function describedBy(id: string, help: unknown) {
+    return help ? `${id}-help` : undefined;
+}
+
 export function CompanyIdentityFields({
     value,
     onChange,
     showEnterpriseNumberForBelgianCompanies = false,
     showDutchEnterpriseNumberSchemeAlert = false,
-    vatNumberLabel,
 }: CompanyIdentityFieldsProps) {
     const { t, language } = useTranslation();
+    const schemeName = useSchemeName();
     const regionNames = createRegionNames(language);
-    const resolvedVatNumberLabel = vatNumberLabel ?? t`VAT Number (Optional)`;
     const country = value.country ?? "";
     const vatNumber = value.vatNumber ?? "";
     const enterpriseNumber = value.enterpriseNumber ?? "";
@@ -79,16 +71,36 @@ export function CompanyIdentityFields({
         COUNTRIES.filter((entry) => entry.supportLevel !== "unsupported" || entry.code === country),
         regionNames,
     );
+    const schemeOptions = ISO_ICD_SCHEME_IDENTIFIERS.map((scheme) => ({
+        value: scheme.key,
+        label: schemeOptionLabel(scheme.key, schemeName(scheme.key)),
+    }));
+
+    const vatHelp =
+        country === "BE"
+            ? t`For Belgian businesses, the VAT number will be used to infer the enterprise number.`
+            : country === "NL"
+              ? t`For Dutch businesses, the VAT number format is NL + 9 digits + B + 2 digits (e.g. NL123456789B01).`
+              : country === "DE"
+                ? t`For German businesses, the VAT number (USt-IdNr., e.g. DE123456788) becomes your Peppol ID under scheme 9930 and, as GEBA, under scheme 0246. Without a VAT number, add your GLN (scheme 0088) or IBAN (scheme 9918) as a Peppol ID after creating the company.`
+                : undefined;
+    const enterpriseNumberHelp =
+        country === "FR"
+            ? t`For French businesses, select scheme 0002 and enter the 9 digit SIREN. The establishment SIRET is requested during verification.`
+            : country === "AD"
+              ? t`For Andorran businesses, enter the NRT (e.g. L712345A). It becomes your Peppol ID under scheme 9922, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.`
+              : country === "LU"
+                ? t`For Luxembourg businesses, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol ID under scheme 0240.`
+                : undefined;
 
     return (
-        <>
-            <div className="space-y-2">
-                <Label htmlFor="country">{t`Country`}</Label>
+        <FormGrid>
+            <FormField label={t`Country`} htmlFor="company-country" className="sm:col-span-2">
                 <Select
                     value={country}
                     onValueChange={(nextCountry) => onChange(getCompanyCountryDefaults(nextCountry as CountryCode))}
                 >
-                    <SelectTrigger>
+                    <SelectTrigger id="company-country" className="w-full" aria-required>
                         <SelectValue placeholder={t`Select a country`} />
                     </SelectTrigger>
                     <SelectContent>
@@ -115,120 +127,117 @@ export function CompanyIdentityFields({
                         description={t`New companies cannot be created in ${countryName}, and existing companies cannot switch to it. We are working on supporting more countries in the future. Would you like to see support for ${countryName}? Let us know via support@recommand.eu.`}
                     />
                 )}
-            </div>
-            <div className="space-y-2">
-                <Label htmlFor="vatNumber">{resolvedVatNumberLabel}</Label>
+            </FormField>
+            <FormField label={t`VAT number`} htmlFor="company-vat-number" optional help={vatHelp} className="sm:col-span-2">
                 <Input
-                    id="vatNumber"
+                    id="company-vat-number"
                     value={vatNumber}
                     onChange={(event) => onChange({ vatNumber: event.target.value || null })}
-                    placeholder={country === "BE" ? "BE0123456789" : ""}
+                    aria-describedby={describedBy("company-vat-number", vatHelp)}
+                    autoComplete="off"
                 />
-                {country === "BE" && <p className="text-xs text-pretty text-muted-foreground">{t`For Belgian businesses, the VAT number will be used to infer the enterprise number.`}</p>}
-                {country === "NL" && <p className="text-xs text-pretty text-muted-foreground">{t`For Dutch businesses, the VAT number format is NL + 9 digits + B + 2 digits (e.g. NL123456789B01).`}</p>}
-                {country === "DE" && <p className="text-xs text-pretty text-muted-foreground">{t`For German businesses, the VAT number (USt-IdNr., e.g. DE123456788) becomes your Peppol address under scheme 9930 and, as GEBA, under scheme 0246. Without a VAT number, add your GLN (scheme 0088) or IBAN (scheme 9918) as a company identifier after creating the company.`}</p>}
-            </div>
+            </FormField>
             {(country !== "BE" || showEnterpriseNumberForBelgianCompanies) && (
-                <div className="space-y-2">
-                    <Label htmlFor="enterpriseNumber">{t`Enterprise Number (Optional)`}</Label>
-                    <div className="flex gap-2">
-                        <div className="w-48">
-                            <Combobox
-                                value={enterpriseNumberScheme}
-                                onValueChange={(nextScheme) => onChange({ enterpriseNumberScheme: nextScheme || null })}
-                                options={enterpriseNumberSchemeOptions}
-                                placeholder={t`Select scheme...`}
-                                searchPlaceholder={t`Search scheme...`}
-                                emptyText={t`No scheme found.`}
-                                className="w-full"
-                            />
-                        </div>
+                <>
+                    <FormField label={t`Enterprise number scheme`} htmlFor="company-enterprise-number-scheme" optional className="sm:col-span-2">
+                        <Combobox
+                            id="company-enterprise-number-scheme"
+                            value={enterpriseNumberScheme}
+                            onValueChange={(nextScheme) => onChange({ enterpriseNumberScheme: nextScheme || null })}
+                            options={schemeOptions}
+                            placeholder={t`Select a scheme`}
+                            searchPlaceholder={t`Search by code or name`}
+                            emptyText={t`No scheme found.`}
+                            className="w-full"
+                        />
+                    </FormField>
+                    <FormField
+                        label={t`Enterprise number`}
+                        htmlFor="company-enterprise-number"
+                        optional
+                        help={enterpriseNumberHelp}
+                        className="sm:col-span-2"
+                    >
                         <Input
-                            id="enterpriseNumber"
+                            id="company-enterprise-number"
                             value={enterpriseNumber}
                             onChange={(event) => onChange({ enterpriseNumber: event.target.value || null })}
-                            className="flex-1"
+                            aria-describedby={describedBy("company-enterprise-number", enterpriseNumberHelp)}
+                            autoComplete="off"
                         />
-                    </div>
-                    {country === "FR" && <p className="text-xs text-pretty text-muted-foreground">{t`For French businesses, select scheme 0002 and enter the 9 digit SIREN. The establishment SIRET is requested during verification.`}</p>}
-                    {country === "AD" && <p className="text-xs text-pretty text-muted-foreground">{t`For Andorran businesses, enter the NRT (e.g. L712345A). It becomes your Peppol address under scheme 9922, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.`}</p>}
-                    {country === "LU" && <p className="text-xs text-pretty text-muted-foreground">{t`For Luxembourg businesses, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol address under scheme 0240.`}</p>}
-                    {showDutchEnterpriseNumberSchemeAlert && country === "NL" && enterpriseNumberScheme !== "0106" && enterpriseNumberScheme !== "0190" && enterpriseNumber.trim() && (
-                        <StatusMessage
-                            tone="warning"
-                            icon={AlertTriangle}
-                            title={t`Enterprise number scheme 0106 or 0190 required`}
-                            description={t`For Dutch sellers, the scheme identifier is required to be able to send invoices and credit notes.`}
-                        />
-                    )}
-                </div>
+                        {showDutchEnterpriseNumberSchemeAlert && country === "NL" && enterpriseNumberScheme !== "0106" && enterpriseNumberScheme !== "0190" && enterpriseNumber.trim() && (
+                            <StatusMessage
+                                tone="warning"
+                                icon={AlertTriangle}
+                                title={t`Enterprise number scheme 0106 or 0190 required`}
+                                description={t`For Dutch sellers, the scheme identifier is required to be able to send invoices and credit notes.`}
+                            />
+                        )}
+                    </FormField>
+                </>
             )}
-        </>
+        </FormGrid>
     );
 }
 
 export function CompanyDetailsFields({ value, onChange }: CompanyDetailsFieldsProps) {
     const { t } = useTranslation();
     return (
-        <>
-            <div className="space-y-2">
-                <Label htmlFor="name">{t`Company Name`}</Label>
+        <FormGrid>
+            <FormField label={t`Company name`} htmlFor="company-name" className="sm:col-span-2">
                 <Input
-                    id="name"
+                    id="company-name"
                     value={value.name ?? ""}
                     onChange={(event) => onChange({ name: event.target.value })}
+                    autoComplete="organization"
                     required
                 />
-            </div>
-            <div className="space-y-2">
-                <Label htmlFor="address">{t`Address`}</Label>
+            </FormField>
+            <FormField label={t`Street address`} htmlFor="company-address" className="sm:col-span-2">
                 <Input
-                    id="address"
+                    id="company-address"
                     value={value.address ?? ""}
                     onChange={(event) => onChange({ address: event.target.value })}
+                    autoComplete="street-address"
                     required
                 />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <Label htmlFor="postalCode">{t`Postal Code`}</Label>
-                    <Input
-                        id="postalCode"
-                        value={value.postalCode ?? ""}
-                        onChange={(event) => onChange({ postalCode: event.target.value })}
-                        required
-                    />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="city">{t`City`}</Label>
-                    <Input
-                        id="city"
-                        value={value.city ?? ""}
-                        onChange={(event) => onChange({ city: event.target.value })}
-                        required
-                    />
-                </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <Label htmlFor="email">{t`Email (Optional)`}</Label>
-                    <Input
-                        id="email"
-                        type="email"
-                        value={value.email ?? ""}
-                        onChange={(event) => onChange({ email: event.target.value || null })}
-                    />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="phone">{t`Phone (Optional)`}</Label>
-                    <Input
-                        id="phone"
-                        type="tel"
-                        value={value.phone ?? ""}
-                        onChange={(event) => onChange({ phone: event.target.value || null })}
-                    />
-                </div>
-            </div>
-        </>
+            </FormField>
+            <FormField label={t`Postal code`} htmlFor="company-postal-code">
+                <Input
+                    id="company-postal-code"
+                    value={value.postalCode ?? ""}
+                    onChange={(event) => onChange({ postalCode: event.target.value })}
+                    autoComplete="postal-code"
+                    required
+                />
+            </FormField>
+            <FormField label={t`City`} htmlFor="company-city">
+                <Input
+                    id="company-city"
+                    value={value.city ?? ""}
+                    onChange={(event) => onChange({ city: event.target.value })}
+                    autoComplete="address-level2"
+                    required
+                />
+            </FormField>
+            <FormField label={t`Email`} htmlFor="company-email" optional>
+                <Input
+                    id="company-email"
+                    type="email"
+                    value={value.email ?? ""}
+                    onChange={(event) => onChange({ email: event.target.value || null })}
+                    autoComplete="email"
+                />
+            </FormField>
+            <FormField label={t`Phone`} htmlFor="company-phone" optional>
+                <Input
+                    id="company-phone"
+                    type="tel"
+                    value={value.phone ?? ""}
+                    onChange={(event) => onChange({ phone: event.target.value || null })}
+                    autoComplete="tel"
+                />
+            </FormField>
+        </FormGrid>
     );
 }

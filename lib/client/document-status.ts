@@ -61,7 +61,7 @@ export function getDocumentStatusLabel(t: TranslationFunction, status: DocumentS
     delivered: t("Delivered"),
     failed: t("Failed"),
     sending: t("Sending"),
-    unknown: t("Unknown"),
+    unknown: t("Unknown outcome"),
     received: t("Received"),
   };
   return labels[status];

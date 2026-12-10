@@ -1,4 +1,4 @@
-import { Label } from "@core/components/ui/label";
+import { FormField } from "@core/components/form-section";
 import {
     Select,
     SelectContent,
@@ -41,13 +41,9 @@ export default function BooleanField({
     };
 
     return (
-        <div className="space-y-2">
-            <Label htmlFor={field.id}>
-                {title}
-                {required && <span className="text-destructive ml-1">*</span>}
-            </Label>
+        <FormField label={title} htmlFor={field.id} optional={!required} help={description || undefined}>
             <Select value={getSelectValue()} onValueChange={handleValueChange}>
-                <SelectTrigger id={field.id} className="w-full">
+                <SelectTrigger id={field.id} className="w-full" aria-describedby={description ? `${field.id}-help` : undefined}>
                     <SelectValue placeholder={t`Not specified`} />
                 </SelectTrigger>
                 <SelectContent>
@@ -56,9 +52,6 @@ export default function BooleanField({
                     <SelectItem value="false">{t`False`}</SelectItem>
                 </SelectContent>
             </Select>
-            {description && (
-                <p className="text-xs text-pretty text-muted-foreground">{description}</p>
-            )}
-        </div>
+        </FormField>
     );
 }

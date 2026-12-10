@@ -1,5 +1,5 @@
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
+import { FormField } from "@core/components/form-section";
 import type { IntegrationConfigurationField } from "@peppol/types/integration";
 
 export default function StringField({
@@ -18,21 +18,15 @@ export default function StringField({
     description: string;
 }) {
     return (
-        <div className="space-y-2">
-            <Label htmlFor={field.id}>
-                {title}
-                {required && <span className="text-destructive ml-1">*</span>}
-            </Label>
+        <FormField label={title} htmlFor={field.id} optional={!required} help={description || undefined}>
             <Input
                 id={field.id}
+                aria-describedby={description ? `${field.id}-help` : undefined}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 required={required}
             />
-            {description && (
-                <p className="text-xs text-pretty text-muted-foreground">{description}</p>
-            )}
-        </div>
+        </FormField>
     );
 }
 

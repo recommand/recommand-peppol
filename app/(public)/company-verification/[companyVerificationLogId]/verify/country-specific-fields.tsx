@@ -14,7 +14,7 @@ export function CountrySpecificFields({ requirements, value, onChange }: {
   return (
     <Card>
       <CardContent className="pt-6 space-y-2">
-        <Label htmlFor="verification-siret">{requirements.required ? t`Establishment SIRET` : t`Establishment SIRET (Optional)`}</Label>
+        <Label htmlFor="verification-siret">{requirements.required ? t`Establishment SIRET` : t`Establishment SIRET (optional)`}</Label>
         <Input id="verification-siret" inputMode="numeric" value={value?.siret ?? ''}
           onChange={event => onChange(event.target.value ? { country: 'FR', siret: event.target.value } : null)} />
         <p className="text-sm text-muted-foreground">{t`The 14 digit SIRET identifies the establishment for verification. It does not add a receiving address.`}</p>

@@ -110,7 +110,7 @@ function validationEvent(
     const count = validation.errors.length;
     return {
       key: "validated",
-      label: t`Validation found ${count} errors`,
+      label: count === 1 ? t`Validation found 1 error` : t`Validation found ${count} errors`,
       detail: validation.errors[0]?.ruleCode ?? undefined,
       at,
       pixel: { shape: "filled", tone: "attention" },

@@ -10,6 +10,7 @@ import {
 } from "@core/components/rules/rule-constants";
 import { normalizeConditionValueForOperator, parseRecipients } from "@core/components/rules/rule-helpers";
 import type { EventTypeDto, RuleEditorDraft } from "@core/components/rules/types";
+import { FormLabel, fieldLabelClassName } from "@core/components/form-section";
 import { Badge } from "@core/components/ui/badge";
 import { Button } from "@core/components/ui/button";
 import { Checkbox } from "@core/components/ui/checkbox";
@@ -35,15 +36,6 @@ import { ChevronDown, X } from "lucide-react";
 import { type Dispatch, type ReactNode, type SetStateAction, useId, useState } from "react";
 
 type SetDraft = Dispatch<SetStateAction<RuleEditorDraft>>;
-
-/** A small uppercase label over a field. */
-export function FieldLabel({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
-  return (
-    <label htmlFor={htmlFor} className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-      {children}
-    </label>
-  );
-}
 
 /** One numbered step of the rule: When, Only if, Then. */
 export function StepCard({
@@ -222,7 +214,7 @@ function RecipientInput({ value, onChange }: { value: string[]; onChange: (value
           }
         }}
         onBlur={() => commit(input)}
-        placeholder={value.length === 0 ? t`Email address` : t`+ address`}
+        placeholder={value.length === 0 ? "name@company.com" : t`+ address`}
         aria-label={t`Recipients`}
         className="h-7 min-w-32 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-placeholder"
       />
@@ -295,7 +287,7 @@ export function ConditionsStep({
       title={t`Only if`}
       aside={
         draft.conditionRows.length > 1 && (
-          <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <span className={fieldLabelClassName}>
             {t`All conditions must match`}
           </span>
         )
@@ -324,7 +316,7 @@ export function ConditionsStep({
 
             return (
               <div key={row.id} className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                <span className="w-12 shrink-0 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:pt-2.5">
+                <span className={cn("w-12 shrink-0 sm:pt-2.5", fieldLabelClassName)}>
                   {index === 0 ? t`Where` : t`And`}
                 </span>
                 <Select
@@ -505,9 +497,11 @@ export function ActionsStep({
             <ActionCard key={index} tag={t`Webhook`} title={t`POST to your endpoint`} onRemove={remove}>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <FieldLabel htmlFor={`${idPrefix}-url-${index}`}>{t`URL`}</FieldLabel>
+                  <FormLabel htmlFor={`${idPrefix}-url-${index}`}>{t`URL`}</FormLabel>
                   <Input
                     id={`${idPrefix}-url-${index}`}
+                    type="url"
+                    required
                     className="font-mono text-xs"
                     value={action.config.url}
                     onChange={(event) =>
@@ -515,11 +509,13 @@ export function ActionsStep({
                         current.type === "webhook" ? { ...current, config: { ...current.config, url: event.target.value } } : current
                       )
                     }
-                    placeholder="https://example.com/webhook"
+                    placeholder="https://…"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5 sm:w-56">
-                  <FieldLabel htmlFor={`${idPrefix}-secret-${index}`}>{t`Signing secret`}</FieldLabel>
+                  <FormLabel htmlFor={`${idPrefix}-secret-${index}`} optional>
+                    {t`Signing secret`}
+                  </FormLabel>
                   <Input
                     id={`${idPrefix}-secret-${index}`}
                     className="font-mono text-xs"
@@ -531,7 +527,6 @@ export function ActionsStep({
                           : current
                       )
                     }
-                    placeholder={t`Optional`}
                   />
                 </div>
               </div>

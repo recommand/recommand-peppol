@@ -1,3 +1,4 @@
+import { fieldLabelClassName } from "@core/components/form-section";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
@@ -16,7 +17,8 @@ interface ApiPanelProps {
   response: ApiResponse | null;
   /** The document rendered as the recipient would see it, when it can be. */
   previewHtml?: string | null;
-  showPreview?: boolean;
+  /** Whether the document can be previewed; raw XML cannot. */
+  previewSupported?: boolean;
 }
 
 /**
@@ -29,7 +31,7 @@ export function ApiPanel({
   companyId,
   response,
   previewHtml,
-  showPreview = true,
+  previewSupported = true,
 }: ApiPanelProps) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>("json");
@@ -82,7 +84,7 @@ print(response.json())`,
     { value: "curl", label: "cURL" },
     { value: "javascript", label: "JavaScript" },
     { value: "python", label: "Python" },
-    ...(showPreview ? [{ value: "preview" as const, label: t`Preview` }] : []),
+    { value: "preview", label: t`Preview` },
   ];
 
   const current = view === "preview" ? null : snippets[view];
@@ -125,7 +127,11 @@ print(response.json())`,
         </>
       ) : (
         <div className="min-h-0 flex-1 overflow-hidden p-4">
-          {previewHtml ? (
+          {!previewSupported ? (
+            <p className="px-2 text-sm text-muted-foreground">
+              {t`A preview is not available for raw XML.`}
+            </p>
+          ) : previewHtml ? (
             <iframe
               title={t`Document preview`}
               srcDoc={previewHtml}
@@ -141,7 +147,7 @@ print(response.json())`,
 
       <div className="shrink-0 border-t px-6 py-4">
         <div className="mb-2 flex items-center justify-between gap-4">
-          <span className="text-table-head text-muted-foreground [text-transform:var(--table-head-transform)]">
+          <span className={fieldLabelClassName}>
             {t`Last response`}
           </span>
           {response && (

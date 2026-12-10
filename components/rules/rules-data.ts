@@ -235,13 +235,3 @@ export function getDeliveryDisplay(delivery: RuleDeliveryDto, t: TranslationFunc
 export function isFailingDelivery(delivery: RuleDeliveryDto | undefined) {
   return delivery?.status === "failed" || delivery?.status === "giving_up";
 }
-
-export function formatDeliveryTime(value: string | null, language: string, now = new Date()) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const sameDay = date.toDateString() === now.toDateString();
-  return sameDay
-    ? date.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
-    : date.toLocaleDateString(language, { day: "numeric", month: "short" });
-}
