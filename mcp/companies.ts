@@ -58,6 +58,6 @@ registerTool({
     }),
   }),
   name: "list_companies",
-  operations: ["getCompanies", "getCompanyIdentifiers"],
+  permissions: ["exchange.companies.read", "exchange.identifiers.read"],
   title: "List companies",
 });

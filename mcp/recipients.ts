@@ -71,6 +71,7 @@ registerTool({
     }),
   }),
   name: "find_recipient",
-  operations: ["searchDirectory", "verifyRecipient"],
+  // The Peppol directory is public, so every member may search it
+  permissions: [],
   title: "Find a recipient",
 });

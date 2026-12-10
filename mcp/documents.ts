@@ -152,7 +152,7 @@ registerTool({
     }),
   }),
   name: "search_documents",
-  operations: ["getDocuments"],
+  permissions: ["exchange.documents.read"],
   title: "Search documents",
 });
 
@@ -195,6 +195,6 @@ registerTool({
     }),
   }),
   name: "get_document",
-  operations: ["getDocument"],
+  permissions: ["exchange.documents.read"],
   title: "Get a document",
 });
