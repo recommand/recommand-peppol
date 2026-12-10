@@ -2,18 +2,14 @@ import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import {
-  COMPANY_ID,
   TEAM_ID,
   connectTestDatabase,
-  seedDelivery,
-  seedDocument,
   seedTeamAndCompany,
   testDatabaseUrl,
   truncateDocumentData,
 } from "./harness";
 
 let pool: Pool;
-let getIntegrationHealth: typeof import("../../data/integration-health").getIntegrationHealth;
 let getWebhookHealth: typeof import("@core/data/rules/webhook-health").getWebhookHealth;
 
 const NOW = new Date("2026-10-15T12:00:00Z");
@@ -57,11 +53,10 @@ async function seedRuleDelivery(
 
 const webhook = (url: string) => ({ type: "webhook", version: 1, config: { url } });
 
-describe.skipIf(!testDatabaseUrl)("overview health against PostgreSQL", () => {
+describe.skipIf(!testDatabaseUrl)("webhook health against PostgreSQL", () => {
   beforeAll(async () => {
     pool = await connectTestDatabase();
     mock.module("@recommand/db", () => ({ db: drizzle(pool) }));
-    getIntegrationHealth = (await import("../../data/integration-health")).getIntegrationHealth;
     getWebhookHealth = (await import("@core/data/rules/webhook-health")).getWebhookHealth;
     await seedTeamAndCompany(pool);
     await pool.query(`INSERT INTO teams (id, name) VALUES ('team_other', 'Other') ON CONFLICT (id) DO NOTHING`);
@@ -111,57 +106,5 @@ describe.skipIf(!testDatabaseUrl)("overview health against PostgreSQL", () => {
         lastError: null,
       },
     ]);
-  });
-
-  it("counts the last day's Peppol deliveries and today's French filings", async () => {
-    await truncateDocumentData(pool);
-    await pool.query(`DELETE FROM peppol_fr_reporting_declarants`);
-
-    await seedDocument(pool, { id: "recent_delivered", createdAt: hoursAgo(2) });
-    await seedDelivery(pool, { id: "p1", documentId: "recent_delivered", status: "delivered" });
-    await seedDelivery(pool, { id: "e1", documentId: "recent_delivered", channel: "email", address: "a@example.com", status: "failed" });
-    await seedDocument(pool, { id: "recent_unreachable", createdAt: hoursAgo(5) });
-    await seedDelivery(pool, { id: "p2", documentId: "recent_unreachable", status: "failed", failureCategory: "transport" });
-    await seedDocument(pool, { id: "recent_pending", createdAt: hoursAgo(1) });
-    await seedDelivery(pool, { id: "p3", documentId: "recent_pending", status: "pending" });
-    await seedDocument(pool, { id: "old_failed", createdAt: hoursAgo(30) });
-    await seedDelivery(pool, { id: "p4", documentId: "old_failed", status: "failed", failureCategory: "transport" });
-
-    // Filings: two today in Brussels (from 22:00 UTC yesterday), one the day before.
-    const filing = async (documentId: string, createdAt: Date, status: string) => {
-      await seedDocument(pool, { id: documentId, createdAt, sentOverPeppol: false });
-      await pool.query(
-        `INSERT INTO peppol_fr_reporting_submissions
-           (id, transmitted_document_id, team_id, company_id, environment, flow_id, reference, sub_flux, operation,
-            transmission_type, reporting_status)
-         VALUES ($1, $1, $2, $3, 'TEST', $4, 'ref', 'sub', 'op', 'type', $5)`,
-        [documentId, TEAM_ID, COMPANY_ID, `flow_${documentId}`, status]
-      );
-    };
-    await filing("filing_filed", hoursAgo(3), "filed");
-    await filing("filing_rejected", new Date("2026-10-14T22:30:00Z"), "rejected");
-    await filing("filing_yesterday", new Date("2026-10-14T21:30:00Z"), "filed");
-    await pool.query(
-      `INSERT INTO peppol_fr_reporting_declarants
-         (id, company_id, environment, siren, issuer_name, vat_regime, vat_exigibility, state)
-       VALUES ('decl_1', $1, 'TEST', '123456789', 'Example SARL', 'REEL_NORMAL_MENSUEL', 'DEBITS', 'registered')`,
-      [COMPANY_ID]
-    );
-
-    const health = await getIntegrationHealth(TEAM_ID, { timeZone: "Europe/Brussels", now: NOW });
-    expect(health.peppol).toEqual({ deliveries: 3, delivered: 1, pending: 1, failed: 1, transportFailures: 1 });
-    expect(health.frenchReporting).toEqual({
-      declarants: 1,
-      today: { total: 2, filed: 1, pending: 0, rejected: 1 },
-    });
-
-    const otherCompany = await getIntegrationHealth(TEAM_ID, {
-      companyIds: ["cmp_someone_else"],
-      timeZone: "Europe/Brussels",
-      now: NOW,
-    });
-    expect(otherCompany.peppol.deliveries).toBe(0);
-    expect(otherCompany.frenchReporting.declarants).toBe(0);
-    expect((await getIntegrationHealth("team_other", { timeZone: "UTC", now: NOW })).peppol.deliveries).toBe(0);
   });
 });

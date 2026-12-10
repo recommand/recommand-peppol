@@ -87,58 +87,6 @@ export const documentStatsResponse = z
   })
   .openapi({ ref: "DocumentStats" });
 
-export const getOverviewHealthQuerySchema = z
-  .object({
-    companyId: z.union([z.string(), z.array(z.string())]).optional(),
-    // The time zone that decides where today starts for the French filings.
-    timeZone: z
-      .string()
-      .default("UTC")
-      .refine(isValidTimeZone, { message: "Unknown time zone" }),
-  })
-  .transform((query) => ({
-    companyIds:
-      query.companyId === undefined
-        ? undefined
-        : Array.isArray(query.companyId)
-          ? query.companyId
-          : [query.companyId],
-    timeZone: query.timeZone,
-  }));
-
-const peppolNetworkHealthResponse = z
-  .object({
-    deliveries: z.number().int().openapi({ description: "Peppol deliveries of the documents sent in the last 24 hours." }),
-    delivered: z.number().int(),
-    pending: z.number().int(),
-    failed: z.number().int(),
-    transportFailures: z.number().int().openapi({
-      description: "Failed deliveries whose receiving access point could not be reached.",
-    }),
-  })
-  .openapi({ ref: "PeppolNetworkHealth" });
-
-const frenchReportingHealthResponse = z
-  .object({
-    declarants: z.number().int().openapi({ description: "Companies registered as declarants for French e-reporting." }),
-    today: z
-      .object({
-        total: z.number().int(),
-        filed: z.number().int().openapi({ description: "Filed with the tax administration." }),
-        pending: z.number().int().openapi({ description: "Accepted and waiting to be filed." }),
-        rejected: z.number().int(),
-      })
-      .openapi({ ref: "FrenchReportingFilingCounts", description: "Reports filed today, in the requested time zone." }),
-  })
-  .openapi({ ref: "FrenchReportingHealth" });
-
-export const integrationHealthResponse = z
-  .object({
-    peppol: peppolNetworkHealthResponse,
-    frenchReporting: frenchReportingHealthResponse,
-  })
-  .openapi({ ref: "IntegrationHealth" });
-
 export const overviewOnboardingResponse = z
   .object({
     hasSentDocument: z.boolean().openapi({ description: "Whether the team sent at least one document." }),
