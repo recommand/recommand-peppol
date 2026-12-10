@@ -1,0 +1,129 @@
+import { Skeleton } from "@core/components/ui/skeleton";
+import { StatusLabel } from "@core/components/ui/status-pixel";
+import { useTranslation } from "@core/hooks/use-translation";
+import { formatAmount } from "@core/lib/number-format";
+import type { TransmittedDocuments } from "@peppol/api/documents";
+import { getDocumentStatus, getDocumentStatusLabel, getDocumentStatusPixel } from "@peppol/lib/client/document-status";
+import { getDocumentSummary } from "@peppol/lib/client/document-summary";
+import { rc } from "@recommand/lib/client";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+const client = rc<TransmittedDocuments>("peppol");
+
+type RecentDocument = Extract<
+  Awaited<ReturnType<Awaited<ReturnType<(typeof client)[":teamId"]["documents"]["$get"]>>["json"]>>,
+  { success: true }
+>["documents"][number];
+
+const RECENT_DOCUMENTS_LIMIT = 5;
+
+/** The latest documents the team sent or received, newest first. */
+export function RecentDocuments({
+  teamId,
+  companyIds,
+  companiesById,
+}: {
+  teamId: string;
+  companyIds: string[];
+  companiesById: Map<string, string>;
+}) {
+  const { t, language } = useTranslation();
+  const [documents, setDocuments] = useState<RecentDocument[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasFailed, setHasFailed] = useState(false);
+  const companyKey = companyIds.join(",");
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    (async () => {
+      try {
+        const response = await client[":teamId"]["documents"].$get({
+          param: { teamId },
+          query: {
+            companyId: companyIds,
+            page: 1,
+            limit: RECENT_DOCUMENTS_LIMIT,
+            excludeAttachments: "true",
+          },
+        });
+        const json = await response.json();
+        if (cancelled) return;
+        if (json.success) {
+          setDocuments(json.documents);
+          setHasFailed(false);
+        } else {
+          setHasFailed(true);
+        }
+      } catch {
+        if (!cancelled) setHasFailed(true);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // companyKey stands in for companyIds, a new array on every render.
+  }, [teamId, companyKey]);
+
+  return (
+    <section className="flex min-w-0 flex-col rounded-lg border px-6 pt-4 pb-1">
+      <div className="flex items-center justify-between gap-4 pb-3">
+        <h2 className="text-base font-semibold">{t`Recent documents`}</h2>
+        <Link to="/documents" className="text-sm underline underline-offset-4 hover:text-foreground/80">
+          {t`All documents`}
+        </Link>
+      </div>
+      {isLoading ? (
+        <div className="flex flex-col">
+          {Array.from({ length: RECENT_DOCUMENTS_LIMIT }, (_, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: placeholders without identity.
+            <div key={index} className="flex h-10 items-center border-t">
+              <Skeleton className="h-4 w-full" />
+            </div>
+          ))}
+        </div>
+      ) : hasFailed ? (
+        <p className="border-t py-4 text-sm text-muted-foreground">{t`Failed to load documents`}</p>
+      ) : documents.length === 0 ? (
+        <p className="border-t py-4 text-sm text-muted-foreground">{t`No documents yet.`}</p>
+      ) : (
+        <ul className="flex flex-col">
+          {documents.map((document) => {
+            const status = getDocumentStatus(document);
+            const summary = getDocumentSummary(document);
+            const outgoing = document.direction === "outgoing";
+            return (
+              <li key={document.id} className="border-t">
+                <Link
+                  to={`/documents/${document.id}`}
+                  className="grid h-10 grid-cols-[7.5rem_minmax(0,9.5rem)_minmax(0,1fr)_auto] items-center gap-4 outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[7.5rem_minmax(0,9.5rem)_minmax(0,1fr)_minmax(0,10rem)_6rem]"
+                >
+                  <StatusLabel {...getDocumentStatusPixel(status)} className="whitespace-nowrap">
+                    {getDocumentStatusLabel(t, status)}
+                  </StatusLabel>
+                  <span className="truncate font-mono text-xs">
+                    <span aria-hidden="true">{outgoing ? "↗" : "↙"}</span>
+                    <span className="sr-only">{outgoing ? t`Sent` : t`Received`}</span>{" "}
+                    {summary.number ?? document.id.slice(0, 12)}
+                  </span>
+                  <span className="truncate text-sm">
+                    {summary.counterpartyName ?? summary.counterpartyAddress ?? "—"}
+                  </span>
+                  <span className="hidden truncate text-sm text-muted-foreground md:block">
+                    {companiesById.get(document.companyId) ?? ""}
+                  </span>
+                  <span className="text-right text-xs whitespace-nowrap tabular-nums">
+                    {summary.amount !== null ? formatAmount(summary.amount, summary.currency, language) : "—"}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
