@@ -1828,3 +1828,46 @@ all filed,alle eingereicht
 {0} vs previous {1} days,{0} ggü. den vorherigen {1} Tagen
 {0} waiting,{0} ausstehend
 {0} webhooks failing,{0} Webhooks schlagen fehl
+1 key,1 Schlüssel
+{0} keys,{0} Schlüssel
+A director confirms their identity and signs the mandate. Receiving starts after that.,Eine Geschäftsführerin oder ein Geschäftsführer bestätigt die Identität und unterschreibt das Mandat. Danach beginnt der Empfang.
+A playground team has its own API keys. Simulate an incoming invoice\, a delivery failure or a verification result.,Eine Testumgebung hat eigene API-Schlüssel. Simulieren Sie eine eingehende Rechnung\, eine fehlgeschlagene Zustellung oder ein Verifizierungsergebnis.
+A playground team simulates the network\, including failures.,Eine Testumgebung simuliert das Netzwerk\, einschließlich Fehlern.
+Add a webhook rule,Eine Webhook-Regel hinzufügen
+Add rule,Regel hinzufügen
+Add your first company,Ihr erstes Unternehmen hinzufügen
+Create an API key,Einen API-Schlüssel erstellen
+Create playground team,Testumgebung erstellen
+Failed to skip the step,Der Schritt konnte nicht übersprungen werden
+Get document.received and delivery updates in your system.,Erhalten Sie document.received und Zustellungsupdates in Ihrem System.
+Get to your first delivered document,Bis zum ersten zugestellten Dokument
+In review,In Prüfung
+Keys belong to the team. You see the secret once.,Schlüssel gehören zum Team. Das Secret sehen Sie nur einmal.
+No documents yet. Sent and received documents appear here as soon as the first one moves.,Noch keine Dokumente. Gesendete und empfangene Dokumente erscheinen hier\, sobald das erste unterwegs ist.
+Not needed for this team,Für dieses Team nicht nötig
+Not started,Nicht begonnen
+Nothing has failed yet. Delivery problems and unknown outcomes show up here.,Noch ist nichts fehlgeschlagen. Zustellprobleme und unbekannte Ergebnisse erscheinen hier.
+Nothing leaves Recommand: the playground simulates the network\, including failures.,Nichts verlässt Recommand: Die Testumgebung simuliert das Netzwerk\, einschließlich Fehlern.
+Open playground,Testumgebung öffnen
+Open the link to verify yourself\, or copy it for a director of {0}.,Öffnen Sie den Link\, um selbst zu verifizieren\, oder kopieren Sie ihn für eine Geschäftsführerin oder einen Geschäftsführer von {0}.
+Read the quickstart,Schnellstart lesen
+Send a test document,Ein Testdokument senden
+Send a test document in the playground,Ein Testdokument in der Testumgebung senden
+Sent from a playground,Aus einer Testumgebung gesendet
+Sent from this team,Aus diesem Team gesendet
+Skip,Überspringen
+Skipped,Übersprungen
+Start a new verification\, or contact support@recommand.eu if it fails again.,Starten Sie eine neue Verifizierung oder wenden Sie sich an support@recommand.eu\, falls sie erneut fehlschlägt.
+Test without touching the network,Testen\, ohne das Netzwerk zu berühren
+The legal entity you send and receive Peppol documents for.,Die juristische Person\, für die Sie Peppol-Dokumente senden und empfangen.
+Verification failed,Verifizierung fehlgeschlagen
+Verify your companies,Ihre Unternehmen verifizieren
+Verify {0},{0} verifizieren
+Waiting for the representative,Wartet auf die vertretungsberechtigte Person
+We are checking the verification. Receiving starts once it is approved.,Wir prüfen die Verifizierung. Der Empfang beginnt\, sobald sie genehmigt ist.
+Welcome,Willkommen
+Your first company,Ihr erstes Unternehmen
+started {0},begonnen {0}
+{0} is set up. One step left before your first document moves.,{0} ist eingerichtet. Noch ein Schritt bis zu Ihrem ersten Dokument.
+{0} is set up. {1} steps left before your first document moves.,{0} ist eingerichtet. Noch {1} Schritte bis zu Ihrem ersten Dokument.
+{0} of {1} done,{0} von {1} erledigt

@@ -1828,3 +1828,46 @@ all filed,alles aangegeven
 {0} vs previous {1} days,{0} t.o.v. vorige {1} dagen
 {0} waiting,{0} in afwachting
 {0} webhooks failing,{0} webhooks falen
+1 key,1 sleutel
+{0} keys,{0} sleutels
+A director confirms their identity and signs the mandate. Receiving starts after that.,Een bestuurder bevestigt zijn identiteit en ondertekent het mandaat. Daarna start het ontvangen.
+A playground team has its own API keys. Simulate an incoming invoice\, a delivery failure or a verification result.,Een testomgeving heeft eigen API-sleutels. Simuleer een inkomende factuur\, een mislukte aflevering of een verificatieresultaat.
+A playground team simulates the network\, including failures.,Een testomgeving simuleert het netwerk\, ook mislukte afleveringen.
+Add a webhook rule,Een webhookregel toevoegen
+Add rule,Regel toevoegen
+Add your first company,Je eerste bedrijf toevoegen
+Create an API key,Een API-sleutel aanmaken
+Create playground team,Testomgeving aanmaken
+Failed to skip the step,Overslaan van de stap mislukt
+Get document.received and delivery updates in your system.,Ontvang document.received en afleverupdates in je eigen systeem.
+Get to your first delivered document,Naar je eerste afgeleverde document
+In review,In beoordeling
+Keys belong to the team. You see the secret once.,Sleutels horen bij het team. Je ziet het secret één keer.
+No documents yet. Sent and received documents appear here as soon as the first one moves.,Nog geen documenten. Verzonden en ontvangen documenten verschijnen hier zodra het eerste vertrekt.
+Not needed for this team,Niet nodig voor dit team
+Not started,Niet gestart
+Nothing has failed yet. Delivery problems and unknown outcomes show up here.,Nog niets mislukt. Afleverproblemen en onbekende resultaten verschijnen hier.
+Nothing leaves Recommand: the playground simulates the network\, including failures.,Er verlaat niets Recommand: de testomgeving simuleert het netwerk\, ook mislukte afleveringen.
+Open playground,Testomgeving openen
+Open the link to verify yourself\, or copy it for a director of {0}.,Open de link om zelf te verifiëren\, of kopieer hem voor een bestuurder van {0}.
+Read the quickstart,Lees de quickstart
+Send a test document,Een testdocument verzenden
+Send a test document in the playground,Een testdocument verzenden in de testomgeving
+Sent from a playground,Verzonden vanuit een testomgeving
+Sent from this team,Verzonden vanuit dit team
+Skip,Overslaan
+Skipped,Overgeslagen
+Start a new verification\, or contact support@recommand.eu if it fails again.,Start een nieuwe verificatie\, of neem contact op met support@recommand.eu als ze opnieuw mislukt.
+Test without touching the network,Testen zonder het netwerk te raken
+The legal entity you send and receive Peppol documents for.,De juridische entiteit waarvoor je Peppol-documenten verzendt en ontvangt.
+Verification failed,Verificatie mislukt
+Verify your companies,Je bedrijven verifiëren
+Verify {0},{0} verifiëren
+Waiting for the representative,Wacht op de vertegenwoordiger
+We are checking the verification. Receiving starts once it is approved.,We controleren de verificatie. Het ontvangen start zodra ze is goedgekeurd.
+Welcome,Welkom
+Your first company,Je eerste bedrijf
+started {0},gestart {0}
+{0} is set up. One step left before your first document moves.,{0} is ingesteld. Nog één stap tot je eerste document vertrekt.
+{0} is set up. {1} steps left before your first document moves.,{0} is ingesteld. Nog {1} stappen tot je eerste document vertrekt.
+{0} of {1} done,{0} van {1} klaar
