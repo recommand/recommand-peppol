@@ -66,7 +66,7 @@ const requireXml = (document: PublicTransmittedDocumentWithLabels) => {
 
 registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
-  description: `Get a link that downloads a document as a file, for the user to open: \`pdf\` is the PDF attached to it (the first, when there are several), usually the invoice as its sender issued it, or a rendering of the document when none is attached; \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; and \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF). Give the user the \`url\`: it works for ${DOWNLOAD_LINK_LIFETIME_MS / 60_000} minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.`,
+  description: `Get a link that downloads a document as a file, for the user to open: \`pdf\` is the PDF attached to it (the first, when there are several), usually the invoice as its sender issued it, or a rendering of the document when none is attached, and the result's \`pdfSource\` says which (\`attachment\` or \`rendered\`); \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; and \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF). Give the user the \`url\`: it works for ${DOWNLOAD_LINK_LIFETIME_MS / 60_000} minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.`,
   handler: async (context, { documentId, format }) => {
     await requireDocumentAccess(context.team);
     const document = await findDocument(context.team.id, documentId);
@@ -97,7 +97,7 @@ registerTool({
       description: "The document's ID, as search_documents returns it.",
     }),
     format: z.enum(documentFileFormats).openapi({
-      description: "The file to download: `pdf`, `xml`, `json` or `package`. For `pdf`, `pdfSource` in the result says whether it's the attached PDF or a rendering.",
+      description: "The file to download: `pdf`, `xml`, `json` or `package`.",
     }),
   }),
   name: "download_document",
