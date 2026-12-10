@@ -1,12 +1,11 @@
 import { emitBackendEvent } from '@core/lib/backend-events';
-import { teams } from '@core/db/schema';
+import { completedOnboardingSteps, teams } from '@core/db/schema';
 import { teamExtensions } from '@peppol/db/schema';
 import { db } from '@recommand/db';
 import { and, eq } from 'drizzle-orm';
 import type { ExtendedTeam } from '../teams';
 import { createPlaygroundTeam } from './create-playground-team';
 import { PEPPOL_BACKEND_EVENTS, type PlaygroundCreatedEvent } from '@peppol/lib/backend-events';
-import { completeOnboardingStep } from '@core/data/onboarding';
 import { CORE_ONBOARDING_STEPS } from '@core/lib/onboarding-steps';
 
 export async function getPlayground(teamId: string): Promise<ExtendedTeam | null> {
@@ -30,12 +29,17 @@ export async function createPlayground(
   teamDescription: string = 'Playground',
   useTestNetwork: boolean = false,
 ): Promise<ExtendedTeam> {
-  const res = await db.transaction((tx) =>
-    createPlaygroundTeam(tx, userId, teamName, teamDescription, useTestNetwork),
-  );
-
-  // A playground is named when it is created.
-  await completeOnboardingStep(userId, res.id, CORE_ONBOARDING_STEPS.TEAM_NAME);
+  const res = await db.transaction(async (tx) => {
+    const playground = await createPlaygroundTeam(tx, userId, teamName, teamDescription, useTestNetwork);
+    // A playground is named when it is created. Completing the step in the same
+    // transaction means a playground never exists that still asks for a name.
+    await tx.insert(completedOnboardingSteps).values({
+      userId,
+      teamId: playground.id,
+      stepId: CORE_ONBOARDING_STEPS.TEAM_NAME,
+    });
+    return playground;
+  });
 
   // Lets other packages settle what a playground does not need, such as
   // onboarding steps that only apply to production teams.
