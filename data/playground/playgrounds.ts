@@ -6,6 +6,8 @@ import { and, eq } from 'drizzle-orm';
 import type { ExtendedTeam } from '../teams';
 import { createPlaygroundTeam } from './create-playground-team';
 import { PEPPOL_BACKEND_EVENTS, type PlaygroundCreatedEvent } from '@peppol/lib/backend-events';
+import { completeOnboardingStep } from '@core/data/onboarding';
+import { CORE_ONBOARDING_STEPS } from '@core/lib/onboarding-steps';
 
 export async function getPlayground(teamId: string): Promise<ExtendedTeam | null> {
   const playgrounds = await db
@@ -31,6 +33,9 @@ export async function createPlayground(
   const res = await db.transaction((tx) =>
     createPlaygroundTeam(tx, userId, teamName, teamDescription, useTestNetwork),
   );
+
+  // A playground is named when it is created.
+  await completeOnboardingStep(userId, res.id, CORE_ONBOARDING_STEPS.TEAM_NAME);
 
   // Lets other packages settle what a playground does not need, such as
   // onboarding steps that only apply to production teams.
