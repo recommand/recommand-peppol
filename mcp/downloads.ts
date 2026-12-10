@@ -8,7 +8,7 @@ import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
 import { createDownloadLink, DOWNLOAD_LINK_LIFETIME_MS } from "@peppol/data/document-download-links";
 import { requireDocumentAccess } from "@peppol/mcp/documents";
 import type { DocumentFileFormat } from "@peppol/utils/document-files";
-import { documentFileFormats } from "@peppol/utils/document-files";
+import { attachedPdf, documentFileFormats } from "@peppol/utils/document-files";
 import { canRenderStoredDocument } from "@peppol/utils/document-renderer";
 
 const MIME_TYPES: Record<DocumentFileFormat, string> = {
@@ -66,12 +66,16 @@ const requireXml = (document: PublicTransmittedDocumentWithLabels) => {
 
 registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
-  description: `Get a link that downloads a document as a file, for the user to open: \`pdf\` renders it as a readable PDF, \`xml\` is the UBL as it went over the Peppol network, \`json\` is its metadata and parsed contents, and \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF). Give the user the \`url\`: it works for ${DOWNLOAD_LINK_LIFETIME_MS / 60_000} minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.`,
+  description: `Get a link that downloads a document as a file, for the user to open: \`pdf\` is the PDF attached to it (the first, when there are several), usually the invoice as its sender issued it, or a rendering of the document when none is attached; \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; and \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF). Give the user the \`url\`: it works for ${DOWNLOAD_LINK_LIFETIME_MS / 60_000} minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.`,
   handler: async (context, { documentId, format }) => {
     await requireDocumentAccess(context.team);
     const document = await findDocument(context.team.id, documentId);
+    let pdfSource: "attachment" | "rendered" | undefined;
     if (format === "pdf") {
-      await requireRenderable(document, "a PDF");
+      pdfSource = (await attachedPdf(document)) ? "attachment" : "rendered";
+      if (pdfSource === "rendered") {
+        await requireRenderable(document, "a PDF");
+      }
     } else if (format === "xml") {
       requireXml(document);
     }
@@ -79,6 +83,7 @@ registerTool({
     const { expiresAt, url } = await createLink(context, document, format);
 
     return {
+      ...(pdfSource && { pdfSource }),
       documentId: document.id,
       expiresAt,
       filename: `${document.id}.${FILE_EXTENSIONS[format]}`,
@@ -92,7 +97,7 @@ registerTool({
       description: "The document's ID, as search_documents returns it.",
     }),
     format: z.enum(documentFileFormats).openapi({
-      description: "The file to download: `pdf`, `xml`, `json` or `package`.",
+      description: "The file to download: `pdf`, `xml`, `json` or `package`. For `pdf`, `pdfSource` in the result says whether it's the attached PDF or a rendering.",
     }),
   }),
   name: "download_document",

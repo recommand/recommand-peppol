@@ -199,6 +199,7 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
       const zip = await callTool("download_document", { documentId: "doc_xml", format: "package" });
       expect(render).not.toHaveBeenCalled();
       expect(pdf.structuredContent).not.toHaveProperty("contents");
+      expect(pdf.structuredContent.pdfSource).toBe("rendered");
 
       const pdfResponse = await open(pdf.structuredContent.url);
       expect(pdfResponse.headers.get("content-type")).toBe("application/pdf");
@@ -209,6 +210,33 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
       const JSZip = (await import("jszip")).default;
       const files = Object.keys((await JSZip.loadAsync(await zipResponse.arrayBuffer())).files).toSorted();
       expect(files).toEqual(["auto-generated.pdf", "document.json", "document.xml", "terms.pdf"]);
+    } finally {
+      render.mockRestore();
+    }
+  });
+
+  it("hands over the first attached PDF instead of a rendering", async () => {
+    const render = spyOn(globalThis, "fetch");
+    try {
+      await seedDocument(pool, { id: "doc_attached" });
+      await pool.query(`UPDATE peppol_transmitted_documents SET attachments_location = 'db', parsed = $1, type = 'unknown' WHERE id = 'doc_attached'`, [
+        JSON.stringify({
+          attachments: [
+            { embeddedDocument: "aGk=", filename: "notes.txt", mimeCode: "text/plain" },
+            { url: "https://example.com/linked.pdf", filename: "linked.pdf", mimeCode: "application/pdf" },
+            { embeddedDocument: "JVBERi0xLjc=", filename: "invoice.pdf", mimeCode: "APPLICATION/PDF" },
+            { embeddedDocument: "JVBERi0=", filename: "terms.pdf", mimeCode: "application/pdf" },
+          ],
+        }),
+      ]);
+
+      const { structuredContent } = await callTool("download_document", { documentId: "doc_attached", format: "pdf" });
+      expect(structuredContent).toMatchObject({ filename: "doc_attached.pdf", mimeType: "application/pdf", pdfSource: "attachment" });
+
+      const response = await open(structuredContent.url);
+      expect(response.headers.get("content-type")).toBe("application/pdf");
+      expect(Buffer.from(await response.arrayBuffer()).toString()).toBe("%PDF-1.7");
+      expect(render).not.toHaveBeenCalled();
     } finally {
       render.mockRestore();
     }

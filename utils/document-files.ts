@@ -2,6 +2,7 @@ import JSZip from "jszip";
 import {
   hydrateDocumentParsedAttachments,
   originalPayloadFilename,
+  resolveDocumentAttachments,
   resolveDocumentOriginalPayload,
   resolveDocumentParsedWithAttachments,
   resolveDocumentXml,
@@ -87,6 +88,15 @@ export async function buildDocumentPackage(
   return new Uint8Array(await zip.generateAsync({ type: "nodebuffer" }));
 }
 
+/** The first attachment that is a PDF with contents, as the sender attached it: usually the invoice as they issued it. */
+export async function attachedPdf(document: PublicTransmittedDocumentWithLabels): Promise<Uint8Array<ArrayBuffer> | null> {
+  const attachment = (await resolveDocumentAttachments(document)).find(
+    ({ embeddedDocument, mimeCode }) => embeddedDocument && mimeCode?.toLowerCase() === "application/pdf"
+  );
+
+  return attachment ? new Uint8Array(Buffer.from(attachment.embeddedDocument!, "base64")) : null;
+}
+
 export const documentFileFormats = ["pdf", "xml", "json", "package"] as const;
 
 export type DocumentFileFormat = (typeof documentFileFormats)[number];
@@ -99,8 +109,9 @@ export type DocumentFile = {
 
 /**
  * One of the files the app offers for a document: `document.json`, the XML as it went over the network,
- * a rendered PDF, or the package of everything stored for it. Null for a
- * document without XML; a document that can't be rendered fails as the renderer does.
+ * a PDF, or the package of everything stored for it. The PDF is the first one attached to the document,
+ * or a rendering of it when none is. Null for a document without XML; a document without an attached PDF
+ * that can't be rendered fails as the renderer does.
  */
 export async function documentFile(document: PublicTransmittedDocumentWithLabels, format: DocumentFileFormat): Promise<DocumentFile | null> {
   switch (format) {
@@ -119,7 +130,11 @@ export async function documentFile(document: PublicTransmittedDocumentWithLabels
       return xml ? { body: xml, contentType: "application/xml; charset=utf-8", filename: `${document.id}.xml` } : null;
     }
     case "pdf":
-      return { body: new Uint8Array(await renderDocumentPdf(document)), contentType: "application/pdf", filename: `${document.id}.pdf` };
+      return {
+        body: (await attachedPdf(document)) ?? new Uint8Array(await renderDocumentPdf(document)),
+        contentType: "application/pdf",
+        filename: `${document.id}.pdf`,
+      };
     case "package":
       // A rendered PDF always, as the app's download does
       return {
