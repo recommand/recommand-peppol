@@ -20,7 +20,7 @@ export function WithdrawnNotice({ companyName }: { companyName: string }) {
                 <StatusHero
                     tone="info"
                     icon={Info}
-                    title={t`Verification Link Withdrawn`}
+                    title={t`Verification link withdrawn`}
                     description={t`This link was withdrawn because an earlier verification of ${companyName} had already been submitted. It is not a rejection, and you do not need to submit anything here.`}
                 />
                 {user && (
@@ -30,7 +30,7 @@ export function WithdrawnNotice({ companyName }: { companyName: string }) {
                         nativeButton={false}
                         render={<Link to="/companies" />}
                     >
-                        {t`Go to Companies`}
+                        {t`Go to companies`}
                     </Button>
                 )}
             </div>

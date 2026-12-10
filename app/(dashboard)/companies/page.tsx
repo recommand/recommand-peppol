@@ -18,7 +18,6 @@ import type { SortingState } from "@tanstack/react-table";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
-import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam } from "@core/hooks/user";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
@@ -28,7 +27,8 @@ import { DataTableToolbar, type FilterConfig } from "@core/components/data-table
 import { DataTablePagination } from "@core/components/data-table/pagination";
 import { FilterTabs } from "@core/components/filter-tabs";
 import { useTranslation } from "@core/hooks/use-translation";
-import { cn } from "@core/lib/utils";
+import { formatNumber } from "@core/lib/number-format";
+import { EntityPanel, useEntityPanel } from "@core/components/entity-panel";
 import { COUNTRIES } from "@peppol/utils/countries";
 import { createRegionNames, regionDisplayName, sortByRegionDisplayName } from "@core/lib/regions";
 import {
@@ -52,11 +52,6 @@ const VIEWS = ["all", "receiving", "attention"] as const;
 type View = (typeof VIEWS)[number];
 
 type CompanyRow = Company & { peppolStatus: CompanyPeppolStatus };
-
-/** Clicks on the controls inside a row do not open the company. */
-function isInteractiveTarget(target: EventTarget | null) {
-  return target instanceof Element && Boolean(target.closest("button, a, input, label, [role=checkbox], [role=dialog]"));
-}
 
 const normalize = (value: string | null | undefined) => (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -90,7 +85,7 @@ export default function Page() {
   });
   const [searchParams, setSearchParams] = useSearchParams();
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";
-  const openCompanyId = searchParams.get("company");
+  const panel = useEntityPanel({ param: "company", fullPageHref: (id) => `/companies/${id}` });
   const setSearchParam = useCallback(
     (key: string, value: string | null) => {
       setSearchParams(
@@ -145,26 +140,6 @@ export default function Page() {
   useEffect(() => {
     fetchCompanies();
   }, [fetchCompanies]);
-
-  const handleDeleteCompany = async (id: string) => {
-    if (!activeTeam?.id) return;
-    try {
-      const response = await client[":teamId"]["companies"][":companyId"].$delete({
-        param: { teamId: activeTeam.id, companyId: id },
-      });
-      const json = await response.json();
-      if (!json.success) {
-        toast.error(stringifyActionFailure(json.errors));
-        return;
-      }
-      toast.success(t`Company deleted successfully`);
-      if (openCompanyId === id) setSearchParam("company", null);
-      fetchCompanies();
-    } catch (error) {
-      console.error("Error deleting company:", error);
-      toast.error(t`Failed to delete company`);
-    }
-  };
 
   const rows = useMemo<CompanyRow[]>(
     () => companies.map((company) => ({ ...company, peppolStatus: getCompanyPeppolStatus(company, settings) })),
@@ -259,7 +234,7 @@ export default function Page() {
         const count = documentCounts[row.original.id];
         return (
           <div className="text-right text-xs tabular-nums">
-            {count === undefined ? <span className="text-muted-foreground">…</span> : count.toLocaleString(language)}
+            {count === undefined ? <span className="text-muted-foreground">…</span> : formatNumber(count, language)}
           </div>
         );
       },
@@ -326,7 +301,7 @@ export default function Page() {
     ...(countryOptions.length > 0 ? [{ id: "country", title: t`Country`, options: countryOptions }] : []),
   ];
 
-  const openCompany = companies.find((company) => company.id === openCompanyId);
+  const openCompany = companies.find((company) => company.id === panel.openId);
   const summary = [
     companies.length === 1 ? t`1 company` : t`${companies.length} companies`,
     t`${counts.receiving} receiving on Peppol`,
@@ -339,16 +314,16 @@ export default function Page() {
       description={isLoading ? t`Add all companies for which you want to send or receive Peppol documents.` : summary}
       controls={<Button onClick={() => navigate("/companies/new")}>{t`Add company`}</Button>}
       aside={
-        openCompany &&
-        activeTeam && (
-          <CompanySidePanel
-            teamId={activeTeam.id}
-            company={openCompany}
-            settings={settings}
-            onClose={() => setSearchParam("company", null)}
-            onDelete={() => handleDeleteCompany(openCompany.id)}
-          />
-        )
+        <EntityPanel panel={panel}>
+          {openCompany && activeTeam && (
+            <CompanySidePanel
+              teamId={activeTeam.id}
+              company={openCompany}
+              settings={settings}
+              onClose={() => panel.close()}
+            />
+          )}
+        </EntityPanel>
       }
     >
       {isLoading ? (
@@ -367,19 +342,7 @@ export default function Page() {
             columns={columns}
             table={table}
             arrangement="edge"
-            rowClassName={(row) =>
-              cn("cursor-pointer", row.original.id === openCompanyId && "bg-active hover:bg-active")
-            }
-            rowProps={(row) => ({
-              onClick: (event) => {
-                if (isInteractiveTarget(event.target)) return;
-                if (!window.matchMedia("(min-width: 1024px)").matches) {
-                  navigate(`/companies/${row.original.id}`);
-                  return;
-                }
-                setSearchParam("company", row.original.id === openCompanyId ? null : row.original.id);
-              },
-            })}
+            rowProps={(row) => panel.rowProps(row.original.id)}
           />
           <DataTablePagination table={table} variant="compact" />
         </>

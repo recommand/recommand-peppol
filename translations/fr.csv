@@ -1464,3 +1464,219 @@ Check the payment again,Vérifier à nouveau le paiement
 Continue without paying,Continuer sans payer
 Confirm that you act for {0} with a payment from its bank account\, then verify your identity to activate this company on the Peppol network.,Confirmez que vous agissez au nom de {0} par un paiement depuis son compte bancaire\, puis vérifiez votre identité afin d'activer cette entreprise sur le réseau Peppol.
 The payment has not been completed yet. You can continue paying\, or continue without paying.,Le paiement n'est pas encore terminé. Vous pouvez poursuivre le paiement ou continuer sans payer.
+Street address,Adresse
+Postal code,Code postal
+Remove Peppol ID,Supprimer l'identifiant Peppol
+Each as scheme:identifier\, such as 0208:0123456789.,Chacun au format schéma:identifiant\, par exemple 0208:0123456789.
+Incoming invoices and credit notes from this supplier get these labels.,Les factures et notes de crédit entrantes de ce fournisseur reçoivent ces libellés.
+The ID in your own system\, such as your accounting software.,L'identifiant dans votre propre système\, comme votre logiciel comptable.
+"{0}" is removed from your customers. Documents stay as they are. This cannot be undone.,« {0} » est supprimé de vos clients. Les documents restent inchangés. Cette action est irréversible.
+"{0}" is removed from your suppliers. Documents stay as they are. This cannot be undone.,« {0} » est supprimé de vos fournisseurs. Les documents restent inchangés. Cette action est irréversible.
+Customer not found,Client introuvable
+Supplier not found,Fournisseur introuvable
+"{0}" stops running and its delivery history is deleted. This cannot be undone.,« {0} » ne s'exécute plus et son historique de livraison est supprimé. Cette action est irréversible.
+Action,Action
+Attempts,Tentatives
+Last error,Dernière erreur
+Delete all documents,Supprimer tous les documents
+Delete all,Tout supprimer
+Delete documents,Supprimer les documents
+Delete selected documents,Supprimer les documents sélectionnés
+Each action of this rule is a delivery of its own: one event gives {0} deliveries.,Chaque action de cette règle est une livraison distincte : un événement donne {0} livraisons.
+Every document in this playground is removed for good. This cannot be undone.,Tous les documents de cet environnement de test sont définitivement supprimés. Cette action est irréversible.
+The document and its delivery history are removed from Recommand. This cannot be undone.,Le document et son historique de livraison sont supprimés de Recommand. Cette action est irréversible.
+{0} documents and their delivery history are removed from Recommand. This cannot be undone.,{0} documents et leur historique de livraison sont supprimés de Recommand. Cette action est irréversible.
+1 attachment,1 pièce jointe
+{0} attachments,{0} pièces jointes
+A preview is not available for raw XML.,Aucun aperçu n'est disponible pour un document XML brut.
+API request,Requête API
+Add invoice reference,Ajouter une référence de facture
+Add line,Ajouter une ligne
+Add payment method,Ajouter un moyen de paiement
+Add recipient,Ajouter un destinataire
+Address line 2,Complément d'adresse
+Also deliver the document by email. Without a Peppol ID\, email is the only delivery.,Envoyez aussi le document par e-mail. Sans ID Peppol\, l'e-mail est le seul mode d'envoi.
+Bank card,Carte bancaire
+Buyer reference,Référence de l'acheteur
+CSV\, PDF\, PNG\, JPG\, XLSX or ODS. Files are embedded in the Peppol document.,CSV\, PDF\, PNG\, JPG\, XLSX ou ODS. Les fichiers sont intégrés au document Peppol.
+Cash,Espèces
+Choose files,Choisir des fichiers
+Company name,Nom de l'entreprise
+Credit card,Carte de crédit
+Credit transfer,Virement
+Debit card,Carte de débit
+Debit transfer,Virement de débit
+Debited account,Compte débité
+Document type ID,Identifiant du type de document
+Drop an XML file here to load it,Déposez un fichier XML ici pour le charger
+Drop files here to attach them,Déposez des fichiers ici pour les joindre
+Email body (HTML),Corps de l'e-mail (HTML)
+Email recipient {0},Destinataire de l'e-mail {0}
+Email recipients,Destinataires de l'e-mail
+Email subject,Objet de l'e-mail
+Enter a valid date,Saisissez une date valide
+Enter a valid email address,Saisissez une adresse e-mail valide
+Fill in this section.,Remplissez cette section.
+Follows the last number you sent. You can change it.,Suit le dernier numéro que vous avez envoyé. Vous pouvez le modifier.
+Generated PDF,PDF généré
+IBAN,IBAN
+Kind of document,Type de document
+Leave empty for the default message. You can use HTML tags for formatting. The document will be attached as XML\, plus any embedded attachments (optionally including a generated PDF).,Laissez vide pour le message par défaut. Vous pouvez utiliser des balises HTML pour la mise en forme. Le document sera joint au format XML\, avec les éventuelles pièces jointes intégrées (dont un PDF généré facultatif).
+Leave empty for the default subject with the document number.,Laissez vide pour l'objet par défaut avec le numéro du document.
+Leave empty to derive it from the document type.,Laissez vide pour le déduire du type de document.
+Leave empty to detect it from the XML.,Laissez vide pour le détecter à partir du XML.
+Line {0},Ligne {0}
+Lines,Lignes
+Mandate reference,Référence du mandat
+No credited invoice yet.,Aucune facture créditée pour l'instant.
+No payment method yet.,Aucun moyen de paiement pour l'instant.
+Other,Autre
+Payment method,Moyen de paiement
+Payment method {0},Moyen de paiement {0}
+Payment reference,Référence de paiement
+Peppol\, email if Peppol fails,Peppol\, e-mail en cas d'échec de Peppol
+Purchase order reference,Référence du bon de commande
+Remove attachment,Supprimer la pièce jointe
+Remove invoice reference,Supprimer la référence de facture
+Remove payment method,Supprimer le moyen de paiement
+Remove recipient,Supprimer le destinataire
+Required,Obligatoire
+SEPA credit transfer,Virement SEPA
+SEPA direct debit,Prélèvement SEPA
+Send via email,Envoyer par e-mail
+Subtotal,Sous-total
+The buyer's account the amount is collected from\, usually an IBAN.,Le compte de l'acheteur sur lequel le montant est prélevé\, généralement un IBAN.
+The document was not sent.,Le document n'a pas été envoyé.
+The document was not sent. Check the marked fields.,Le document n'a pas été envoyé. Vérifiez les champs signalés.
+The reference the buyer quotes when paying\, such as a structured communication.,La référence que l'acheteur indique lors du paiement\, comme une communication structurée.
+Up to 5 MB. It replaces the XML below.,Jusqu'à 5 Mo. Il remplace le XML ci-dessous.
+VAT category,Catégorie de TVA
+Why the credit note is exempt from VAT.,Pourquoi l'avoir est exonéré de TVA.
+Why the invoice is exempt from VAT.,Pourquoi la facture est exonérée de TVA.
+scheme:identifier,schéma:identifiant
+{0} of 3 filled in,{0} sur 3 renseignés
+{0} payment methods,{0} moyens de paiement
+{0} problems: {1},{0} problèmes : {1}
+Skip setup with a playground,Ignorer la configuration avec un environnement de test
+Switch team,Changer d'équipe
+This team still has companies. Delete them first.,Cette équipe a encore des entreprises. Supprimez-les d'abord.
+Use Peppol test network,Utiliser le réseau de test Peppol
+Export documents,Exporter les documents
+From (inclusive),Du (inclus)
+Until (exclusive),Au (exclu)
+Output type,Type de sortie
+Add document type,Ajouter un type de document
+Add identifier,Ajouter un identifiant
+Add integration,Ajouter une intégration
+Back to companies,Retour aux entreprises
+Company already verified,Entreprise déjà vérifiée
+Complete the identity check,Finaliser la vérification d'identité
+Continue to identity verification,Continuer vers la vérification d'identité
+Continue to the mandate,Continuer vers le mandat
+Continue verification,Poursuivre la vérification
+Create company,Créer une entreprise
+Delete integration,Supprimer l'intégration
+Document type ID is required,L'identifiant du type de document est requis
+Go to companies,Aller aux entreprises
+Integration state,État de l'intégration
+Representative details,Informations sur le représentant
+Reset integration state,Réinitialiser l'état de l'intégration
+Reset state,Réinitialiser l'état
+Simulate verification result,Simuler le résultat de la vérification
+Start identity check,Lancer la vérification d'identité
+Start new verification,Lancer une nouvelle vérification
+Task logs,Journaux des tâches
+This link is no longer active,Ce lien n'est plus actif
+Verification could not be completed,La vérification n'a pas pu être effectuée
+Verification in progress,Vérification en cours
+Verification link withdrawn,Lien de vérification retiré
+Verification rejected,Vérification rejetée
+Verification successful,Vérification réussie
+Verification under review,Vérification en cours d'examen
+View available plans,Afficher les forfaits disponibles
+View verification status,Afficher le statut de vérification
+For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol ID under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Pour les entreprises andorranes\, saisissez le NRT (p. ex. L712345A). Il devient votre ID Peppol sous le schéma 9922\, avec le préfixe AD. Laissez le numéro de TVA vide si vos factures ne sont pas soumises à la TVA.
+For German businesses\, the VAT number (USt-IdNr.\, e.g. DE123456788) becomes your Peppol ID under scheme 9930 and\, as GEBA\, under scheme 0246. Without a VAT number\, add your GLN (scheme 0088) or IBAN (scheme 9918) as a company identifier after creating the company.,Pour les entreprises allemandes\, le numéro de TVA (USt-IdNr.\, p. ex. DE123456788) devient votre ID Peppol sous le schéma 9930 et\, en tant que GEBA\, sous le schéma 0246. Sans numéro de TVA\, ajoutez votre GLN (schéma 0088) ou votre IBAN (schéma 9918) comme identifiant après la création de l'entreprise.
+For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol ID under scheme 0240.,Pour les entreprises luxembourgeoises\, saisissez le matricule à 11 chiffres plutôt que le numéro RCS. Le matricule devient votre ID Peppol sous le schéma 0240.
+(always on),(toujours activé)
+Add email address,Ajouter une adresse e-mail
+All state data the integration has stored is cleared. It starts again as if it were new.,Toutes les données d'état enregistrées par l'intégration sont effacées. Elle redémarre comme si elle était nouvelle.
+Australian Business Number (ABN),Numéro d'entreprise australien (ABN)
+Belgian VAT number,Numéro de TVA belge
+Belgian enterprise number,Numéro d'entreprise belge
+DUNS number,Numéro DUNS
+Danish CVR number,Numéro CVR danois
+Delete Peppol ID,Supprimer l'ID Peppol
+Delete document type,Supprimer le type de document
+Delete email address,Supprimer l'adresse e-mail
+Dutch Chamber of Commerce number (KvK),Numéro de la Chambre de commerce néerlandaise (KvK)
+Dutch government organisation number (OIN),Numéro d'identification d'organisation néerlandais (OIN)
+Edit {0},Modifier {0}
+Enterprise number scheme,Schéma du numéro d'entreprise
+Estonian company code,Code d'entreprise estonien
+Finnish OVT code,Code OVT finlandais
+French SIREN number,Numéro SIREN
+French SIRET number,Numéro SIRET
+French electronic address (SIREN),Adresse électronique (SIREN)
+German GEBA,GEBA allemand
+German Leitweg-ID,Leitweg-ID allemand
+German VAT number,Numéro de TVA allemand
+Global Location Number (GLN),Global Location Number (GLN)
+Hide the full message,Masquer le message complet
+Icelandic kennitala,Kennitala islandais
+Integration,Intégration
+Italian VAT number (partita IVA),Numéro de TVA italien (partita IVA)
+Italian tax code (codice fiscale),Code fiscal italien (codice fiscale)
+Latvian registration number,Numéro d'enregistrement letton
+Lithuanian legal entity code,Code d'entité juridique lituanien
+Luxembourg matricule,Matricule luxembourgeois
+Move {0} to Recommand,Transférer {0} chez Recommand
+No Peppol identifiers yet.,Aucun identifiant Peppol pour le moment.
+No document types yet.,Aucun type de document pour le moment.
+No email addresses yet.,Aucune adresse e-mail pour le moment.
+No integrations yet.,Aucune intégration pour le moment.
+No state data yet.,Aucune donnée d'état pour le moment.
+No task logs yet.,Aucun journal de tâches pour le moment.
+Norwegian organisation number,Numéro d'organisation norvégien
+Preset,Préréglage
+Save integration,Enregistrer l'intégration
+Search by code or name,Rechercher par code ou nom
+Show the full message,Afficher le message complet
+Suppliers can send documents to the company on Peppol,Les fournisseurs peuvent envoyer des documents à l'entreprise via Peppol
+Swedish organisation number,Numéro d'organisation suédois
+The Peppol registration of this company only accepts the schemes listed.,L'enregistrement Peppol de cette entreprise n'accepte que les schémas listés.
+The company is registered as a recipient in the SMP (the Peppol address book)\, so suppliers can send documents to it.,L'entreprise est enregistrée comme destinataire dans le SMP (l'annuaire Peppol)\, afin que les fournisseurs puissent lui envoyer des documents.
+The company is taken off the Peppol network\, and its Peppol identifiers\, settings and documents are deleted.,L'entreprise est retirée du réseau Peppol\, et ses identifiants Peppol\, paramètres et documents sont supprimés.
+The company only sends documents\, so others cannot send these document types to it yet.,L'entreprise envoie uniquement des documents\, les autres ne peuvent donc pas encore lui envoyer ces types de documents.
+The company sends documents through Recommand and is not registered as a recipient.,L'entreprise envoie des documents via Recommand et n'est pas enregistrée comme destinataire.
+updated {0},mis à jour le {0}
+{0} is removed from the Peppol registration of this company in the SMP. Documents sent to it no longer reach the company through Recommand.,{0} est retiré de l'enregistrement Peppol de cette entreprise dans le SMP. Les documents qui y sont envoyés ne parviennent plus à l'entreprise via Recommand.
+{0} is removed from this company. Others can no longer send this document type to it on Peppol.,{0} est retiré de cette entreprise. Les autres ne peuvent plus lui envoyer ce type de document via Peppol.
+{0} is removed from this company.,{0} est retiré de cette entreprise.
+{0} is taken off the Peppol network\, and its Peppol identifiers\, settings and documents are deleted. This cannot be undone.,{0} est retirée du réseau Peppol\, et ses identifiants Peppol\, paramètres et documents sont supprimés. Cette action est irréversible.
+{0} no longer receives notifications for this company.,{0} ne reçoit plus de notifications pour cette entreprise.
+{0} stops processing documents for this company. Its configuration and state are deleted.,{0} cesse de traiter les documents de cette entreprise. Sa configuration et son état sont supprimés.
+1 customer,1 client
+1 supplier,1 fournisseur
+1 document deleted successfully,1 document supprimé avec succès
+{0} documents deleted successfully,{0} documents supprimés avec succès
+1 document marked as read,1 document marqué comme lu
+Label added to 1 document,Libellé ajouté à 1 document
+Add Peppol ID,Ajouter un ID Peppol
+Document validation issues,Problèmes de validation du document
+Establishment SIRET (optional),SIRET de l'établissement (facultatif)
+Failed to add Peppol ID: {0},Échec de l'ajout de l'ID Peppol : {0}
+Failed to load Peppol identifiers: {0},Échec du chargement des identifiants Peppol : {0}
+Failed to update Peppol ID: {0},Échec de la mise à jour de l'ID Peppol : {0}
+For German businesses\, the VAT number (USt-IdNr.\, e.g. DE123456788) becomes your Peppol ID under scheme 9930 and\, as GEBA\, under scheme 0246. Without a VAT number\, add your GLN (scheme 0088) or IBAN (scheme 9918) as a Peppol ID after creating the company.,Pour les entreprises allemandes\, le numéro de TVA (USt-IdNr.\, p. ex. DE123456788) devient votre ID Peppol sous le schéma 9930 et\, en tant que GEBA\, sous le schéma 0246. Sans numéro de TVA\, ajoutez votre GLN (schéma 0088) ou votre IBAN (schéma 9918) comme ID Peppol après la création de l'entreprise.
+Peppol ID added successfully,ID Peppol ajouté avec succès
+Peppol ID deleted successfully,ID Peppol supprimé avec succès
+Peppol ID moved to Recommand,ID Peppol transféré chez Recommand
+Peppol ID updated successfully,ID Peppol mis à jour avec succès
+Peppol identifiers identify your company on the Peppol network.,Les identifiants Peppol identifient votre entreprise sur le réseau Peppol.
+Playground environment,Environnement de test
+Production environment,Environnement de production
+Send events to your systems by webhook or email · 1 rule\, {0} enabled,Envoyez des événements vers vos systèmes par webhook ou e-mail · 1 règle\, {0} activée
+The selected document and its delivery history are removed from Recommand. This cannot be undone.,Le document sélectionné et son historique de livraison sont supprimés de Recommand. Cette action est irréversible.
+Validation found 1 error,La validation a trouvé 1 erreur
+View delivery,Afficher la livraison

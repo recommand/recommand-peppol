@@ -60,7 +60,7 @@ export function ContinueVerificationButton({
                 ) : (
                     <RefreshCw className="h-4 w-4" />
                 )}
-                {followUp === "continue" ? t`Continue Verification` : followUp === "retry" ? t`Try Again` : t`Start New Verification`}
+                {followUp === "continue" ? t`Continue verification` : followUp === "retry" ? t`Try again` : t`Start new verification`}
             </Button>
         </div>
     );

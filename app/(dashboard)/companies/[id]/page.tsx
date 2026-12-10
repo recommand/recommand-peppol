@@ -3,11 +3,15 @@ import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
 import type { GetTeamEntitlements } from "@peppol/api/teams/get-team-entitlements";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@core/components/ui/button";
+import { Button, ButtonLink } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam } from "@core/hooks/user";
 import { Loader2, ArrowRight, Plug, Copy } from "lucide-react";
+import { FormDialog } from "@core/components/form-dialog";
+import { Section } from "@core/components/section";
+import { formatNumber } from "@core/lib/number-format";
+import { hasRequiredCompanyDetails } from "@peppol/components/company-form-fields";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CompanyForm } from "../../../../components/company-form";
 import { CompanyIdentifiersManager } from "../../../../components/company-identifiers-manager";
@@ -17,11 +21,9 @@ import { CompanyIntegrationsManager } from "../../../../components/company-integ
 import { CompanyFrenchReportingManager } from "../../../../components/company-french-reporting-manager";
 import type { Company, CompanyFormData } from "@peppol/types/company";
 import { defaultCompanyFormData } from "@peppol/types/company";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@core/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { StatusLabel, StatusPixel } from "@core/components/ui/status-pixel";
-import { DetailItem, DetailList, DetailSection } from "@core/components/detail-list";
+import { DetailItem, DetailList } from "@core/components/detail-list";
 import { useIsPlayground } from "@peppol/lib/client/playgrounds";
 import { PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlement-ids";
 import { BUILT_IN_INTEGRATIONS, getBuiltInIntegration } from "@peppol/utils/integrations";
@@ -47,6 +49,7 @@ import {
 import {
   getCompanyVerificationState,
   isPublishedOnSmp,
+  useCompanyModeLabel,
   useTeamVerificationSettings,
 } from "@peppol/components/companies/peppol-status";
 import { VerificationCallout } from "@peppol/components/companies/verification-callout";
@@ -86,6 +89,7 @@ export default function CompanyDetailPage() {
   const isPlayground = useIsPlayground();
   const settings = useTeamVerificationSettings();
   const capabilities = useReceivingCapabilities();
+  const modeLabel = useCompanyModeLabel();
   const verificationPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const currentCompany = company ? { ...company, isVerified: isVerified ?? company.isVerified } : null;
@@ -203,50 +207,40 @@ export default function CompanyDetailPage() {
   };
 
   const handleCompanyUpdate = async () => {
-    if (!activeTeam?.id || !company) return;
+    if (!activeTeam?.id || !company) return false;
 
-    try {
-      const response = await client[":teamId"]["companies"][":companyId"].$put({
-        param: { teamId: activeTeam.id, companyId: company.id },
-        json: { ...formData },
-      });
+    const response = await client[":teamId"]["companies"][":companyId"].$put({
+      param: { teamId: activeTeam.id, companyId: company.id },
+      json: { ...formData },
+    });
 
-      const json = await response.json();
-      if (!json.success) {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-
-      const companyData = json.company as Company;
-      setCompany(companyData);
-      setFormData(companyData);
-      setIsVerified(companyData.isVerified);
-      setIsEditOpen(false);
-      fetchOverview();
-      toast.success(t`Company updated successfully`);
-    } catch (error) {
-      console.error(error);
-      toast.error(t`Failed to update company. (${error instanceof Error ? error.message : String(error)})`);
+    const json = await response.json();
+    if (!json.success) {
+      throw new Error(stringifyActionFailure(json.errors));
     }
+
+    const companyData = json.company as Company;
+    setCompany(companyData);
+    setFormData(companyData);
+    setIsVerified(companyData.isVerified);
+    fetchOverview();
+    toast.success(t`Company updated successfully`);
   };
 
   const handleDeleteCompany = async () => {
-    if (!activeTeam?.id || !company) return;
+    if (!activeTeam?.id || !company) return false;
 
-    try {
-      const response = await client[":teamId"]["companies"][":companyId"].$delete({
-        param: { teamId: activeTeam.id, companyId: company.id },
-      });
+    const response = await client[":teamId"]["companies"][":companyId"].$delete({
+      param: { teamId: activeTeam.id, companyId: company.id },
+    });
 
-      const json = await response.json();
-      if (!json.success) {
-        throw new Error(stringifyActionFailure(json.errors));
-      }
-
-      toast.success(t`Company deleted successfully`);
-      navigate("/companies");
-    } catch (error) {
-      toast.error(t`Failed to delete company: ${error}`);
+    const json = await response.json();
+    if (!json.success) {
+      throw new Error(stringifyActionFailure(json.errors));
     }
+
+    toast.success(t`Company deleted successfully`);
+    navigate("/companies");
   };
 
   const setTab = (next: Tab) => {
@@ -277,13 +271,13 @@ export default function CompanyDetailPage() {
   if (!company || !currentCompany) {
     return (
       <PageTemplate
-        breadcrumbs={[{ label: t`Companies`, href: "/companies" }, { label: t`Not Found` }]}
+        breadcrumbs={[{ label: t`Companies`, href: "/companies" }, { label: t`Not found` }]}
         description={t`Company not found`}
       >
         <div className="flex h-96 items-center justify-center">
           <div className="text-center">
             <div className="mb-4 text-lg">{t`Company not found`}</div>
-            <Button onClick={() => navigate("/companies")}>{t`Back to Companies`}</Button>
+            <Button onClick={() => navigate("/companies")}>{t`Back to companies`}</Button>
           </div>
         </div>
       </PageTemplate>
@@ -304,46 +298,45 @@ export default function CompanyDetailPage() {
       {count !== undefined && <span className="text-xs tabular-nums text-muted-foreground">{count}</span>}
     </>
   );
-  const editCompanyButton = (
-    <Button variant="outline" onClick={() => setIsEditOpen(true)}>
-      {t`Edit company`}
-    </Button>
+  const manageLink = (target: Tab, label: string) => (
+    <ButtonLink variant="link" size="sm" className="font-normal text-foreground" render={<Link to={`?tab=${target}`} replace />}>
+      {label}
+    </ButtonLink>
   );
 
   return (
     <PageTemplate
       breadcrumbs={[{ label: t`Companies`, href: "/companies" }, { label: company.name }]}
       description={subtitle}
-      controls={editCompanyButton}
-    >
-      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{t`Edit company`}</DialogTitle>
-          </DialogHeader>
+      controls={
+        <FormDialog
+          open={isEditOpen}
+          onOpenChange={setIsEditOpen}
+          onClosed={() => setFormData(company)}
+          size="md"
+          title={t`Edit company`}
+          submitLabel={t`Save`}
+          canSubmit={hasRequiredCompanyDetails(formData) && Boolean(formData.country)}
+          onSubmit={handleCompanyUpdate}
+          trigger={<Button variant="outline">{t`Edit company`}</Button>}
+        >
           <CompanyForm
             company={formData}
             onChange={(data) => setFormData(data as CompanyFormData)}
-            onSubmit={handleCompanyUpdate}
-            onCancel={() => {
-              setFormData(company);
-              setIsEditOpen(false);
-            }}
-            isEditing={true}
             showEnterpriseNumberForBelgianCompanies={true}
             showVerificationWarning={verificationIdentityChanged}
             showCountryChangeWarning={countryChanged}
           />
-        </DialogContent>
-      </Dialog>
-
+        </FormDialog>
+      }
+    >
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
         <TabsList variant="line" className="-mx-gutter w-auto justify-start overflow-x-auto px-gutter">
           <TabsTrigger value="overview" className="font-normal">
             {t`Overview`}
           </TabsTrigger>
           <TabsTrigger value="identifiers" className="font-normal">
-            {tabLabel(t`Identifiers`, overview.identifiers?.length)}
+            {tabLabel(t`Peppol identifiers`, overview.identifiers?.length)}
           </TabsTrigger>
           <TabsTrigger value="document-types" className="font-normal">
             {tabLabel(t`Document types`, overview.documentTypes?.length)}
@@ -368,10 +361,9 @@ export default function CompanyDetailPage() {
         )}
 
         {tab === "overview" && activeTeam && (
-          <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
             <div className="flex min-w-0 flex-col gap-4">
-              <section className="flex flex-col gap-4 rounded-lg border p-5">
-                <h2 className="text-base font-semibold">{t`Usage this month`}</h2>
+              <Section title={t`Usage this month`}>
                 <div className="flex flex-wrap gap-x-2 gap-y-4">
                   {(
                     [
@@ -383,24 +375,18 @@ export default function CompanyDetailPage() {
                     <div key={label} className="flex w-30 flex-col gap-1">
                       <span className="text-xs font-medium text-muted-foreground">{label}</span>
                       <span className="text-2xl font-semibold tracking-tight tabular-nums">
-                        {value === undefined ? "–" : value.toLocaleString(language)}
+                        {value === undefined ? "–" : formatNumber(value, language)}
                       </span>
                     </div>
                   ))}
                 </div>
-              </section>
+              </Section>
 
-              <section className="flex flex-col gap-3 rounded-lg border p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-base font-semibold">{t`Peppol identifiers`}</h2>
-                  <Button variant="link" className="font-normal text-foreground" onClick={() => setTab("identifiers")}>
-                    {t`Manage identifiers`}
-                  </Button>
-                </div>
+              <Section title={t`Peppol identifiers`} action={manageLink("identifiers", t`Manage`)}>
                 {overview.identifiers === undefined ? (
                   <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
                 ) : overview.identifiers.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t`No identifiers`}</p>
+                  <p className="text-sm text-muted-foreground">{t`No Peppol identifiers yet.`}</p>
                 ) : (
                   <ul className="flex flex-col rounded-md border">
                     {overview.identifiers.map((identifier) => (
@@ -435,19 +421,13 @@ export default function CompanyDetailPage() {
                     ))}
                   </ul>
                 )}
-              </section>
+              </Section>
 
-              <section className="flex flex-col gap-3 rounded-lg border p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-base font-semibold">{t`Accepted document types`}</h2>
-                  <Button variant="link" className="font-normal text-foreground" onClick={() => setTab("document-types")}>
-                    {t`Edit`}
-                  </Button>
-                </div>
+              <Section title={t`Accepted document types`} action={manageLink("document-types", t`Manage`)}>
                 {overview.documentTypes === undefined ? (
                   <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
                 ) : overview.documentTypes.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t`No document types`}</p>
+                  <p className="text-sm text-muted-foreground">{t`No document types yet.`}</p>
                 ) : (
                   <ul className="flex flex-wrap gap-x-6 gap-y-2">
                     {overview.documentTypes.map((documentType) => {
@@ -468,21 +448,21 @@ export default function CompanyDetailPage() {
                 )}
                 {!company.isSmpRecipient && (
                   <p className="text-xs text-muted-foreground">
-                    {t`The company is not registered as a recipient, so others cannot send these document types to it yet.`}
+                    {t`The company only sends documents, so others cannot send these document types to it yet.`}
                   </p>
                 )}
-              </section>
+              </Section>
 
               {company.country === "FR" && (
                 <CompanyFrenchReportingManager companyId={company.id} isVerified={currentCompany.isVerified} />
               )}
             </div>
 
-            <aside className="flex min-w-0 flex-col gap-6">
-              <DetailSection title={t`Company`}>
+            <div className="flex min-w-0 flex-col gap-4">
+              <Section title={t`Company`}>
                 <DetailList>
                   <DetailItem label={t`Legal name`}>{company.name}</DetailItem>
-                  <DetailItem label={t`Address`}>
+                  <DetailItem label={t`Street address`}>
                     {`${company.address}, ${company.postalCode} ${company.city}`}
                   </DetailItem>
                   <DetailItem label={t`Country`}>{countryName}</DetailItem>
@@ -500,7 +480,7 @@ export default function CompanyDetailPage() {
                   )}
                   {company.email && <DetailItem label={t`Email`}>{company.email}</DetailItem>}
                   {company.phone && <DetailItem label={t`Phone`}>{company.phone}</DetailItem>}
-                  <DetailItem label={t`Receives on Peppol`}>{company.isSmpRecipient ? t`Yes` : t`No`}</DetailItem>
+                  <DetailItem label={t`Sending and receiving`}>{modeLabel(company)}</DetailItem>
                   <DetailItem label={t`Verified`}>{currentCompany.isVerified ? t`Yes` : t`No`}</DetailItem>
                   <DetailItem label={t`Company ID`} mono>
                     <button
@@ -517,16 +497,9 @@ export default function CompanyDetailPage() {
                     </button>
                   </DetailItem>
                 </DetailList>
-              </DetailSection>
+              </Section>
 
-              <DetailSection
-                title={t`Integrations`}
-                action={
-                  <Button variant="link" className="text-xs font-normal text-foreground" onClick={() => setTab("integrations")}>
-                    {t`Manage`}
-                  </Button>
-                }
-              >
+              <Section title={t`Integrations`} action={manageLink("integrations", t`Manage`)}>
                 {!integrationsAvailable ? (
                   <p className="text-sm text-muted-foreground">
                     {t`Connect external services to automate document processing and workflows.`}
@@ -534,9 +507,9 @@ export default function CompanyDetailPage() {
                 ) : overview.integrations === undefined ? (
                   <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
                 ) : overview.integrations.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t`No integrations configured`}</p>
+                  <p className="text-sm text-muted-foreground">{t`No integrations yet.`}</p>
                 ) : (
-                  <ul className="flex flex-col rounded-lg border">
+                  <ul className="flex flex-col rounded-md border">
                     {overview.integrations.map((integration) => (
                       <li key={integration.id} className="border-b last:border-b-0">
                         <Link
@@ -562,20 +535,13 @@ export default function CompanyDetailPage() {
                     ))}
                   </ul>
                 )}
-              </DetailSection>
+              </Section>
 
-              <DetailSection
-                title={t`Email notifications`}
-                action={
-                  <Button variant="link" className="text-xs font-normal text-foreground" onClick={() => setTab("notifications")}>
-                    {t`Manage`}
-                  </Button>
-                }
-              >
+              <Section title={t`Email notifications`} action={manageLink("notifications", t`Manage`)}>
                 {overview.notifications === undefined ? (
                   <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
                 ) : overview.notifications.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t`No notification emails configured`}</p>
+                  <p className="text-sm text-muted-foreground">{t`No email addresses yet.`}</p>
                 ) : (
                   <ul className="flex flex-col gap-2">
                     {overview.notifications.map((notification) => (
@@ -598,104 +564,91 @@ export default function CompanyDetailPage() {
                     ))}
                   </ul>
                 )}
-              </DetailSection>
+              </Section>
 
-              <div>
-                <ConfirmDialog
-                  title={t`Delete Company`}
-                  description={t`Are you sure you want to delete this company? This action cannot be undone.`}
-                  confirmButtonText={t`Delete`}
-                  onConfirm={handleDeleteCompany}
-                  variant="destructive"
-                  trigger={
-                    <Button variant="link" className="font-normal text-destructive">
-                      {t`Delete company`}
-                    </Button>
-                  }
-                />
-              </div>
-            </aside>
+              <Section
+                title={t`Delete company`}
+                description={t`The company is taken off the Peppol network, and its Peppol identifiers, settings and documents are deleted.`}
+                className="border-destructive-soft"
+              >
+                <div>
+                  <ConfirmDialog
+                    title={t`Delete company`}
+                    description={t`${company.name} is taken off the Peppol network, and its Peppol identifiers, settings and documents are deleted. This cannot be undone.`}
+                    confirmButtonText={t`Delete company`}
+                    confirmText={company.name}
+                    onConfirm={handleDeleteCompany}
+                    trigger={<Button variant="destructive">{t`Delete company`}</Button>}
+                  />
+                </div>
+              </Section>
+            </div>
           </div>
         )}
 
         {tab === "identifiers" && activeTeam && (
-          <div className="max-w-3xl">
-            <CompanyIdentifiersManager
-              key={`${company.id}:${company.country}:${company.isSmpRecipient}`}
-              teamId={activeTeam.id}
-              companyId={company.id}
-              isSmpRecipient={company.isSmpRecipient}
-              publishedOnSmp={published}
-            />
-          </div>
+          <CompanyIdentifiersManager
+            key={`${company.id}:${company.country}:${company.isSmpRecipient}`}
+            teamId={activeTeam.id}
+            companyId={company.id}
+            isSmpRecipient={company.isSmpRecipient}
+            publishedOnSmp={published}
+            onChange={fetchOverview}
+          />
         )}
 
         {tab === "document-types" && activeTeam && (
-          <div className="max-w-3xl">
-            <CompanyDocumentTypesManager teamId={activeTeam.id} companyId={company.id} />
-          </div>
+          <CompanyDocumentTypesManager teamId={activeTeam.id} companyId={company.id} onChange={fetchOverview} />
         )}
 
         {tab === "notifications" && activeTeam && (
-          <div className="max-w-3xl">
-            <CompanyNotificationsManager teamId={activeTeam.id} companyId={company.id} />
-          </div>
+          <CompanyNotificationsManager teamId={activeTeam.id} companyId={company.id} onChange={fetchOverview} />
         )}
 
         {tab === "integrations" && activeTeam && integrationsEntitlement !== null && (
-          <div className="max-w-3xl">
-            {integrationsAvailable ? (
-              <CompanyIntegrationsManager teamId={activeTeam.id} companyId={company.id} />
-            ) : (
-              <Card>
-                <CardHeader>
-                  <div className="flex items-start gap-3">
-                    <div className="mt-0.5 rounded-full bg-primary/10 p-2">
-                      <Plug className="h-4 w-4 text-primary" />
-                    </div>
-                    <div className="flex-1">
-                      <CardTitle>{t`Integrations`}</CardTitle>
-                      <CardDescription>
-                        {t`Connect external services to automate document processing and workflows.`}
-                        {integrationsEntitlement.message && <> {t(integrationsEntitlement.message)}</>}
-                      </CardDescription>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {BUILT_IN_INTEGRATIONS.length > 0 && (
-                      <div className="text-sm">
-                        <p className="mb-2 font-medium">{t`Available integrations:`}</p>
-                        <ul className="space-y-1">
-                          {BUILT_IN_INTEGRATIONS.map((integration) => (
-                            <li key={integration.url} className="flex items-center gap-2 text-muted-foreground">
-                              <Plug className="h-3 w-3" />
-                              <span>{t(integration.name)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    <div className="text-sm text-muted-foreground">
-                      <p className="mb-2">{t`With integrations, you can:`}</p>
-                      <ul className="ml-2 list-inside list-disc space-y-1">
-                        <li>{t`Automatically sync documents with your accounting software`}</li>
-                        <li>{t`Receive real-time notifications for incoming documents`}</li>
-                        <li>{t`Streamline your document processing workflow`}</li>
-                      </ul>
-                    </div>
-                    {integrationsEntitlement.actionUrl && (
-                      <Button onClick={() => navigate(integrationsEntitlement.actionUrl!)} className="w-full">
-                        {t`View Available Plans`}
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
+          integrationsAvailable ? (
+            <CompanyIntegrationsManager teamId={activeTeam.id} companyId={company.id} onChange={fetchOverview} />
+          ) : (
+            <Section
+              title={t`Integrations`}
+              description={
+                <>
+                  {t`Connect external services to automate document processing and workflows.`}
+                  {integrationsEntitlement.message && <> {t(integrationsEntitlement.message)}</>}
+                </>
+              }
+              action={
+                integrationsEntitlement.actionUrl && (
+                  <Button size="sm" onClick={() => navigate(integrationsEntitlement.actionUrl!)}>
+                    {t`View available plans`}
+                    <ArrowRight />
+                  </Button>
+                )
+              }
+            >
+              {BUILT_IN_INTEGRATIONS.length > 0 && (
+                <div className="flex flex-col gap-2 text-sm">
+                  <p>{t`Available integrations:`}</p>
+                  <ul className="flex flex-col gap-1">
+                    {BUILT_IN_INTEGRATIONS.map((integration) => (
+                      <li key={integration.url} className="flex items-center gap-2 text-muted-foreground">
+                        <Plug className="size-3" aria-hidden />
+                        <span>{t(integration.name)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+                <p>{t`With integrations, you can:`}</p>
+                <ul className="ml-2 list-inside list-disc space-y-1">
+                  <li>{t`Automatically sync documents with your accounting software`}</li>
+                  <li>{t`Receive real-time notifications for incoming documents`}</li>
+                  <li>{t`Streamline your document processing workflow`}</li>
+                </ul>
+              </div>
+            </Section>
+          )
         )}
       </div>
     </PageTemplate>

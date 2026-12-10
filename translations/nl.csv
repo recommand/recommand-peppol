@@ -291,7 +291,7 @@ Preparing signature...,Handtekening voorbereiden...
 Preview and metadata for this transmitted Peppol document.,Voorbeeld en metadata voor dit verzonden Peppol-document.
 Process ID,Proces-ID
 Production Environment,Productieomgeving
-Raw XML,Onbewerkte XML
+Raw XML,XML
 Read,Gelezen
 Read {0},Gelezen op {0}
 Read At,Gelezen op
@@ -1127,7 +1127,7 @@ Identifiers,Identificaties
 In SMP,In SMP
 Incoming mail copy,E-mailkopie van inkomende documenten
 Invoice number,Factuurnummer
-Issue date,Uitgiftedatum
+Issue date,Datum
 Label name or external ID,Labelnaam of externe ID
 Labels are shared by every company in this team.,Labels worden gedeeld door alle bedrijven in dit team.
 Last 30 days,Afgelopen 30 dagen
@@ -1464,3 +1464,219 @@ Check the payment again,Betaling opnieuw controleren
 Continue without paying,Verdergaan zonder te betalen
 Confirm that you act for {0} with a payment from its bank account\, then verify your identity to activate this company on the Peppol network.,Bevestig met een betaling vanaf de bankrekening van {0} dat je namens het bedrijf handelt en verifieer daarna je identiteit om het te activeren op het Peppol-netwerk.
 The payment has not been completed yet. You can continue paying\, or continue without paying.,De betaling is nog niet voltooid. Je kunt verder betalen of verdergaan zonder te betalen.
+Street address,Straat en huisnummer
+Postal code,Postcode
+Remove Peppol ID,Peppol-ID verwijderen
+Each as scheme:identifier\, such as 0208:0123456789.,Elk in de vorm schema:identificatie\, zoals 0208:0123456789.
+Incoming invoices and credit notes from this supplier get these labels.,Inkomende facturen en creditnota's van deze leverancier krijgen deze labels.
+The ID in your own system\, such as your accounting software.,Het ID in je eigen systeem\, zoals je boekhoudsoftware.
+"{0}" is removed from your customers. Documents stay as they are. This cannot be undone.,"{0}" wordt uit je klanten verwijderd. Documenten blijven zoals ze zijn. Dit kan niet ongedaan worden gemaakt.
+"{0}" is removed from your suppliers. Documents stay as they are. This cannot be undone.,"{0}" wordt uit je leveranciers verwijderd. Documenten blijven zoals ze zijn. Dit kan niet ongedaan worden gemaakt.
+Customer not found,Klant niet gevonden
+Supplier not found,Leverancier niet gevonden
+"{0}" stops running and its delivery history is deleted. This cannot be undone.,"{0}" wordt niet meer uitgevoerd en de afleveringsgeschiedenis wordt verwijderd. Dit kan niet ongedaan worden gemaakt.
+Action,Actie
+Attempts,Pogingen
+Last error,Laatste fout
+Delete all documents,Alle documenten verwijderen
+Delete all,Alles verwijderen
+Delete documents,Documenten verwijderen
+Delete selected documents,Geselecteerde documenten verwijderen
+Each action of this rule is a delivery of its own: one event gives {0} deliveries.,Elke actie van deze regel is een aparte aflevering: één gebeurtenis geeft {0} afleveringen.
+Every document in this playground is removed for good. This cannot be undone.,Alle documenten in deze testomgeving worden definitief verwijderd. Dit kan niet ongedaan worden gemaakt.
+The document and its delivery history are removed from Recommand. This cannot be undone.,Het document en de afleveringsgeschiedenis worden uit Recommand verwijderd. Dit kan niet ongedaan worden gemaakt.
+{0} documents and their delivery history are removed from Recommand. This cannot be undone.,{0} documenten en hun afleveringsgeschiedenis worden uit Recommand verwijderd. Dit kan niet ongedaan worden gemaakt.
+1 attachment,1 bijlage
+{0} attachments,{0} bijlagen
+A preview is not available for raw XML.,Voor een XML-document is geen voorbeeld beschikbaar.
+API request,API-verzoek
+Add invoice reference,Factuurreferentie toevoegen
+Add line,Regel toevoegen
+Add payment method,Betaalmethode toevoegen
+Add recipient,Ontvanger toevoegen
+Address line 2,Adresregel 2
+Also deliver the document by email. Without a Peppol ID\, email is the only delivery.,Bezorg het document ook via e-mail. Zonder Peppol-ID is e-mail de enige bezorging.
+Bank card,Bankkaart
+Buyer reference,Kopersreferentie
+CSV\, PDF\, PNG\, JPG\, XLSX or ODS. Files are embedded in the Peppol document.,CSV\, PDF\, PNG\, JPG\, XLSX of ODS. Bestanden worden in het Peppol-document ingesloten.
+Cash,Contant
+Choose files,Bestanden kiezen
+Company name,Bedrijfsnaam
+Credit card,Kredietkaart
+Credit transfer,Overschrijving
+Debit card,Debetkaart
+Debit transfer,Debetoverschrijving
+Debited account,Gedebiteerde rekening
+Document type ID,Documenttype-ID
+Drop an XML file here to load it,Sleep een XML-bestand hierheen om het te laden
+Drop files here to attach them,Sleep bestanden hierheen om ze toe te voegen
+Email body (HTML),E-mailtekst (HTML)
+Email recipient {0},E-mailontvanger {0}
+Email recipients,E-mailontvangers
+Email subject,E-mailonderwerp
+Enter a valid date,Vul een geldige datum in
+Enter a valid email address,Vul een geldig e-mailadres in
+Fill in this section.,Vul dit onderdeel in.
+Follows the last number you sent. You can change it.,Volgt op het laatste nummer dat je verzonden hebt. Je kunt het wijzigen.
+Generated PDF,Gegenereerde pdf
+IBAN,IBAN
+Kind of document,Soort document
+Leave empty for the default message. You can use HTML tags for formatting. The document will be attached as XML\, plus any embedded attachments (optionally including a generated PDF).,Laat leeg voor het standaardbericht. Je kunt HTML-tags gebruiken voor de opmaak. Het document wordt als XML bijgevoegd\, samen met eventuele ingesloten bijlagen (optioneel inclusief een gegenereerde pdf).
+Leave empty for the default subject with the document number.,Laat leeg voor het standaardonderwerp met het documentnummer.
+Leave empty to derive it from the document type.,Laat leeg om het af te leiden uit het documenttype.
+Leave empty to detect it from the XML.,Laat leeg om het uit de XML te halen.
+Line {0},Regel {0}
+Lines,Regels
+Mandate reference,Mandaatreferentie
+No credited invoice yet.,Nog geen gecrediteerde factuur.
+No payment method yet.,Nog geen betaalmethode.
+Other,Andere
+Payment method,Betaalmethode
+Payment method {0},Betaalmethode {0}
+Payment reference,Betaalreferentie
+Peppol\, email if Peppol fails,Peppol\, e-mail als Peppol mislukt
+Purchase order reference,Bestelbonreferentie
+Remove attachment,Bijlage verwijderen
+Remove invoice reference,Factuurreferentie verwijderen
+Remove payment method,Betaalmethode verwijderen
+Remove recipient,Ontvanger verwijderen
+Required,Verplicht
+SEPA credit transfer,SEPA-overschrijving
+SEPA direct debit,SEPA-domiciliëring
+Send via email,Via e-mail verzenden
+Subtotal,Subtotaal
+The buyer's account the amount is collected from\, usually an IBAN.,De rekening van de koper waarvan het bedrag geïnd wordt\, meestal een IBAN.
+The document was not sent.,Het document is niet verzonden.
+The document was not sent. Check the marked fields.,Het document is niet verzonden. Controleer de gemarkeerde velden.
+The reference the buyer quotes when paying\, such as a structured communication.,De referentie die de koper bij betaling vermeldt\, zoals een gestructureerde mededeling.
+Up to 5 MB. It replaces the XML below.,Tot 5 MB. Het vervangt de XML hieronder.
+VAT category,Btw-categorie
+Why the credit note is exempt from VAT.,Waarom de creditnota vrijgesteld is van btw.
+Why the invoice is exempt from VAT.,Waarom de factuur vrijgesteld is van btw.
+scheme:identifier,schema:identificatie
+{0} of 3 filled in,{0} van 3 ingevuld
+{0} payment methods,{0} betaalmethoden
+{0} problems: {1},{0} problemen: {1}
+Skip setup with a playground,Configuratie overslaan met een testomgeving
+Switch team,Ander team kiezen
+This team still has companies. Delete them first.,Dit team heeft nog bedrijven. Verwijder die eerst.
+Use Peppol test network,Gebruik het Peppol-testnetwerk
+Export documents,Documenten exporteren
+From (inclusive),Van (inclusief)
+Until (exclusive),Tot (exclusief)
+Output type,Uitvoertype
+Add document type,Documenttype toevoegen
+Add identifier,Identificatie toevoegen
+Add integration,Integratie toevoegen
+Back to companies,Terug naar bedrijven
+Company already verified,Bedrijf is al geverifieerd
+Complete the identity check,Identiteitscontrole afronden
+Continue to identity verification,Ga door naar identiteitsverificatie
+Continue to the mandate,Ga verder naar het Mandaat
+Continue verification,Verder met verificatie
+Create company,Bedrijf aanmaken
+Delete integration,Integratie verwijderen
+Document type ID is required,Documenttype-ID is verplicht
+Go to companies,Naar bedrijven
+Integration state,Integratiestatus
+Representative details,Gegevens van vertegenwoordiger
+Reset integration state,Integratiestatus resetten
+Reset state,Status resetten
+Simulate verification result,Verificatieresultaat simuleren
+Start identity check,Identiteitscontrole starten
+Start new verification,Nieuwe verificatie starten
+Task logs,Taaklogboeken
+This link is no longer active,Deze link is niet meer actief
+Verification could not be completed,Verificatie kon niet worden voltooid
+Verification in progress,Verificatie in uitvoering
+Verification link withdrawn,Verificatielink ingetrokken
+Verification rejected,Verificatie geweigerd
+Verification successful,Verificatie succesvol
+Verification under review,Verificatie onder beoordeling
+View available plans,Beschikbare abonnementen bekijken
+View verification status,Bekijk verificatiestatus
+For Andorran businesses\, enter the NRT (e.g. L712345A). It becomes your Peppol ID under scheme 9922\, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.,Vul voor Andorrese bedrijven het NRT in (bv. L712345A). Het wordt je Peppol-ID onder schema 9922\, met het prefix AD. Laat het btw-nummer leeg als je facturen niet aan btw onderworpen zijn.
+For German businesses\, the VAT number (USt-IdNr.\, e.g. DE123456788) becomes your Peppol ID under scheme 9930 and\, as GEBA\, under scheme 0246. Without a VAT number\, add your GLN (scheme 0088) or IBAN (scheme 9918) as a company identifier after creating the company.,Voor Duitse bedrijven wordt het btw-nummer (USt-IdNr.\, bv. DE123456788) je Peppol-ID onder schema 9930 en\, als GEBA\, onder schema 0246. Zonder btw-nummer voeg je na het aanmaken van het bedrijf je GLN (schema 0088) of IBAN (schema 9918) toe als identificatie.
+For Luxembourg businesses\, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol ID under scheme 0240.,Vul voor Luxemburgse bedrijven het matricule van 11 cijfers in\, niet het RCS-nummer. Het matricule wordt je Peppol-ID onder schema 0240.
+(always on),(altijd aan)
+Add email address,E-mailadres toevoegen
+All state data the integration has stored is cleared. It starts again as if it were new.,Alle statusgegevens die de integratie heeft opgeslagen worden gewist. Ze begint opnieuw alsof ze nieuw is.
+Australian Business Number (ABN),Australisch ondernemingsnummer (ABN)
+Belgian VAT number,Belgisch btw-nummer
+Belgian enterprise number,Belgisch ondernemingsnummer
+DUNS number,DUNS-nummer
+Danish CVR number,Deens CVR-nummer
+Delete Peppol ID,Peppol-ID verwijderen
+Delete document type,Documenttype verwijderen
+Delete email address,E-mailadres verwijderen
+Dutch Chamber of Commerce number (KvK),KvK-nummer
+Dutch government organisation number (OIN),Organisatie-identificatienummer (OIN)
+Edit {0},{0} bewerken
+Enterprise number scheme,Schema van het ondernemingsnummer
+Estonian company code,Estse bedrijfscode
+Finnish OVT code,Finse OVT-code
+French SIREN number,Frans SIREN-nummer
+French SIRET number,Frans SIRET-nummer
+French electronic address (SIREN),Frans elektronisch adres (SIREN)
+German GEBA,Duitse GEBA
+German Leitweg-ID,Duitse Leitweg-ID
+German VAT number,Duits btw-nummer
+Global Location Number (GLN),Global Location Number (GLN)
+Hide the full message,Volledig bericht verbergen
+Icelandic kennitala,IJslandse kennitala
+Integration,Integratie
+Italian VAT number (partita IVA),Italiaans btw-nummer (partita IVA)
+Italian tax code (codice fiscale),Italiaans fiscaal nummer (codice fiscale)
+Latvian registration number,Lets registratienummer
+Lithuanian legal entity code,Litouwse code van de rechtspersoon
+Luxembourg matricule,Luxemburgs matricule
+Move {0} to Recommand,{0} verhuizen naar Recommand
+No Peppol identifiers yet.,Nog geen Peppol-identificaties.
+No document types yet.,Nog geen documenttypen.
+No email addresses yet.,Nog geen e-mailadressen.
+No integrations yet.,Nog geen integraties.
+No state data yet.,Nog geen statusgegevens.
+No task logs yet.,Nog geen taaklogs.
+Norwegian organisation number,Noors organisatienummer
+Preset,Voorinstelling
+Save integration,Integratie opslaan
+Search by code or name,Zoeken op code of naam
+Show the full message,Volledig bericht tonen
+Suppliers can send documents to the company on Peppol,Leveranciers kunnen het bedrijf documenten sturen via Peppol
+Swedish organisation number,Zweeds organisatienummer
+The Peppol registration of this company only accepts the schemes listed.,De Peppol-registratie van dit bedrijf aanvaardt alleen de vermelde schema's.
+The company is registered as a recipient in the SMP (the Peppol address book)\, so suppliers can send documents to it.,Het bedrijf wordt als ontvanger geregistreerd in de SMP (het Peppol-adresboek)\, zodat leveranciers het documenten kunnen sturen.
+The company is taken off the Peppol network\, and its Peppol identifiers\, settings and documents are deleted.,Het bedrijf wordt van het Peppol-netwerk gehaald\, en zijn Peppol-identificaties\, instellingen en documenten worden verwijderd.
+The company only sends documents\, so others cannot send these document types to it yet.,Het bedrijf verzendt alleen documenten\, dus anderen kunnen het deze documenttypen nog niet sturen.
+The company sends documents through Recommand and is not registered as a recipient.,Het bedrijf verzendt documenten via Recommand en wordt niet als ontvanger geregistreerd.
+updated {0},bijgewerkt op {0}
+{0} is removed from the Peppol registration of this company in the SMP. Documents sent to it no longer reach the company through Recommand.,{0} wordt verwijderd uit de Peppol-registratie van dit bedrijf in de SMP. Documenten die ernaar worden gestuurd\, bereiken het bedrijf niet meer via Recommand.
+{0} is removed from this company. Others can no longer send this document type to it on Peppol.,{0} wordt verwijderd van dit bedrijf. Anderen kunnen het dit documenttype niet meer sturen via Peppol.
+{0} is removed from this company.,{0} wordt verwijderd van dit bedrijf.
+{0} is taken off the Peppol network\, and its Peppol identifiers\, settings and documents are deleted. This cannot be undone.,{0} wordt van het Peppol-netwerk gehaald\, en zijn Peppol-identificaties\, instellingen en documenten worden verwijderd. Dit kan niet ongedaan worden gemaakt.
+{0} no longer receives notifications for this company.,{0} ontvangt geen meldingen meer voor dit bedrijf.
+{0} stops processing documents for this company. Its configuration and state are deleted.,{0} verwerkt geen documenten meer voor dit bedrijf. De configuratie en status worden verwijderd.
+1 customer,1 klant
+1 supplier,1 leverancier
+1 document deleted successfully,1 document is verwijderd
+{0} documents deleted successfully,{0} documenten zijn verwijderd
+1 document marked as read,1 document gemarkeerd als gelezen
+Label added to 1 document,Label toegevoegd aan 1 document
+Add Peppol ID,Peppol-ID toevoegen
+Document validation issues,Problemen met documentvalidatie
+Establishment SIRET (optional),SIRET van de vestiging (optioneel)
+Failed to add Peppol ID: {0},Peppol-ID toevoegen mislukt: {0}
+Failed to load Peppol identifiers: {0},Peppol-identificaties laden mislukt: {0}
+Failed to update Peppol ID: {0},Peppol-ID bijwerken mislukt: {0}
+For German businesses\, the VAT number (USt-IdNr.\, e.g. DE123456788) becomes your Peppol ID under scheme 9930 and\, as GEBA\, under scheme 0246. Without a VAT number\, add your GLN (scheme 0088) or IBAN (scheme 9918) as a Peppol ID after creating the company.,Voor Duitse bedrijven wordt het btw-nummer (USt-IdNr.\, bv. DE123456788) je Peppol-ID onder schema 9930 en\, als GEBA\, onder schema 0246. Zonder btw-nummer voeg je na het aanmaken van het bedrijf je GLN (schema 0088) of IBAN (schema 9918) toe als Peppol-ID.
+Peppol ID added successfully,Peppol-ID is toegevoegd
+Peppol ID deleted successfully,Peppol-ID is verwijderd
+Peppol ID moved to Recommand,Peppol-ID verhuisd naar Recommand
+Peppol ID updated successfully,Peppol-ID is bijgewerkt
+Peppol identifiers identify your company on the Peppol network.,Peppol-identificaties identificeren je bedrijf op het Peppol-netwerk.
+Playground environment,Testomgeving
+Production environment,Productieomgeving
+Send events to your systems by webhook or email · 1 rule\, {0} enabled,Stuur gebeurtenissen naar je systemen via webhook of e-mail · 1 regel\, {0} ingeschakeld
+The selected document and its delivery history are removed from Recommand. This cannot be undone.,Het geselecteerde document en de afleveringsgeschiedenis ervan worden uit Recommand verwijderd. Dit kan niet ongedaan worden gemaakt.
+Validation found 1 error,Validatie vond 1 fout
+View delivery,Aflevering bekijken

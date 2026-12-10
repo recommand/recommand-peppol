@@ -1,23 +1,14 @@
 import { CodeBlock } from "@core/components/code-block";
+import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DataTable } from "@core/components/data-table";
 import { DataTableToolbar } from "@core/components/data-table/toolbar";
+import { DateTime } from "@core/components/date-time";
 import { DetailSection } from "@core/components/detail-list";
 import { FilterTabs } from "@core/components/filter-tabs";
 import { PageTemplate } from "@core/components/page-template";
-import { RuleDeliveriesDialog } from "@core/components/rules/rule-deliveries-dialog";
 import { wildcardEventType } from "@core/components/rules/rule-constants";
 import { requestJson } from "@core/components/rules/rules-api";
-import type { RuleDeliveriesPageDto, RuleDeliveryDto, RuleDto } from "@core/components/rules/types";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@core/components/ui/alert-dialog";
+import type { RuleDeliveryDto, RuleDto } from "@core/components/rules/types";
 import { Badge } from "@core/components/ui/badge";
 import { Button } from "@core/components/ui/button";
 import {
@@ -27,6 +18,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@core/components/ui/dropdown-menu";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@core/components/ui/empty";
 import {
   Select,
   SelectContent,
@@ -39,11 +38,11 @@ import { StatusLabel } from "@core/components/ui/status-pixel";
 import { Switch } from "@core/components/ui/switch";
 import { useActiveTeam } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
+import { isInteractiveTarget } from "@core/lib/dom";
 import { cn } from "@core/lib/utils";
 import {
   describeActionTarget,
   describeCondition,
-  formatDeliveryTime,
   getDeliveryDisplay,
   getEventLabel,
   getEventName,
@@ -58,43 +57,56 @@ import {
   getFilteredRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { Loader2, MoreHorizontal, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Loader2, MoreHorizontal, Plus, Webhook } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 const VIEWS = ["all", "webhook", "email", "failing"] as const;
 type View = (typeof VIEWS)[number];
-type StatusFilter = "all" | "enabled" | "disabled";
+const STATUS_FILTERS = ["all", "enabled", "disabled"] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number];
 
-/** Clicks on the controls inside a row do not open the rule. */
-function isInteractiveTarget(target: EventTarget | null) {
-  return (
-    target instanceof Element &&
-    Boolean(target.closest("button, a, input, label, [role=switch], [role=menu], [role=menuitem], [role=dialog]"))
-  );
+/** The page of a rule with its deliveries open. */
+function deliveriesHref(ruleId: string) {
+  return `/webhooks/${ruleId}?tab=deliveries`;
 }
 
 export default function Page() {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const activeTeam = useActiveTeam();
   const { eventTypes, conditionOptions, wildcardAvailable } = useRuleContext();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [rules, setRules] = useState<RuleDto[]>([]);
   const [lastDeliveries, setLastDeliveries] = useState<Record<string, RuleDeliveryDto | undefined>>({});
   const [isLoading, setIsLoading] = useState(true);
-  const [view, setView] = useState<View>("all");
-  const [eventFilter, setEventFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [globalFilter, setGlobalFilter] = useState("");
   const [ruleToDelete, setRuleToDelete] = useState<RuleDto | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  // The confirmation opens once the row's menu has closed, so the menu handing
+  // the focus back to its trigger cannot take it from the dialog.
+  const afterMenuCloseRef = useRef<(() => void) | null>(null);
 
-  const [deliveriesRule, setDeliveriesRule] = useState<RuleDto | null>(null);
-  const [deliveries, setDeliveries] = useState<RuleDeliveryDto[]>([]);
-  const [deliveriesPage, setDeliveriesPage] = useState(1);
-  const [deliveriesPageCount, setDeliveriesPageCount] = useState(1);
-  const [deliveriesTotal, setDeliveriesTotal] = useState(0);
+  const viewParam = searchParams.get("view") as View | null;
+  const view: View = viewParam && VIEWS.includes(viewParam) ? viewParam : "all";
+  const eventFilter = searchParams.get("event") ?? "all";
+  const statusParam = searchParams.get("status") as StatusFilter | null;
+  const statusFilter: StatusFilter = statusParam && STATUS_FILTERS.includes(statusParam) ? statusParam : "all";
+  const setFilterParam = useCallback(
+    (key: string, value: string) => {
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          if (value === "all") next.delete(key);
+          else next.set(key, value);
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
 
   const fetchRules = useCallback(async () => {
     if (!activeTeam?.id) {
@@ -152,66 +164,16 @@ export default function Page() {
     }
   }
 
+  // Throws when the rule is not deleted, so the confirmation shows why.
   async function deleteRule(rule: RuleDto) {
-    if (!activeTeam?.id) {
-      toast.error(t`No active team selected`);
-      return;
-    }
-    setIsDeleting(true);
-    try {
-      const json = await requestJson(`/${activeTeam.id}/rules/${rule.id}`, { method: "DELETE" });
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      toast.success(t`Rule deleted successfully`);
-      setRuleToDelete(null);
-      await fetchRules();
-    } catch (error) {
+    if (!activeTeam?.id) throw new Error(t`No active team selected`);
+    const json = await requestJson(`/${activeTeam.id}/rules/${rule.id}`, { method: "DELETE" }).catch((error) => {
       console.error(error);
-      toast.error(t`Failed to delete rule`);
-    } finally {
-      setIsDeleting(false);
-    }
-  }
-
-  async function fetchDeliveries(rule: RuleDto, page = 1) {
-    if (!activeTeam?.id) return;
-    try {
-      const json = await requestJson(`/${activeTeam.id}/rules/${rule.id}/deliveries?page=${page}&limit=25`);
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      const { deliveries, pagination } = json as { success: true } & RuleDeliveriesPageDto;
-      setDeliveries(deliveries);
-      setDeliveriesPage(pagination.page);
-      // An empty list has no pages, but the dialog still shows it as page 1 of 1.
-      setDeliveriesPageCount(Math.max(1, pagination.totalPages));
-      setDeliveriesTotal(pagination.total);
-    } catch (error) {
-      console.error(error);
-      toast.error(t`Failed to load deliveries`);
-    }
-  }
-
-  async function openDeliveries(rule: RuleDto) {
-    setDeliveriesRule(rule);
-    setDeliveries([]);
-    setDeliveriesPage(1);
-    setDeliveriesPageCount(1);
-    setDeliveriesTotal(0);
-    await fetchDeliveries(rule, 1);
-  }
-
-  async function retryDelivery(ruleId: string, deliveryId: string) {
-    if (!activeTeam?.id) return;
-    try {
-      const json = await requestJson(`/${activeTeam.id}/rules/${ruleId}/deliveries/${deliveryId}/retry`, {
-        method: "POST",
-      });
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      toast.success(t`Delivery queued`);
-      if (deliveriesRule) await fetchDeliveries(deliveriesRule, deliveriesPage);
-      await fetchRules();
-    } catch (error) {
-      console.error(error);
-      toast.error(t`Failed to requeue delivery`);
-    }
+      throw new Error(t`Failed to delete rule`);
+    });
+    if (!json.success) throw new Error(stringifyActionFailure(json.errors));
+    toast.success(t`Rule deleted successfully`);
+    await fetchRules();
   }
 
   const matchesView = useCallback(
@@ -248,6 +210,7 @@ export default function Page() {
     [rules, matchesView, view, eventFilter, statusFilter]
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: handlers read the latest state when called.
   const columns = useMemo<ColumnDef<RuleDto>[]>(
     () => [
       {
@@ -336,19 +299,20 @@ export default function Page() {
           }
           const display = getDeliveryDisplay(delivery, t);
           return (
-            <button
-              type="button"
-              className="ml-auto flex flex-col items-end gap-0.5 hover:underline"
-              onClick={() => openDeliveries(row.original)}
+            <Link
+              to={deliveriesHref(row.original.id)}
+              className="ml-auto flex w-fit flex-col items-end gap-0.5 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
               title={delivery.lastError ?? t`View deliveries`}
             >
               <StatusLabel shape={display.shape} tone={display.tone} className={cn(display.mono && "font-mono")}>
                 {display.label}
               </StatusLabel>
-              <span className="text-xs text-muted-foreground">
-                {formatDeliveryTime(delivery.processedAt ?? delivery.updatedAt, language)}
-              </span>
-            </button>
+              <DateTime
+                value={delivery.processedAt ?? delivery.updatedAt}
+                format="compact"
+                className="text-xs text-muted-foreground"
+              />
+            </Link>
           );
         },
       },
@@ -358,7 +322,17 @@ export default function Page() {
         size: 48,
         header: () => null,
         cell: ({ row }) => (
-          <DropdownMenu>
+          <DropdownMenu
+            onOpenChange={(open) => {
+              if (open) afterMenuCloseRef.current = null;
+            }}
+            onOpenChangeComplete={(open) => {
+              if (open) return;
+              const action = afterMenuCloseRef.current;
+              afterMenuCloseRef.current = null;
+              action?.();
+            }}
+          >
             <DropdownMenuTrigger
               render={
                 <Button
@@ -374,7 +348,9 @@ export default function Page() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => navigate(`/webhooks/${row.original.id}`)}>{t`Edit rule`}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openDeliveries(row.original)}>{t`View deliveries`}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate(deliveriesHref(row.original.id))}>
+                {t`View deliveries`}
+              </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => {
                   navigator.clipboard.writeText(row.original.id);
@@ -384,7 +360,15 @@ export default function Page() {
                 {t`Copy rule ID`}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onClick={() => setRuleToDelete(row.original)}>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => {
+                  afterMenuCloseRef.current = () => {
+                    setRuleToDelete(row.original);
+                    setIsDeleteOpen(true);
+                  };
+                }}
+              >
                 {t`Delete rule`}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -392,8 +376,7 @@ export default function Page() {
         ),
       },
     ],
-    // biome-ignore lint/correctness/useExhaustiveDependencies: handlers read the latest state when called.
-    [t, language, eventTypes, conditionOptions, lastDeliveries, navigate]
+    [t, eventTypes, conditionOptions, lastDeliveries, navigate]
   );
 
   const table = useReactTable({
@@ -427,10 +410,10 @@ export default function Page() {
     const action = webhookRule?.actions.find((entry) => entry.type === "webhook");
     const url = action?.type === "webhook" ? action.config.url : "https://example.com/webhook";
     const body =
-      (webhookRule && getSampleWebhookBody(getEventName(webhookRule.eventType, eventTypes), activeTeam?.id)) ??
-      getSampleWebhookBody("document.received", activeTeam?.id);
+      (webhookRule && getSampleWebhookBody(getEventName(webhookRule.eventType, eventTypes))) ??
+      getSampleWebhookBody("document.received");
     return [`POST ${url}`, "X-Signature: sha256=<hex>", "", body ? formatSampleWebhookBody(body) : ""].join("\n");
-  }, [rules, eventTypes, activeTeam?.id]);
+  }, [rules, eventTypes]);
 
   const enabledCount = rules.filter((rule) => rule.enabled).length;
   const viewLabels: Record<View, string> = {
@@ -442,11 +425,13 @@ export default function Page() {
 
   return (
     <PageTemplate
-      breadcrumbs={[{ label: t`Rules and webhooks` }]}
+      breadcrumbs={[{ label: t`Automation` }, { label: t`Rules and webhooks` }]}
       description={
-        rules.length > 0
-          ? t`Send events to your systems by webhook or email · ${rules.length} rules, ${enabledCount} enabled`
-          : t`Send events to your systems by webhook or email.`
+        rules.length === 1
+          ? t`Send events to your systems by webhook or email · 1 rule, ${enabledCount} enabled`
+          : rules.length > 1
+            ? t`Send events to your systems by webhook or email · ${rules.length} rules, ${enabledCount} enabled`
+            : t`Send events to your systems by webhook or email.`
       }
       controls={<Button onClick={() => navigate("/webhooks/new")}>{t`New rule`}</Button>}
     >
@@ -455,16 +440,23 @@ export default function Page() {
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>
       ) : rules.length === 0 ? (
-        <div className="flex min-h-56 flex-col items-center justify-center rounded-lg border px-6 py-10 text-center">
-          <h3 className="text-base font-semibold">{t`No webhooks or rules yet`}</h3>
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            {t`Create a rule to send webhooks or trigger email automations when supported events happen.`}
-          </p>
-          <Button className="mt-5" onClick={() => navigate("/webhooks/new")}>
-            <Plus />
-            {t`New rule`}
-          </Button>
-        </div>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Webhook />
+            </EmptyMedia>
+            <EmptyTitle>{t`No webhooks or rules yet`}</EmptyTitle>
+            <EmptyDescription>
+              {t`Create a rule to send webhooks or trigger email automations when supported events happen.`}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={() => navigate("/webhooks/new")}>
+              <Plus />
+              {t`New rule`}
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
         <>
           <DataTableToolbar
@@ -478,7 +470,7 @@ export default function Page() {
                 component: (
                   <FilterTabs
                     value={view}
-                    onValueChange={setView}
+                    onValueChange={(value) => setFilterParam("view", value)}
                     options={VIEWS.map((candidate) => ({
                       value: candidate,
                       label: viewLabels[candidate],
@@ -492,7 +484,7 @@ export default function Page() {
                 id: "eventType",
                 title: t`Event`,
                 component: (
-                  <Select value={eventFilter} onValueChange={(value) => setEventFilter(String(value ?? "all"))}>
+                  <Select value={eventFilter} onValueChange={(value) => setFilterParam("event", String(value ?? "all"))}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -516,7 +508,7 @@ export default function Page() {
                 component: (
                   <Select
                     value={statusFilter}
-                    onValueChange={(value) => setStatusFilter((value ?? "all") as StatusFilter)}
+                    onValueChange={(value) => setFilterParam("status", String(value ?? "all"))}
                   >
                     <SelectTrigger>
                       <SelectValue />
@@ -538,7 +530,7 @@ export default function Page() {
             rowClassName={() => "cursor-pointer"}
             rowProps={(row) => ({
               onClick: (event) => {
-                if (isInteractiveTarget(event.target)) return;
+                if (isInteractiveTarget(event.target, event.currentTarget)) return;
                 navigate(`/webhooks/${row.original.id}`);
               },
             })}
@@ -578,41 +570,14 @@ export default function Page() {
         </DetailSection>
       </div>
 
-      <RuleDeliveriesDialog
-        open={deliveriesRule !== null}
-        deliveriesRule={deliveriesRule}
-        deliveries={deliveries}
-        deliveriesPage={deliveriesPage}
-        deliveriesPageCount={deliveriesPageCount}
-        deliveriesTotal={deliveriesTotal}
-        onOpenChange={(open) => {
-          if (!open) setDeliveriesRule(null);
-        }}
-        onFetchDeliveries={fetchDeliveries}
-        onRetryDelivery={retryDelivery}
+      <ConfirmDialog
+        open={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+        title={t`Delete rule`}
+        description={t`"${ruleToDelete?.name ?? ""}" stops running and its delivery history is deleted. This cannot be undone.`}
+        confirmButtonText={t`Delete rule`}
+        onConfirm={() => (ruleToDelete ? deleteRule(ruleToDelete) : undefined)}
       />
-
-      <AlertDialog open={ruleToDelete !== null} onOpenChange={(open) => !open && setRuleToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t`Delete rule`}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t`Are you sure you want to delete this rule? This action cannot be undone.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>{t`Cancel`}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive-solid"
-              disabled={isDeleting}
-              onClick={() => ruleToDelete && deleteRule(ruleToDelete)}
-            >
-              {isDeleting && <Loader2 className="animate-spin" />}
-              {t`Delete`}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </PageTemplate>
   );
 }

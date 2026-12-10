@@ -6,6 +6,7 @@ import { StatusPixel } from "@core/components/ui/status-pixel";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
+import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
 import { useTeamVerificationSettings } from "@peppol/components/companies/peppol-status";
 import { CreateCompanyWizard, type CreateCompanyWizardState } from "@peppol/components/create-company-wizard";
 import type { Company } from "@peppol/types/company";
@@ -21,6 +22,10 @@ export default function AddCompanyPage() {
   const activeTeam = useActiveTeam();
   const settings = useTeamVerificationSettings();
   const [state, setState] = useState<CreateCompanyWizardState | null>(null);
+  // The wizard keeps its step in the query string, so only leaving the page drops what was entered.
+  const { prompt } = useUnsavedChanges(state?.hasUnsavedChanges ?? false, {
+    shouldBlock: (current, next) => current.pathname !== next.pathname,
+  });
 
   const company = state?.company ?? null;
   const onVerificationStep = Boolean(company && state?.verificationRequired && state.step === state.totalSteps);
@@ -67,7 +72,7 @@ export default function AddCompanyPage() {
           {
             key: "receiving",
             title: t`Receiving`,
-            description: t`Suppliers can send documents to the company's Peppol addresses`,
+            description: t`Suppliers can send documents to the company on Peppol`,
             state: "upcoming" as const,
           },
         ]
@@ -105,6 +110,7 @@ export default function AddCompanyPage() {
               onComplete={handleComplete}
               onCancel={() => navigate("/companies")}
               onStateChange={setState}
+              stepParam="step"
             />
           ) : (
             <div className="flex items-center justify-center py-12">
@@ -140,6 +146,7 @@ export default function AddCompanyPage() {
           </DetailSection>
         </aside>
       </div>
+      {prompt}
     </PageTemplate>
   );
 }

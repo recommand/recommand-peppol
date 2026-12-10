@@ -31,6 +31,7 @@ export function Step5Identifiers({ teamId, company, verificationRequirements, us
                 companyId={company.id}
                 isSmpRecipient={company.isSmpRecipient}
                 publishedOnSmp={company.isSmpRecipient && (!isVerificationEnforced({ verificationRequirements, country: company.country, useTestNetwork }) || company.isVerified)}
+                embedded
             />
             <div className="flex justify-end pt-2">
                 <Button type="button" onClick={onNext}>

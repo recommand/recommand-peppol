@@ -54,19 +54,3 @@ export function getDocumentSummary(document: SummaryInput): {
     currency: parsed?.currency || "EUR",
   };
 }
-
-export function formatAmount(amount: number, currency: string, language: string): string {
-  try {
-    return new Intl.NumberFormat(language, { style: "currency", currency }).format(amount);
-  } catch {
-    return `${amount.toFixed(2)} ${currency}`;
-  }
-}
-
-/** The time for a document from today, otherwise the day. */
-export function formatDocumentTime(date: Date, language: string, now = new Date()): string {
-  const sameDay = date.toDateString() === now.toDateString();
-  return sameDay
-    ? date.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-    : date.toLocaleDateString(language, { day: "numeric", month: "short" });
-}

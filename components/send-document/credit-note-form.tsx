@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { FormField, FormGrid } from "@core/components/form-section";
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
 import { Textarea } from "@core/components/ui/textarea";
-import { Button } from "@core/components/ui/button";
 import { LineItemsEditor } from "./line-items-editor";
-import { PaymentMeansForm } from "./payment-means-form";
-import { FieldLabel, FormRow } from "./form-row";
-import { Plus, Trash2 } from "lucide-react";
+import {
+  CreditedInvoicesSection,
+  PaymentSection,
+  ReferencesSection,
+} from "./document-sections";
+import { useFieldError } from "./send-errors";
 import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
 import type { Party } from "@peppol/utils/parsing/invoice/schemas";
 import { format } from "date-fns";
@@ -19,6 +21,7 @@ import type { DocumentDefaults } from "@peppol/api/document-defaults";
 import { DocumentType } from "@peppol/utils/parsing/send-document";
 import {
   applyCustomerParty,
+  fillDefaults,
   type DocumentDraft,
   type Updater,
 } from "./document-updates";
@@ -57,13 +60,13 @@ export function CreditNoteForm({
   // A new document for each team, company and document type. The page starts
   // an empty one when the type changes; this fills in the defaults.
   useEffect(() => {
-    setCreditNote(() => ({
+    setCreditNote(fillDefaults(() => ({
       creditNoteNumber: "",
       issueDate: format(new Date(), "yyyy-MM-dd"),
       lines: [],
       invoiceReferences: [],
       attachments: [],
-    }));
+    })));
     lastAutoCreditNoteNumberRef.current = null;
     lastAutoIbanRef.current = null;
   }, [activeTeam?.id, companyId, isSelfBilling]);
@@ -147,7 +150,7 @@ export function CreditNoteForm({
         const suggestedIban =
           typeof suggestedIbanRaw === "string" ? suggestedIbanRaw.trim() : "";
 
-        setCreditNote((prev) => {
+        setCreditNote(fillDefaults((prev) => {
           let next = prev;
 
           // Handle credit note number suggestion
@@ -212,7 +215,7 @@ export function CreditNoteForm({
           }
 
           return next;
-        });
+        }));
       } catch {
         return;
       }
@@ -269,11 +272,25 @@ export function CreditNoteForm({
       ? (creditNote.vat.exemptionReason as string) || ""
       : "";
 
+  const errors = {
+    creditNoteNumber: useFieldError("document.creditNoteNumber"),
+    issueDate: useFieldError("document.issueDate"),
+    exemptionReason: useFieldError("document.vat.exemptionReason"),
+    vat: useFieldError("document.vat"),
+  };
+  const isSuggestedNumber =
+    !!creditNote.creditNoteNumber &&
+    creditNote.creditNoteNumber === lastAutoCreditNoteNumberRef.current;
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <FieldLabel htmlFor="creditNoteNumber">{t`Credit note number`}</FieldLabel>
+      <FormGrid>
+        <FormField
+          label={t`Credit note number`}
+          htmlFor="creditNoteNumber"
+          help={isSuggestedNumber ? t`Follows the last number you sent. You can change it.` : undefined}
+          error={errors.creditNoteNumber}
+        >
           <Input
             id="creditNoteNumber"
             className="font-mono"
@@ -281,13 +298,13 @@ export function CreditNoteForm({
             onChange={(e) =>
               handleFieldChange("creditNoteNumber", e.target.value)
             }
-            placeholder="CN-2026-001"
             required
+            aria-describedby={isSuggestedNumber ? "creditNoteNumber-help" : undefined}
+            aria-invalid={!!errors.creditNoteNumber || undefined}
           />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <FieldLabel htmlFor="issueDate">{t`Issue date`}</FieldLabel>
+        </FormField>
+        <FormGrid className="grid-cols-2">
+          <FormField label={t`Issue date`} htmlFor="issueDate" error={errors.issueDate}>
             <Input
               id="issueDate"
               type="date"
@@ -298,10 +315,11 @@ export function CreditNoteForm({
                   e.target.value?.trim() ? e.target.value.trim() : null
                 )
               }
+              aria-invalid={!!errors.issueDate || undefined}
             />
-          </div>
-        </div>
-      </div>
+          </FormField>
+        </FormGrid>
+      </FormGrid>
 
       <LineItemsEditor
         lines={creditNote.lines || []}
@@ -311,165 +329,40 @@ export function CreditNoteForm({
       />
 
       {requiresExemptionReason && (
-        <div>
-          <FieldLabel htmlFor="vatExemptionReason">{t`VAT exemption reason`}</FieldLabel>
+        <FormField
+          label={t`VAT exemption reason`}
+          htmlFor="vatExemptionReason"
+          help={t`Why the credit note is exempt from VAT.`}
+          error={errors.exemptionReason ?? errors.vat}
+        >
           <Textarea
             id="vatExemptionReason"
             value={vatExemptionReason}
             onChange={(e) => handleVatExemptionReasonChange(e.target.value)}
-            placeholder={t`Reason why the credit note is exempt from VAT`}
             rows={3}
             required
+            aria-describedby="vatExemptionReason-help"
+            aria-invalid={!!(errors.exemptionReason ?? errors.vat) || undefined}
           />
-        </div>
+        </FormField>
       )}
 
       <div className="border-t">
         {rowsBefore}
-        <FormRow
-          title={t`Credited invoices`}
-          summary={
-            (creditNote.invoiceReferences || [])
-              .map((ref) => ref.id)
-              .filter(Boolean)
-              .join(", ") || t`None`
-          }
-        >
-          <div className="space-y-4">
-            {(creditNote.invoiceReferences || []).map((ref, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: references have no id of their own.
-              <div key={index} className="flex gap-2 items-end">
-                <div className="flex-1">
-                  <Label htmlFor={`invoiceRef-${index}-id`}>{t`Invoice ID *`}</Label>
-                  <Input
-                    id={`invoiceRef-${index}-id`}
-                    value={ref.id || ""}
-                    onChange={(e) => {
-                      const newRefs = [...(creditNote.invoiceReferences || [])];
-                      newRefs[index] = { ...ref, id: e.target.value };
-                      handleFieldChange("invoiceReferences", newRefs);
-                    }}
-                    placeholder="INV-2024-001"
-                  />
-                </div>
-                <div className="flex-1">
-                  <Label htmlFor={`invoiceRef-${index}-date`}>{t`Issue Date`}</Label>
-                  <Input
-                    id={`invoiceRef-${index}-date`}
-                    type="date"
-                    value={ref.issueDate || ""}
-                    onChange={(e) => {
-                      const newRefs = [...(creditNote.invoiceReferences || [])];
-                      newRefs[index] = {
-                        ...ref,
-                        issueDate:
-                          e.target.value.length > 0
-                            ? e.target.value.trim()
-                            : null,
-                      };
-                      handleFieldChange("invoiceReferences", newRefs);
-                    }}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => {
-                    const newRefs = (creditNote.invoiceReferences || []).filter(
-                      (_, i) => i !== index
-                    );
-                    handleFieldChange("invoiceReferences", newRefs);
-                  }}
-                  aria-label={t`Remove`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                const newRefs = [
-                  ...(creditNote.invoiceReferences || []),
-                  { id: "", issueDate: null },
-                ];
-                handleFieldChange("invoiceReferences", newRefs);
-              }}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t`Add Invoice Reference`}
-            </Button>
-          </div>
-        </FormRow>
-        <FormRow
-          title={t`Payment`}
-          summary={paymentSummary(creditNote.paymentMeans) ?? t`None`}
-        >
-          <PaymentMeansForm
-            paymentMeans={creditNote.paymentMeans || []}
-            onChange={(paymentMeans) =>
-              handleFieldChange("paymentMeans", paymentMeans)
-            }
-          />
-        </FormRow>
-        <FormRow
-          title={t`References and notes`}
-          summary={
-            [creditNote.buyerReference, creditNote.purchaseOrderReference, creditNote.note]
-              .filter((value) => typeof value === "string" && value.trim())
-              .join(" · ") || t`None`
-          }
-        >
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="buyerReference">{t`Buyer Reference`}</Label>
-              <Input
-                id="buyerReference"
-                value={creditNote.buyerReference || ""}
-                onChange={(e) =>
-                  handleFieldChange("buyerReference", e.target.value)
-                }
-                placeholder={t`An identifier assigned by the buyer for internal routing purposes.`}
-              />
-            </div>
-            <div>
-              <Label htmlFor="purchaseOrderReference">{t`Purchase Order Reference`}</Label>
-              <Input
-                id="purchaseOrderReference"
-                value={creditNote.purchaseOrderReference || ""}
-                onChange={(e) =>
-                  handleFieldChange(
-                    "purchaseOrderReference",
-                    e.target.value.trim() ? e.target.value : null
-                  )
-                }
-                placeholder="4500012345"
-              />
-            </div>
-            <div className="col-span-2">
-              <Label htmlFor="note">{t`Note`}</Label>
-              <Textarea
-                id="note"
-                value={creditNote.note || ""}
-                onChange={(e) => handleFieldChange("note", e.target.value)}
-                placeholder={t`Reason for credit note`}
-                rows={3}
-              />
-            </div>
-          </div>
-        </FormRow>
+        <CreditedInvoicesSection
+          references={creditNote.invoiceReferences}
+          onChange={(references) => handleFieldChange("invoiceReferences", references)}
+        />
+        <PaymentSection
+          paymentMeans={creditNote.paymentMeans}
+          onChange={(paymentMeans) => handleFieldChange("paymentMeans", paymentMeans)}
+        />
+        <ReferencesSection
+          values={creditNote}
+          onChange={(field, value) => handleFieldChange(field, value)}
+        />
         {rowsAfter}
       </div>
     </div>
   );
-}
-
-function paymentSummary(paymentMeans: unknown): string | null {
-  if (!Array.isArray(paymentMeans)) return null;
-  const ibans = paymentMeans
-    .map((means: { iban?: unknown }) => (typeof means?.iban === "string" ? means.iban.trim() : ""))
-    .filter(Boolean);
-  return ibans.length > 0 ? ibans.join(", ") : null;
 }

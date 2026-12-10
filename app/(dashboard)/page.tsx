@@ -22,7 +22,7 @@ export default function Page() {
             <div className="flex items-center justify-center w-10 h-10 rounded-full bg-muted">
               <ToyBrick className="w-5 h-5 text-muted-foreground" />
             </div>
-            <h3 className="font-medium">{t`Playground Environment`}</h3>
+            <h3 className="font-medium">{t`Playground environment`}</h3>
             <p className="text-muted-foreground text-sm text-center">{t`This is a playground team. You can use it to test the Recommand API without affecting production data or communicating over the Peppol network.`}</p>
           </div>
         ) : (
@@ -30,7 +30,7 @@ export default function Page() {
             <div className="flex items-center justify-center w-10 h-10 rounded-full bg-muted">
               <Factory className="w-5 h-5 text-muted-foreground" />
             </div>
-            <h3 className="font-medium">{t`Production Environment`}</h3>
+            <h3 className="font-medium">{t`Production environment`}</h3>
             <p className="text-muted-foreground text-sm text-center">{t`This is a production team. You can use it to send and receive Peppol documents.`}<br/><br/>{t`If you want to test the Recommand API without affecting production data or communicating over the Peppol network, you can create a playground team by clicking the team switcher in the top left.`}</p>
           </div>
         )}

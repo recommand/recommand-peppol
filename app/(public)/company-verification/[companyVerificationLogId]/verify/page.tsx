@@ -323,7 +323,7 @@ export default function Page() {
                     <StatusHero
                         tone="info"
                         icon={ScanFace}
-                        title={t`Complete the Identity Check`}
+                        title={t`Complete the identity check`}
                         description={representativeName
                             ? t`The identity check for ${companyName} is ready for ${representativeName}. Only ${representativeName} can complete it.`
                             : t`The identity check for ${companyName} was started but not completed yet.`}
@@ -345,7 +345,7 @@ export default function Page() {
                             ) : (
                                 <ScanFace className="h-4 w-4" />
                             )}
-                            {t`Start Identity Check`}
+                            {t`Start identity check`}
                         </Button>
 
                         {representativeName && (
@@ -369,7 +369,7 @@ export default function Page() {
                     <StatusHero
                         tone="info"
                         icon={ShieldCheck}
-                        title={t`Verification Under Review`}
+                        title={t`Verification under review`}
                         description={t`This may take some time. You can safely close this page and check back later.`}
                     />
 
@@ -381,7 +381,7 @@ export default function Page() {
                                 window.location.href = statusPageUrl;
                             }}
                         >
-                            {t`View Verification Status`}
+                            {t`View verification status`}
                         </Button>
                     )}
                 </div>
@@ -409,7 +409,7 @@ export default function Page() {
                         )}
                     </div>
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        {step === "mandate" ? t`Sign the mandate` : t`Company Verification`}
+                        {step === "mandate" ? t`Sign the mandate` : t`Company verification`}
                     </h1>
                     <p className="text-sm text-muted-foreground max-w-sm mx-auto text-balance">
                         {step === "mandate" ? (
@@ -428,7 +428,7 @@ export default function Page() {
                     <>
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">{t`Simulate Verification Result`}</CardTitle>
+                                <CardTitle className="text-base">{t`Simulate verification result`}</CardTitle>
                                 <CardDescription>
                                     {t`This is a playground team, so identity verification is simulated. Choose whether the verification for ${companyName} should be accepted or rejected.`}
                                 </CardDescription>
@@ -516,7 +516,7 @@ export default function Page() {
                         {registerUnavailable ? (
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="text-base">{t`Representative Details`}</CardTitle>
+                                    <CardTitle className="text-base">{t`Representative details`}</CardTitle>
                                     <CardDescription>
                                         {t`The company register cannot be reached right now, so we cannot check who represents this company. Please try again in a few minutes.`}
                                     </CardDescription>
@@ -530,7 +530,7 @@ export default function Page() {
                         ) : noRepresentativesFound ? (
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="text-base">{t`Representative Details`}</CardTitle>
+                                    <CardTitle className="text-base">{t`Representative details`}</CardTitle>
                                     <CardDescription>
                                         {t`No registered representatives could be found for this company in the CBE registry. You can still proceed with identity verification but your request will be manually reviewed.`}
                                     </CardDescription>
@@ -539,7 +539,7 @@ export default function Page() {
                         ) : (
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="text-base">{t`Representative Details`}</CardTitle>
+                                    <CardTitle className="text-base">{t`Representative details`}</CardTitle>
                                     <CardDescription>
                                         {showRepresentativeSelection
                                             ? t`Select your name from the list of registered representatives.`
@@ -650,12 +650,12 @@ export default function Page() {
                             ) : context.isMandateRequired ? (
                                 <>
                                     <FileSignature className="h-4 w-4" />
-                                    {t`Continue to the Mandate`}
+                                    {t`Continue to the mandate`}
                                 </>
                             ) : (
                                 <>
                                     <ShieldCheck className="h-4 w-4" />
-                                    {t`Continue to Identity Verification`}
+                                    {t`Continue to identity verification`}
                                 </>
                             )}
                         </Button>

@@ -1,20 +1,24 @@
 import { useState, useEffect } from "react";
 import { Button } from "@core/components/ui/button";
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
-import { AsyncButton } from "@core/components/async-button";
+import { StatusLabel } from "@core/components/ui/status-pixel";
 import { toast } from "@core/components/ui/sonner";
-import { Plus, Edit, Trash2, X, Check, ArrowRightLeft } from "lucide-react";
+import { ConfirmDialog } from "@core/components/confirm-dialog";
+import { FormField, FormGrid } from "@core/components/form-section";
+import { Section } from "@core/components/section";
+import { Pencil, Trash2, ArrowRightLeft } from "lucide-react";
 import { rc } from "@recommand/lib/client";
 import type { CompanyIdentifiers } from "@peppol/api/companies/identifiers";
 import type { CompanyIdentifier } from "@peppol/data/company-identifiers";
 import type { ParticipantMigration } from "@peppol/data/participant-migrations";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useTranslation } from "@core/hooks/use-translation";
+import { useDateFormat } from "@core/hooks/use-date-format";
 import { getPlayground, type PlaygroundType } from "@peppol/lib/client/playgrounds";
 import { shouldInteractWithPeppolNetwork } from "@peppol/utils/playground";
+import { schemeOptionLabel, useSchemeName } from "@peppol/components/companies/scheme-names";
+import { InlineForm, InlineList, InlineListItem } from "@peppol/components/companies/inline-list";
 
 const client = rc<CompanyIdentifiers>("peppol");
 
@@ -33,6 +37,10 @@ type CompanyIdentifiersManagerProps = {
      * Once published here there is nothing to migrate, so the per-identifier action is hidden.
      */
     publishedOnSmp?: boolean;
+    /** Leaves out the section's frame and title, for a flow that brings its own, such as the company wizard. */
+    embedded?: boolean;
+    /** Called after an identifier was added, changed or deleted. */
+    onChange?: () => void;
 };
 
 type IdentifierFormData = {
@@ -45,21 +53,10 @@ type MigrationState = Pick<ParticipantMigration, "id" | "direction" | "status" |
 
 const emptyForm: IdentifierFormData = { scheme: "", identifier: "", migrationKey: "" };
 
-const SCHEME_LABELS: Record<string, string> = {
-    "0225": "0225 (France, SIREN)",
-    "9930": "9930 (Germany, VAT number)",
-    "0204": "0204 (Germany, Leitweg-ID)",
-    "0246": "0246 (Germany, GEBA)",
-    "0088": "0088 (GLN)",
-    "9918": "9918 (IBAN)",
-};
-
-function schemeLabel(scheme: string): string {
-    return SCHEME_LABELS[scheme] ?? scheme;
-}
-
-export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = true, publishedOnSmp = true }: CompanyIdentifiersManagerProps) {
-    const { t, language } = useTranslation();
+export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = true, publishedOnSmp = true, embedded = false, onChange }: CompanyIdentifiersManagerProps) {
+    const { t } = useTranslation();
+    const { format } = useDateFormat();
+    const schemeName = useSchemeName();
     const [identifiers, setIdentifiers] = useState<CompanyIdentifier[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isAdding, setIsAdding] = useState(false);
@@ -111,7 +108,6 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
 
     const fetchIdentifiers = async () => {
         try {
-            setIsLoading(true);
             const response = await client[":teamId"]["companies"][":companyId"]["identifiers"].$get({
                 param: { teamId, companyId },
             });
@@ -131,7 +127,7 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
             fetchLatestMigrations(loaded.map((identifier) => identifier.id));
         } catch (error) {
             console.error("Error fetching identifiers:", error);
-            toast.error(t`Failed to load company identifiers: ${error}`);
+            toast.error(t`Failed to load Peppol identifiers: ${error}`);
         } finally {
             setIsLoading(false);
         }
@@ -173,7 +169,7 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
             }
 
             if (json.migration.status === "completed") {
-                toast.success(t`Identifier moved to Recommand`);
+                toast.success(t`Peppol ID moved to Recommand`);
             } else if (!isSmpRecipient) {
                 toast.success(t`Migration key stored. It is used as soon as you register the company as a recipient and, where required, the company is verified.`);
             } else {
@@ -206,10 +202,10 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
             return null;
         }
         if (latest.status === "pending") {
-            return <div className="text-xs text-amber-700 dark:text-amber-400">{t`Migration key stored and waiting for the company's registration.`}</div>;
+            return <p className="text-xs text-warning-foreground">{t`Migration key stored and waiting for the company's registration.`}</p>;
         }
         if (latest.status === "failed") {
-            return <div className="text-xs text-destructive">{t`Migration failed: ${latest.errorMessage ?? ""}`}</div>;
+            return <p className="text-xs text-destructive">{t`Migration failed: ${latest.errorMessage ?? ""}`}</p>;
         }
         return null;
     };
@@ -241,11 +237,12 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
                 throw new Error(stringifyActionFailure(json.errors));
             }
 
-            toast.success(t`Identifier added successfully`);
+            toast.success(t`Peppol ID added successfully`);
             setFormData(emptyForm);
             setIsAdding(false);
+            onChange?.();
         } catch (error) {
-            toast.error(t`Failed to add identifier: ${error}`);
+            toast.error(t`Failed to add Peppol ID: ${error}`);
         } finally {
             setIsSubmitting(false);
             fetchIdentifiers();
@@ -278,11 +275,12 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
                 throw new Error(stringifyActionFailure(json.errors));
             }
 
-            toast.success(t`Identifier updated successfully`);
+            toast.success(t`Peppol ID updated successfully`);
             setEditingId(null);
             setEditFormData(emptyForm);
+            onChange?.();
         } catch (error) {
-            toast.error(t`Failed to update identifier: ${error}`);
+            toast.error(t`Failed to update Peppol ID: ${error}`);
         } finally {
             setIsSubmitting(false);
             fetchIdentifiers();
@@ -290,26 +288,21 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
     };
 
     const handleDelete = async (identifierId: string) => {
-        try {
-            const response = await client[":teamId"]["companies"][":companyId"]["identifiers"][":identifierId"].$delete({
-                param: { teamId, companyId, identifierId },
-            });
-
-            const json = await response.json();
-            if (!json.success) {
-                throw new Error(stringifyActionFailure(json.errors));
-            }
-
-            toast.success(t`Identifier deleted successfully`);
-        } catch (error) {
-            toast.error(t`Failed to delete identifier: ${error}`);
-        } finally {
-            fetchIdentifiers();
+        const response = await client[":teamId"]["companies"][":companyId"]["identifiers"][":identifierId"].$delete({
+            param: { teamId, companyId, identifierId },
+        });
+        const json = await response.json();
+        if (!json.success) {
+            throw new Error(stringifyActionFailure(json.errors));
         }
+        toast.success(t`Peppol ID deleted successfully`);
+        await fetchIdentifiers();
+        onChange?.();
     };
 
     const startEdit = (identifier: CompanyIdentifier) => {
         setMigratingId(null);
+        setIsAdding(false);
         setEditingId(identifier.id);
         setEditFormData({
             scheme: identifier.scheme,
@@ -323,255 +316,271 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
         setEditFormData(emptyForm);
     };
 
+    const startAdd = () => {
+        setEditingId(null);
+        setMigratingId(null);
+        setFormData({ ...emptyForm, scheme: defaultScheme });
+        setIsAdding(true);
+    };
+
     const cancelAdd = () => {
         setIsAdding(false);
         setFormData(emptyForm);
     };
 
-    if (isLoading) {
+    const schemeField = (id: string, value: string, onValueChange: (scheme: string) => void, current?: string) =>
+        restricted ? (
+            <Select value={value} onValueChange={(scheme) => onValueChange(scheme as string)}>
+                <SelectTrigger id={id} className="w-full font-mono">
+                    <SelectValue placeholder={t`Select a scheme`} />
+                </SelectTrigger>
+                <SelectContent>
+                    {[...supportedSchemes, ...(current && !supportedSchemes.includes(current) ? [current] : [])].map((scheme) => (
+                        <SelectItem key={scheme} value={scheme}>
+                            {schemeOptionLabel(scheme, schemeName(scheme))}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        ) : (
+            <Input
+                id={id}
+                className="font-mono"
+                value={value}
+                onChange={(event) => onValueChange(event.target.value)}
+                inputMode="numeric"
+                autoComplete="off"
+                required
+            />
+        );
+
+    const publicationStatus = !isSmpRecipient ? (
+        <StatusLabel shape="unknown" className="shrink-0 font-normal text-muted-foreground">
+            {t`Not in SMP`}
+        </StatusLabel>
+    ) : publishedOnSmp ? (
+        <StatusLabel shape="filled" tone="normal" className="shrink-0 font-normal">
+            {t`In SMP`}
+        </StatusLabel>
+    ) : (
+        <StatusLabel shape="half" tone="normal" className="shrink-0 font-normal">
+            {t`SMP pending`}
+        </StatusLabel>
+    );
+
+    const addForm = isAdding && (
+        <div className="rounded-md border p-4">
+            <InlineForm onSubmit={handleAdd} onCancel={cancelAdd} isPending={isSubmitting}>
+                <FormGrid>
+                    <FormField
+                        label={t`Scheme`}
+                        htmlFor="add-identifier-scheme"
+                        help={
+                            restricted
+                                ? t`The Peppol registration of this company only accepts the schemes listed.`
+                                : t`Common schemes: 0208 (Belgium), 0106 (Netherlands), 0225 (France), 9930 (Germany, VAT number)`
+                        }
+                    >
+                        {schemeField("add-identifier-scheme", formData.scheme, (scheme) => setFormData({ ...formData, scheme }))}
+                    </FormField>
+                    <FormField label={t`Identifier`} htmlFor="add-identifier-value">
+                        <Input
+                            id="add-identifier-value"
+                            className="font-mono"
+                            value={formData.identifier}
+                            onChange={(event) => setFormData({ ...formData, identifier: event.target.value })}
+                            autoComplete="off"
+                            required
+                        />
+                    </FormField>
+                    {canMigrate && (
+                        <FormField
+                            label={t`Migration key`}
+                            htmlFor="add-identifier-migration-key"
+                            optional
+                            className="sm:col-span-2"
+                            help={
+                                isSmpRecipient
+                                    ? t`Moving this identifier from another Peppol provider? Ask them for a migration key and enter it here. The identifier then moves to Recommand without a gap in reception.`
+                                    : t`Want to receive through Recommand on an identifier another Peppol provider holds? Ask them for a migration key and enter it here. It is used when you register the company as a recipient and, where required, the company is verified, so the identifier moves without a gap in reception.`
+                            }
+                        >
+                            <Input
+                                id="add-identifier-migration-key"
+                                className="font-mono"
+                                value={formData.migrationKey}
+                                autoComplete="off"
+                                aria-describedby="add-identifier-migration-key-help"
+                                onChange={(event) => setFormData({ ...formData, migrationKey: event.target.value })}
+                            />
+                        </FormField>
+                    )}
+                </FormGrid>
+            </InlineForm>
+        </div>
+    );
+
+    const list = isLoading ? (
+        <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
+    ) : identifiers.length === 0 ? (
+        !isAdding && <p className="text-sm text-muted-foreground">{t`No Peppol identifiers yet.`}</p>
+    ) : (
+        <InlineList>
+            {identifiers.map((identifier) => {
+                const peppolId = `${identifier.scheme}:${identifier.identifier}`;
+                if (editingId === identifier.id) {
+                    return (
+                        <InlineListItem key={identifier.id}>
+                            <InlineForm onSubmit={handleEdit} onCancel={cancelEdit} isPending={isSubmitting}>
+                                <FormGrid>
+                                    <FormField label={t`Scheme`} htmlFor={`edit-identifier-scheme-${identifier.id}`}>
+                                        {schemeField(
+                                            `edit-identifier-scheme-${identifier.id}`,
+                                            editFormData.scheme,
+                                            (scheme) => setEditFormData({ ...editFormData, scheme }),
+                                            identifier.scheme,
+                                        )}
+                                    </FormField>
+                                    <FormField label={t`Identifier`} htmlFor={`edit-identifier-value-${identifier.id}`}>
+                                        <Input
+                                            id={`edit-identifier-value-${identifier.id}`}
+                                            className="font-mono"
+                                            value={editFormData.identifier}
+                                            onChange={(event) => setEditFormData({ ...editFormData, identifier: event.target.value })}
+                                            autoComplete="off"
+                                            required
+                                        />
+                                    </FormField>
+                                </FormGrid>
+                            </InlineForm>
+                        </InlineListItem>
+                    );
+                }
+                if (migratingId === identifier.id) {
+                    return (
+                        <InlineListItem key={identifier.id}>
+                            <InlineForm
+                                onSubmit={() => handleMigrate(identifier.id)}
+                                onCancel={cancelMigrate}
+                                isPending={isSubmitting}
+                                submitLabel={t`Move to Recommand`}
+                            >
+                                <span className="font-mono text-xs">{peppolId}</span>
+                                <FormField
+                                    label={t`Migration key`}
+                                    htmlFor={`migration-key-${identifier.id}`}
+                                    help={
+                                        isSmpRecipient
+                                            ? t`Enter the migration key your current Peppol provider issued for this identifier. The registration moves to Recommand without a gap in reception.`
+                                            : t`Enter the migration key your current Peppol provider issued for this identifier. It is used when you register the company as a recipient and, where required, the company is verified, so the identifier moves to Recommand without a gap in reception.`
+                                    }
+                                >
+                                    <Input
+                                        id={`migration-key-${identifier.id}`}
+                                        className="font-mono"
+                                        value={migrationKey}
+                                        autoComplete="off"
+                                        aria-describedby={`migration-key-${identifier.id}-help`}
+                                        onChange={(event) => setMigrationKey(event.target.value)}
+                                        required
+                                    />
+                                </FormField>
+                            </InlineForm>
+                        </InlineListItem>
+                    );
+                }
+                const name = schemeName(identifier.scheme);
+                return (
+                    <InlineListItem key={identifier.id}>
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="truncate font-mono text-xs" title={peppolId}>
+                                {peppolId}
+                            </span>
+                            <span className="truncate text-xs text-muted-foreground">
+                                {[name, t`updated ${format(identifier.updatedAt, "date")}`].filter(Boolean).join(" · ")}
+                            </span>
+                            {restricted && !supportedSchemes.includes(identifier.scheme) && (
+                                <p className="text-xs text-destructive">
+                                    {t`This scheme is not accepted by the Peppol registration of this company. Remove or change this identifier.`}
+                                </p>
+                            )}
+                            {migrationStatus(identifier.id)}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3">
+                            {publicationStatus}
+                            <div className="flex items-center gap-1">
+                                {canMigrateExisting && (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        onClick={() => startMigrate(identifier.id)}
+                                        aria-label={t`Move ${peppolId} to Recommand`}
+                                        title={t`Move to Recommand`}
+                                    >
+                                        <ArrowRightLeft />
+                                    </Button>
+                                )}
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    onClick={() => startEdit(identifier)}
+                                    aria-label={t`Edit ${peppolId}`}
+                                    title={t`Edit`}
+                                >
+                                    <Pencil />
+                                </Button>
+                                <ConfirmDialog
+                                    title={t`Delete Peppol ID`}
+                                    description={
+                                        isSmpRecipient
+                                            ? t`${peppolId} is removed from the Peppol registration of this company in the SMP. Documents sent to it no longer reach the company through Recommand.`
+                                            : t`${peppolId} is removed from this company.`
+                                    }
+                                    confirmButtonText={t`Delete Peppol ID`}
+                                    onConfirm={() => handleDelete(identifier.id)}
+                                    trigger={
+                                        <Button
+                                            variant="ghost-destructive"
+                                            size="icon-sm"
+                                            aria-label={t`Delete ${peppolId}`}
+                                            title={t`Delete`}
+                                        >
+                                            <Trash2 />
+                                        </Button>
+                                    }
+                                />
+                            </div>
+                        </div>
+                    </InlineListItem>
+                );
+            })}
+        </InlineList>
+    );
+
+    const addButton = !isAdding && (
+        <Button variant="outline" size="sm" onClick={startAdd} disabled={isLoading}>
+            {t`Add Peppol ID`}
+        </Button>
+    );
+
+    if (embedded) {
         return (
-            <Card>
-                <CardHeader>
-                    <CardTitle>{t`Company Identifiers`}</CardTitle>
-                    <CardDescription>{t`Manage your company identifiers`}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex items-center justify-center h-32">
-                        <div className="text-center text-muted-foreground">{t`Loading...`}</div>
-                    </div>
-                </CardContent>
-            </Card>
+            <div className="flex flex-col gap-3">
+                {addForm}
+                {list}
+                {addButton && <div>{addButton}</div>}
+            </div>
         );
     }
 
     return (
-        <Card>
-            <CardHeader>
-                <div className="flex items-center justify-between gap-4">
-                    <div>
-                        <CardTitle>{t`Company Identifiers`}</CardTitle>
-                        <CardDescription className="text-balance">
-                            {t`Identifiers are used to identify your company in the Peppol network.`}
-                        </CardDescription>
-                    </div>
-                    {!isAdding && (
-                        <Button onClick={() => { setFormData({ ...emptyForm, scheme: defaultScheme }); setIsAdding(true); }} size="sm">
-                            <Plus className="h-4 w-4" />
-                            {t`Add Identifier`}
-                        </Button>
-                    )}
-                </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                {/* Add Form */}
-                {isAdding && (
-                    <div className="p-4 border rounded-lg bg-muted/50">
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="add-scheme">{t`Scheme`}</Label>
-                                {restricted ? (
-                                    <Select value={formData.scheme} onValueChange={(scheme) => setFormData({ ...formData, scheme })}>
-                                        <SelectTrigger id="add-scheme" className="w-full">
-                                            <SelectValue placeholder={t`Select a scheme`} />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {supportedSchemes.map((scheme) => (
-                                                <SelectItem key={scheme} value={scheme}>{schemeLabel(scheme)}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                ) : (
-                                    <Input
-                                        id="add-scheme"
-                                        placeholder={t`e.g., 0208 (Belgium)`}
-                                        value={formData.scheme}
-                                        onChange={(e) => setFormData({ ...formData, scheme: e.target.value })}
-                                    />
-                                )}
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="add-identifier">{t`Identifier`}</Label>
-                                <Input
-                                    id="add-identifier"
-                                    placeholder={t`e.g., 1012081766`}
-                                    value={formData.identifier}
-                                    onChange={(e) => setFormData({ ...formData, identifier: e.target.value })}
-                                />
-                            </div>
-                        </div>
-
-                        <p className="text-xs text-muted-foreground mt-2">
-                            {restricted
-                                ? t`The Peppol registration of this company only accepts the schemes listed above.`
-                                : t`Common schemes: 0208 (Belgium), 0106 (Netherlands), 0225 (France), 9930 (Germany, VAT number)`}
-                        </p>
-                        {canMigrate && (
-                            <div className="space-y-2 mt-4">
-                                <Label htmlFor="add-migration-key">{t`Migration key (optional)`}</Label>
-                                <Input
-                                    id="add-migration-key"
-                                    placeholder="Ab12$#xyZ9!kLm"
-                                    value={formData.migrationKey}
-                                    autoComplete="off"
-                                    onChange={(e) => setFormData({ ...formData, migrationKey: e.target.value })}
-                                />
-                                <p className="text-xs text-muted-foreground">
-                                    {isSmpRecipient
-                                        ? t`Moving this identifier from another Peppol provider? Ask them for a migration key and enter it here. The identifier then moves to Recommand without a gap in reception.`
-                                        : t`Want to receive through Recommand on an identifier another Peppol provider holds? Ask them for a migration key and enter it here. It is used when you register the company as a recipient and, where required, the company is verified, so the identifier moves without a gap in reception.`}
-                                </p>
-                            </div>
-                        )}
-                        <div className="flex gap-2 mt-4 justify-end">
-                            <AsyncButton onClick={handleAdd} size="sm" disabled={isSubmitting}>
-                                <Check className="h-4 w-4" />
-                                {t`Add`}
-                            </AsyncButton>
-                            <Button onClick={cancelAdd} variant="outline" size="sm" disabled={isSubmitting}>
-                                <X className="h-4 w-4" />
-                                {t`Cancel`}
-                            </Button>
-                        </div>
-                    </div>
-                )}
-
-                {/* Identifiers List */}
-                <div className="space-y-2">
-                    {identifiers.length === 0 ? (
-                        <div className="text-center py-8 text-muted-foreground">
-                            <p>{t`No identifiers found`}</p>
-                            <p className="text-sm">{t`Add your first identifier to get started`}</p>
-                        </div>
-                    ) : (
-                        identifiers.map((identifier) => (
-                            <div key={identifier.id} className="flex items-center justify-between p-3 border rounded-lg gap-4">
-                                {editingId === identifier.id ? (
-                                    // Edit Form
-                                    <div className="flex-1 space-y-4">
-                                        <div className="grid grid-cols-2 gap-2">
-                                            <div className="space-y-1">
-                                                <Label htmlFor={`edit-scheme-${identifier.id}`} className="text-xs">{t`Scheme`}</Label>
-                                                {restricted ? (
-                                                    <Select value={editFormData.scheme} onValueChange={(scheme) => setEditFormData({ ...editFormData, scheme })}>
-                                                        <SelectTrigger id={`edit-scheme-${identifier.id}`} className="w-full">
-                                                            <SelectValue placeholder={t`Select a scheme`} />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {[...supportedSchemes, ...(supportedSchemes.includes(identifier.scheme) ? [] : [identifier.scheme])].map((scheme) => (
-                                                                <SelectItem key={scheme} value={scheme}>{schemeLabel(scheme)}</SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
-                                                ) : (
-                                                    <Input
-                                                        id={`edit-scheme-${identifier.id}`}
-                                                        value={editFormData.scheme}
-                                                        onChange={(e) => setEditFormData({ ...editFormData, scheme: e.target.value })}
-                                                        size={1}
-                                                    />
-                                                )}
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label htmlFor={`edit-identifier-${identifier.id}`} className="text-xs">{t`Identifier`}</Label>
-                                                <Input
-                                                    id={`edit-identifier-${identifier.id}`}
-                                                    value={editFormData.identifier}
-                                                    onChange={(e) => setEditFormData({ ...editFormData, identifier: e.target.value })}
-                                                    size={1}
-                                                />
-                                            </div>
-                                        </div>
-                                        <div className="flex gap-2 justify-end">
-                                            <AsyncButton onClick={handleEdit} size="sm" variant="default" disabled={isSubmitting}>
-                                                <Check className="h-4 w-4" />
-                                                {t`Save Changes`}
-                                            </AsyncButton>
-                                            <Button onClick={cancelEdit} size="sm" variant="outline" disabled={isSubmitting}>
-                                                <X className="h-4 w-4" />
-                                                {t`Cancel Edit`}
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ) : migratingId === identifier.id ? (
-                                    // Migration key form
-                                    <div className="flex-1 space-y-3">
-                                        <div className="font-medium">{identifier.scheme}:{identifier.identifier}</div>
-                                        <div className="space-y-1">
-                                            <Label htmlFor={`migration-key-${identifier.id}`} className="text-xs">{t`Migration key`}</Label>
-                                            <Input
-                                                id={`migration-key-${identifier.id}`}
-                                                placeholder="Ab12$#xyZ9!kLm"
-                                                value={migrationKey}
-                                                autoComplete="off"
-                                                onChange={(e) => setMigrationKey(e.target.value)}
-                                                size={1}
-                                            />
-                                            <p className="text-xs text-muted-foreground">
-                                                {isSmpRecipient
-                                                    ? t`Enter the migration key your current Peppol provider issued for this identifier. The registration moves to Recommand without a gap in reception.`
-                                                    : t`Enter the migration key your current Peppol provider issued for this identifier. It is used when you register the company as a recipient and, where required, the company is verified, so the identifier moves to Recommand without a gap in reception.`}
-                                            </p>
-                                        </div>
-                                        <div className="flex gap-2 justify-end">
-                                            <AsyncButton onClick={() => handleMigrate(identifier.id)} size="sm" disabled={isSubmitting}>
-                                                <ArrowRightLeft className="h-4 w-4" />
-                                                {t`Move to Recommand`}
-                                            </AsyncButton>
-                                            <Button onClick={cancelMigrate} size="sm" variant="outline" disabled={isSubmitting}>
-                                                <X className="h-4 w-4" />
-                                                {t`Cancel`}
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    // Display
-                                    <div className="flex-1">
-                                        <div className="font-medium">{identifier.scheme}:{identifier.identifier}</div>
-                                        <div className="text-xs text-muted-foreground">
-                                            {t`Updated: ${new Date(identifier.updatedAt).toLocaleDateString(language)}`}
-                                        </div>
-                                        {restricted && !supportedSchemes.includes(identifier.scheme) && (
-                                            <div className="text-xs text-destructive">
-                                                {t`This scheme is not accepted by the Peppol registration of this company. Remove or change this identifier.`}
-                                            </div>
-                                        )}
-                                        {migrationStatus(identifier.id)}
-                                    </div>
-                                )}
-
-                                {editingId === identifier.id || migratingId === identifier.id ? null : (
-                                    <div className="flex gap-2">
-                                        {canMigrateExisting && (
-                                            <Button
-                                                onClick={() => startMigrate(identifier.id)}
-                                                size="sm"
-                                                variant="outline"
-                                                title={t`Migrate to Recommand`}
-                                            >
-                                                <ArrowRightLeft className="h-4 w-4" />
-                                            </Button>
-                                        )}
-                                        <Button
-                                            onClick={() => startEdit(identifier)}
-                                            size="sm"
-                                            variant="outline"
-                                        >
-                                            <Edit className="h-4 w-4" />
-                                        </Button>
-                                        <AsyncButton
-                                            onClick={() => handleDelete(identifier.id)}
-                                            size="sm"
-                                            variant="destructive"
-                                        >
-                                            <Trash2 className="h-4 w-4" />
-                                        </AsyncButton>
-                                    </div>
-                                )}
-                            </div>
-                        ))
-                    )}
-                </div>
-            </CardContent>
-        </Card>
+        <Section
+            title={t`Peppol identifiers`}
+            description={t`Peppol identifiers identify your company on the Peppol network.`}
+            action={addButton}
+        >
+            {addForm}
+            {list}
+        </Section>
     );
 }

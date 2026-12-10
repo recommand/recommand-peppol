@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { FormField, FormGrid } from "@core/components/form-section";
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
 import { Textarea } from "@core/components/ui/textarea";
 import { LineItemsEditor } from "./line-items-editor";
-import { PaymentMeansForm } from "./payment-means-form";
-import { FieldLabel, FormRow } from "./form-row";
+import { PaymentSection, ReferencesSection } from "./document-sections";
+import { useFieldError } from "./send-errors";
 import type { Invoice, Party } from "@peppol/utils/parsing/invoice/schemas";
 import { format } from "date-fns";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -16,6 +16,7 @@ import type { DocumentDefaults } from "@peppol/api/document-defaults";
 import { DocumentType } from "@peppol/utils/parsing/send-document";
 import {
   applyCustomerParty,
+  fillDefaults,
   type DocumentDraft,
   type Updater,
 } from "./document-updates";
@@ -54,7 +55,7 @@ export function InvoiceForm({
   // A new document for each team, company and document type. The page starts
   // an empty one when the type changes; this fills in the defaults.
   useEffect(() => {
-    setInvoice(() => ({
+    setInvoice(fillDefaults(() => ({
       invoiceNumber: "",
       issueDate: format(new Date(), "yyyy-MM-dd"),
       dueDate: format(
@@ -63,7 +64,7 @@ export function InvoiceForm({
       ),
       lines: [],
       attachments: [],
-    }));
+    })));
     lastAutoInvoiceNumberRef.current = null;
     lastAutoIbanRef.current = null;
   }, [activeTeam?.id, companyId, isSelfBilling]);
@@ -147,7 +148,7 @@ export function InvoiceForm({
         const suggestedIban =
           typeof suggestedIbanRaw === "string" ? suggestedIbanRaw.trim() : "";
 
-        setInvoice((prev) => {
+        setInvoice(fillDefaults((prev) => {
           let next = prev;
 
           // Handle invoice number suggestion
@@ -212,7 +213,7 @@ export function InvoiceForm({
           }
 
           return next;
-        });
+        }));
       } catch {
         return;
       }
@@ -269,23 +270,37 @@ export function InvoiceForm({
       ? (invoice.vat.exemptionReason as string) || ""
       : "";
 
+  const errors = {
+    invoiceNumber: useFieldError("document.invoiceNumber"),
+    issueDate: useFieldError("document.issueDate"),
+    dueDate: useFieldError("document.dueDate"),
+    exemptionReason: useFieldError("document.vat.exemptionReason"),
+    vat: useFieldError("document.vat"),
+  };
+  const isSuggestedNumber =
+    !!invoice.invoiceNumber && invoice.invoiceNumber === lastAutoInvoiceNumberRef.current;
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <FieldLabel htmlFor="invoiceNumber">{t`Invoice number`}</FieldLabel>
+      <FormGrid>
+        <FormField
+          label={t`Invoice number`}
+          htmlFor="invoiceNumber"
+          help={isSuggestedNumber ? t`Follows the last number you sent. You can change it.` : undefined}
+          error={errors.invoiceNumber}
+        >
           <Input
             id="invoiceNumber"
             className="font-mono"
             value={invoice.invoiceNumber || ""}
             onChange={(e) => handleFieldChange("invoiceNumber", e.target.value)}
-            placeholder="INV-2026-001"
             required
+            aria-describedby={isSuggestedNumber ? "invoiceNumber-help" : undefined}
+            aria-invalid={!!errors.invoiceNumber || undefined}
           />
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <FieldLabel htmlFor="issueDate">{t`Issue date`}</FieldLabel>
+        </FormField>
+        <FormGrid className="grid-cols-2">
+          <FormField label={t`Issue date`} htmlFor="issueDate" error={errors.issueDate}>
             <Input
               id="issueDate"
               type="date"
@@ -296,10 +311,10 @@ export function InvoiceForm({
                   e.target.value?.trim() ? e.target.value.trim() : null
                 )
               }
+              aria-invalid={!!errors.issueDate || undefined}
             />
-          </div>
-          <div>
-            <FieldLabel htmlFor="dueDate">{t`Due date`}</FieldLabel>
+          </FormField>
+          <FormField label={t`Due date`} htmlFor="dueDate" optional error={errors.dueDate}>
             <Input
               id="dueDate"
               type="date"
@@ -310,10 +325,11 @@ export function InvoiceForm({
                   e.target.value?.trim() ? e.target.value.trim() : null
                 )
               }
+              aria-invalid={!!errors.dueDate || undefined}
             />
-          </div>
-        </div>
-      </div>
+          </FormField>
+        </FormGrid>
+      </FormGrid>
 
       <LineItemsEditor
         lines={invoice.lines || []}
@@ -322,88 +338,36 @@ export function InvoiceForm({
       />
 
       {requiresExemptionReason && (
-        <div>
-          <FieldLabel htmlFor="vatExemptionReason">{t`VAT exemption reason`}</FieldLabel>
+        <FormField
+          label={t`VAT exemption reason`}
+          htmlFor="vatExemptionReason"
+          help={t`Why the invoice is exempt from VAT.`}
+          error={errors.exemptionReason ?? errors.vat}
+        >
           <Textarea
             id="vatExemptionReason"
             value={vatExemptionReason}
             onChange={(e) => handleVatExemptionReasonChange(e.target.value)}
-            placeholder={t`Reason why the invoice is exempt from VAT`}
             rows={3}
             required
+            aria-describedby="vatExemptionReason-help"
+            aria-invalid={!!(errors.exemptionReason ?? errors.vat) || undefined}
           />
-        </div>
+        </FormField>
       )}
 
       <div className="border-t">
         {rowsBefore}
-        <FormRow
-          title={t`Payment`}
-          summary={paymentSummary(invoice.paymentMeans) ?? t`None`}
-        >
-          <PaymentMeansForm
-            paymentMeans={invoice.paymentMeans || []}
-            onChange={(paymentMeans) =>
-              handleFieldChange("paymentMeans", paymentMeans)
-            }
-          />
-        </FormRow>
-        <FormRow
-          title={t`References and notes`}
-          summary={
-            [invoice.buyerReference, invoice.purchaseOrderReference, invoice.note]
-              .filter((value) => typeof value === "string" && value.trim())
-              .join(" · ") || t`None`
-          }
-        >
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="buyerReference">{t`Buyer Reference`}</Label>
-              <Input
-                id="buyerReference"
-                value={invoice.buyerReference || ""}
-                onChange={(e) =>
-                  handleFieldChange("buyerReference", e.target.value)
-                }
-                placeholder={t`An identifier assigned by the buyer for internal routing purposes.`}
-              />
-            </div>
-            <div>
-              <Label htmlFor="purchaseOrderReference">{t`Purchase Order Reference`}</Label>
-              <Input
-                id="purchaseOrderReference"
-                value={invoice.purchaseOrderReference || ""}
-                onChange={(e) =>
-                  handleFieldChange(
-                    "purchaseOrderReference",
-                    e.target.value.trim() ? e.target.value : null
-                  )
-                }
-                placeholder="4500012345"
-              />
-            </div>
-            <div className="col-span-2">
-              <Label htmlFor="note">{t`Note`}</Label>
-              <Textarea
-                id="note"
-                value={invoice.note || ""}
-                onChange={(e) => handleFieldChange("note", e.target.value)}
-                placeholder={t`Thank you for your business`}
-                rows={3}
-              />
-            </div>
-          </div>
-        </FormRow>
+        <PaymentSection
+          paymentMeans={invoice.paymentMeans}
+          onChange={(paymentMeans) => handleFieldChange("paymentMeans", paymentMeans)}
+        />
+        <ReferencesSection
+          values={invoice}
+          onChange={(field, value) => handleFieldChange(field, value)}
+        />
         {rowsAfter}
       </div>
     </div>
   );
-}
-
-function paymentSummary(paymentMeans: unknown): string | null {
-  if (!Array.isArray(paymentMeans)) return null;
-  const ibans = paymentMeans
-    .map((means: { iban?: unknown }) => (typeof means?.iban === "string" ? means.iban.trim() : ""))
-    .filter(Boolean);
-  return ibans.length > 0 ? ibans.join(", ") : null;
 }

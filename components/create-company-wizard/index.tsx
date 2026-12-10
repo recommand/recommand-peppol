@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { Company, CompanyFormData } from "@peppol/types/company";
 import { defaultCompanyFormData } from "@peppol/types/company";
 import { Step1Vat } from "./step-1-vat";
@@ -10,6 +11,7 @@ import { Step6Verification } from "./step-6-verification";
 import { useTranslation } from "@core/hooks/use-translation";
 import { isVerificationEnforced } from "@peppol/utils/playground";
 import { StatusPixel } from "@core/components/ui/status-pixel";
+import { Button } from "@core/components/ui/button";
 import { cn } from "@core/lib/utils";
 import { COUNTRIES } from "@peppol/utils/countries";
 import { createRegionNames, regionDisplayName } from "@core/lib/regions";
@@ -28,6 +30,8 @@ export type CreateCompanyWizardState = {
     verificationEnforced: boolean;
     name: string;
     isSmpRecipient: boolean;
+    /** Whether details have been entered that are lost when leaving, because the company is not created yet. */
+    hasUnsavedChanges: boolean;
 };
 
 type CreateCompanyWizardProps = {
@@ -46,6 +50,12 @@ type CreateCompanyWizardProps = {
     offerSetUpLater?: boolean;
     /** Follows the flow, for a page that shows where it stands next to it. */
     onStateChange?: (state: CreateCompanyWizardState) => void;
+    /**
+     * The search parameter that shows the step, counted from 1, such as `step`
+     * for `?step=2`. The URL follows the flow; the details entered so far are
+     * not in it, so a URL pointing at a later step starts at the first.
+     */
+    stepParam?: string;
 };
 
 type DisplayStep = {
@@ -57,12 +67,13 @@ type DisplayStep = {
 
 /**
  * Creates a company step by step: country and VAT, company information,
- * sending and receiving (which creates the company), its Peppol addresses and,
+ * sending and receiving (which creates the company), its Peppol identifiers and,
  * when the team requires it, verification. Finished steps stay listed with a
  * summary, and can be opened again until the company is created.
  */
-export function CreateCompanyWizard({ teamId, verificationRequirements, useTestNetwork, initialData, onComplete, onCancel, offerSetUpLater = false, onStateChange }: CreateCompanyWizardProps) {
+export function CreateCompanyWizard({ teamId, verificationRequirements, useTestNetwork, initialData, onComplete, onCancel, offerSetUpLater = false, onStateChange, stepParam }: CreateCompanyWizardProps) {
     const { t, language } = useTranslation();
+    const [searchParams, setSearchParams] = useSearchParams();
     const regionNames = createRegionNames(language);
     const [step, setStep] = useState(1);
     // An initial country given as undefined leaves the country unchosen.
@@ -83,10 +94,27 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
         { key: "vat", title: t`Country and VAT`, internal: [1] },
         { key: "info", title: t`Company information`, internal: [2] },
         { key: "usage", title: t`Sending and receiving`, internal: [3, 4] },
-        { key: "identifiers", title: t`Peppol addresses`, internal: [5] },
+        { key: "identifiers", title: t`Peppol identifiers`, internal: [5] },
         ...(verificationRequired ? [{ key: "verification" as const, title: t`Verification`, internal: [6] }] : []),
     ];
     const currentIndex = Math.max(0, displaySteps.findIndex((displayStep) => displayStep.internal.includes(step)));
+
+    const hasUnsavedChanges = !createdCompany && step > 1;
+    const urlStep = stepParam ? searchParams.get(stepParam) : null;
+
+    useEffect(() => {
+        if (!stepParam) return;
+        const shown = String(currentIndex + 1);
+        if (urlStep === shown) return;
+        setSearchParams(
+            (previous) => {
+                const next = new URLSearchParams(previous);
+                next.set(stepParam, shown);
+                return next;
+            },
+            { replace: true, preventScrollReset: true }
+        );
+    }, [stepParam, urlStep, currentIndex, setSearchParams]);
 
     useEffect(() => {
         onStateChange?.({
@@ -98,8 +126,9 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
             verificationEnforced,
             name: createdCompany?.name ?? formData.name,
             isSmpRecipient: createdCompany?.isSmpRecipient ?? formData.isSmpRecipient,
+            hasUnsavedChanges,
         });
-    }, [currentIndex, displaySteps.length, createdCompany, verificationRequired, verificationEnforced, formData.name, formData.isSmpRecipient]);
+    }, [currentIndex, displaySteps.length, createdCompany, verificationRequired, verificationEnforced, formData.name, formData.isSmpRecipient, hasUnsavedChanges]);
 
     const mergeData = (partial: Partial<CompanyFormData>) => {
         setFormData((prev) => ({ ...prev, ...partial }));
@@ -254,13 +283,9 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
                             </span>
                             {summary && <span className="hidden min-w-0 flex-1 truncate text-sm text-foreground/80 sm:block">{summary}</span>}
                             {target !== null && (
-                                <button
-                                    type="button"
-                                    className="ml-auto shrink-0 text-sm underline decoration-1 [text-underline-position:from-font] hover:text-muted-foreground"
-                                    onClick={() => setStep(target)}
-                                >
+                                <Button type="button" variant="ghost" size="sm" className="-my-1 ml-auto" onClick={() => setStep(target)}>
                                     {t`Edit`}
-                                </button>
+                                </Button>
                             )}
                         </div>
                         {state === "current" && <div className="px-5 pt-3 pb-5">{renderStep()}</div>}

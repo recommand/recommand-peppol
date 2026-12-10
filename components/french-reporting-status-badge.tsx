@@ -1,6 +1,7 @@
 import { Badge } from "@core/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@core/components/ui/tooltip";
 import { useTranslation } from "@core/hooks/use-translation";
+import { useDateFormat } from "@core/hooks/use-date-format";
 
 export type FrenchReportingStatusValue =
   | "accepted"
@@ -29,6 +30,7 @@ type FrenchReportingStatusBadgeProps = {
  */
 export function FrenchReportingStatusBadge({ reporting, size = "md" }: FrenchReportingStatusBadgeProps) {
   const { t } = useTranslation();
+  const { format } = useDateFormat();
   if (!reporting) {
     return null;
   }
@@ -59,7 +61,9 @@ export function FrenchReportingStatusBadge({ reporting, size = "md" }: FrenchRep
     details.push(t`Simulated: this report is recorded but not filed.`);
   }
   if (reporting.periodEnd) {
-    details.push(t`Reporting period ends ${reporting.periodEnd}.`);
+    // The last day of the period, without a time of day.
+    const periodEnd = format(reporting.periodEnd, "date", { timeZone: "UTC" }) || reporting.periodEnd;
+    details.push(t`Reporting period ends ${periodEnd}.`);
   }
   if (reporting.outcomeCode) {
     details.push(t`Outcome code ${reporting.outcomeCode}.`);
@@ -68,7 +72,7 @@ export function FrenchReportingStatusBadge({ reporting, size = "md" }: FrenchRep
     details.push(t`The tax administration has not accepted the filing yet; the report is final once its outcome code is 300.`);
   }
   if (reporting.checkedAt) {
-    details.push(t`Last checked ${new Date(reporting.checkedAt).toLocaleString()}.`);
+    details.push(t`Last checked ${format(reporting.checkedAt, "dateTime")}.`);
   }
 
   const badge = (
