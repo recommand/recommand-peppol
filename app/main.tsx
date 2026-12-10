@@ -1,12 +1,12 @@
 import React, { useEffect } from "react";
 import {
   BookOpen,
-  Building,
-  Database,
+  BookUser,
+  Building2,
   FileText,
   LayoutDashboard,
   Tag,
-  Webhook,
+  Workflow,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useMenuItemActions } from "@core/lib/menu-store";
@@ -114,7 +114,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
     registerMenuItem({
       id: "main.companies",
       title: t`Companies`,
-      icon: Building,
+      icon: Building2,
       href: "/companies",
       order: -10,
     });
@@ -127,7 +127,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       id: "automation.webhooks",
       groupId: "automation",
       title: t`Rules and webhooks`,
-      icon: Webhook,
+      icon: Workflow,
       href: "/webhooks",
       order: 0,
     });
@@ -155,7 +155,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       id: "legacy.supporting-data",
       groupId: "legacy",
       title: t`Customers & suppliers`,
-      icon: Database,
+      icon: BookUser,
       href: "/customers",
     });
 

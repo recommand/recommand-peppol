@@ -1773,3 +1773,7 @@ Identifiers,Identificaties
 Notification email addresses,E-mailadressen voor meldingen
 E-reporting,E-reporting
 Webhooks,Webhooks
+API request or preview,API-verzoek of voorbeeld
+Full size,Volledig formaat
+Generated PDF\, attached to the Peppol document. Updates as you type.,Gegenereerde PDF\, toegevoegd aan het Peppol-document. Wordt bijgewerkt terwijl je typt.
+The document as rendered; no PDF is attached. Updates as you type.,Het document zoals het wordt weergegeven; er wordt geen PDF toegevoegd. Wordt bijgewerkt terwijl je typt.
