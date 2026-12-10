@@ -1680,6 +1680,18 @@ Send events to your systems by webhook or email · 1 rule\, {0} enabled,Ereignis
 The selected document and its delivery history are removed from Recommand. This cannot be undone.,Das ausgewählte Dokument und sein Zustellungsverlauf werden aus Recommand entfernt. Dies kann nicht rückgängig gemacht werden.
 Validation found 1 error,Bei der Validierung wurde 1 Fehler gefunden
 View delivery,Zustellung anzeigen
+A scheme code and an identifier\, such as 0208:0123456789.,Ein Schemacode und eine Kennung\, zum Beispiel 0208:0123456789.
+Fill in the recipient's Peppol ID to validate the document.,Geben Sie die Peppol-ID des Empfängers ein\, um das Dokument zu validieren.
+Fill in the recipient's Peppol ID\, or turn on email delivery.,Geben Sie die Peppol-ID des Empfängers ein oder aktivieren Sie den Versand per E-Mail.
+Add an email recipient\, or fill in the recipient's Peppol ID.,Fügen Sie einen E-Mail-Empfänger hinzu oder geben Sie die Peppol-ID des Empfängers ein.
+Enter a number,Geben Sie eine Zahl ein
+Enter a valid value,Geben Sie einen gültigen Wert ein
+Choose one of the options,Wählen Sie eine der Optionen
+Use at most {0} characters,Verwenden Sie höchstens {0} Zeichen
+Use at least {0} characters,Verwenden Sie mindestens {0} Zeichen
+Search customers,Kunden suchen
+Search suppliers,Lieferanten suchen
+Name\, VAT or external ID,Name\, USt-IdNr. oder externe ID
 Delete companies,Unternehmen löschen
 Read companies,Unternehmen anzeigen
 See companies\, and look up company data by VAT or enterprise number,Unternehmen anzeigen und Unternehmensdaten über USt- oder Unternehmensnummer abrufen

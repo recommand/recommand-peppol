@@ -474,6 +474,20 @@ export function DocumentForm({
       toast.error(t`Please select a company`);
       return;
     }
+    // Validating writes the document for a Peppol recipient, so it needs one.
+    if (!formData.recipient?.trim()) {
+      fail(
+        {
+          recipient: [
+            formData.email
+              ? t`Fill in the recipient's Peppol ID to validate the document.`
+              : t`Fill in the recipient's Peppol ID, or turn on email delivery.`,
+          ],
+        },
+        payload
+      );
+      return;
+    }
     setIsValidating(true);
     try {
       // Generating writes and validates the document exactly as sending does,
@@ -518,10 +532,13 @@ export function DocumentForm({
       formData.documentType as DocumentType
     );
 
+    if (!hasRecipient && !formData.email) {
+      fail({ recipient: [t`Fill in the recipient's Peppol ID, or turn on email delivery.`] }, payload);
+      return;
+    }
+
     if (!hasRecipient && !hasEmailRecipients) {
-      toast.error(
-        t`Please enter a recipient Peppol ID or configure email delivery`
-      );
+      fail({ "email.to": [t`Add an email recipient, or fill in the recipient's Peppol ID.`] }, payload);
       return;
     }
 
@@ -640,7 +657,7 @@ export function DocumentForm({
               value={formData.recipient || ""}
               onChange={handleRecipientChange}
               documentKind={documentKind}
-              optional
+              emailDelivery={!!formData.email}
               invalid={!!recipientError}
             />
           </FormField>
@@ -700,8 +717,8 @@ export function DocumentForm({
           </>
         )}
 
-        <div className="sticky bottom-0 z-10 -mx-gutter mt-auto flex items-center justify-between gap-4 bg-background px-gutter py-4">
-          <div className="min-w-0 text-xs" aria-live="polite">
+        <div className="sticky bottom-0 z-10 -mx-gutter mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-background px-gutter py-4">
+          <div className="min-w-0 flex-1 basis-60 text-xs" aria-live="polite">
             {outcome?.kind === "validated" && (
               <StatusLabel tone="positive" className="text-xs font-normal">
                 {t`Validated against the Peppol rules · no issues`}
@@ -724,7 +741,7 @@ export function DocumentForm({
               </span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {type !== "xml" && (
               <Button
                 type="button"

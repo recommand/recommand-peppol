@@ -8,7 +8,7 @@ import {
   Tag,
   Webhook,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useMenuItemActions } from "@core/lib/menu-store";
 import { useOnboardingActions } from "@core/lib/onboarding-store";
 import { useUIConfigActions } from "@core/lib/ui-config-store";
@@ -19,6 +19,7 @@ import type { Team } from "@core/data/teams";
 import { API_KEYS_UI_CONFIG, type ApiKeysUIConfig } from "@core/lib/api-keys-ui-config";
 import { SETTINGS_UI_CONFIG, type SettingsUIConfig } from "@core/lib/settings-ui-config";
 import { AUTH_ASIDE_UI_CONFIG, type AuthAsideUIConfig } from "@core/lib/auth-ui-config";
+import { TOPBAR_ACTIONS_UI_CONFIG } from "@core/lib/topbar-ui-config";
 import AddPlayground from "./add-playground";
 import PlaygroundUI from "./playground-ui";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -29,6 +30,19 @@ const companiesClient = rc<Companies>("peppol");
 
 const loginArtwork = new URL("./assets/login-undercurrent.png", import.meta.url).href;
 
+/**
+ * Sending is the app's main action. It sits in the top bar where documents
+ * are the subject: the overview and the documents list. A document's own page
+ * has its own actions, and other pages are about other things.
+ */
+function SendDocumentAction() {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const path = pathname.replace(/\/+$/, "") || "/";
+  if (path !== "/" && path !== "/documents") return null;
+  return <ButtonLink render={<Link to="/send-document" />}>{t`Send document`}</ButtonLink>;
+}
+
 export default function Main({ children }: { children: React.ReactNode }) {
   const { registerMenuItem, registerMenuGroup } = useMenuItemActions();
   const { registerOnboardingStep } = useOnboardingActions();
@@ -36,12 +50,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
 
   useEffect(() => {
-    // Sending is the app's main action, so it sits in the top bar of every
-    // page rather than in the navigation.
-    setUIConfig(
-      "topbar.actions",
-      <ButtonLink render={<Link to="/send-document" />}>{t`Send document`}</ButtonLink>,
-    );
+    setUIConfig(TOPBAR_ACTIONS_UI_CONFIG, <SendDocumentAction />);
 
     // Under each team's name: production or playground.
     setUIConfig("team-switcher.meta", (team: Team, place: "sidebar" | "panel") => (

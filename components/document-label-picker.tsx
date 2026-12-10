@@ -76,7 +76,7 @@ export function DocumentLabelPicker({
                   type="button"
                   disabled={updatingLabelId !== null}
                   onClick={() => handleSelect(label)}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50"
                 >
                   <div
                     className="h-3 w-3 rounded-full"

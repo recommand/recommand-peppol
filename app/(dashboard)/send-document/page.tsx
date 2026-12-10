@@ -194,7 +194,7 @@ export default function SendDocumentPage() {
       description={t`Fields map 1:1 to the API request.`}
       controls={
         <Tabs value={kind} onValueChange={(value) => handleKindChange(value as Kind)}>
-          <TabsList className="max-w-full overflow-x-auto" aria-label={t`Kind of document`}>
+          <TabsList className="max-w-full justify-start overflow-x-auto [scrollbar-width:none]" aria-label={t`Kind of document`}>
             <TabsTrigger value="invoice">{t`Invoice`}</TabsTrigger>
             <TabsTrigger value="credit-note">{t`Credit note`}</TabsTrigger>
             <TabsTrigger value="self-billing-invoice">{t`Self-billing invoice`}</TabsTrigger>

@@ -1680,6 +1680,18 @@ Send events to your systems by webhook or email · 1 rule\, {0} enabled,Stuur ge
 The selected document and its delivery history are removed from Recommand. This cannot be undone.,Het geselecteerde document en de afleveringsgeschiedenis ervan worden uit Recommand verwijderd. Dit kan niet ongedaan worden gemaakt.
 Validation found 1 error,Validatie vond 1 fout
 View delivery,Aflevering bekijken
+A scheme code and an identifier\, such as 0208:0123456789.,Een schemacode en een identificatie\, zoals 0208:0123456789.
+Fill in the recipient's Peppol ID to validate the document.,Vul de Peppol-ID van de ontvanger in om het document te valideren.
+Fill in the recipient's Peppol ID\, or turn on email delivery.,Vul de Peppol-ID van de ontvanger in\, of zet verzending via e-mail aan.
+Add an email recipient\, or fill in the recipient's Peppol ID.,Voeg een e-mailontvanger toe\, of vul de Peppol-ID van de ontvanger in.
+Enter a number,Vul een getal in
+Enter a valid value,Vul een geldige waarde in
+Choose one of the options,Kies een van de opties
+Use at most {0} characters,Gebruik maximaal {0} tekens
+Use at least {0} characters,Gebruik minstens {0} tekens
+Search customers,Zoek klanten
+Search suppliers,Zoek leveranciers
+Name\, VAT or external ID,Naam\, btw-nummer of externe ID
 Delete companies,Bedrijven verwijderen
 Read companies,Bedrijven bekijken
 See companies\, and look up company data by VAT or enterprise number,Bedrijven bekijken en bedrijfsgegevens opzoeken via btw- of ondernemingsnummer

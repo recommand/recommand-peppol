@@ -17,7 +17,8 @@ type Lookup =
 interface RecipientSelectorProps {
   value: string;
   onChange: (value: string) => void;
-  optional?: boolean;
+  /** Whether email delivery is on, so the document can go without a Peppol ID. */
+  emailDelivery?: boolean;
   /** The kind of document being sent, to say whether the recipient accepts it. */
   documentKind?: "invoice" | "creditNote" | "selfBilling" | null;
   id?: string;
@@ -34,7 +35,7 @@ const PEPPOL_ADDRESS = /^\d{4}:\S+$/;
 export function RecipientSelector({
   value,
   onChange,
-  optional = false,
+  emailDelivery = false,
   documentKind = null,
   id,
   invalid = false,
@@ -99,7 +100,7 @@ export function RecipientSelector({
         onChange={(event) => onChange(event.target.value)}
         placeholder={t`scheme:identifier`}
         className="font-mono"
-        required={!optional}
+        aria-required={!emailDelivery}
         aria-invalid={invalid || undefined}
         aria-describedby={id ? (invalid ? `${id}-error ${id}-status` : `${id}-status`) : undefined}
       />
@@ -127,8 +128,12 @@ export function RecipientSelector({
             {t`Not registered on the Peppol network`}
           </StatusLabel>
         )}
-        {lookup.state === "idle" && optional && !address && (
-          <span className="text-muted-foreground">{t`Leave empty to send by email only.`}</span>
+        {lookup.state === "idle" && !address && !invalid && (
+          <span className="text-muted-foreground">
+            {emailDelivery
+              ? t`Leave empty to send by email only.`
+              : t`A scheme code and an identifier, such as 0208:0123456789.`}
+          </span>
         )}
       </div>
     </div>

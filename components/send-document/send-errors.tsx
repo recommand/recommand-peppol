@@ -66,20 +66,39 @@ export function SendErrorsProvider({
   return <SendErrorsContext.Provider value={value}>{children}</SendErrorsContext.Provider>;
 }
 
-/** Turns the schema's most common messages into readable ones. */
+/**
+ * Whether a message of the request schema says that a value is missing: a
+ * field left out, sent empty or sent as null.
+ */
+export function isMissingValueMessage(message: string): boolean {
+  return (
+    message === 'Required' ||
+    /^Expected [\w ]+, received (null|undefined)$/.test(message) ||
+    /^String must contain at least 1 character\(s\)$/.test(message) ||
+    /^Array must contain at least 1 element\(s\)$/.test(message)
+  );
+}
+
+/**
+ * Turns the request schema's generic messages into readable ones. Messages of
+ * the document's own rules, such as the Peppol business rules, pass unchanged.
+ */
 export function useReadableMessage() {
   const { t } = useTranslation();
   return (message: string) => {
-    switch (message) {
-      case 'Required':
-        return t`Required`;
-      case 'Invalid email':
-        return t`Enter a valid email address`;
-      case 'Invalid date':
-        return t`Enter a valid date`;
-      default:
-        return message;
+    if (isMissingValueMessage(message)) return t`Required`;
+    if (message === 'Invalid email') return t`Enter a valid email address`;
+    if (message === 'Invalid date') return t`Enter a valid date`;
+    if (/^Expected number, received \w+$/.test(message)) return t`Enter a number`;
+    if (/^Expected (string|boolean|array|object), received \w+$/.test(message)) {
+      return t`Enter a valid value`;
     }
+    if (message.startsWith('Invalid enum value.')) return t`Choose one of the options`;
+    const atMost = message.match(/^String must contain at most (\d+) character\(s\)$/);
+    if (atMost) return t`Use at most ${atMost[1]} characters`;
+    const atLeast = message.match(/^String must contain at least (\d+) character\(s\)$/);
+    if (atLeast) return t`Use at least ${atLeast[1]} characters`;
+    return message;
   };
 }
 
@@ -134,7 +153,9 @@ export function useSectionError(paths: string[]): string | undefined {
   const messages = paths.flatMap((path) => fields[path] ?? []);
   if (messages.length === 0) return undefined;
   return messages
-    .map((message) => (message === 'Required' ? t`Fill in this section.` : readable(message)))
+    .map((message) =>
+      isMissingValueMessage(message) ? t`Fill in this section.` : readable(message),
+    )
     .join(' ');
 }
 

@@ -7,6 +7,7 @@ import {
   updateFormDocument,
 } from '../components/send-document/document-updates';
 import { sentEmailIndex } from '../components/send-document/email-options';
+import { isMissingValueMessage } from '../components/send-document/send-errors';
 
 describe('toSendPayload', () => {
   it('sends an empty recipient as null and trims a filled one', () => {
@@ -117,5 +118,19 @@ describe('sentEmailIndex', () => {
     expect(sentEmailIndex(emails, 0)).toBeNull();
     expect(sentEmailIndex(emails, 1)).toBe(0);
     expect(sentEmailIndex(emails, 3)).toBe(1);
+  });
+});
+
+describe('isMissingValueMessage', () => {
+  it('recognises the schema messages for a missing value', () => {
+    expect(isMissingValueMessage('Required')).toBe(true);
+    expect(isMissingValueMessage('Expected string, received null')).toBe(true);
+    expect(isMissingValueMessage('Expected string, received undefined')).toBe(true);
+    expect(isMissingValueMessage('String must contain at least 1 character(s)')).toBe(true);
+  });
+
+  it('leaves other messages alone', () => {
+    expect(isMissingValueMessage('Expected number, received string')).toBe(false);
+    expect(isMissingValueMessage('[BR-CO-15] Invoice total amount with VAT = …')).toBe(false);
   });
 });

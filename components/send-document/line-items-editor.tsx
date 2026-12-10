@@ -116,7 +116,9 @@ export function LineItemsEditor({
   return (
     <div className="flex flex-col gap-2">
       <div className={cn("overflow-hidden rounded-lg border", hasLineErrors && "border-destructive")}>
-        <table className="w-full text-sm">
+        {/* On a phone the columns do not fit: the lines scroll sideways, the totals below stay put. */}
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[34rem] text-sm">
           <thead>
             <tr className="border-b bg-muted/50 text-table-head text-muted-foreground [text-transform:var(--table-head-transform)]">
               <th className="px-4 py-2.5 text-left font-[inherit]">{t`Description`}</th>
@@ -300,7 +302,8 @@ export function LineItemsEditor({
             })}
           </tbody>
         </table>
-        <div className="flex items-end justify-between gap-4 px-4 py-4">
+        </div>
+        <div className="flex flex-wrap items-end justify-between gap-4 px-4 py-4">
           <Button type="button" variant="outline" size="sm" onClick={addLine}>
             <Plus />
             {t`Add line`}
