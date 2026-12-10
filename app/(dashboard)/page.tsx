@@ -3,13 +3,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "@core/components/ui/sonner";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useActiveTeam } from "@core/hooks/user";
+import { useUIConfig } from "@core/lib/ui-config-store";
 import { formatNumber } from "@core/lib/number-format";
 import type { Companies } from "@peppol/api/companies";
 import type { Overview } from "@peppol/api/overview";
 import { getCompanyVerificationState, useTeamVerificationSettings } from "@peppol/components/companies/peppol-status";
 import { DocumentsChart } from "@peppol/components/overview/documents-chart";
 import { IntegrationHealth } from "@peppol/components/overview/integration-health";
-import { KpiCard, KpiMeter } from "@peppol/components/overview/kpi-card";
+import { KpiCard } from "@peppol/components/overview/kpi-card";
 import { NeedsAttention } from "@peppol/components/overview/needs-attention";
 import {
   DEFAULT_OVERVIEW_PERIOD,
@@ -21,7 +22,13 @@ import {
   percentChange,
 } from "@peppol/components/overview/period";
 import { RecentDocuments } from "@peppol/components/overview/recent-documents";
-import { SampleDataBadge } from "@peppol/components/overview/sample-data";
+import {
+  OVERVIEW_QUOTA_UI_CONFIG,
+  type OverviewQuotaCard,
+  PlaygroundQuotaCard,
+} from "@peppol/components/overview/quota";
+import { useIntegrationHealth, useWebhookHealth } from "@peppol/components/overview/use-overview-health";
+import { getPlayground } from "@peppol/lib/client/playgrounds";
 import type { DocumentStatsDay } from "@peppol/data/document-stats";
 import { rc } from "@recommand/lib/client";
 import { useEffect, useMemo, useState } from "react";
@@ -56,6 +63,10 @@ export default function Page() {
   const [companies, setCompanies] = useState<OverviewCompany[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
+  // Null until known, so a playground never shows a quota for a moment.
+  const [isPlayground, setIsPlayground] = useState<boolean | null>(null);
+  const QuotaCard = useUIConfig<OverviewQuotaCard | null>(OVERVIEW_QUOTA_UI_CONFIG, null);
+  const timeZone = useMemo(() => browserTimeZone(), []);
 
   const setFilter = (key: "period" | "company", value: string, fallback: string) => {
     setSearchParams(
@@ -105,6 +116,22 @@ export default function Page() {
     };
   }, [activeTeam?.id, t]);
 
+  useEffect(() => {
+    if (!activeTeam?.id) return;
+    let cancelled = false;
+    setIsPlayground(null);
+    getPlayground(activeTeam.id)
+      .then((playground) => {
+        if (!cancelled) setIsPlayground(playground?.isPlayground ?? false);
+      })
+      .catch(() => {
+        if (!cancelled) setIsPlayground(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTeam?.id]);
+
   // A company filter for a company the team does not have, such as after
   // switching teams, shows everything.
   const selectedCompany = companies?.find((company) => company.id === companyFilter) ?? null;
@@ -123,7 +150,7 @@ export default function Page() {
             companyId: companyIds,
             from,
             to,
-            timeZone: browserTimeZone(),
+            timeZone,
           },
         });
         const json = await response.json();
@@ -145,7 +172,10 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-  }, [activeTeam?.id, period, companyIds, t]);
+  }, [activeTeam?.id, period, companyIds, timeZone, t]);
+
+  const webhookHealth = useWebhookHealth(activeTeam?.id ?? "");
+  const integrationHealth = useIntegrationHealth(activeTeam?.id ?? "", companyIds, timeZone);
 
   const companiesById = useMemo(
     () => new Map((companies ?? []).map((company) => [company.id, company.name])),
@@ -258,17 +288,13 @@ export default function Page() {
           }
           isLoading={isLoadingStats}
         />
-        {/* PLACEHOLDER: the quota. The monthly allowance, the usage so far and
-            the renewal date come from the subscription, which the admin
-            package owns and does not expose to this page yet. */}
-        <KpiCard
-          label={t`Quota · this month`}
-          value={formatNumber(4016, language)}
-          detail={t`of ${formatNumber(5000, language)} · resets 1 Nov`}
-          badge={<SampleDataBadge />}
-        >
-          <KpiMeter value={4016} max={5000} label={t`Quota used`} />
-        </KpiCard>
+        {isPlayground === null ? (
+          <KpiCard label={t`Quota`} value="" isLoading />
+        ) : isPlayground ? (
+          <PlaygroundQuotaCard />
+        ) : (
+          QuotaCard && activeTeam && <QuotaCard teamId={activeTeam.id} />
+        )}
       </div>
 
       {activeTeam && (
@@ -279,11 +305,16 @@ export default function Page() {
               teamId={activeTeam.id}
               companyIds={companyIds}
               unverifiedCompanies={unverifiedCompanies}
+              failingWebhooks={webhookHealth.isLoading ? null : (webhookHealth.health?.failing ?? [])}
             />
           </div>
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <RecentDocuments teamId={activeTeam.id} companyIds={companyIds} companiesById={companiesById} />
-            <IntegrationHealth />
+            <IntegrationHealth
+              webhooks={webhookHealth.health}
+              health={integrationHealth.health}
+              isLoading={webhookHealth.isLoading || integrationHealth.isLoading}
+            />
           </div>
         </>
       )}

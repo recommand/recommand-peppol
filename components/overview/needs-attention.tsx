@@ -5,7 +5,7 @@ import { formatNumber } from "@core/lib/number-format";
 import type { TransmittedDocuments } from "@peppol/api/documents";
 import { UNKNOWN_OUTCOME_AFTER_MS } from "@peppol/lib/client/document-status";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
-import { SampleDataBadge } from "@peppol/components/overview/sample-data";
+import type { FailingWebhook } from "@peppol/components/overview/use-overview-health";
 import { rc } from "@recommand/lib/client";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -53,20 +53,39 @@ function namesWithMore(names: (string | null)[], total: number): string {
   return [known.join(", "), more > 0 ? `+${more}` : ""].filter(Boolean).join(", ");
 }
 
+/** A webhook endpoint as a short line: its host and path. */
+function endpointLabel(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.host}${parsed.pathname === "/" ? "" : parsed.pathname}`;
+  } catch {
+    return url;
+  }
+}
+
+/** Why a webhook's last delivery failed: the endpoint's HTTP status, or the error when it did not answer. */
+function webhookFailure(webhook: FailingWebhook): string | null {
+  if (webhook.lastResponseStatus !== null) return `HTTP ${webhook.lastResponseStatus}`;
+  return webhook.lastError;
+}
+
 /**
  * What the team should look at: sends that failed, sends whose outcome is
- * still unknown and companies that still have to be verified. These do not
- * depend on the period: they stay until they are dealt with.
+ * still unknown, companies that still have to be verified and webhooks that
+ * fail. These do not depend on the period: they stay until they are dealt with.
  */
 export function NeedsAttention({
   teamId,
   companyIds,
   unverifiedCompanies,
+  failingWebhooks,
 }: {
   teamId: string;
   companyIds: string[];
   /** Names of the companies the team still has to verify, or null while unknown. */
   unverifiedCompanies: string[] | null;
+  /** The team's webhooks whose last delivery failed, or null while unknown. */
+  failingWebhooks: FailingWebhook[] | null;
 }) {
   const { t, language } = useTranslation();
   const [failed, setFailed] = useState<DocumentsSample | null>(null);
@@ -164,6 +183,38 @@ export function NeedsAttention({
     );
   }
 
+  if (failingWebhooks && failingWebhooks.length > 0) {
+    count += failingWebhooks.length;
+    const [first] = failingWebhooks;
+    const since = new Date(first.failingSince);
+    const sinceToday = since.toDateString() === new Date().toDateString();
+    const sinceText = new Intl.DateTimeFormat(
+      language,
+      sinceToday ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }
+    ).format(since);
+    items.push(
+      <AttentionItem
+        key="webhooks"
+        pixel={{ shape: "filled", tone: "attention" }}
+        title={
+          failingWebhooks.length === 1
+            ? t`Webhook failing since ${sinceText}`
+            : t`${formatNumber(failingWebhooks.length, language)} webhooks failing`
+        }
+        detail={
+          failingWebhooks.length === 1
+            ? [endpointLabel(first.url), webhookFailure(first)].filter(Boolean).join(" · ")
+            : namesWithMore(
+                failingWebhooks.map((webhook) => endpointLabel(webhook.url)),
+                failingWebhooks.length
+              )
+        }
+        action={t`Log`}
+        to={failingWebhooks.length === 1 ? `/webhooks/${first.ruleId}` : "/webhooks"}
+      />
+    );
+  }
+
   return (
     <section className="flex min-w-0 flex-col rounded-lg border bg-muted px-6 pt-5 pb-1.5">
       <div className="flex items-center justify-between gap-4 pb-1.5">
@@ -182,18 +233,6 @@ export function NeedsAttention({
       ) : (
         <ul className="flex flex-col">
           {items.length > 0 ? items : <li className="py-3 text-sm text-muted-foreground">{t`Nothing needs your attention.`}</li>}
-          {/* PLACEHOLDER: failing webhooks. The API has no summary of the rule
-              actions (webhooks) that keep failing; replace this sample row
-              once it does, and count it in the total above. */}
-          <AttentionItem
-            pixel={{ shape: "filled", tone: "attention" }}
-            title={t`Webhook failing since 11:42`}
-            detail="erp.example.com/hooks/peppol · HTTP 503"
-            action={t`Log`}
-            to="/webhooks"
-            badge={<SampleDataBadge />}
-            isSample
-          />
         </ul>
       )}
     </section>
@@ -206,16 +245,12 @@ function AttentionItem({
   detail,
   action,
   to,
-  badge,
-  isSample,
 }: {
   pixel: Pick<ComponentProps<typeof StatusPixel>, "shape" | "tone">;
   title: string;
   detail?: string;
   action: string;
   to: string;
-  badge?: ReactNode;
-  isSample?: boolean;
 }) {
   return (
     <li className="flex gap-3 border-b py-3 last:border-b-0">
@@ -223,19 +258,12 @@ function AttentionItem({
         <StatusPixel {...pixel} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex flex-wrap items-center gap-2 text-sm">
-          {title}
-          {badge}
-        </span>
+        <span className="text-sm">{title}</span>
         {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
       </div>
-      {isSample ? (
-        <span className="shrink-0 text-sm text-muted-foreground">{action}</span>
-      ) : (
-        <Link to={to} className="shrink-0 text-sm underline underline-offset-4 hover:text-foreground/80">
-          {action}
-        </Link>
-      )}
+      <Link to={to} className="shrink-0 text-sm underline underline-offset-4 hover:text-foreground/80">
+        {action}
+      </Link>
     </li>
   );
 }
