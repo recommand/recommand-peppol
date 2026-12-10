@@ -257,7 +257,7 @@ exports[`the MCP tools stay as models know them 1`] = `
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "Get a link that downloads a document as a file, for the user to open: \`pdf\` renders it as a readable PDF, \`xml\` is the UBL as it went over the Peppol network, \`json\` is its metadata and parsed contents, and \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF). Give the user the \`url\`: it works for 15 minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.",
+    "description": "Get a link that downloads a document as a file, for the user to open: \`pdf\` is the PDF attached to it (the first, when there are several), usually the invoice as its sender issued it, or a rendering of the document when none is attached, and the result's \`pdfSource\` says which (\`attachment\` or \`rendered\`); \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; and \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF). Give the user the \`url\`: it works for 15 minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.",
     "inputSchema": {
       "properties": {
         "documentId": {
