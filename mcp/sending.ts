@@ -32,6 +32,7 @@ import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { UserFacingError } from "@peppol/utils/util";
 import { createErrorHandler } from "@recommand/lib/error-handler";
 import { zodValidator } from "@recommand/lib/zod-validator";
+import { appDocumentUrl } from "@peppol/utils/app-urls";
 
 /** A request's schema errors as one message, each with the field it's about. */
 const issuesMessage = (error: ZodError) =>
@@ -300,7 +301,9 @@ const OUTCOME_UNKNOWN =
   "It's unknown whether the document went out, so this handle won't send it again. Check whether the recipient got it before preparing it again.";
 
 /** A send's answer, without the fields every answer of the API carries. */
-const answerOf = ({ code: _, errors: __, success: ___, ...answer }: Record<string, unknown>) => answer;
+// With the page that shows the sent document in the app
+const answerOf = ({ code: _, errors: __, success: ___, ...answer }: Record<string, unknown>) =>
+  typeof answer.id === "string" ? { ...answer, appUrl: appDocumentUrl(answer.id) } : answer;
 
 /** What the model is told of a send the API answered with a failure, whether just now or replayed from its key. */
 const sendFailure = (preparedSend: PreparedSend, status: number, { code, errors, ...body }: Record<string, any>) => {
@@ -356,7 +359,7 @@ const answerFromKey = (preparedSend: PreparedSend, key: SendOutcome, failure?: s
 registerTool({
   annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: true, readOnlyHint: false },
   description:
-    "Send a document prepare_send prepared, exactly as it was prepared, once the user approved its summary, within 15 minutes. A repeat with the same handle doesn't send it again, but returns the first send's answer.",
+    "Send a document prepare_send prepared, exactly as it was prepared, once the user approved its summary, within 15 minutes. A repeat with the same handle doesn't send it again, but returns the first send's answer. Its `appUrl` opens the sent document in the app.",
   handler: async ({ request, team }, { handle }) => {
     const preparedSend = await getPreparedSend(team.id, handle);
     if (!preparedSend) {

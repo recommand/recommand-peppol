@@ -29,15 +29,10 @@ import {
 } from "@peppol/data/email/document-notification-props";
 import { UNNAMED_PARTY } from "@peppol/utils/type-repository/document-types/constants";
 import { getCompanyNotificationT } from "@peppol/data/notification-language";
-
-function getDocumentUrl(transmittedDocumentId: string) {
-  const baseUrl = (process.env.BASE_URL ?? "https://app.recommand.eu").replace(/\/$/, "");
-  return `${baseUrl}/documents/${transmittedDocumentId}`;
-}
+import { appDocumentUrl, appUrl } from "@peppol/utils/app-urls";
 
 function getNotificationSettingsUrl(companyId: string) {
-  const baseUrl = (process.env.BASE_URL ?? "https://app.recommand.eu").replace(/\/$/, "");
-  return `${baseUrl}/companies/${companyId}?tab=notifications`;
+  return appUrl(`/companies/${companyId}?tab=notifications`);
 }
 
 /** What happened to the notification for one configured address. */
@@ -211,7 +206,7 @@ export async function sendIncomingDocumentNotifications(
             documentNumber: documentNumber,
             amount: amount,
             currency: currency,
-            documentUrl: getDocumentUrl(options.transmittedDocumentId),
+            documentUrl: appDocumentUrl(options.transmittedDocumentId),
             senderAddress: options.counterpartyAddress,
             attachmentNames: attachments.map((attachment) => attachment.Name),
             documentXmlName: xmlAttachment?.Name,
@@ -320,7 +315,7 @@ export async function sendOutgoingDocumentNotifications(
           documentNumber: documentNumber,
           amount: amount,
           currency: currency,
-          documentUrl: getDocumentUrl(options.transmittedDocumentId),
+          documentUrl: appDocumentUrl(options.transmittedDocumentId),
           recipientAddress: options.counterpartyAddress,
           attachmentNames: attachments.map((attachment) => attachment.Name),
           documentXmlName: xmlAttachment?.Name,

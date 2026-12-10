@@ -6,12 +6,13 @@ import { transmittedDocumentFilters } from "@peppol/api/documents/shared";
 import { withDocumentDeliveries } from "@peppol/data/deliveries";
 import { withFrenchReportingStatus } from "@peppol/data/fr-reporting-submissions";
 import { resolveDocumentParsedWithAttachments } from "@peppol/data/offload/storage";
-import { getTransmittedDocument, getTransmittedDocuments } from "@peppol/data/transmitted-documents";
+import { getTransmittedDocument, getTransmittedDocuments, markDocumentsAsRead } from "@peppol/data/transmitted-documents";
 import { checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlements";
 import { documentDetails } from "@peppol/mcp/document-details";
+import { appDocumentUrl } from "@peppol/utils/app-urls";
 
 /** As the document routes do: a team without document access keeps receiving, but can't read what it has. */
-const requireDocumentAccess = async (team: Team) => {
+export const requireDocumentAccess = async (team: Team) => {
   const entitlement = await checkPeppolEntitlementForTeamId(team.id, PEPPOL_ENTITLEMENTS.DOCUMENT_ACCESS);
   if (!entitlement.allowed) {
     throw new McpToolError(entitlement.message ?? "This team cannot access its documents", "no_document_access");
@@ -37,6 +38,7 @@ const summarize = (document: SummarizedDocument) => {
 
   return {
     amount,
+    appUrl: appDocumentUrl(document.id),
     companyId: document.companyId,
     createdAt: document.createdAt,
     currency,
@@ -85,8 +87,8 @@ const withLinePage = (parsed: unknown, { limit, page }: { limit: number; page: n
 registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
   description:
-    "Find documents the team's companies sent or received: invoices, credit notes and other Peppol documents. Filter by direction, type, company, date, delivery status or unread ones (the inbox), or search by number, name or Peppol ID. Returns a summary per document; use get_document for one document's full contents and delivery details.",
-  handler: async ({ team }, { companyId, deliveryStatus, direction, from, limit, page, search, to, type, unreadOnly }) => {
+    "Find documents the team's companies sent or received: invoices, credit notes and other Peppol documents. Filter by direction, type, company, label, date, delivery status or unread ones (the inbox), or search by number, name or Peppol ID. Returns a summary per document, with an `appUrl` that opens it in the app; use get_document for one document's full contents and delivery details.",
+  handler: async ({ team }, { companyId, deliveryStatus, direction, from, labelId, limit, page, search, to, type, unreadOnly }) => {
     await requireDocumentAccess(team);
     // Only received documents are ever marked as read, so a sent one would always count as unread
     if (unreadOnly && direction === "outgoing") {
@@ -100,6 +102,7 @@ registerTool({
       excludeAttachments: true,
       from,
       isUnread: unreadOnly || undefined,
+      labelId: labelId ? [labelId] : undefined,
       limit,
       page,
       search,
@@ -124,6 +127,9 @@ registerTool({
     }),
     from: transmittedDocumentFilters.shape.from.openapi({
       description: "Only documents sent or received from this moment on, in ISO 8601.",
+    }),
+    labelId: z.string().optional().openapi({
+      description: "Only documents with this label, as list_labels lists it.",
     }),
     limit: z.number().int().min(1).max(50).default(20).openapi({
       description: "How many documents per page, at most 50.",
@@ -152,7 +158,7 @@ registerTool({
 registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
   description:
-    "Get one document by ID: its contents (lines, totals, parties, payment details), and for a sent document whether it was delivered, and why not if a delivery failed. A long document's lines come a page at a time: `linePagination` says how many there are.",
+    "Get one document by ID: its contents (lines, totals, parties, payment details), and for a sent document whether it was delivered, and why not if a delivery failed. A long document's lines come a page at a time: `linePagination` says how many there are. `appUrl` opens the document in the app, for the user to look at it there: it opens in the team they have selected in the app, so tell them which team it's in when they use more than one.",
   handler: async ({ team }, { documentId, limit, page }) => {
     await requireDocumentAccess(team);
     const document = await getTransmittedDocument(team.id, documentId);
@@ -190,4 +196,36 @@ registerTool({
   name: "get_document",
   permissions: ["exchange.documents.read"],
   title: "Get a document",
+});
+
+registerTool({
+  annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false, readOnlyHint: false },
+  description:
+    "Mark received documents as read, which takes them out of the inbox, or as unread with `read: false` to put them back. Reading a document with the other tools doesn't mark it: do it once the user is done with it.",
+  handler: async ({ team }, { documentIds, read }) => {
+    await requireDocumentAccess(team);
+    try {
+      // None of them is marked when one isn't the team's
+      await markDocumentsAsRead(team.id, documentIds, read);
+    } catch (error) {
+      if (error instanceof Error && error.message === "Document not found") {
+        throw new McpToolError("Not every one of these documents is in this team, so none was marked. Check their IDs with search_documents.", "not_found");
+      }
+
+      throw error;
+    }
+
+    return { documentIds: [...new Set(documentIds)], read };
+  },
+  input: z.object({
+    documentIds: z.array(z.string()).min(1).max(50).openapi({
+      description: "The documents' IDs, as search_documents returns them, at most 50.",
+    }),
+    read: z.boolean().default(true).openapi({
+      description: "`true` to mark them as read, the default, or `false` to mark them as unread.",
+    }),
+  }),
+  name: "mark_documents_read",
+  permissions: ["exchange.documents.mark_as_read"],
+  title: "Mark documents as read",
 });

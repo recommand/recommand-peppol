@@ -5,6 +5,7 @@ import { withSortedParameters } from "./utils/openapi";
 import reportingServer from "./api/reporting";
 import companiesServer from "./api/companies";
 import labelsServer from "@peppol/api/labels";
+import mcpDownloadsServer from "./api/mcp-downloads";
 import sendDocumentServer from "./api/send-document";
 import documentDefaultsServer from "./api/document-defaults";
 import previewDocumentServer from "./api/preview-document";
@@ -31,7 +32,7 @@ import { initializeIntegrationCronJobs } from "./data/integrations/cron";
 import { initializeOffloadCronJobs } from "./data/offload/cron";
 import { initializeProviderSentCronJobs } from "./data/provider-sent/cron";
 import { initializeS3DeletionCronJobs } from "./data/s3-deletion/cron";
-import { initializePreparedSendCronJobs } from "./data/prepared-sends-cron";
+import { initializeMcpCronJobs } from "./data/mcp-cron";
 import { initializeArratechOnboardingCron } from "./data/at/kyc-onboarding";
 import { initializeFrenchReportingDeclarantCron } from "./data/fr-reporting-declarants";
 import { initializeFrenchReportingStatusCron } from "./data/fr-reporting-submissions";
@@ -239,7 +240,7 @@ export function start() {
   initializeOffloadCronJobs(logger);
   initializeProviderSentCronJobs(logger);
   initializeS3DeletionCronJobs(logger);
-  initializePreparedSendCronJobs(logger);
+  initializeMcpCronJobs(logger);
   initializeArratechOnboardingCron(logger);
   initializeFrenchReportingDeclarantCron(logger);
   initializeFrenchReportingStatusCron(logger);
@@ -271,6 +272,7 @@ for (const prefix of ["/peppol/", "/v1/"]) {
   server.route(prefix, suppliersServer);
   server.route(prefix, customersServer);
   server.route(prefix, labelsServer);
+  server.route(prefix, mcpDownloadsServer);
 
   server.route(prefix, reportingServer);
   server.route(prefix, teamsServer);

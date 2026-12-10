@@ -22,10 +22,7 @@ import type {
 import { db } from "@recommand/db";
 import { and, eq } from "drizzle-orm";
 import type { EventEnvelope } from "@core/lib/rules/types";
-
-function getAppBaseUrl() {
-  return (process.env.BASE_URL ?? "https://app.recommand.eu").replace(/\/$/, "");
-}
+import { appDocumentUrl, appUrl } from "@peppol/utils/app-urls";
 
 type RepositoryDocument = ParsedDocumentOf<AnyDocumentType>;
 
@@ -75,11 +72,11 @@ export async function buildIncomingDocumentNotificationProps(
     documentNumber,
     amount,
     currency,
-    documentUrl: `${getAppBaseUrl()}/documents/${document.id}`,
+    documentUrl: appDocumentUrl(document.id),
     senderAddress: document.senderId,
     // These props are built for an email a rule sends, not the company's notification settings.
     cause: "rule",
-    rulesUrl: `${getAppBaseUrl()}/webhooks`,
+    rulesUrl: appUrl("/webhooks"),
   };
 }
 
@@ -121,10 +118,10 @@ export async function buildOutgoingDocumentNotificationProps(
     documentNumber,
     amount,
     currency,
-    documentUrl: `${getAppBaseUrl()}/documents/${document.id}`,
+    documentUrl: appDocumentUrl(document.id),
     recipientAddress: document.receiverId,
     cause: "rule",
-    rulesUrl: `${getAppBaseUrl()}/webhooks`,
+    rulesUrl: appUrl("/webhooks"),
     channel: getDocumentType(document.type)?.class === "reporting" ? "reporting" : "peppol",
   };
 }
@@ -185,7 +182,7 @@ export async function buildDocumentLabelNotificationProps(event: EventEnvelope) 
       getDocumentType(document?.type ?? payload?.docType ?? "")
         ?.translatableTitle ?? "Document",
     documentNumber,
-    documentUrl: `${getAppBaseUrl()}/documents/${event.aggregateId}`,
+    documentUrl: appDocumentUrl(event.aggregateId),
   };
 }
 
@@ -216,7 +213,7 @@ export async function buildCompanyVerificationNotificationProps(event: EventEnve
     peppolUse,
     companyName: company?.name ?? payload?.companyId ?? "Unknown",
     companyUrl: payload?.companyId
-      ? `${getAppBaseUrl()}/companies/${payload.companyId}`
+      ? appUrl(`/companies/${payload.companyId}`)
       : null,
     peppolIds: identifiers.map((identifier) => `${identifier.scheme}:${identifier.identifier}`),
   };

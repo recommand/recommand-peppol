@@ -30,6 +30,7 @@ import { validationResponse, validationResult } from "@peppol/types/validation";
 import { STORED_DOCUMENT_TYPE_KEYS } from "@peppol/utils/type-repository/document-types/keys";
 import type { ParsedDocument } from "@peppol/utils/type-repository/document-types/parsed";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
+import type { DocumentFileFormat } from "@peppol/utils/document-files";
 import { zodValidIsoIcdSchemeIdentifiers } from "@peppol/utils/iso-icd-scheme-identifiers";
 import type { Representative } from "@peppol/data/cbe-public-search/types";
 import type { EmailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
@@ -1101,4 +1102,32 @@ export const preparedSends = pgTable(
   },
   // The hourly purge looks the expired ones up
   (table) => [index("peppol_prepared_sends_expires_at_idx").on(table.expiresAt)]
+);
+
+// A link an assistant handed its user through MCP, which downloads one document of the team in one format
+// until it expires. The link holds a random token, and only the token's hash is kept here, so the links
+// can't be read back from the database.
+export const documentDownloadLinks = pgTable(
+  "peppol_document_download_links",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => "dlk_" + ulid()),
+    tokenHash: text("token_hash").notNull().unique(),
+    format: text("format").$type<DocumentFileFormat>().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+
+    documentId: text("document_id")
+      .references(() => transmittedDocuments.id, { onDelete: "cascade" })
+      .notNull(),
+    teamId: text("team_id")
+      .references(() => teams.id, { onDelete: "cascade" })
+      .notNull(),
+
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  // The hourly purge looks the expired ones up
+  (table) => [index("peppol_document_download_links_expires_at_idx").on(table.expiresAt)]
 );

@@ -102,6 +102,7 @@ describe.skipIf(!testDatabaseUrl)("the Exchange MCP tools against PostgreSQL", (
       "list_companies",
       "search_documents",
       "get_document",
+      "download_document",
       "find_recipient",
       "describe_document",
     ]);
@@ -160,6 +161,16 @@ describe.skipIf(!testDatabaseUrl)("the Exchange MCP tools against PostgreSQL", (
     expect((await callTool("search_documents", { search: "INV-USD" })).structuredContent.documents).toEqual([
       expect.objectContaining({ amount: "121.00", currency: "USD", id: "doc_usd" }),
     ]);
+  });
+
+  it("links each document to its page in the app", async () => {
+    await seedDocument(pool, { id: "doc_link" });
+    const appUrl = `${process.env.BASE_URL}/documents/doc_link`;
+
+    expect((await callTool("search_documents", {})).structuredContent.documents).toContainEqual(
+      expect.objectContaining({ appUrl, id: "doc_link" })
+    );
+    expect((await callTool("get_document", { documentId: "doc_link" })).structuredContent.appUrl).toBe(appUrl);
   });
 
   it("keeps sent documents out of the inbox", async () => {

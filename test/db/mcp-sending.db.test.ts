@@ -307,6 +307,7 @@ describe.skipIf(!testDatabaseUrl)("sending through the MCP server against Postgr
     expect(first.isError).toBeFalsy();
     expect(first.structuredContent).toMatchObject({ companyId: COMPANY_ID, emailRecipients: ["accounts@buyer.example"], sentOverEmail: true });
     expect(repeat.structuredContent.id).toBe(first.structuredContent.id);
+    expect(first.structuredContent.appUrl).toBe(`${process.env.BASE_URL}/documents/${first.structuredContent.id}`);
     expect(await countedSends("success", "200")).toBe(sent + 1);
     expect(await countedSends("replayed", "200")).toBe(replayed + 1);
 

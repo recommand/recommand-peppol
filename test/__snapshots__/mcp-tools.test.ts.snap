@@ -52,7 +52,7 @@ exports[`the MCP tools stay as models know them 1`] = `
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "Find documents the team's companies sent or received: invoices, credit notes and other Peppol documents. Filter by direction, type, company, date, delivery status or unread ones (the inbox), or search by number, name or Peppol ID. Returns a summary per document; use get_document for one document's full contents and delivery details.",
+    "description": "Find documents the team's companies sent or received: invoices, credit notes and other Peppol documents. Filter by direction, type, company, label, date, delivery status or unread ones (the inbox), or search by number, name or Peppol ID. Returns a summary per document, with an \`appUrl\` that opens it in the app; use get_document for one document's full contents and delivery details.",
     "inputSchema": {
       "$defs": {
         "DeliveryStatus": {
@@ -121,6 +121,10 @@ exports[`the MCP tools stay as models know them 1`] = `
           ],
           "type": "string",
         },
+        "labelId": {
+          "description": "Only documents with this label, as list_labels lists it.",
+          "type": "string",
+        },
         "limit": {
           "default": 20,
           "description": "How many documents per page, at most 50.",
@@ -178,7 +182,7 @@ exports[`the MCP tools stay as models know them 1`] = `
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "Get one document by ID: its contents (lines, totals, parties, payment details), and for a sent document whether it was delivered, and why not if a delivery failed. A long document's lines come a page at a time: \`linePagination\` says how many there are.",
+    "description": "Get one document by ID: its contents (lines, totals, parties, payment details), and for a sent document whether it was delivered, and why not if a delivery failed. A long document's lines come a page at a time: \`linePagination\` says how many there are. \`appUrl\` opens the document in the app, for the user to look at it there: it opens in the team they have selected in the app, so tell them which team it's in when they use more than one.",
     "inputSchema": {
       "properties": {
         "documentId": {
@@ -210,6 +214,171 @@ exports[`the MCP tools stay as models know them 1`] = `
     },
     "name": "get_document",
     "title": "Get a document",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Mark received documents as read, which takes them out of the inbox, or as unread with \`read: false\` to put them back. Reading a document with the other tools doesn't mark it: do it once the user is done with it.",
+    "inputSchema": {
+      "properties": {
+        "documentIds": {
+          "description": "The documents' IDs, as search_documents returns them, at most 50.",
+          "items": {
+            "type": "string",
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array",
+        },
+        "read": {
+          "default": true,
+          "description": "\`true\` to mark them as read, the default, or \`false\` to mark them as unread.",
+          "type": "boolean",
+        },
+        "teamId": {
+          "description": "The team to act in, as list_teams lists it. Leave it out when the connection reaches one team.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "documentIds",
+      ],
+      "type": "object",
+    },
+    "name": "mark_documents_read",
+    "title": "Mark documents as read",
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "Get a link that downloads a document as a file, for the user to open: \`pdf\` renders it as a readable PDF, \`xml\` is the UBL as it went over the Peppol network, \`json\` is its metadata and parsed contents, and \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF). Give the user the \`url\`: it works for 15 minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.",
+    "inputSchema": {
+      "properties": {
+        "documentId": {
+          "description": "The document's ID, as search_documents returns it.",
+          "type": "string",
+        },
+        "format": {
+          "description": "The file to download: \`pdf\`, \`xml\`, \`json\` or \`package\`.",
+          "enum": [
+            "pdf",
+            "xml",
+            "json",
+            "package",
+          ],
+          "type": "string",
+        },
+        "teamId": {
+          "description": "The team to act in, as list_teams lists it. Leave it out when the connection reaches one team.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "documentId",
+        "format",
+      ],
+      "type": "object",
+    },
+    "name": "download_document",
+    "title": "Download a document",
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true,
+    },
+    "description": "List the labels the team sorts its documents with, with their IDs: what add_label, remove_label and search_documents' \`labelId\` take.",
+    "inputSchema": {
+      "properties": {
+        "teamId": {
+          "description": "The team to act in, as list_teams lists it. Leave it out when the connection reaches one team.",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "list_labels",
+    "title": "List labels",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Add one of the team's labels to documents. A document that already has it keeps it. The team's rules and integrations can act on a label being added.",
+    "inputSchema": {
+      "properties": {
+        "documentIds": {
+          "description": "The documents' IDs, as search_documents returns them, at most 50.",
+          "items": {
+            "type": "string",
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array",
+        },
+        "labelId": {
+          "description": "The label's ID, as list_labels lists it.",
+          "type": "string",
+        },
+        "teamId": {
+          "description": "The team to act in, as list_teams lists it. Leave it out when the connection reaches one team.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "documentIds",
+        "labelId",
+      ],
+      "type": "object",
+    },
+    "name": "add_label",
+    "title": "Add a label to documents",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Remove a label from documents. The label itself stays, for other documents; a document without it is left as it is. The team's rules and integrations can act on a label being removed.",
+    "inputSchema": {
+      "properties": {
+        "documentIds": {
+          "description": "The documents' IDs, as search_documents returns them, at most 50.",
+          "items": {
+            "type": "string",
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array",
+        },
+        "labelId": {
+          "description": "The label's ID, as list_labels lists it.",
+          "type": "string",
+        },
+        "teamId": {
+          "description": "The team to act in, as list_teams lists it. Leave it out when the connection reaches one team.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "documentIds",
+        "labelId",
+      ],
+      "type": "object",
+    },
+    "name": "remove_label",
+    "title": "Remove a label from documents",
   },
   {
     "annotations": {
@@ -424,7 +593,7 @@ exports[`the MCP tools stay as models know them 1`] = `
       "openWorldHint": true,
       "readOnlyHint": false,
     },
-    "description": "Send a document prepare_send prepared, exactly as it was prepared, once the user approved its summary, within 15 minutes. A repeat with the same handle doesn't send it again, but returns the first send's answer.",
+    "description": "Send a document prepare_send prepared, exactly as it was prepared, once the user approved its summary, within 15 minutes. A repeat with the same handle doesn't send it again, but returns the first send's answer. Its \`appUrl\` opens the sent document in the app.",
     "inputSchema": {
       "properties": {
         "handle": {
