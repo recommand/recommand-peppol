@@ -141,8 +141,8 @@ export default function Main({ children }: { children: React.ReactNode }) {
     registerOnboardingStep({
       id: "peppol.company",
       scope: "team",
-      title: t`Set up your first company`,
-      description: t`Companies are the legal entities you send or receive Peppol documents for.`,
+      title: t`Your first company`,
+      description: t`The legal entity you send and receive Peppol documents for.`,
       summary: t`The legal entity you send and receive for`,
       render: ({ onComplete }) => {
         return <CompanyOnboarding onComplete={onComplete} />;

@@ -69,7 +69,7 @@ export default function CompanyOnboarding({ onComplete }: { onComplete: () => Pr
         <div>
         <div className="w-full max-w-lg space-y-4">
             {prefillNotice && (
-                <p className="text-xs text-muted-foreground bg-muted/50 px-3 py-2 rounded-md text-center">
+                <p className="text-sm text-muted-foreground">
                     {prefillNotice}
                 </p>
             )}
