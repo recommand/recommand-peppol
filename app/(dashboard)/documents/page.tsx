@@ -130,6 +130,12 @@ const URL_FILTERS = ["status", "type", "validation", "companyId", "createdAt", "
 /** The filters the API takes one value for, so choosing a second value replaces the first. */
 const SINGLE_VALUE_FILTERS = ["status", "type", "createdAt", "validation", "isUnread"];
 
+/** The view, search and filters a list of documents was loaded with, the same for the same ones. */
+const listFilters = (view: View, search: string, columnFilters: ColumnFiltersState) =>
+  JSON.stringify([view, search, columnFilters]);
+
+const UNFILTERED = listFilters("all", "", []);
+
 /** Combines two sets of conditions: both date bounds narrow, the rest of `b` wins. */
 function mergeQueries(a: DocumentsQuery, b: DocumentsQuery): DocumentsQuery {
   const later = (x?: Date, y?: Date) => (!x ? y : !y ? x : x > y ? x : y);
@@ -294,10 +300,25 @@ export default function Page() {
   documentsRef.current = documents;
   const [isLoading, setIsLoading] = useState(() => restoredSnapshot === null);
   const [globalFilter, setGlobalFilter] = useState(() => restoredSnapshot?.search ?? "");
+  // The view, search and filters the rows were loaded with: a restored list was
+  // loaded with the ones it's restored with.
+  const [loadedFilters, setLoadedFilters] = useState(() =>
+    restoredSnapshot ? listFilters(view, restoredSnapshot.search ?? "", columnFilters) : UNFILTERED
+  );
+  // Only part of the documents is loaded, so one opened from a link is often not
+  // among them. Without filters, the list has every document, the open one too.
+  const linkedDocumentId = searchParams.get("document");
+  const filters = useMemo(() => listFilters(view, globalFilter, columnFilters), [view, globalFilter, columnFilters]);
   const panel = useEntityPanel({
-    param: "document",
+    filters: loadedFilters,
     fullPageHref: (id) => `/documents/${id}`,
-    visibleIds: isLoading ? null : documents.map((document) => document.id),
+    param: "document",
+    visibleIds: isLoading
+      ? null
+      : [
+          ...documents.map((document) => document.id),
+          ...(loadedFilters === UNFILTERED && linkedDocumentId ? [linkedDocumentId] : []),
+        ],
   });
   const { openId: openDocumentId, close: closePanel } = panel;
 
@@ -513,10 +534,11 @@ export default function Page() {
       setHasMore(false);
     } finally {
       if (generation === feedGenerationRef.current) {
+        setLoadedFilters(filters);
         setIsLoading(false);
       }
     }
-  }, [activeTeam?.id, baseQuery, filterQuery, view, sort, t, deserializeDocuments]);
+  }, [activeTeam?.id, baseQuery, filterQuery, filters, view, sort, t, deserializeDocuments]);
 
   const handleLoadMore = useCallback(async () => {
     if (
