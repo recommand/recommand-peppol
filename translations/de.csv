@@ -1499,3 +1499,25 @@ Remove label {0},Label {0} entfernen
 Mark as read or unread,Als gelesen oder ungelesen markieren
 Choose a value or remove this condition.,Wählen Sie einen Wert oder entfernen Sie diese Bedingung.
 Fill in or remove the empty condition before saving.,Füllen Sie die leere Bedingung aus oder entfernen Sie sie vor dem Speichern.
+{0} is not a valid email address,{0} ist keine gültige E-Mail-Adresse
+These are not valid email addresses: {0},Dies sind keine gültigen E-Mail-Adressen: {0}
+Add at least one email address,Fügen Sie mindestens eine E-Mail-Adresse hinzu
+Enter a valid URL,Geben Sie eine gültige URL ein
+Enter the URL of your endpoint,Geben Sie die URL Ihres Endpunkts ein
+Rules for every event,Regeln für jedes Ereignis
+Belgian businesses without a VAT number enter their 10 digit enterprise number here. With a VAT number it is taken from that.,Belgische Unternehmen ohne USt-IdNr. geben hier ihre 10-stellige Unternehmensnummer ein. Mit einer USt-IdNr. wird sie daraus übernommen.
+No Peppol identifier yet,Noch keine Peppol-Kennung
+Sending and receiving both need a Peppol identifier. None can be made from the numbers you entered: go back to add a VAT or enterprise number or add an identifier in the next step.,Senden und Empfangen erfordern beide eine Peppol-Kennung. Aus den eingegebenen Nummern lässt sich keine erstellen: Gehen Sie zurück und ergänzen Sie eine USt-IdNr. oder Unternehmensnummer oder fügen Sie im nächsten Schritt eine Kennung hinzu.
+The company is created. You can change its details later on the company page.,Das Unternehmen ist angelegt. Sie können seine Angaben später auf der Unternehmensseite ändern.
+The company needs a Peppol identifier to send or receive documents. Add one here or later on the company page.,Das Unternehmen benötigt eine Peppol-Kennung zum Senden oder Empfangen von Dokumenten. Fügen Sie hier oder später auf der Unternehmensseite eine hinzu.
+PDF preview,PDF-Vorschau
+Incoming: {0},Eingehend: {0}
+Outgoing: {0},Ausgehend: {0}
+1 needs attention,1 mit Handlungsbedarf
+Add at least one line.,Fügen Sie mindestens eine Zeile hinzu.
+{0} problems,{0} Probleme
+Show all,Alle anzeigen
+Show less,Weniger anzeigen
+The document was not sent: the company has to be verified first.,Das Dokument wurde nicht gesendet: Das Unternehmen muss zuerst verifiziert werden.
+Search countries...,Länder suchen...
+No country found.,Kein Land gefunden.

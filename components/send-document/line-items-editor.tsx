@@ -30,6 +30,15 @@ interface LineItemsEditorProps {
 const cellInput =
   "h-8 w-full rounded-md border border-transparent bg-transparent px-2 text-sm outline-none transition-colors hover:border-input focus:border-input focus:bg-background focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive";
 
+/**
+ * A number cell without the browser's stepper arrows: in a column this narrow
+ * they cover the number itself.
+ */
+const numberCellInput = cn(
+  cellInput,
+  "text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+);
+
 function hasAmount(value: string | number | null | undefined) {
   return value != null && String(value).trim() !== "";
 }
@@ -152,7 +161,7 @@ export function LineItemsEditor({
                     </td>
                     <td className="px-1 py-1.5">
                       <input
-                        className={cn(cellInput, "text-right")}
+                        className={numberCellInput}
                         type="number"
                         step="any"
                         value={line.quantity}
@@ -167,8 +176,8 @@ export function LineItemsEditor({
                       <div className="relative">
                         <input
                           className={cn(
-                            cellInput,
-                            "peer text-right",
+                            numberCellInput,
+                            "peer",
                             hasAmount(line.netPriceAmount) && "[&:not(:focus)]:text-transparent",
                           )}
                           type="number"
@@ -192,7 +201,7 @@ export function LineItemsEditor({
                     <td className="px-1 py-1.5">
                       <div className="relative">
                         <input
-                          className={cn(cellInput, "pr-5 text-right")}
+                          className={cn(numberCellInput, "pr-5")}
                           type="number"
                           step="0.01"
                           value={line.vat?.percentage ?? ""}

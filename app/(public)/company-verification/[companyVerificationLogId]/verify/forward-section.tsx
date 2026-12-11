@@ -3,8 +3,8 @@ import type { Companies } from "@peppol/api/companies";
 import { useState } from "react";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { Button } from "@core/components/ui/button";
+import { FormField } from "@core/components/form-section";
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
 import { StatusMessage } from "@recommand/components/status-feedback";
 import { Loader2, AlertCircle, Mail, CheckCircle2, ChevronDown, Copy, Check } from "lucide-react";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -116,37 +116,38 @@ export function ForwardSection({ companyVerificationLogId, teamId, companyId, on
     ) : (
         <div className="space-y-3">
             <div className={isAside ? "grid gap-3" : "grid gap-3 sm:grid-cols-2"}>
-                <div className="space-y-1.5">
-                    <Label htmlFor="requesterName">{t`Your name`}</Label>
+                <FormField label={t`Your name`} htmlFor="requesterName">
                     <Input
                         id="requesterName"
+                        autoComplete="name"
                         placeholder="Jane Smith"
                         value={requesterName}
                         onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRequesterName(e.target.value)}
                     />
-                </div>
-                <div className="space-y-1.5">
-                    <Label htmlFor="requesterEmail">{t`Your email`}</Label>
+                </FormField>
+                <FormField label={t`Your email`} htmlFor="requesterEmail">
                     <Input
                         id="requesterEmail"
                         type="email"
+                        autoComplete="email"
                         placeholder="you@company.com"
                         value={requesterEmail}
                         onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRequesterEmail(e.target.value)}
                     />
-                </div>
+                </FormField>
             </div>
             <div className={isAside ? "flex flex-col items-start gap-3" : "flex items-end gap-2"}>
-                <div className="w-full flex-1 space-y-1.5">
-                    <Label htmlFor="forwardEmail">{t`Forward to`}</Label>
+                <FormField label={t`Forward to`} htmlFor="forwardEmail" className="w-full flex-1">
+                    {/* Someone else's address: the browser must not fill in the user's own. */}
                     <Input
                         id="forwardEmail"
                         type="email"
+                        autoComplete="off"
                         placeholder="colleague@company.com"
                         value={email}
                         onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                     />
-                </div>
+                </FormField>
                 <Button
                     variant={isAside ? "default" : "outline"}
                     size={isAside ? "sm" : "default"}
@@ -171,6 +172,9 @@ export function ForwardSection({ companyVerificationLogId, teamId, companyId, on
     );
 
     if (isAside || layout === "inline") {
+        // Both are ways to hand the verification to someone else, so they read alike.
+        const linkClassName =
+            "font-semibold text-primary underline decoration-1 [text-underline-position:from-font] hover:text-primary/80 disabled:opacity-50";
         return (
             <div className="flex flex-col gap-3">
                 <div
@@ -186,7 +190,7 @@ export function ForwardSection({ companyVerificationLogId, teamId, companyId, on
                             type="button"
                             onClick={() => setOpen((v) => !v)}
                             aria-expanded={open}
-                            className="font-semibold text-primary underline decoration-1 [text-underline-position:from-font] hover:text-primary/80"
+                            className={linkClassName}
                         >
                             {t`Forward to someone else`}
                         </button>
@@ -194,7 +198,7 @@ export function ForwardSection({ companyVerificationLogId, teamId, companyId, on
                             type="button"
                             onClick={handleCopyUrl}
                             disabled={isCopying}
-                            className="text-muted-foreground underline decoration-1 [text-underline-position:from-font] hover:text-foreground disabled:opacity-50"
+                            className={linkClassName}
                         >
                             {copied ? t`Copied!` : t`Copy verification URL`}
                         </button>

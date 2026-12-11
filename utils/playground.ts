@@ -50,20 +50,30 @@ export function getPeppolUse({
 
 /**
  * Whether a company has to be verified before it is published on its SMP or sends.
- * The team's verification level decides, except on the French production network:
- * the French platform takes a participant only once its KYC is done, and that KYC
- * is collected by our company verification. A company there needs verification
- * whatever its team's level allows; lax and trusted teams included.
+ * A playground company never has to be: a playground simulates the network or uses
+ * the Peppol test network, never the production network, and its verification is
+ * simulated as well, so waiting for one would only stand in the way of testing.
+ * Otherwise the team's verification level decides, except on the French production
+ * network: the French platform takes a participant only once its KYC is done, and
+ * that KYC is collected by our company verification. A company there needs
+ * verification whatever its team's level allows; lax and trusted teams included.
+ *
+ * Leaving `isPlayground` out treats the team as a production team, the stricter answer.
  */
 export function requiresCompanyVerification({
+    isPlayground,
     verificationRequirements,
     smpProvider,
     useTestNetwork,
 }: {
+    isPlayground?: boolean | null;
     verificationRequirements?: string | null;
     smpProvider: SmpProviderId;
     useTestNetwork?: boolean | null;
 }): boolean {
+    if (isPlayground) {
+        return false;
+    }
     if (verificationRequirements === "strict") {
         return true;
     }
@@ -86,7 +96,7 @@ export function shouldRegisterWithSmp({
     smpProvider: SmpProviderId;
 }): boolean {
     // Only allow registration with the SMP if the company is an SMP recipient and is verified
-    const requiresVerification = requiresCompanyVerification({ verificationRequirements, smpProvider, useTestNetwork });
+    const requiresVerification = requiresCompanyVerification({ isPlayground, verificationRequirements, smpProvider, useTestNetwork });
     return shouldInteractWithPeppolNetwork({ isPlayground, useTestNetwork }) && isSmpRecipient && (!requiresVerification || isVerified);
 }
 
@@ -98,15 +108,18 @@ export function shouldRegisterWithSmp({
  * KYC and the team's level decides, as it does on the server.
  */
 export function isVerificationEnforced({
+    isPlayground,
     verificationRequirements,
     country,
     useTestNetwork,
 }: {
+    isPlayground?: boolean | null;
     verificationRequirements?: string | null;
     country?: string | null;
     useTestNetwork: boolean | null | undefined;
 }): boolean {
     return requiresCompanyVerification({
+        isPlayground,
         verificationRequirements,
         smpProvider: country?.toUpperCase() === "FR" ? "at-shared-smp-fr" : "recommand-smp1",
         useTestNetwork,

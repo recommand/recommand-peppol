@@ -82,6 +82,7 @@ export default function CompanyOnboarding({ onComplete }: { onComplete: () => Pr
                 teamId={activeTeam.id}
                 verificationRequirements={verificationRequirements}
                 useTestNetwork={useTestNetwork}
+                isPlayground={isPlayground}
                 initialData={initialData}
                 onComplete={handleComplete}
                 onCancel={handleCancel}

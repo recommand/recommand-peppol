@@ -10,9 +10,10 @@ import {
   emptyWebhookAction,
   wildcardEventType,
 } from "@core/components/rules/rule-constants";
-import { buildCondition, flattenCondition, isIncompleteConditionRow } from "@core/components/rules/rule-helpers";
+import { buildCondition, flattenCondition, isIncompleteConditionRow, sortConditionRows } from "@core/components/rules/rule-helpers";
 import { requestJson } from "@core/components/rules/rules-api";
 import type {
+  EventTypeDto,
   RuleConditionRow,
   RuleDeliveriesPageDto,
   RuleDeliveryDto,
@@ -41,7 +42,14 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
 import { cn } from "@core/lib/utils";
 import { canRedeliver, RuleDeliveries } from "@peppol/components/rules/rule-deliveries";
-import { ActionsStep, ConditionsStep, StepCard } from "@peppol/components/rules/rule-editor";
+import {
+  ActionsStep,
+  ConditionsStep,
+  StepCard,
+  describeRuleSaveFailure,
+  firstRuleDraftError,
+  validateRuleDraft,
+} from "@peppol/components/rules/rule-editor";
 import {
   describeActionTarget,
   getDeliveryDisplay,
@@ -51,7 +59,7 @@ import {
 import { formatSampleWebhookBody, getSampleWebhookBody } from "@peppol/lib/client/webhook-samples";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { Loader2 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { type Location, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 const RECENT_DELIVERIES = 10;
@@ -80,15 +88,34 @@ function draftSnapshot(draft: RuleEditorDraft) {
 // Switching between the rule and its deliveries keeps the draft; only leaving the page loses it.
 const leavesPage = (current: Location, next: Location) => current.pathname !== next.pathname;
 
-function draftFromRule(rule: RuleDto): RuleEditorDraft {
+/**
+ * The draft with its conditions in the order the event type lists its fields.
+ * A saved condition does not keep the order its rows were written in, so the
+ * editor shows them in the same order as the list of rules.
+ */
+function withSortedConditions(draft: RuleEditorDraft, eventTypes: EventTypeDto[]): RuleEditorDraft {
+  const fields = eventTypes.find((entry) => entry.type === draft.eventType)?.conditionFields ?? [];
   return {
-    id: rule.id,
-    name: rule.name,
-    enabled: rule.enabled,
-    eventType: rule.eventType,
-    conditionRows: flattenCondition(rule.condition),
-    actions: structuredClone(rule.actions),
+    ...draft,
+    conditionRows: sortConditionRows(
+      draft.conditionRows,
+      fields.map((field) => field.path)
+    ),
   };
+}
+
+function draftFromRule(rule: RuleDto, eventTypes: EventTypeDto[]): RuleEditorDraft {
+  return withSortedConditions(
+    {
+      id: rule.id,
+      name: rule.name,
+      enabled: rule.enabled,
+      eventType: rule.eventType,
+      conditionRows: flattenCondition(rule.condition),
+      actions: structuredClone(rule.actions),
+    },
+    eventTypes
+  );
 }
 
 export default function Page() {
@@ -105,6 +132,8 @@ export default function Page() {
   const tab: Tab = !isNew && tabParam && TABS.includes(tabParam) ? tabParam : "rule";
 
   const [rule, setRule] = useState<RuleDto | null>(null);
+  // The rule as fetched, until the event types are known to order its conditions.
+  const [fetchedRule, setFetchedRule] = useState<RuleDto | null>(null);
   const [isLoading, setIsLoading] = useState(!isNew);
   const [isSaving, setIsSaving] = useState(false);
   const [draft, setDraft] = useState<RuleEditorDraft>(EMPTY_DRAFT);
@@ -112,6 +141,11 @@ export default function Page() {
   const [savedDraft, setSavedDraft] = useState<RuleEditorDraft>(EMPTY_DRAFT);
   const [showIncompleteConditions, setShowIncompleteConditions] = useState(false);
   const isDirty = useMemo(() => draftSnapshot(draft) !== draftSnapshot(savedDraft), [draft, savedDraft]);
+  // Missing or invalid fields show once saving was tried, and clear as they are fixed.
+  const [showErrors, setShowErrors] = useState(false);
+  const draftErrors = useMemo(() => validateRuleDraft(draft, t), [draft, t]);
+  const shownErrors = showErrors ? draftErrors : undefined;
+  const formRef = useRef<HTMLDivElement>(null);
   const { runUnguarded, prompt } = useUnsavedChanges(isDirty, { shouldBlock: leavesPage });
 
   const [recent, setRecent] = useState<RuleDeliveryDto[]>([]);
@@ -146,17 +180,23 @@ export default function Page() {
     try {
       const json = await requestJson(`/${activeTeam.id}/rules/${id}`);
       if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      const loadedDraft = draftFromRule(json.rule as RuleDto);
-      setRule(json.rule as RuleDto);
-      setDraft(loadedDraft);
-      setSavedDraft(loadedDraft);
+      setFetchedRule(json.rule as RuleDto);
     } catch (error) {
       console.error(error);
       setRule(null);
-    } finally {
       setIsLoading(false);
     }
   }, [isNew, id, activeTeam?.id]);
+
+  useEffect(() => {
+    if (!fetchedRule || !loaded) return;
+    const loadedDraft = draftFromRule(fetchedRule, eventTypes);
+    setRule(fetchedRule);
+    setDraft(loadedDraft);
+    setSavedDraft(loadedDraft);
+    setFetchedRule(null);
+    setIsLoading(false);
+  }, [fetchedRule, loaded, eventTypes]);
 
   const fetchDeliveries = useCallback(
     async (page: number, limit: number) => {
@@ -252,6 +292,15 @@ export default function Page() {
     }
     setShowIncompleteConditions(false);
 
+    const problem = firstRuleDraftError(draftErrors);
+    if (problem) {
+      setShowErrors(true);
+      toast.error(problem);
+      // Once the fields are marked, the first one to fix takes the focus.
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
+
     const payload = {
       name: draft.name,
       enabled: draft.enabled,
@@ -266,17 +315,24 @@ export default function Page() {
       const json = isNew
         ? await requestJson(`/${activeTeam.id}/rules`, { method: "POST", body: JSON.stringify(payload) })
         : await requestJson(`/${activeTeam.id}/rules/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
-      if (!json.success) throw new Error(stringifyActionFailure(json.errors));
+      if (!json.success) {
+        toast.error(describeRuleSaveFailure(json.errors, sent, t));
+        return;
+      }
 
       toast.success(isNew ? t`Rule created successfully` : t`Rule updated successfully`);
       setRule(json.rule as RuleDto);
-      setSavedDraft(sent);
+      // The saved rule shows its conditions in the order the list shows them.
+      const savedAs = withSortedConditions(sent, eventTypes);
+      setSavedDraft(savedAs);
+      setDraft((current) => (current === sent ? savedAs : current));
+      setShowErrors(false);
       if (isNew) {
         runUnguarded(() => navigate(`/webhooks/${(json.rule as RuleDto).id}`, { replace: true }));
       }
     } catch (error) {
       console.error(error);
-      toast.error(error instanceof Error ? t(error.message) : t`Failed to save rule`);
+      toast.error(t`Failed to save rule`);
     } finally {
       setIsSaving(false);
     }
@@ -364,10 +420,12 @@ export default function Page() {
               trigger={<Button variant="destructive">{t`Delete`}</Button>}
             />
           )}
-          <Button onClick={save} disabled={isSaving || !loaded}>
-            {isSaving && <Loader2 className="animate-spin" />}
-            {t`Save rule`}
-          </Button>
+          {tab === "rule" && (
+            <Button onClick={save} disabled={isSaving || !loaded}>
+              {isSaving && <Loader2 className="animate-spin" />}
+              {t`Save rule`}
+            </Button>
+          )}
         </>
       }
       mainClassName="pt-6"
@@ -389,13 +447,15 @@ export default function Page() {
         <RuleDeliveries rule={rule} eventTypes={eventTypes} fetchPage={fetchDeliveriesPage} onRetry={retryDelivery} />
       ) : (
         <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-          <div className="flex min-w-0 flex-col gap-4">
+          <div ref={formRef} className="flex min-w-0 flex-col gap-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <FormLabel htmlFor={nameId}>{t`Name`}</FormLabel>
                 <Input
                   id={nameId}
                   required
+                  aria-invalid={Boolean(shownErrors?.name) || undefined}
+                  aria-describedby={shownErrors?.name ? `${nameId}-error` : undefined}
                   value={draft.name}
                   onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
                 />
@@ -408,6 +468,11 @@ export default function Page() {
                 {t`Enabled`}
               </label>
             </div>
+            {shownErrors?.name && (
+              <p id={`${nameId}-error`} role="alert" className="-mt-2 text-xs text-destructive">
+                {shownErrors.name}
+              </p>
+            )}
 
             <StepCard step={1} title={t`When`}>
               <div className="flex flex-col gap-3 sm:flex-row">
@@ -417,7 +482,7 @@ export default function Page() {
                     <SelectTrigger id={`${nameId}-event`} className="w-full">
                       <SelectValue placeholder={t`Select event type`} />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent alignItemWithTrigger={false}>
                       {wildcardAvailable && (
                         <SelectItem value={wildcardEventType}>{t`All supported webhook events`}</SelectItem>
                       )}
@@ -461,7 +526,7 @@ export default function Page() {
               showIncomplete={showIncompleteConditions}
             />
 
-            <ActionsStep draft={draft} eventType={eventType} setDraft={setDraft} />
+            <ActionsStep draft={draft} eventType={eventType} setDraft={setDraft} errors={shownErrors} />
           </div>
 
           <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-[calc(var(--spacing-topbar)+1.5rem)] xl:self-start">
@@ -494,7 +559,7 @@ export default function Page() {
                             <div className="flex min-w-0 items-center gap-2">
                               <Badge variant="tag">{delivery.actionType === "webhook" ? t`Webhook` : t`Email`}</Badge>
                               <span
-                                className={cn("truncate text-xs", delivery.actionType === "webhook" && "font-mono")}
+                                className="truncate font-mono text-xs"
                                 title={action ? describeActionTarget(action) : undefined}
                               >
                                 {action ? describeActionTarget(action) : t`Action #${delivery.actionIndex + 1}`}

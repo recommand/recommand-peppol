@@ -1,6 +1,6 @@
 import type { ConditionPickerOptions } from "@core/components/rules/condition-fields/types";
 import { wildcardEventType } from "@core/components/rules/rule-constants";
-import { flattenCondition } from "@core/components/rules/rule-helpers";
+import { flattenCondition, sortConditionRows } from "@core/components/rules/rule-helpers";
 import { requestJson } from "@core/components/rules/rules-api";
 import type { EventTypeDto, RuleDeliveryDto, RuleDto } from "@core/components/rules/types";
 import { toast } from "@core/components/ui/sonner";
@@ -163,10 +163,14 @@ export function describeCondition(
   conditionOptions: ConditionPickerOptions,
   t: TranslationFunction
 ) {
-  const rows = flattenCondition(rule.condition);
+  const definition = eventTypes.find((entry) => entry.type === rule.eventType);
+  // In the order the rule editor shows them: the order the event type lists its fields.
+  const rows = sortConditionRows(
+    flattenCondition(rule.condition),
+    (definition?.conditionFields ?? []).map((field) => field.path)
+  );
   if (rows.length === 0) return t`All events`;
 
-  const definition = eventTypes.find((entry) => entry.type === rule.eventType);
   return rows
     .map((row) => {
       const field = definition?.conditionFields.find((entry) => entry.path === row.path);

@@ -127,6 +127,7 @@ registerTool({
     if (
       !company.isVerified &&
       requiresCompanyVerification({
+        isPlayground: extendedTeam.isPlayground,
         smpProvider: company.smpProvider,
         useTestNetwork: extendedTeam.useTestNetwork,
         verificationRequirements: extendedTeam.verificationRequirements,

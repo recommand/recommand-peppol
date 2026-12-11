@@ -107,6 +107,9 @@ const VIEW_STATUSES: Record<View, DocumentStatus[]> = {
   notSent: [],
 };
 
+/** The filters kept in the URL, so a filtered list can be shared and reloaded. */
+const URL_FILTERS = ["status", "type", "validation", "companyId", "createdAt", "isUnread", "labelId"];
+
 /** The filters the API takes one value for, so choosing a second value replaces the first. */
 const SINGLE_VALUE_FILTERS = ["status", "type", "createdAt", "validation", "isUnread"];
 
@@ -179,6 +182,7 @@ export default function Page() {
     onPaginationChange,
     sortingState,
     onSortingChange,
+    updateSearchParams,
   } = useDataTableState({
     tableId: "documents",
     defaultLimit: 25,
@@ -194,19 +198,10 @@ export default function Page() {
       readAt: false,
       direction: false,
     },
+    urlFilters: URL_FILTERS,
   });
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";
-  const panel = useEntityPanel({ param: "document", fullPageHref: (id) => `/documents/${id}` });
-  const { openId: openDocumentId, close: closePanel } = panel;
-  const setSearchParam = useCallback((key: string, value: string | null) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (value === null) next.delete(key);
-      else next.set(key, value);
-      return next;
-    }, { replace: true });
-  }, [setSearchParams]);
   const [counts, setCounts] = useState<Partial<Record<View, number>>>({});
 
   const handleColumnFiltersChange = useCallback((updater: Updater<ColumnFiltersState>) => {
@@ -240,23 +235,29 @@ export default function Page() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [globalFilter, setGlobalFilter] = useState("");
+  const panel = useEntityPanel({
+    param: "document",
+    fullPageHref: (id) => `/documents/${id}`,
+    visibleIds: isLoading ? null : documents.map((document) => document.id),
+  });
+  const { openId: openDocumentId, close: closePanel } = panel;
 
   // A link such as a company's "View documents" opens the list on that one
-  // company: `?company=<id>` replaces the filters kept from an earlier visit,
-  // and is then removed from the address so it does not stick.
+  // company: `?company=<id>` replaces the other filters, and then makes way
+  // for the company filter's own parameter.
   const linkedCompanyId = searchParams.get("company");
   useEffect(() => {
     if (!linkedCompanyId) return;
-    setColumnFilters([{ id: "companyId", value: [linkedCompanyId] }]);
     setGlobalFilter("");
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete("company");
-      next.delete("view");
-      next.delete("page");
-      return next;
-    }, { replace: true });
-  }, [linkedCompanyId, setColumnFilters, setSearchParams]);
+    // In one step, as two changes of the URL in a row could undo each other
+    updateSearchParams((params) => {
+      for (const id of URL_FILTERS) params.delete(id);
+      params.set("companyId", linkedCompanyId);
+      params.delete("company");
+      params.delete("view");
+      params.delete("page");
+    });
+  }, [linkedCompanyId, updateSearchParams]);
   const [totalPages, setTotalPages] = useState(0);
   const [totalDocuments, setTotalDocuments] = useState(0);
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
@@ -461,10 +462,35 @@ export default function Page() {
     fetchCounts();
   }, [fetchCounts]);
 
+  // In a playground, every document of the team regardless of the filters,
+  // so "Delete all" is only offered when there is something to delete.
+  const [playgroundTotal, setPlaygroundTotal] = useState<number | null>(null);
+  const fetchPlaygroundTotal = useCallback(async () => {
+    if (!activeTeam?.id || !isPlayground) {
+      setPlaygroundTotal(null);
+      return;
+    }
+    try {
+      const response = await client[":teamId"]["documents"].$get({
+        param: { teamId: activeTeam.id },
+        query: { page: 1, limit: 1, excludeAttachments: true },
+      });
+      const json = await response.json();
+      setPlaygroundTotal(json.success ? json.pagination.total : null);
+    } catch {
+      setPlaygroundTotal(null);
+    }
+  }, [activeTeam?.id, isPlayground]);
+
+  useEffect(() => {
+    fetchPlaygroundTotal();
+  }, [fetchPlaygroundTotal]);
+
   const refresh = useCallback(() => {
     fetchDocuments();
     fetchCounts();
-  }, [fetchDocuments, fetchCounts]);
+    fetchPlaygroundTotal();
+  }, [fetchDocuments, fetchCounts, fetchPlaygroundTotal]);
 
   useEffect(() => {
     const visibleDocumentIds = new Set(documents.map((document) => document.id));
@@ -1384,7 +1410,7 @@ export default function Page() {
                 confirmButtonText={t`Delete all`}
                 onConfirm={handleDeleteAllDocuments}
                 trigger={
-                  <Button variant="destructive">
+                  <Button variant="destructive" disabled={playgroundTotal === 0}>
                     {t`Delete all`}
                   </Button>
                 }
@@ -1416,8 +1442,11 @@ export default function Page() {
       <Tabs
         value={view}
         onValueChange={(value) => {
-          setSearchParam("view", value === "all" ? null : String(value));
-          onPaginationChange({ pageIndex: 0, pageSize: limit });
+          updateSearchParams((params) => {
+            if (value === "all") params.delete("view");
+            else params.set("view", String(value));
+            params.delete("page");
+          });
         }}
       >
         {/* On a narrow screen the tabs are wider than the page, so they scroll in their own strip. */}
@@ -1444,12 +1473,7 @@ export default function Page() {
         </TabsList>
         </div>
       </Tabs>
-      {isLoading ? (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      ) : (
-        <>
+      <>
           <DataTableToolbar
             table={table}
             searchPlaceholder={t`Number, party or Peppol ID`}
@@ -1550,10 +1574,10 @@ export default function Page() {
                 },
               ],
             }}
+            isLoading={isLoading}
           />
-          <DataTablePagination table={table} variant="compact" />
-        </>
-      )}
+          {!isLoading && <DataTablePagination table={table} variant="compact" />}
+      </>
       <ExportDocumentsDialog
         open={isExportDialogOpen}
         onOpenChange={setIsExportDialogOpen}

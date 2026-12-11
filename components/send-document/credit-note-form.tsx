@@ -93,7 +93,7 @@ export function CreditNoteForm({
         if (json.success && json.company) {
           const company = json.company;
           const companyInfo = {
-            vatNumber: company.vatNumber || "",
+            vatNumber: company.vatNumber || null,
             enterpriseNumber: company.enterpriseNumber || null,
             enterpriseNumberScheme: company.enterpriseNumberScheme || null,
             name: company.name,

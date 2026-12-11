@@ -25,7 +25,7 @@ import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
 import { formatNumber } from "@core/lib/number-format";
-import { Loader2 } from "lucide-react";
+import { cn } from "@core/lib/utils";
 import type { Label, LabelFormData } from "@peppol/types/label";
 import { defaultLabelFormData } from "@peppol/types/label";
 import { LabelPanel, type LabelRuleUsage } from "@peppol/components/label-panel";
@@ -66,9 +66,8 @@ export default function Page() {
   const [isPanelDirty, setIsPanelDirty] = useState(false);
   // A label just created, to open once its panel no longer counts as changed.
   const [createdLabelId, setCreatedLabelId] = useState<string | null>(null);
-  const panel = useEntityPanel({ param: "label", isDirty: isPanelDirty });
-  const openLabelId = panel.openId;
-
+  // The last label created here, which stays open even when the search leaves it out.
+  const [lastCreatedId, setLastCreatedId] = useState<string | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [documentCounts, setDocumentCounts] = useState<Record<string, number>>({});
@@ -76,6 +75,34 @@ export default function Page() {
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<Tab>("all");
   const [sort, setSort] = useState<Sort>("documents");
+
+  const visibleLabels = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const filtered = labels.filter(
+      (label) =>
+        (tab === "all" || label.externalId) &&
+        (!query ||
+          [label.name, label.id, label.externalId].some((value) => (value ?? "").toLowerCase().includes(query)))
+    );
+    const byName = (a: Label, b: Label) => a.name.localeCompare(b.name, language);
+    return filtered.sort((a, b) => {
+      if (sort === "documents") {
+        return (documentCounts[b.id] ?? -1) - (documentCounts[a.id] ?? -1) || byName(a, b);
+      }
+      if (sort === "created") return b.createdAt.localeCompare(a.createdAt);
+      return byName(a, b);
+    });
+  }, [labels, search, tab, sort, documentCounts, language]);
+
+  const panel = useEntityPanel({
+    param: "label",
+    isDirty: isPanelDirty,
+    // The form for a new label, and the label it created, stay open whatever the list shows
+    visibleIds: isLoading
+      ? null
+      : ["new", ...(lastCreatedId ? [lastCreatedId] : []), ...visibleLabels.map((label) => label.id)],
+  });
+  const openLabelId = panel.openId;
 
   const fetchLabels = useCallback(async () => {
     if (!activeTeam?.id) {
@@ -154,24 +181,6 @@ export default function Page() {
     };
   }, [activeTeam?.id]);
 
-  const visibleLabels = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const filtered = labels.filter(
-      (label) =>
-        (tab === "all" || label.externalId) &&
-        (!query ||
-          [label.name, label.id, label.externalId].some((value) => (value ?? "").toLowerCase().includes(query)))
-    );
-    const byName = (a: Label, b: Label) => a.name.localeCompare(b.name, language);
-    return filtered.sort((a, b) => {
-      if (sort === "documents") {
-        return (documentCounts[b.id] ?? -1) - (documentCounts[a.id] ?? -1) || byName(a, b);
-      }
-      if (sort === "created") return b.createdAt.localeCompare(a.createdAt);
-      return byName(a, b);
-    });
-  }, [labels, search, tab, sort, documentCounts, language]);
-
   const handleSave = async (label: Label | null, data: LabelFormData) => {
     if (!activeTeam?.id) {
       toast.error(t`No active team selected`);
@@ -200,6 +209,7 @@ export default function Page() {
         setLabels((prev) => [...prev, saved]);
         toast.success(t`Label created successfully`);
         setCreatedLabelId(saved.id);
+        setLastCreatedId(saved.id);
       }
       return true;
     } catch (error) {
@@ -251,7 +261,7 @@ export default function Page() {
         row.original.externalId ? (
           <span className="font-mono text-sm text-foreground/80">{row.original.externalId}</span>
         ) : (
-          <span className="text-sm text-muted-foreground">{t`not set`}</span>
+          <span className="text-sm text-muted-foreground">—</span>
         ),
     },
     {
@@ -262,7 +272,7 @@ export default function Page() {
       cell: ({ row }) => {
         const count = documentCounts[row.original.id];
         return (
-          <span className="text-sm tabular-nums">
+          <span className={cn("text-sm tabular-nums", count === undefined && "text-muted-foreground")}>
             {count === undefined ? "—" : formatNumber(count, language)}
           </span>
         );
@@ -354,21 +364,16 @@ export default function Page() {
         </Select>
       </div>
 
-      {isLoading ? (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      ) : (
-        <>
-          <DataTable
-            columns={columns}
-            table={table}
-            arrangement="edge"
-            rowProps={(row) => panel.rowProps(row.original.id)}
-            keyboardNavigation
-          />
-          {visibleLabels.length > paginationState.pageSize && <DataTablePagination table={table} variant="compact" />}
-        </>
+      <DataTable
+        columns={columns}
+        table={table}
+        arrangement="edge"
+        rowProps={(row) => panel.rowProps(row.original.id)}
+        keyboardNavigation
+        isLoading={isLoading}
+      />
+      {!isLoading && visibleLabels.length > paginationState.pageSize && (
+        <DataTablePagination table={table} variant="compact" />
       )}
 
       <InfoStrip

@@ -59,6 +59,7 @@ export type OverviewOnboardingState = {
   failingWebhooks: FailingWebhook[];
   /** The team sent or received a document: it is past onboarding. */
   hasDocument: boolean;
+  /** The user sent a document from one of their playgrounds; on a playground's own overview, always false. */
   hasSentPlaygroundDocument: boolean;
   playgroundTeamId: string | null;
   skipped: Set<string>;
@@ -192,8 +193,12 @@ export function useOverviewOnboarding(teamId: string): {
     const done = {
       verification: companyToVerify === null || skipped.has(OVERVIEW_ONBOARDING_STEPS.VERIFICATION),
       apiKey: facts.apiKeys === null || facts.apiKeys > 0 || skipped.has(OVERVIEW_ONBOARDING_STEPS.API_KEY),
+      // A production team tries sending in any of the user's playgrounds. A playground
+      // is where that test happens, so only a document of its own counts there.
       testDocument:
-        facts.hasDocument || facts.hasSentPlaygroundDocument || skipped.has(OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT),
+        facts.hasDocument ||
+        (!facts.isPlayground && facts.hasSentPlaygroundDocument) ||
+        skipped.has(OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT),
       webhookRule: webhooks === null || webhooks > 0 || skipped.has(OVERVIEW_ONBOARDING_STEPS.WEBHOOK_RULE),
     };
 
@@ -208,7 +213,7 @@ export function useOverviewOnboarding(teamId: string): {
       webhooks,
       failingWebhooks: webhookHealth.health?.failing ?? [],
       hasDocument: facts.hasDocument,
-      hasSentPlaygroundDocument: facts.hasSentPlaygroundDocument,
+      hasSentPlaygroundDocument: !facts.isPlayground && facts.hasSentPlaygroundDocument,
       playgroundTeamId: facts.playgroundTeamId,
       skipped,
       done,

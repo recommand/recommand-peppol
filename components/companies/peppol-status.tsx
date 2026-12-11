@@ -14,15 +14,20 @@ export type VerificationRequirements = "strict" | "trusted" | "lax" | null;
 export type TeamVerificationSettings = {
   verificationRequirements: VerificationRequirements;
   useTestNetwork: boolean;
+  isPlayground: boolean;
   isLoaded: boolean;
 };
 
-/** The active team's verification level and network, which decide whether a company has to be verified. */
+/**
+ * The active team's verification level, network and whether it is a playground,
+ * which decide whether a company has to be verified.
+ */
 export function useTeamVerificationSettings(): TeamVerificationSettings {
   const activeTeam = useActiveTeam();
   const [settings, setSettings] = useState<TeamVerificationSettings>({
     verificationRequirements: null,
     useTestNetwork: false,
+    isPlayground: false,
     isLoaded: false,
   });
 
@@ -40,6 +45,7 @@ export function useTeamVerificationSettings(): TeamVerificationSettings {
           setSettings({
             verificationRequirements: data.verificationRequirements,
             useTestNetwork: data.useTestNetwork,
+            isPlayground: data.isPlayground,
             isLoaded: true,
           });
         } else {
@@ -76,10 +82,18 @@ export type CompanyVerificationState = {
   required: boolean;
 };
 
+type VerificationSettings = Pick<TeamVerificationSettings, "verificationRequirements" | "useTestNetwork" | "isPlayground">;
+
+/**
+ * Whether the company has to be verified, by the rule the server applies
+ * (isVerificationEnforced). A playground's companies are neither held back nor
+ * asked to verify, as the server does not require it there.
+ */
 export function getCompanyVerificationState(
   company: Pick<Company, "country" | "isVerified">,
-  settings: Pick<TeamVerificationSettings, "verificationRequirements" | "useTestNetwork">
+  settings: VerificationSettings
 ): CompanyVerificationState {
+  if (settings.isPlayground) return { enforced: false, required: false };
   const enforced = isVerificationEnforced({
     verificationRequirements: settings.verificationRequirements,
     country: company.country,
@@ -92,14 +106,14 @@ export function getCompanyVerificationState(
 /** Whether the company's identifiers are published in the SMP, so others can send to it. */
 export function isPublishedOnSmp(
   company: Pick<Company, "country" | "isVerified" | "isSmpRecipient">,
-  settings: Pick<TeamVerificationSettings, "verificationRequirements" | "useTestNetwork">
+  settings: VerificationSettings
 ) {
   return company.isSmpRecipient && (!getCompanyVerificationState(company, settings).enforced || company.isVerified);
 }
 
 export function getCompanyPeppolStatus(
   company: Pick<Company, "country" | "isVerified" | "isSmpRecipient">,
-  settings: Pick<TeamVerificationSettings, "verificationRequirements" | "useTestNetwork">
+  settings: VerificationSettings
 ): CompanyPeppolStatus {
   if (getCompanyVerificationState(company, settings).required) return "unverified";
   if (company.isSmpRecipient) return "receiving";
