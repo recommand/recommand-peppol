@@ -321,6 +321,7 @@ export default function Page() {
     >
       <div className="flex flex-wrap items-center gap-2">
         <Input
+          data-table-search=""
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
@@ -364,6 +365,7 @@ export default function Page() {
             table={table}
             arrangement="edge"
             rowProps={(row) => panel.rowProps(row.original.id)}
+            keyboardNavigation
           />
           {visibleLabels.length > paginationState.pageSize && <DataTablePagination table={table} variant="compact" />}
         </>

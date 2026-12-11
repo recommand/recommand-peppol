@@ -377,6 +377,7 @@ export default function Page() {
             table={table}
             arrangement="edge"
             rowProps={(row) => panel.rowProps(row.original.id)}
+            keyboardNavigation
           />
           <DataTablePagination table={table} variant="compact" />
         </>

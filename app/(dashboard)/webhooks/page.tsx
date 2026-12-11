@@ -563,6 +563,7 @@ export default function Page() {
                 navigate(`/webhooks/${row.original.id}`);
               },
             })}
+            keyboardNavigation
           />
         </>
       )}
