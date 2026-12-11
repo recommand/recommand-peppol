@@ -5,6 +5,7 @@ import {
 } from '@core/lib/topbar-ui-config';
 import { useUIConfigActions } from '@core/lib/ui-config-store';
 import { ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG } from '@core/lib/onboarding-store';
+import { useIsNamingNewTeam } from '@core/lib/new-team-store';
 import { usePlayground } from '@peppol/lib/client/playgrounds';
 import { useEffect } from 'react';
 
@@ -19,9 +20,12 @@ export default function PlaygroundUI() {
   const isPlayground = playground?.isPlayground ?? false;
   const useTestNetwork = playground?.useTestNetwork ?? false;
 
+  // While a new team is being named, the playground is still the active team,
+  // but the steps shown are those of the new team, which is not a playground.
+  const isNamingNewTeam = useIsNamingNewTeam();
   useEffect(() => {
-    setUIConfig(ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG, isPlayground);
-  }, [isPlayground, setUIConfig]);
+    setUIConfig(ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG, isPlayground && !isNamingNewTeam);
+  }, [isPlayground, isNamingNewTeam, setUIConfig]);
 
   useEffect(() => {
     if (!isPlayground) {
