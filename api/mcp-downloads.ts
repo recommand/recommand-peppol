@@ -21,7 +21,26 @@ const refuse = (c: Context, status: 403 | 404 | 410 | 500, message: string) => {
  * opening it has no session for the API. The link it was stored for names its document, team and format,
  * and expires.
  */
-server.get("/mcp/downloads/:token", describeRoute({ hide: true, security: [] }), async (c) => {
+const plainText = (description: string) => ({ description, content: { "text/plain": { schema: { type: "string" as const } } } });
+
+const downloadLinkRouteDescription = describeRoute({
+  hide: true,
+  security: [],
+  operationId: "openMcpDownloadLink",
+  summary: "Open MCP Download Link",
+  description:
+    "Download the file an MCP download link points to. The token in the path is the credential. Answers the browser with the file, or with a short plain-text explanation.",
+  tags: ["Documents"],
+  responses: {
+    "200": { description: "The document's file, as an attachment" },
+    "403": plainText("The team can no longer access its documents"),
+    "404": plainText("The link, the document or the file does not exist"),
+    "410": plainText("The link has expired"),
+    "500": plainText("The file could not be prepared"),
+  },
+});
+
+server.get("/mcp/downloads/:token", downloadLinkRouteDescription, async (c) => {
   // The token is the credential, so it's never sent on to another site as a referrer
   c.header("Referrer-Policy", "no-referrer");
   c.header("X-Content-Type-Options", "nosniff");
