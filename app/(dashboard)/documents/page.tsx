@@ -1156,7 +1156,7 @@ export default function Page() {
           <DateTime
             value={row.original.readAt}
             format="compact"
-            className="block text-right text-xs whitespace-nowrap text-muted-foreground"
+            className="block text-right text-sm whitespace-nowrap text-muted-foreground"
           />
         ) : (
           <div className="text-right text-muted-foreground">—</div>
@@ -1173,7 +1173,7 @@ export default function Page() {
         <DateTime
           value={row.original.createdAt}
           format="compact"
-          className="block text-right text-xs whitespace-nowrap text-muted-foreground"
+          className="block text-right text-sm whitespace-nowrap text-muted-foreground"
         />
       ),
       size: 64,

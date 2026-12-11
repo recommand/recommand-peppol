@@ -496,8 +496,8 @@ export default function IntegrationDetailPage() {
                 <TableBody>
                   {Object.entries(integration.state as IntegrationState).map(([key, value]) => (
                     <TableRow key={key}>
-                      <TableCell className="font-mono text-xs">{key}</TableCell>
-                      <TableCell className="font-mono text-xs break-all">{value}</TableCell>
+                      <TableCell className="font-mono text-sm">{key}</TableCell>
+                      <TableCell className="font-mono text-sm break-all">{value}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

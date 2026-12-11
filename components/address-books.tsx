@@ -163,7 +163,7 @@ function download(filename: string, content: string) {
 }
 
 function Muted({ children }: { children: string }) {
-  return <span className="text-xs text-muted-foreground">{children}</span>;
+  return <span className="text-sm text-muted-foreground">{children}</span>;
 }
 
 /**
@@ -495,7 +495,7 @@ export function AddressBooksPage() {
         row.original.peppolAddresses.length > 0 ? (
           <div className="flex flex-col gap-0.5">
             {row.original.peppolAddresses.map((address) => (
-              <span key={address} className="font-mono text-xs">
+              <span key={address} className="font-mono text-sm">
                 {address}
               </span>
             ))}
@@ -510,7 +510,7 @@ export function AddressBooksPage() {
       header: ({ column }) => <ColumnHeader column={column} title={t`Created`} className="justify-end" />,
       meta: { label: t`Created` },
       cell: ({ row }) => (
-        <div className="text-right text-xs text-foreground/80">
+        <div className="text-right text-sm text-foreground/80">
           <DateTime value={row.original.createdAt} format="date" />
         </div>
       ),
@@ -526,7 +526,7 @@ export function AddressBooksPage() {
           meta: { label: t`City` },
           cell: ({ row }) => {
             const place = [row.original.city, row.original.country].filter(Boolean).join(" · ");
-            return place ? <span className="text-xs text-foreground/80">{place}</span> : <Muted>—</Muted>;
+            return place ? <span className="text-sm text-foreground/80">{place}</span> : <Muted>—</Muted>;
           },
         },
         {
@@ -537,7 +537,7 @@ export function AddressBooksPage() {
           enableSorting: false,
           cell: ({ row }) =>
             row.original.email ? (
-              <span className="text-xs text-foreground/80">{row.original.email}</span>
+              <span className="text-sm text-foreground/80">{row.original.email}</span>
             ) : (
               <Muted>{t`No email`}</Muted>
             ),

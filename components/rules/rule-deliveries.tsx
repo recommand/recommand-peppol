@@ -98,7 +98,7 @@ export function RuleDeliveries({
         id: 'event',
         header: t`Event`,
         cell: ({ row }) => (
-          <span className="font-mono text-xs">
+          <span className="font-mono text-sm">
             {getEventName(row.original.eventType, eventTypes)}
           </span>
         ),
@@ -118,7 +118,7 @@ export function RuleDeliveries({
                 {delivery.actionType === 'webhook' ? t`Webhook` : t`Email`}
               </Badge>
               <span
-                className={cn('truncate text-xs', delivery.actionType === 'webhook' && 'font-mono')}
+                className={cn('truncate text-sm', delivery.actionType === 'webhook' && 'font-mono')}
                 title={target}
               >
                 {target}
@@ -132,7 +132,7 @@ export function RuleDeliveries({
         header: () => <div className="text-right">{t`Attempts`}</div>,
         size: 90,
         cell: ({ row }) => (
-          <div className="text-right text-xs tabular-nums">{row.original.attempts}</div>
+          <div className="text-right text-sm tabular-nums">{row.original.attempts}</div>
         ),
       },
       {
@@ -143,7 +143,7 @@ export function RuleDeliveries({
           <DateTime
             value={row.original.processedAt ?? row.original.updatedAt}
             format="eventTime"
-            className="block text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+            className="block text-right text-sm whitespace-nowrap text-muted-foreground tabular-nums"
           />
         ),
       },
@@ -153,13 +153,13 @@ export function RuleDeliveries({
         cell: ({ row }) =>
           row.original.lastError && row.original.status !== 'succeeded' ? (
             <span
-              className="line-clamp-2 text-xs whitespace-normal text-warning-foreground"
+              className="line-clamp-2 text-sm whitespace-normal text-warning-foreground"
               title={row.original.lastError}
             >
               {row.original.lastError}
             </span>
           ) : (
-            <span className="text-xs text-muted-foreground">—</span>
+            <span className="text-sm text-muted-foreground">—</span>
           ),
       },
       {
