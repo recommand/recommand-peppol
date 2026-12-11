@@ -12,6 +12,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
+import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { Button } from "@core/components/ui/button";
 import { Input } from "@core/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
@@ -233,6 +234,14 @@ export default function Page() {
           <span className="size-2.5 shrink-0" style={{ backgroundColor: row.original.colorHex }} />
           <span className="truncate font-medium">{row.original.name}</span>
         </div>
+      ),
+    },
+    {
+      id: "labelId",
+      header: t`Label ID`,
+      size: 180,
+      cell: ({ row }) => (
+        <CopyIdCell value={row.original.id} label={t`Copy label ID`} message={t`Label ID copied to clipboard`} />
       ),
     },
     {

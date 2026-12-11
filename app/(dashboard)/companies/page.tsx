@@ -16,6 +16,7 @@ import {
 } from "@tanstack/react-table";
 import type { SortingState } from "@tanstack/react-table";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
+import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam } from "@core/hooks/user";
@@ -207,6 +208,17 @@ export default function Page() {
           </div>
         );
       },
+    },
+    {
+      id: "companyId",
+      accessorFn: (company) => company.id,
+      header: t`Company ID`,
+      meta: { label: t`Company ID` },
+      enableSorting: false,
+      size: 180,
+      cell: ({ row }) => (
+        <CopyIdCell value={row.original.id} label={t`Copy company ID`} message={t`Company ID copied to clipboard`} />
+      ),
     },
     {
       accessorKey: "enterpriseNumber",

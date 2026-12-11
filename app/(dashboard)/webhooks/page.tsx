@@ -37,6 +37,7 @@ import { toast } from "@core/components/ui/sonner";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { Switch } from "@core/components/ui/switch";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
+import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { useActiveTeam } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
 import { isInteractiveTarget } from "@core/lib/dom";
@@ -58,7 +59,7 @@ import {
   getFilteredRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { Copy, Loader2, MoreHorizontal, Plus, Webhook } from "lucide-react";
+import { Loader2, MoreHorizontal, Plus, Webhook } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -248,19 +249,7 @@ export default function Page() {
         header: t`Rule ID`,
         meta: { label: t`Rule ID` },
         cell: ({ row }) => (
-          <button
-            type="button"
-            className="inline-flex max-w-full items-center gap-1.5 rounded-sm font-mono text-xs text-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() => {
-              navigator.clipboard.writeText(row.original.id);
-              toast.success(t`Rule ID copied to clipboard`);
-            }}
-            title={t`Copy rule ID`}
-            aria-label={t`Copy rule ID`}
-          >
-            <span className="truncate">{row.original.id}</span>
-            <Copy className="size-3 shrink-0 text-muted-foreground" />
-          </button>
+          <CopyIdCell value={row.original.id} label={t`Copy rule ID`} message={t`Rule ID copied to clipboard`} />
         ),
       },
       {

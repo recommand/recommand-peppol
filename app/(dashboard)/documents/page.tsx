@@ -9,10 +9,11 @@ import {
 } from "@tanstack/react-table";
 import type { ColumnFiltersState, RowSelectionState, SortingState, Updater } from "@tanstack/react-table";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
+import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam } from "@core/hooks/user";
-import { Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown, Copy } from "lucide-react";
+import { Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown } from "lucide-react";
 import { useIsPlayground } from "@peppol/lib/client/playgrounds";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { TransmittedDocumentWithoutBody } from "@peppol/data/transmitted-documents";
@@ -1109,19 +1110,12 @@ export default function Page() {
       header: t`Document ID`,
       meta: { label: t`Document ID` },
       cell: ({ row }) => (
-        <button
-          type="button"
-          className="inline-flex max-w-40 items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground"
-          onClick={(event) => {
-            event.stopPropagation();
-            navigator.clipboard.writeText(row.original.id);
-            toast.success(t`Document ID copied to clipboard`);
-          }}
-          title={t`Copy document ID`}
-        >
-          <span className="truncate">{row.original.id}</span>
-          <Copy className="size-3.5 shrink-0" />
-        </button>
+        <CopyIdCell
+          value={row.original.id}
+          label={t`Copy document ID`}
+          message={t`Document ID copied to clipboard`}
+          className="max-w-40"
+        />
       ),
     },
     {
