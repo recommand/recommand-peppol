@@ -25,6 +25,8 @@ import { CreditNoteForm } from "./credit-note-form";
 import { XmlForm } from "./xml-form";
 import { RecipientSelector } from "./recipient-selector";
 import { CompanySelector } from "./company-selector";
+import type { CompanyDetailsLoad, CompanyDetailsRequest, CompanyDetailsStatus } from "./company-details";
+import { companyDetailsStatus, recordCompanyDetails } from "./company-details";
 import { EmailOptions } from "./email-options";
 import { AttachmentsEditor } from "./attachments-editor";
 import { Input } from "@core/components/ui/input";
@@ -128,6 +130,7 @@ export function DocumentForm({
   const { t } = useTranslation();
   const readable = useReadableMessage();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [companyDetailsLoad, setCompanyDetailsLoad] = useState<CompanyDetailsLoad | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const lastAutoPdfFilenameRef = useRef<string | null>(null);
   const lastAutoRecipientRef = useRef<string | null>(null);
@@ -553,11 +556,34 @@ export function DocumentForm({
     return { json, status: response.status };
   };
 
+  const handleCompanyDetailsChange = (
+    companyId: string,
+    request: CompanyDetailsRequest,
+    status: CompanyDetailsStatus
+  ) => setCompanyDetailsLoad(recordCompanyDetails(companyId, request, status));
+
+  // A structured document waits for the sending company's details, so that it
+  // never goes out with the previous company's, or without the number and IBAN
+  // about to be filled in. If they fail to load, the form says so and the
+  // document can be sent: it then carries no company party, which the API fills
+  // in from the sending company itself.
+  const companyDetails =
+    type !== "xml" && companyDetailsLoad?.companyId === selectedCompanyId ? companyDetailsLoad : null;
+  const isLoadingCompanyDetails =
+    type !== "xml" &&
+    !!selectedCompanyId &&
+    companyDetailsStatus(companyDetailsLoad, selectedCompanyId) === "loading";
+
   const handleValidate = async () => {
     if (!selectedCompanyId) {
       toast.error(t`Please select a company`);
       return;
     }
+
+    if (isLoadingCompanyDetails) {
+      return;
+    }
+
     // Validating writes the document for a Peppol recipient, so it needs one.
     if (failOnMissingFields(true)) return;
     setIsValidating(true);
@@ -596,6 +622,11 @@ export function DocumentForm({
 
     if (!selectedCompanyId) {
       toast.error(t`Please select a company`);
+      return;
+    }
+
+    // Cmd or Ctrl+Enter submits the form while the button is disabled too.
+    if (isLoadingCompanyDetails) {
       return;
     }
 
@@ -746,6 +777,7 @@ export function DocumentForm({
             document={documentDraft}
             onChange={updateDocument}
             companyId={selectedCompanyId}
+            onCompanyDetailsChange={handleCompanyDetailsChange}
             isSelfBilling={
               formData.documentType === DocumentType.SELF_BILLING_INVOICE
             }
@@ -764,6 +796,7 @@ export function DocumentForm({
             document={documentDraft}
             onChange={updateDocument}
             companyId={selectedCompanyId}
+            onCompanyDetailsChange={handleCompanyDetailsChange}
             isSelfBilling={
               formData.documentType === DocumentType.SELF_BILLING_CREDIT_NOTE
             }
@@ -797,6 +830,24 @@ export function DocumentForm({
 
         <div className="sticky bottom-0 z-10 -mx-gutter mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-background px-gutter py-4">
           <div className="min-w-0 flex-1 basis-60 text-xs" aria-live="polite">
+            {isLoadingCompanyDetails ? (
+              <p className="text-muted-foreground">
+                {t`Loading the sending company's details…`}
+              </p>
+            ) : null}
+
+            {companyDetails?.company === "failed" ? (
+              <StatusLabel className="flex text-xs font-normal" tone="attention">
+                {t`The sending company's details could not be loaded: they are added when the document is sent.`}
+              </StatusLabel>
+            ) : null}
+
+            {companyDetails?.defaults === "failed" ? (
+              <StatusLabel className="flex text-xs font-normal" tone="attention">
+                {t`The next number and IBAN for this company could not be loaded: fill them in yourself.`}
+              </StatusLabel>
+            ) : null}
+
             {outcome?.kind === "validated" && (
               <StatusLabel tone="positive" className="text-xs font-normal">
                 {t`Validated against the Peppol rules · no issues`}
@@ -833,14 +884,14 @@ export function DocumentForm({
                 type="button"
                 variant="outline"
                 onClick={handleValidate}
-                disabled={isValidating || isSubmitting}
+                disabled={isValidating || isSubmitting || isLoadingCompanyDetails}
               >
                 {isValidating && <Spinner />}
                 {t`Validate only`}
               </Button>
             )}
-            <Button type="submit" disabled={isSubmitting || isValidating}>
-              {isSubmitting && <Spinner />}
+            <Button type="submit" disabled={isSubmitting || isValidating || isLoadingCompanyDetails}>
+              {isSubmitting || isLoadingCompanyDetails ? <Spinner /> : null}
               {t`Send document`}
             </Button>
           </div>

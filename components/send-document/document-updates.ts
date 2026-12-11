@@ -88,6 +88,45 @@ export function applyCustomerParty(
   };
 }
 
+/** What the form filled in for the sending company: the party, and the last number and IBAN it suggested. */
+export type FilledCompanyDetails = {
+  companyKey: "buyer" | "seller";
+  iban: string | null;
+  number: string | null;
+  numberField: "creditNoteNumber" | "invoiceNumber";
+};
+
+/**
+ * Drops what the form filled in for the sending company, for when another
+ * company is chosen: its party, and the number and IBAN suggested for it
+ * unless the user has changed them since. Without its party, the document is
+ * sent with the details of the company that sends it.
+ */
+export const releaseCompanyDetails = ({
+  companyKey,
+  iban,
+  number,
+  numberField,
+}: FilledCompanyDetails): Updater<DocumentDraft> => (prev) => {
+  const paymentMeans: any[] = Array.isArray(prev.paymentMeans) ? prev.paymentMeans : [];
+  const isFilledNumber = number !== null && (prev[numberField] || "").trim() === number;
+  const isFilledIban =
+    iban !== null && typeof paymentMeans[0]?.iban === "string" && paymentMeans[0].iban.trim() === iban;
+  if (!(companyKey in prev) && !isFilledNumber && !isFilledIban) {
+    return prev;
+  }
+
+  const { [companyKey]: _released, ...rest } = prev;
+
+  return {
+    ...rest,
+    ...(isFilledNumber ? { [numberField]: "" } : {}),
+    ...(isFilledIban
+      ? { paymentMeans: paymentMeans.map((entry, index) => (index === 0 ? { ...entry, iban: "" } : entry)) }
+      : {}),
+  };
+};
+
 /** The request the form adds up to: what is sent, and what the API panel shows. */
 export function toSendPayload(form: Partial<SendDocument>): Partial<SendDocument> {
   return {

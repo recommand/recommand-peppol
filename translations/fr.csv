@@ -1521,3 +1521,6 @@ Show less,Afficher moins
 The document was not sent: the company has to be verified first.,Le document n'a pas été envoyé : l'entreprise doit d'abord être vérifiée.
 Search countries...,Rechercher un pays...
 No country found.,Aucun pays trouvé.
+Loading the sending company's details…,Chargement des données de l'entreprise émettrice…
+The sending company's details could not be loaded: they are added when the document is sent.,Les données de l'entreprise émettrice n'ont pas pu être chargées : elles seront ajoutées à l'envoi.
+The next number and IBAN for this company could not be loaded: fill them in yourself.,Le numéro suivant et l'IBAN de cette entreprise n'ont pas pu être chargés : saisissez-les vous-même.
