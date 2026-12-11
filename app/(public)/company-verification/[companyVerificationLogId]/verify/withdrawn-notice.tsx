@@ -1,9 +1,8 @@
 import { Link } from "react-router-dom";
-import { Info } from "lucide-react";
-import { Button } from "@core/components/ui/button";
+import { ButtonLink } from "@core/components/ui/button";
 import { useUser } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
-import { StatusHero } from "@recommand/components/status-feedback";
+import { VerificationStatusCard, VerificationStatusPage } from "@peppol/components/company-verification/layout";
 
 /**
  * Shown for a verification link that support withdrew because an earlier session of
@@ -15,25 +14,20 @@ export function WithdrawnNotice({ companyName }: { companyName: string }) {
     const { t } = useTranslation();
     const user = useUser();
     return (
-        <div className="min-h-svh flex items-center justify-center bg-muted/30 px-4 py-12">
-            <div className="w-full max-w-lg space-y-8">
-                <StatusHero
-                    tone="info"
-                    icon={Info}
-                    title={t`Verification link withdrawn`}
-                    description={t`This link was withdrawn because an earlier verification of ${companyName} had already been submitted. It is not a rejection, and you do not need to submit anything here.`}
-                />
+        <VerificationStatusPage eyebrow={companyName}>
+            <VerificationStatusCard
+                state="info"
+                title={t`Verification link withdrawn`}
+                description={t`This link was withdrawn because an earlier verification of ${companyName} had already been submitted. It is not a rejection, and you do not need to submit anything here.`}
+            >
                 {user && (
-                    <Button
-                        variant="outline"
-                        className="w-full"
-                        nativeButton={false}
-                        render={<Link to="/companies" />}
-                    >
-                        {t`Go to companies`}
-                    </Button>
+                    <div className="flex">
+                        <ButtonLink variant="outline" size="sm" render={<Link to="/companies" />}>
+                            {t`Go to companies`}
+                        </ButtonLink>
+                    </div>
                 )}
-            </div>
-        </div>
+            </VerificationStatusCard>
+        </VerificationStatusPage>
     );
 }

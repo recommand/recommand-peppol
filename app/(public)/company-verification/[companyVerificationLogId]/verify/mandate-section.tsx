@@ -3,12 +3,11 @@ import type { Companies } from "@peppol/api/companies";
 import { useState } from "react";
 import { Button } from "@core/components/ui/button";
 import { Checkbox } from "@core/components/ui/checkbox";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
 import { StatusMessage } from "@recommand/components/status-feedback";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { AlertCircle, ArrowLeft, Download, FileText, Loader2, PenLine, ShieldCheck } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
+import { FactRow } from "@peppol/components/company-verification/layout";
 import { useTranslation } from "@core/hooks/use-translation";
-import { useDateFormat } from "@core/hooks/use-date-format";
 import type { VerificationCountrySpecific } from '@peppol/types/verification-country-specific';
 
 const client = rc<Companies>("v1");
@@ -40,7 +39,6 @@ export function MandateSection({
     onSign,
 }: MandateSectionProps) {
     const { t } = useTranslation();
-    const { format } = useDateFormat();
     const [downloadError, setDownloadError] = useState<string | null>(null);
     const [hasAgreed, setHasAgreed] = useState(false);
     const [isDownloading, setIsDownloading] = useState(false);
@@ -48,7 +46,6 @@ export function MandateSection({
     const fullName = `${firstName} ${lastName}`.trim();
     // Older contexts predate the per-jurisdiction title, so fall back to ours.
     const documentTitle = mandateTitle ?? t`Mandate for electronic invoicing`;
-    const signatureDate = format(new Date(), "date");
 
     const handleDownload = async () => {
         try {
@@ -83,110 +80,62 @@ export function MandateSection({
 
     return (
         <>
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-base">{documentTitle}</CardTitle>
-                    <CardDescription>
-                        {t`Read the mandate you are about to sign on behalf of ${companyName}. It authorises us to send, receive and register electronic invoices for the company.`}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {countrySpecific?.country === 'FR' && <p className="text-sm">{t`Establishment SIRET`}: {countrySpecific.siret}</p>}
-                    <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-4">
-                        <FileText className="h-8 w-8 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium truncate">{documentTitle}</p>
-                            <p className="text-xs text-muted-foreground">
-                                {t`PDF, drawn up for ${fullName}`}
-                            </p>
-                        </div>
-                        <Button
-                            variant="outline"
-                            onClick={() => void handleDownload()}
-                            disabled={isDownloading}
-                        >
-                            {isDownloading ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                                <Download className="h-4 w-4" />
-                            )}
-                            {t`Download`}
-                        </Button>
-                    </div>
+            {countrySpecific?.country === 'FR' && (
+                <FactRow label={t`Establishment SIRET`} value={countrySpecific.siret} mono />
+            )}
 
-                    {downloadError && (
-                        <StatusMessage tone="error" icon={AlertCircle} description={downloadError} />
-                    )}
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                        <PenLine className="h-4 w-4 text-primary" />
-                        {t`Your signature`}
-                    </CardTitle>
-                    <CardDescription>
-                        {t`You sign this mandate with the identity check that follows.`}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="rounded-lg border border-dashed bg-muted/30 px-4 pt-5 pb-3">
-                        <p className="font-serif italic text-2xl text-foreground leading-none truncate">
-                            {fullName}
-                        </p>
-                        <div className="mt-2 border-t border-foreground/30 pt-2 flex items-baseline justify-between gap-3">
-                            <span className="text-xs text-muted-foreground">
-                                {t`Signed by ${fullName}, for ${companyName}`}
-                            </span>
-                            <span className="text-xs text-muted-foreground whitespace-nowrap">{signatureDate}</span>
-                        </div>
-                    </div>
-
-                    <label className="flex items-start gap-3 cursor-pointer">
-                        <Checkbox
-                            checked={hasAgreed}
-                            onCheckedChange={(checked) => setHasAgreed(checked === true)}
-                            className="mt-0.5"
-                        />
-                        <span className="text-sm leading-snug text-muted-foreground">
-                            {t`I, ${fullName}, have read the mandate and sign it electronically on behalf of ${companyName}.`}
-                        </span>
-                    </label>
-                </CardContent>
-            </Card>
-
-            {signError && <StatusMessage tone="error" icon={AlertCircle} description={signError} />}
-
-            <div className="space-y-3">
-                <Button
-                    onClick={onSign}
-                    disabled={!hasAgreed || isSigning}
-                    className="w-full"
-                    size="lg"
-                >
-                    {isSigning ? (
-                        <>
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            {t`Preparing signature...`}
-                        </>
-                    ) : (
-                        <>
-                            <ShieldCheck className="h-4 w-4" />
-                            {t`Sign with identity verification`}
-                        </>
-                    )}
-                </Button>
-
-                <Button variant="ghost" className="w-full" onClick={onBack} disabled={isSigning}>
-                    <ArrowLeft className="h-4 w-4" />
-                    {t`Back to your details`}
+            <div className="flex items-center gap-4 rounded-lg border p-4">
+                <MandateDocumentIcon />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <p className="text-sm font-semibold text-foreground">{documentTitle}</p>
+                    <p className="text-[13px] leading-[18px] text-muted-foreground">{t`PDF, drawn up for ${fullName}`}</p>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => void handleDownload()} disabled={isDownloading}>
+                    {isDownloading && <Loader2 className="animate-spin" />}
+                    {t`Download`}
                 </Button>
             </div>
 
-            <p className="text-xs text-center text-muted-foreground">
-                {t`You will be redirected to our verification partner. Your verified identity is the proof of signature that is recorded on the mandate.`}
-            </p>
+            {downloadError && <StatusMessage tone="error" icon={AlertCircle} description={downloadError} />}
+
+            <label className="flex cursor-pointer items-start gap-2">
+                <Checkbox
+                    checked={hasAgreed}
+                    onCheckedChange={(checked) => setHasAgreed(checked === true)}
+                    className="mt-0.5"
+                />
+                <span className="text-[13px] leading-[18px] text-foreground/80">
+                    {t`I, ${fullName}, have read the mandate and sign it electronically on behalf of ${companyName}.`}
+                </span>
+            </label>
+
+            {signError && <StatusMessage tone="error" icon={AlertCircle} description={signError} />}
+
+            <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap gap-2">
+                    <Button onClick={onSign} disabled={!hasAgreed || isSigning} size="lg" className="font-semibold">
+                        {isSigning && <Loader2 className="animate-spin" />}
+                        {isSigning ? t`Preparing signature...` : t`Sign with identity verification`}
+                    </Button>
+                    <Button variant="outline" size="lg" onClick={onBack} disabled={isSigning}>
+                        {t`Back to your details`}
+                    </Button>
+                </div>
+                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                    {t`You will be redirected to our verification partner. Your verified identity is the proof of signature that is recorded on the mandate.`}
+                </p>
+            </div>
         </>
+    );
+}
+
+/** A small drawing of a document, for the mandate's row. */
+function MandateDocumentIcon() {
+    return (
+        <div aria-hidden className="flex h-14 w-11 shrink-0 flex-col gap-1 border-[1.5px] border-status-normal bg-background px-1.5 py-2">
+            {["w-[22px]", "w-[28px]", "w-[18px]", "w-[26px]", "w-5"].map((width) => (
+                <span key={width} className={`h-0.5 shrink-0 bg-input ${width}`} />
+            ))}
+        </div>
     );
 }

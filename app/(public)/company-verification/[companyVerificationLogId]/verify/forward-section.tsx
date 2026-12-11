@@ -12,11 +12,15 @@ import { useTranslation } from "@core/hooks/use-translation";
 const client = rc<Companies>("v1");
 const peppolClient = rc<Companies>("peppol");
 
-type ForwardSectionProps =
+type ForwardSectionProps = (
     | { companyVerificationLogId: string; teamId?: never; companyId?: never; onAction?: () => void }
-    | { companyVerificationLogId: null; teamId: string; companyId: string; onAction?: () => void };
+    | { companyVerificationLogId: null; teamId: string; companyId: string; onAction?: () => void }
+) & {
+    /** `aside` for the narrow summary beside the verification form. */
+    layout?: "default" | "aside";
+};
 
-export function ForwardSection({ companyVerificationLogId, teamId, companyId, onAction }: ForwardSectionProps) {
+export function ForwardSection({ companyVerificationLogId, teamId, companyId, onAction, layout = "default" }: ForwardSectionProps) {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const [email, setEmail] = useState("");
@@ -98,6 +102,100 @@ export function ForwardSection({ companyVerificationLogId, teamId, companyId, on
         }
     };
 
+    const isAside = layout === "aside";
+    const form = success ? (
+        <StatusMessage
+            tone="success"
+            icon={CheckCircle2}
+            title={t`Verification link sent`}
+            description={t`The request was forwarded successfully. You can close this page.`}
+        />
+    ) : (
+        <div className="space-y-3">
+            <div className={isAside ? "grid gap-3" : "grid gap-3 sm:grid-cols-2"}>
+                <div className="space-y-1.5">
+                    <Label htmlFor="requesterName">{t`Your name`}</Label>
+                    <Input
+                        id="requesterName"
+                        placeholder="Jane Smith"
+                        value={requesterName}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRequesterName(e.target.value)}
+                    />
+                </div>
+                <div className="space-y-1.5">
+                    <Label htmlFor="requesterEmail">{t`Your email`}</Label>
+                    <Input
+                        id="requesterEmail"
+                        type="email"
+                        placeholder="you@company.com"
+                        value={requesterEmail}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRequesterEmail(e.target.value)}
+                    />
+                </div>
+            </div>
+            <div className={isAside ? "flex flex-col items-start gap-3" : "flex items-end gap-2"}>
+                <div className="w-full flex-1 space-y-1.5">
+                    <Label htmlFor="forwardEmail">{t`Forward to`}</Label>
+                    <Input
+                        id="forwardEmail"
+                        type="email"
+                        placeholder="colleague@company.com"
+                        value={email}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+                    />
+                </div>
+                <Button
+                    variant={isAside ? "default" : "outline"}
+                    size={isAside ? "sm" : "default"}
+                    className={isAside ? "font-semibold" : undefined}
+                    onClick={handleForward}
+                    disabled={isForwarding || !email || !requesterName || !requesterEmail}
+                >
+                    {isForwarding ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                        <>
+                            <Mail className="h-4 w-4" />
+                            {t`Forward`}
+                        </>
+                    )}
+                </Button>
+            </div>
+            {error && (
+                <StatusMessage tone="error" icon={AlertCircle} description={error} />
+            )}
+        </div>
+    );
+
+    if (isAside) {
+        return (
+            <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1 text-[13px] leading-[18px]">
+                    <p className="text-foreground/80">{t`Not the right person to complete this?`}</p>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                        <button
+                            type="button"
+                            onClick={() => setOpen((v) => !v)}
+                            aria-expanded={open}
+                            className="font-semibold text-primary underline decoration-1 [text-underline-position:from-font] hover:text-primary/80"
+                        >
+                            {t`Forward to someone else`}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleCopyUrl}
+                            disabled={isCopying}
+                            className="text-muted-foreground underline decoration-1 [text-underline-position:from-font] hover:text-foreground disabled:opacity-50"
+                        >
+                            {copied ? t`Copied!` : t`Copy verification URL`}
+                        </button>
+                    </div>
+                </div>
+                {open && <div className="[&_input]:bg-background">{form}</div>}
+            </div>
+        );
+    }
+
     return (
         <div className="border-t pt-6 space-y-4">
             <div className="flex flex-col items-center gap-2">
@@ -131,67 +229,7 @@ export function ForwardSection({ companyVerificationLogId, teamId, companyId, on
                     </Button>
                 </div>
             </div>
-            {open && (success ? (
-                <StatusMessage
-                    tone="success"
-                    icon={CheckCircle2}
-                    title={t`Verification link sent`}
-                    description={t`The request was forwarded successfully. You can close this page.`}
-                />
-            ) : (
-                <div className="space-y-3">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="requesterName">{t`Your name`}</Label>
-                            <Input
-                                id="requesterName"
-                                placeholder="Jane Smith"
-                                value={requesterName}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRequesterName(e.target.value)}
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="requesterEmail">{t`Your email`}</Label>
-                            <Input
-                                id="requesterEmail"
-                                type="email"
-                                placeholder="you@company.com"
-                                value={requesterEmail}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRequesterEmail(e.target.value)}
-                            />
-                        </div>
-                    </div>
-                    <div className="flex items-end gap-2">
-                        <div className="flex-1 space-y-1.5">
-                            <Label htmlFor="forwardEmail">{t`Forward to`}</Label>
-                            <Input
-                                id="forwardEmail"
-                                type="email"
-                                placeholder="colleague@company.com"
-                                value={email}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
-                            />
-                        </div>
-                        <Button
-                            variant="outline"
-                            onClick={handleForward}
-                            disabled={isForwarding || !email || !requesterName || !requesterEmail}
-                        >
-                            {isForwarding ? (
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                                <>
-                                    <Mail className="h-4 w-4" />
-                                    {t`Forward`}
-                                </>
-                            )}
-                        </Button>
-                    </div>
-                    {error && (
-                        <StatusMessage tone="error" icon={AlertCircle} description={error} />
-                    )}
-                </div>
-            ))}
+            {open && form}
         </div>
     );
 }
