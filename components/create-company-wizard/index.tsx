@@ -44,8 +44,6 @@ type CreateCompanyWizardProps = {
     verificationRequirements: "strict" | "trusted" | "lax" | null;
     /** Whether the team is on the Peppol test network, where French companies follow the team's verification level. */
     useTestNetwork: boolean;
-    /** A playground never asks for verification, as it never reaches the Peppol network. */
-    isPlayground?: boolean;
     initialData?: Partial<CompanyFormData>;
     onComplete: (company: Company) => void;
     /** Leaving the flow. Without it the first step has no cancel button, for a page that offers its own. */
@@ -105,7 +103,7 @@ type DisplayStep = {
  * makes them invalid, and Next goes on to the first step still to be done.
  */
 export function CreateCompanyWizard({ teamId, verificationRequirements, useTestNetwork,
-    isPlayground = false, initialData, onComplete, onCancel, offerSetUpLater = false, onStateChange, stepParam }: CreateCompanyWizardProps) {
+    initialData, onComplete, onCancel, offerSetUpLater = false, onStateChange, stepParam }: CreateCompanyWizardProps) {
     const { t, language } = useTranslation();
     const [searchParams, setSearchParams] = useSearchParams();
     const regionNames = createRegionNames(language);
@@ -133,8 +131,8 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
         setStep(next);
     };
 
-    const verificationEnforced = isVerificationEnforced({ isPlayground, verificationRequirements, country: createdCompany?.country ?? formData.country, useTestNetwork });
-    const verificationRequired = !isPlayground && (verificationRequirements === "lax" || verificationEnforced);
+    const verificationEnforced = isVerificationEnforced({ verificationRequirements, country: createdCompany?.country ?? formData.country, useTestNetwork });
+    const verificationRequired = verificationRequirements === "lax" || verificationEnforced;
 
     const displaySteps: DisplayStep[] = [
         { key: "vat", title: t`Country and VAT`, internal: [1] },
@@ -313,7 +311,6 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
                         company={createdCompany}
                         verificationRequirements={verificationRequirements}
                         useTestNetwork={useTestNetwork}
-                        isPlayground={isPlayground}
                         onNext={afterIdentifiers}
                     />
                 ) : null;

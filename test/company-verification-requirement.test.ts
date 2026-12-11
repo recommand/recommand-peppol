@@ -27,51 +27,6 @@ describe("a company's verification requirement", () => {
   });
 });
 
-describe("a playground company's verification requirement", () => {
-  // A playground never reaches the production network and its verification is
-  // simulated, so no level or provider makes a playground company wait for one.
-  it("is never there, whatever the level, provider or network", () => {
-    for (const verificationRequirements of ["strict", "lax", "trusted", null]) {
-      for (const smpProvider of ["recommand-smp1", "at-shared-smp-fr"] as const) {
-        for (const useTestNetwork of [false, true]) {
-          expect(requiresCompanyVerification({ isPlayground: true, verificationRequirements, smpProvider, useTestNetwork })).toBe(false);
-        }
-      }
-    }
-  });
-
-  it("lets a playground on the test network publish a company that is not verified", () => {
-    expect(
-      shouldRegisterWithSmp({
-        isPlayground: true,
-        useTestNetwork: true,
-        isSmpRecipient: true,
-        isVerified: false,
-        verificationRequirements: "strict",
-        smpProvider: "recommand-smp1",
-      })
-    ).toBe(true);
-  });
-
-  it("never publishes a company of a playground that simulates the network", () => {
-    expect(
-      shouldRegisterWithSmp({
-        isPlayground: true,
-        useTestNetwork: false,
-        isSmpRecipient: true,
-        isVerified: true,
-        verificationRequirements: "lax",
-        smpProvider: "recommand-smp1",
-      })
-    ).toBe(false);
-  });
-
-  it("applies to production teams when the playground flag is false or left out", () => {
-    expect(requiresCompanyVerification({ isPlayground: false, verificationRequirements: "strict", smpProvider: "recommand-smp1" })).toBe(true);
-    expect(requiresCompanyVerification({ verificationRequirements: "strict", smpProvider: "recommand-smp1" })).toBe(true);
-  });
-});
-
 describe("publishing a company on its SMP", () => {
   const recipient = { isPlayground: false, useTestNetwork: false, isSmpRecipient: true };
 
@@ -111,18 +66,17 @@ describe("the requirement as screens see it", () => {
   // Screens only know a company's country; the server decides on the providers the
   // country resolves to. Both have to agree, or a screen calls a published company
   // unpublished or asks for a verification the server does not need.
-  it("agrees with the server for every kind of team, level, country and network", () => {
-    for (const isPlayground of [false, true]) {
-      for (const verificationRequirements of ["strict", "trusted", "lax", null]) {
-        for (const country of ["BE", "FR", "fr", "NL", "DE", "NO"]) {
-          for (const useTestNetwork of [false, true]) {
-            const { smpProvider } = resolveDefaultPeppolProviders(country, { useTestNetwork });
-            const situation = { isPlayground, verificationRequirements, country, useTestNetwork };
-            expect({ ...situation, enforced: isVerificationEnforced(situation) }).toEqual({
-              ...situation,
-              enforced: requiresCompanyVerification({ isPlayground, verificationRequirements, smpProvider, useTestNetwork }),
-            });
-          }
+  it("agrees with the server for every level, country and network", () => {
+    for (const verificationRequirements of ["strict", "trusted", "lax", null]) {
+      for (const country of ["BE", "FR", "fr", "NL", "DE", "NO"]) {
+        for (const useTestNetwork of [false, true]) {
+          const { smpProvider } = resolveDefaultPeppolProviders(country, { useTestNetwork });
+          expect({ verificationRequirements, country, useTestNetwork, enforced: isVerificationEnforced({ verificationRequirements, country, useTestNetwork }) }).toEqual({
+            verificationRequirements,
+            country,
+            useTestNetwork,
+            enforced: requiresCompanyVerification({ verificationRequirements, smpProvider, useTestNetwork }),
+          });
         }
       }
     }

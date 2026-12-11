@@ -129,7 +129,6 @@ export default function AddCompanyPage() {
               teamId={activeTeam.id}
               verificationRequirements={settings.verificationRequirements}
               useTestNetwork={settings.useTestNetwork}
-              isPlayground={settings.isPlayground}
               onComplete={handleComplete}
               onStateChange={setState}
               stepParam="step"
