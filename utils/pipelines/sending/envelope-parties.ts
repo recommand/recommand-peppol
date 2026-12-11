@@ -114,16 +114,15 @@ function spell({ scheme, identifier }: PeppolParticipant): string {
  * anything is sent.
  *
  * The enveloping rules want the envelope and the document to name the same
- * participants. A difference is only refused where it cannot be right, because a
- * document that differs from the envelope may still arrive: participant identifiers are
- * case insensitive (Peppol Policy for use of Identifiers, POLICY 2), and companies are
- * reachable under more than one identifier. So:
- * - the receiver is refused when it is not the recipient and its value is not a valid
- *   identifier under its scheme, such as an email address under 0002;
+ * participants, and a receiving access point may refuse a document that does not. So:
+ * - the receiver is refused when it is not the recipient. Only case and spacing may
+ *   differ, as participant identifiers are case insensitive (Peppol Policy for use of
+ *   Identifiers, POLICY 2). Another identifier of the same company is refused too:
+ *   the rules compare the identifiers, not the companies behind them.
  * - the sender is refused, when `checkSender` is set, when it is not the address the
  *   company sends from and is a valid national number of another company of the
- *   company's country (see identifierNamesAnotherCompany).
- * Any other difference, including case, is left as it is.
+ *   company's country (see identifierNamesAnotherCompany). Any other sender is left
+ *   as it is, because the company may send under more than one identifier.
  *
  * The check fails open: an unexpected error in it is logged and the send goes on as if
  * it had not run.
@@ -149,7 +148,7 @@ export function assertEnvelopePartiesPlausible(
   throw new SendingFailure(
     {
       root: [
-        "The sender or receiver in the document cannot be the Peppol participant it is sent between. Peppol BIS Billing requires the document's party endpoints to match the envelope (rules BR-SBDH-1 to BR-SBDH-4), and the receiving access point may reject the document otherwise.",
+        "The sender or receiver in the document does not match the Peppol participant it is sent between. Peppol BIS Billing requires the document's party endpoints to match the envelope (rules BR-SBDH-1 to BR-SBDH-4), and the receiving access point may reject the document otherwise.",
         ...errors,
       ],
     },
@@ -182,14 +181,13 @@ function envelopePartyErrors(
   }
 
   const receiver = splitPeppolAddress(transmission.recipientAddress);
-  if (
-    parties.receiver &&
-    receiver &&
-    !sameParticipant(parties.receiver.participant, receiver) &&
-    identifierFailsSchemeValidation(parties.receiver.participant.scheme, parties.receiver.participant.identifier)
-  ) {
+  if (parties.receiver && receiver && !sameParticipant(parties.receiver.participant, receiver)) {
+    const named = parties.receiver.participant;
+    const problem = identifierFailsSchemeValidation(named.scheme, named.identifier)
+      ? `which is not a valid identifier under scheme ${named.scheme}`
+      : `but the document is sent to ${spell(receiver)}`;
     errors.push(
-      `The document names ${spell(parties.receiver.participant)} as its receiver in ${parties.receiver.element}, which is not a valid identifier under scheme ${parties.receiver.participant.scheme}. Write the recipient's Peppol address there, such as ${transmission.recipientAddress} (schemeID "${receiver.scheme}", value "${receiver.identifier}").`
+      `The document names ${spell(named)} as its receiver in ${parties.receiver.element}, ${problem}. Write the recipient's Peppol address there: ${spell(receiver)} (schemeID "${receiver.scheme}", value "${receiver.identifier}").`
     );
   }
 

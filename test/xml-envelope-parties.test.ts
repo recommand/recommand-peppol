@@ -3,10 +3,10 @@
  *
  * The Peppol BIS Billing enveloping rules (BR-SBDH-1 to BR-SBDH-4) want the
  * envelope's sender and receiver to be the endpoints a BIS Billing or
- * Self-Billing invoice or credit note names. A send is refused up front only
- * where a difference cannot be right: a receiver that is not a valid
- * identifier at all, or a sender that is another company's number. Anything
- * else, case included, goes out as before, and the check fails open.
+ * Self-Billing invoice or credit note names. A send is refused up front when
+ * the receiver is not the recipient, only case and spacing aside, or when the
+ * sender is another company's number. Any other sender goes out as before, and
+ * the check fails open.
  */
 
 import { describe, expect, it, mock, spyOn } from "bun:test";
@@ -99,13 +99,13 @@ function refusal(xml: string, overrides: Partial<typeof transmission> = {}): str
 }
 
 const GENERAL =
-  "The sender or receiver in the document cannot be the Peppol participant it is sent between. Peppol BIS Billing requires the document's party endpoints to match the envelope (rules BR-SBDH-1 to BR-SBDH-4), and the receiving access point may reject the document otherwise.";
+  "The sender or receiver in the document does not match the Peppol participant it is sent between. Peppol BIS Billing requires the document's party endpoints to match the envelope (rules BR-SBDH-1 to BR-SBDH-4), and the receiving access point may reject the document otherwise.";
 
 describe("the receiver of a raw XML invoice or credit note", () => {
   it("is refused when it is not the recipient and not a valid identifier under its scheme", () => {
     expect(refusal(ubl({ supplier: us, customer: { scheme: "0002", id: "accounting@example.com" } }))).toEqual([
       GENERAL,
-      'The document names 0002:accounting@example.com as its receiver in AccountingCustomerParty/Party/EndpointID, which is not a valid identifier under scheme 0002. Write the recipient\'s Peppol address there, such as 9938:lu12345613 (schemeID "9938", value "lu12345613").',
+      'The document names 0002:accounting@example.com as its receiver in AccountingCustomerParty/Party/EndpointID, which is not a valid identifier under scheme 0002. Write the recipient\'s Peppol address there: 9938:lu12345613 (schemeID "9938", value "lu12345613").',
     ]);
   });
 
@@ -117,15 +117,29 @@ describe("the receiver of a raw XML invoice or credit note", () => {
     ).not.toThrow();
   });
 
-  it("is accepted when it is another valid identifier, as many recipients have more than one", () => {
+  it("is refused when it is another valid identifier, even of the same company", () => {
     const recipient = { recipientAddress: "0208:0598726857" };
-    expect(check(ubl({ supplier: us, customer: { scheme: "9925", id: "BE0598726857" } }), recipient)).not.toThrow();
-    expect(check(ubl({ supplier: us, customer: { scheme: "0208", id: "1012081766" } }), recipient)).not.toThrow();
-    expect(check(ubl({ supplier: us, customer: { scheme: "0002", id: "443061841" } }))).not.toThrow();
+    expect(refusal(ubl({ supplier: us, customer: { scheme: "9925", id: "BE0598726857" } }), recipient)).toEqual([
+      GENERAL,
+      'The document names 9925:BE0598726857 as its receiver in AccountingCustomerParty/Party/EndpointID, but the document is sent to 0208:0598726857. Write the recipient\'s Peppol address there: 0208:0598726857 (schemeID "0208", value "0598726857").',
+    ]);
+    expect(refusal(ubl({ supplier: us, customer: { scheme: "0208", id: "1012081766" } }), recipient)[1]).toContain(
+      "names 0208:1012081766 as its receiver"
+    );
+    expect(refusal(ubl({ supplier: us, customer: { scheme: "0002", id: "443061841" } }))[1]).toContain(
+      "but the document is sent to 9938:lu12345613"
+    );
   });
 
-  it("is accepted under a scheme the platform does not validate", () => {
-    expect(check(ubl({ supplier: us, customer: { scheme: "0190", id: "not-checked-here" } }))).not.toThrow();
+  it("is refused under a scheme the platform does not validate when it is not the recipient", () => {
+    expect(refusal(ubl({ supplier: us, customer: { scheme: "0190", id: "not-checked-here" } }))[1]).toContain(
+      "names 0190:not-checked-here as its receiver"
+    );
+    expect(
+      check(ubl({ supplier: us, customer: { scheme: "0190", id: "not-checked-here" } }), {
+        recipientAddress: "0190:NOT-CHECKED-HERE",
+      })
+    ).not.toThrow();
   });
 });
 
