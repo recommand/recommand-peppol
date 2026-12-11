@@ -1541,6 +1541,15 @@ export default function Page() {
             table={table}
             arrangement="edge"
             rowProps={(row) => panel.rowProps(row.original.id)}
+            keyboardNavigation={{
+              shortcuts: [
+                {
+                  key: "u",
+                  label: t`Mark as read or unread`,
+                  run: (row) => void handleToggleMarkAsRead(row.original.id, row.original.readAt),
+                },
+              ],
+            }}
           />
           <DataTablePagination table={table} variant="compact" />
         </>

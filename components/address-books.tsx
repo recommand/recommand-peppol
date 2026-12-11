@@ -653,6 +653,7 @@ export function AddressBooksPage() {
         </Tabs>
         <div className="flex flex-wrap items-center gap-2">
           <Input
+            data-table-search=""
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
@@ -675,6 +676,7 @@ export function AddressBooksPage() {
               table={table}
               arrangement="edge"
               rowProps={(row) => panel.rowProps(row.original.id)}
+            keyboardNavigation
             />
             <DataTablePagination table={table} variant="compact" />
           </div>
