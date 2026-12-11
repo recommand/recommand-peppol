@@ -262,7 +262,7 @@ export default function Page() {
             <span className="text-sm">{t`All supported webhook events`}</span>
           ) : (
             <span
-              className={cn("font-mono text-xs", !row.original.enabled && "text-muted-foreground")}
+              className={cn("font-mono text-sm", !row.original.enabled && "text-muted-foreground")}
               title={getEventLabel(row.original.eventType, eventTypes, t)}
             >
               {getEventName(row.original.eventType, eventTypes)}
@@ -290,7 +290,7 @@ export default function Page() {
               <div key={index} className="flex min-w-0 items-center gap-2">
                 <Badge variant="tag">{action.type === "webhook" ? t`Webhook` : t`Email`}</Badge>
                 <span
-                  className={cn("truncate text-xs text-foreground/80", action.type === "webhook" && "font-mono")}
+                  className={cn("truncate text-sm text-foreground/80", action.type === "webhook" && "font-mono")}
                   title={action.type === "webhook" ? action.config.url : action.config.to.join(", ")}
                 >
                   {describeActionTarget(action)}
@@ -309,7 +309,7 @@ export default function Page() {
         cell: ({ row }) => {
           const delivery = lastDeliveries[row.original.id];
           if (!delivery) {
-            return <div className="text-right text-xs text-muted-foreground">{t`No deliveries yet`}</div>;
+            return <div className="text-right text-sm text-muted-foreground">{t`No deliveries yet`}</div>;
           }
           const display = getDeliveryDisplay(delivery, t);
           return (
@@ -340,7 +340,7 @@ export default function Page() {
           <DateTime
             value={row.original.updatedAt ?? row.original.createdAt}
             format="compact"
-            className="block text-right text-xs whitespace-nowrap text-muted-foreground"
+            className="block text-right text-sm whitespace-nowrap text-muted-foreground"
           />
         ),
       },

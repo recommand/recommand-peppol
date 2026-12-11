@@ -249,9 +249,9 @@ export default function Page() {
       header: t`External ID`,
       cell: ({ row }) =>
         row.original.externalId ? (
-          <span className="font-mono text-xs text-foreground/80">{row.original.externalId}</span>
+          <span className="font-mono text-sm text-foreground/80">{row.original.externalId}</span>
         ) : (
-          <span className="text-xs text-muted-foreground">{t`not set`}</span>
+          <span className="text-sm text-muted-foreground">{t`not set`}</span>
         ),
     },
     {
@@ -262,7 +262,7 @@ export default function Page() {
       cell: ({ row }) => {
         const count = documentCounts[row.original.id];
         return (
-          <span className="text-xs tabular-nums">
+          <span className="text-sm tabular-nums">
             {count === undefined ? "—" : formatNumber(count, language)}
           </span>
         );
