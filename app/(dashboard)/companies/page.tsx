@@ -355,10 +355,15 @@ export default function Page() {
   });
 
   const visibleIds = table.getRowModel().rows.map((row) => row.original.id);
+  // A search also finds companies by a Peppol identifier, once the server
+  // answered for it; until then the list for the search is not complete.
+  const isMatchingIdentifiers = search.length >= MIN_IDENTIFIER_SEARCH && identifierMatches?.search !== search;
   const panel = useEntityPanel({
-    param: "company",
+    filters: JSON.stringify([view, globalFilter, columnFilters]),
     fullPageHref: (id) => `/companies/${id}`,
-    visibleIds: isLoading ? null : table.getFilteredRowModel().rows.map((row) => row.original.id),
+    param: "company",
+    visibleIds:
+      isLoading || isMatchingIdentifiers ? null : table.getFilteredRowModel().rows.map((row) => row.original.id),
   });
   const teamId = activeTeam?.id ?? "";
   const { values: identifiersByCompany } = useKeyedLoader(

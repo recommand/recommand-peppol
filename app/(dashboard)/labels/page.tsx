@@ -95,8 +95,9 @@ export default function Page() {
   }, [labels, search, tab, sort, documentCounts, language]);
 
   const panel = useEntityPanel({
-    param: "label",
+    filters: JSON.stringify([tab, search]),
     isDirty: isPanelDirty,
+    param: "label",
     // The form for a new label, and the label it created, stay open whatever the list shows
     visibleIds: isLoading
       ? null

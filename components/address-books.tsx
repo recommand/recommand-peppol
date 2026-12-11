@@ -50,8 +50,11 @@ type Entry = AddressBookEntry;
 
 type Page = { entries: Entry[]; total: number; totalPages: number };
 
-/** A page of one address book, to tell it apart from the other book's while that loads. */
-type LoadedPage = Page & { book: AddressBook | null };
+/**
+ * A page of one address book, to tell it apart from the other book's while
+ * that loads, and the search it was found with.
+ */
+type LoadedPage = Page & { book: AddressBook | null; query: string };
 
 const EXPORT_PAGE_SIZE = 100;
 const NEW_ENTRY = "new";
@@ -207,7 +210,7 @@ export function AddressBooksPage() {
 
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [data, setData] = useState<LoadedPage>({ entries: [], total: 0, totalPages: 0, book: null });
+  const [data, setData] = useState<LoadedPage>({ entries: [], total: 0, totalPages: 0, book: null, query: "" });
   const [isLoading, setIsLoading] = useState(true);
   const [totals, setTotals] = useState<Record<AddressBook, number | null>>({ customers: null, suppliers: null });
   const [teamLabels, setTeamLabels] = useState<Label[]>([]);
@@ -221,13 +224,23 @@ export function AddressBooksPage() {
   const isShowingOtherBook = data.book !== book;
 
   // Once a new entry is created, its form makes way for the entry without
-  // asking. A search that leaves the open entry out closes it; without one,
-  // an entry opened from a link stays open, also when it is on another page.
+  // asking. A search that leaves the open entry out closes it. An entry only
+  // not on the page shown, such as one opened from a link, stays open, and
+  // without a search the book has every entry, the open one too.
+  const panelParam = isCustomers ? "customer" : "supplier";
+  const linkedId = searchParams.get(panelParam);
   const panel = useEntityPanel({
-    param: isCustomers ? "customer" : "supplier",
+    filters: data.query,
     isDirty: isPanelDirty && createdId === null,
+    param: panelParam,
     visibleIds:
-      query && !isLoading && !isShowingOtherBook ? [NEW_ENTRY, ...data.entries.map((entry) => entry.id)] : null,
+      isLoading || isShowingOtherBook
+        ? null
+        : [
+            NEW_ENTRY,
+            ...data.entries.map((entry) => entry.id),
+            ...(data.query === "" && linkedId ? [linkedId] : []),
+          ],
   });
   const { openId, open: openPanel, close: closePanel } = panel;
 
@@ -245,7 +258,7 @@ export function AddressBooksPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of language needs no new request.
   const fetchEntries = useCallback(async () => {
     if (!teamId) {
-      setData({ entries: [], total: 0, totalPages: 0, book });
+      setData({ entries: [], total: 0, totalPages: 0, book, query });
       setIsLoading(false);
       return;
     }
@@ -256,11 +269,11 @@ export function AddressBooksPage() {
         setPage(result.totalPages);
         return;
       }
-      setData({ ...result, book });
+      setData({ ...result, book, query });
     } catch (error) {
       console.error("Error fetching address book:", error);
       toast.error(book === "customers" ? t`Failed to load customers` : t`Failed to load suppliers`);
-      setData({ entries: [], total: 0, totalPages: 0, book });
+      setData({ entries: [], total: 0, totalPages: 0, book, query });
     } finally {
       setIsLoading(false);
     }

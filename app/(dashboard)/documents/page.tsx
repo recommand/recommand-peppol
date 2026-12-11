@@ -113,6 +113,12 @@ const URL_FILTERS = ["status", "type", "validation", "companyId", "createdAt", "
 /** The filters the API takes one value for, so choosing a second value replaces the first. */
 const SINGLE_VALUE_FILTERS = ["status", "type", "createdAt", "validation", "isUnread"];
 
+/** The view, search and filters a list of documents was loaded with, the same for the same ones. */
+const listFilters = (view: View, search: string, columnFilters: ColumnFiltersState) =>
+  JSON.stringify([view, search, columnFilters]);
+
+const UNFILTERED = listFilters("all", "", []);
+
 /** Combines two sets of conditions: both date bounds narrow, the rest of `b` wins. */
 function mergeQueries(a: DocumentsQuery, b: DocumentsQuery): DocumentsQuery {
   const later = (x?: Date, y?: Date) => (!x ? y : !y ? x : x > y ? x : y);
@@ -235,10 +241,21 @@ export default function Page() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [globalFilter, setGlobalFilter] = useState("");
+  const [loadedFilters, setLoadedFilters] = useState(UNFILTERED);
+  // Only a page of the documents is loaded, so one opened from a link or on
+  // another page is often not among them. Without filters, the list has every
+  // document, the open one too.
+  const linkedDocumentId = searchParams.get("document");
   const panel = useEntityPanel({
-    param: "document",
+    filters: loadedFilters,
     fullPageHref: (id) => `/documents/${id}`,
-    visibleIds: isLoading ? null : documents.map((document) => document.id),
+    param: "document",
+    visibleIds: isLoading
+      ? null
+      : [
+          ...documents.map((document) => document.id),
+          ...(loadedFilters === UNFILTERED && linkedDocumentId ? [linkedDocumentId] : []),
+        ],
   });
   const { openId: openDocumentId, close: closePanel } = panel;
 
@@ -321,6 +338,8 @@ export default function Page() {
     };
   }, [columnFilters, globalFilter]);
 
+  const filters = useMemo(() => listFilters(view, globalFilter, columnFilters), [view, globalFilter, columnFilters]);
+
   const sort = useMemo(() => {
     const [first] = sortingState;
     const order = first ? SORTS[first.id] : undefined;
@@ -393,9 +412,10 @@ export default function Page() {
       toast.error(t`Failed to load documents`);
       setDocuments([]);
     } finally {
+      setLoadedFilters(filters);
       setIsLoading(false);
     }
-  }, [activeTeam?.id, page, limit, baseQuery, filterQuery, view, sort, t]);
+  }, [activeTeam?.id, page, limit, baseQuery, filterQuery, filters, view, sort, t]);
 
   const fetchCounts = useCallback(async () => {
     if (!activeTeam?.id) return;
