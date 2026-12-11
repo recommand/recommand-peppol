@@ -182,7 +182,7 @@ const frenchB2BiInvoiceVatSchema = z
     }),
   })
   .openapi({
-    ref: "FrenchB2BiInvoiceVatBreakdown",
+    ref: "FrenchB2BiInvoiceVATBreakdown",
     description: "Invoice totals for one VAT rate.",
   });
 
@@ -198,7 +198,7 @@ const frenchB2BiPaymentVatSchema = z
     }),
   })
   .openapi({
-    ref: "FrenchB2BiPaymentVatBreakdown",
+    ref: "FrenchB2BiPaymentVATBreakdown",
     description: "Received payment total for one VAT rate.",
   });
 

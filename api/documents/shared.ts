@@ -36,7 +36,7 @@ export const pdfGenerationModeSchema = z
         description:
             "When a download package includes a generated PDF: `never`, `always`, or `when_no_pdf_attachment` to add one only when the document carries no PDF of its own.",
         examples: ["never"],
-        ref: "PdfGenerationMode",
+        ref: "PDFGenerationMode",
     });
 
 export const exportOutputTypeSchema = z.enum(["flat", "nested"]).openapi({
