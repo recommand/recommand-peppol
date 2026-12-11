@@ -753,7 +753,7 @@ In SMP,Im SMP
 Incoming mail copy,E-Mail-Kopie eingehender Dokumente
 Invoice number,Rechnungsnummer
 Issue date,Ausstellungsdatum
-Label name or external ID,Labelname oder externe ID
+Label name\, ID or external ID,Labelname\, ID oder externe ID
 Labels are shared by every company in this team.,Labels werden von allen Unternehmen in diesem Team gemeinsam genutzt.
 Last 30 days,Letzte 30 Tage
 Last 7 days,Letzte 7 Tage
@@ -768,7 +768,7 @@ Looking up the recipient…,Empfänger wird gesucht…
 Manage,Verwalten
 Marked as read,Als gelesen markiert
 Mode,Modus
-Name\, VAT or Peppol ID,Name\, USt-IdNr. oder Peppol-ID
+Name\, city\, VAT or Peppol ID,Name\, Stadt\, USt-IdNr. oder Peppol-ID
 Needs attention,Handlungsbedarf
 Network tools,Netzwerk-Tools
 New label,Neues Label
@@ -1454,3 +1454,20 @@ This team's documents aren't available to you.,Die Dokumente dieses Teams sind f
 No confirmation after {0} h,Keine Bestätigung nach {0} Std.
 Create key,Schlüssel erstellen
 Open verification link,Verifizierungslink öffnen
+Enterprise no.,Unternehmensnr.
+Rule ID,Regel-ID
+1 error,1 Fehler
+Channel,Kanal
+Copy {0},{0} kopieren
+Delivered to,Zugestellt an
+Direction,Richtung
+Email ({0}),E-Mail ({0})
+Excl. VAT,Netto
+Not sent to anyone,An niemanden gesendet
+Not sent,Nicht gesendet
+Peppol + email,Peppol + E-Mail
+Read at,Gelesen am
+Show documents,Dokumente anzeigen
+Valid,Gültig
+no delivery record,kein Zustellnachweis
+{0} errors,{0} Fehler

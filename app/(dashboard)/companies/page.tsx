@@ -56,14 +56,17 @@ type CompanyRow = Company & { peppolStatus: CompanyPeppolStatus };
 const normalize = (value: string | null | undefined) => (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /**
- * Finds a company by name, ID, VAT or enterprise number, also when the number
- * is written as a Peppol ID with its scheme in front (such as 0208:0123456789).
+ * Finds a company by name, ID, city, VAT or enterprise number, also when the
+ * number is written as a Peppol ID with its scheme in front (such as
+ * 0208:0123456789).
  */
 const companySearch: FilterFn<CompanyRow> = (row, _columnId, value) => {
   const query = String(value ?? "").trim().toLowerCase();
   if (!query) return true;
   const company = row.original;
-  if (company.name.toLowerCase().includes(query) || company.id.toLowerCase().includes(query)) return true;
+  if ([company.name, company.id, company.city].some((value) => (value ?? "").toLowerCase().includes(query))) {
+    return true;
+  }
   const numbers = [company.vatNumber, company.enterpriseNumber].map(normalize).filter(Boolean);
   const candidates = [normalize(query)];
   const schemeMatch = query.match(/^\s*\d{4}\s*:\s*(.+)$/);
@@ -188,16 +191,33 @@ export default function Page() {
       accessorKey: "name",
       header: ({ column }) => <ColumnHeader column={column} title={t`Company`} />,
       meta: { label: t`Company` },
-      cell: ({ row }) => (
-        <div className="flex min-w-0 flex-col">
-          <Link to={`/companies/${row.original.id}`} className="truncate font-medium hover:underline">
-            {row.original.name}
-          </Link>
-          <span className="truncate font-mono text-xs text-muted-foreground">
-            {row.original.vatNumber ?? row.original.enterpriseNumber ?? row.original.country}
-          </span>
-        </div>
-      ),
+      cell: ({ row }) => {
+        const { city, vatNumber, enterpriseNumber, country } = row.original;
+        const number = vatNumber ?? enterpriseNumber;
+        return (
+          <div className="flex min-w-0 flex-col">
+            <Link to={`/companies/${row.original.id}`} className="truncate font-medium hover:underline">
+              {row.original.name}
+            </Link>
+            <span className="truncate text-xs text-muted-foreground">
+              {city || (number ? null : country)}
+              {city && number && " · "}
+              {number && <span className="font-mono">{number}</span>}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "enterpriseNumber",
+      header: ({ column }) => <ColumnHeader column={column} title={t`Enterprise no.`} />,
+      meta: { label: t`Enterprise no.` },
+      cell: ({ row }) =>
+        row.original.enterpriseNumber ? (
+          <span className="font-mono text-sm whitespace-nowrap text-foreground/80">{row.original.enterpriseNumber}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
     {
       id: "schemes",
@@ -336,7 +356,7 @@ export default function Page() {
         <>
           <DataTableToolbar
             table={table}
-            searchPlaceholder={t`Name, VAT or Peppol ID`}
+            searchPlaceholder={t`Name, city, VAT or Peppol ID`}
             enableGlobalSearch
             filterColumns={filterConfigs}
           />

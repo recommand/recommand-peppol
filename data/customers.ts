@@ -1,10 +1,31 @@
 import { supportingDataCustomers } from "@peppol/db/schema";
 import { db } from "@recommand/db";
-import { eq, and, desc, or, ilike, SQL, count } from "drizzle-orm";
+import { eq, and, desc, or, ilike, SQL, count, sql } from "drizzle-orm";
 import { UserFacingError } from "@peppol/utils/util";
 
 export type Customer = typeof supportingDataCustomers.$inferSelect;
 export type InsertCustomer = typeof supportingDataCustomers.$inferInsert;
+
+/** The orders the customers list can be sorted in; a leading `-` sorts descending. */
+export const CUSTOMER_SORTS = ["createdAt", "-createdAt", "name", "-name", "city", "-city"] as const;
+export type CustomerSort = (typeof CUSTOMER_SORTS)[number];
+
+function customerSortOrder(sort: CustomerSort): SQL[] {
+  const descending = sort.startsWith("-");
+  const direction = (expression: SQL) => (descending ? sql`${expression} desc` : sql`${expression} asc`);
+  const tieBreak = [desc(supportingDataCustomers.createdAt), desc(supportingDataCustomers.id)];
+  switch (sort.replace(/^-/, "")) {
+    case "name":
+      return [direction(sql`lower(${supportingDataCustomers.name})`), ...tieBreak];
+    case "city":
+      return [direction(sql`lower(${supportingDataCustomers.city})`), ...tieBreak];
+    default:
+      return [
+        direction(sql`${supportingDataCustomers.createdAt}`),
+        direction(sql`${supportingDataCustomers.id}`),
+      ];
+  }
+}
 
 export async function getCustomers(
   teamId: string,
@@ -12,9 +33,10 @@ export async function getCustomers(
     page?: number;
     limit?: number;
     search?: string;
+    sort?: CustomerSort;
   } = {}
 ): Promise<{ customers: Customer[]; total: number }> {
-  const { page = 1, limit = 10, search } = options;
+  const { page = 1, limit = 10, search, sort = "-createdAt" } = options;
   const offset = (page - 1) * limit;
 
   const whereClause: SQL[] = [eq(supportingDataCustomers.teamId, teamId)];
@@ -45,7 +67,7 @@ export async function getCustomers(
     .select()
     .from(supportingDataCustomers)
     .where(and(...whereClause))
-    .orderBy(desc(supportingDataCustomers.createdAt))
+    .orderBy(...customerSortOrder(sort))
     .limit(limit)
     .offset(offset);
 
