@@ -620,7 +620,8 @@ Peppol BIS Self-Billing 3.0 Credit Note,Avoir Peppol BIS Self-Billing 3.0
 This link was withdrawn because an earlier verification of {0} had already been submitted. It is not a rejection\, and you do not need to submit anything here.,Ce lien a été retiré car une vérification antérieure de {0} avait déjà été soumise. Il ne s'agit pas d'un refus et vous n'avez rien à soumettre ici.
 Set up later,Configurer plus tard
 Edit details,Modifier les informations
-Working through the API for clients? Choose ‘Set up later’ and add their companies later.,Vous travaillez via l'API pour des clients ? Choisissez « Configurer plus tard » et ajoutez leurs entreprises ensuite.
+Working through the API for clients?,Vous travaillez via l'API pour des clients ?
+You can add their companies once your account is ready.,Vous pourrez ajouter leurs entreprises une fois votre compte prêt.
 Invalid,Invalide
 Not validated,Non validé
 No validation rules are available for this document type\, so its content was not checked.,Aucune règle de validation n'est disponible pour ce type de document\, son contenu n'a donc pas été vérifié.
@@ -1454,6 +1455,7 @@ This team's documents aren't available to you.,Les documents de cette équipe ne
 No confirmation after {0} h,Aucune confirmation après {0} h
 Create key,Créer la clé
 Open verification link,Ouvrir le lien de vérification
+Test the API without billing,Testez l'API sans facturation
 Enterprise no.,N° d’entreprise
 Rule ID,ID de la règle
 1 error,1 erreur

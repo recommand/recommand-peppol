@@ -43,9 +43,10 @@ type CreateCompanyWizardProps = {
     onComplete: (company: Company) => void;
     onCancel: () => void;
     /**
-     * Present leaving the wizard as setting the company up later rather than as
-     * cancelling, and offer it when a company cannot be created as entered. For
-     * onboarding, where a team can work without a company of its own.
+     * Leave out the cancel button on the first step, because the page offers to
+     * set the company up later itself, and offer that when a company cannot be
+     * created as entered. For onboarding, where a team can work without a
+     * company of its own.
      */
     offerSetUpLater?: boolean;
     /** Follows the flow, for a page that shows where it stands next to it. */
