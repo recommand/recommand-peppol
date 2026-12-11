@@ -5,6 +5,7 @@ import "zod-openapi/extend";
 import { createSchema } from "zod-openapi";
 import type { AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { McpToolError, registerTool } from "@core/lib/mcp/tools";
+import { requestPrincipal } from "@core/lib/permissions/permission-middleware";
 import type { Company } from "@peppol/data/companies";
 import { getCompanyById } from "@peppol/data/companies";
 import type { PreparedSend, SendOutcome } from "@peppol/data/prepared-sends";
@@ -111,7 +112,7 @@ registerTool({
   annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: true, readOnlyHint: false },
   description:
     "Check a document before sending it, without sending it: it's written, routed to the recipient and validated the way a send would. Call describe_document first for the fields `document` takes. Returns a summary to show the user, and a `handle` that send_document sends exactly this document with, for 15 minutes. Ask the user to approve the summary before calling send_document.",
-  handler: async ({ team }, { companyId, ...fields }) => {
+  handler: async ({ request: c, team }, { companyId, ...fields }) => {
     const [company, extendedTeam] = await Promise.all([getCompanyById(companyId), getExtendedTeam(team.id)]);
     if (!company || company.teamId !== team.id || !extendedTeam) {
       throw new McpToolError(`There's no company ${companyId} in this team.`, "not_found");
@@ -154,6 +155,7 @@ registerTool({
         // Only a route the recipient was asked for, not one the request named itself
         fixedRoute: "doctypeId" in routing && !(input.doctypeId && input.processId),
         input: { ...input, ...routing },
+        principal: requestPrincipal(c, c.var.user, team.id),
         teamId: team.id,
       });
 
@@ -361,7 +363,9 @@ registerTool({
   description:
     "Send a document prepare_send prepared, exactly as it was prepared, once the user approved its summary, within 15 minutes. A repeat with the same handle doesn't send it again, but returns the first send's answer. Its `appUrl` opens the sent document in the app.",
   handler: async ({ request, team }, { handle }) => {
-    const preparedSend = await getPreparedSend(team.id, handle);
+    // Only the credential that prepared the document sends it, and any other is told there's no such
+    // document, as for a handle that doesn't exist, so a handle can't be probed
+    const preparedSend = await getPreparedSend(team.id, handle, requestPrincipal(request, request.var.user, team.id));
     if (!preparedSend) {
       throw new McpToolError(`There's no prepared document ${handle} in this team.`, "not_found");
     }
