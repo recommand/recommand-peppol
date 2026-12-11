@@ -1,5 +1,4 @@
 import { audit } from "@core/lib/audit";
-import { getClientNetwork } from "@core/lib/client-ip";
 import { rateLimit, withRateLimitHeaders } from "@core/lib/rate-limit";
 import { DOWNLOAD_LINK_PATH, findDownloadLink, holdsDownloadLinkAccess } from "@peppol/data/document-download-links";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
@@ -21,11 +20,9 @@ const refuse = (c: Context, status: 403 | 404 | 410 | 429 | 500, message: string
 
 /**
  * Opening a link renders the PDF or builds the package again, and link previews and prefetchers open links
- * too, so each link, and each client, may only be opened so often. The network's limit comes first, so a
- * network over it doesn't get a counter written for every made-up token it tries.
+ * too, so each link may only be opened so often.
  */
 const downloadLimits = [
-  { key: getClientNetwork, limit: 120, name: "peppol.mcp_download.ip", windowMs: 60 * 1_000 },
   // The token is only kept hashed, as part of its counter's key
   { key: (c: Context) => c.req.param("token") ?? null, limit: 10, name: "peppol.mcp_download.link", windowMs: 60 * 1_000 },
 ];
@@ -84,7 +81,7 @@ const downloadLinkRouteDescription = describeRoute({
     "403": plainText("The access the link was made with was withdrawn, or the team can no longer access its documents"),
     "404": plainText("The link, the document or the file does not exist"),
     "410": plainText("The link has expired"),
-    "429": plainText("The link, or links from the same network, were opened too often"),
+    "429": plainText("The link was opened too often"),
     "500": plainText("The file could not be prepared"),
   }),
 });

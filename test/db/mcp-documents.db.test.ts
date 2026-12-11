@@ -390,7 +390,7 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
       expect(refused.headers.get("content-type")).toStartWith("text/plain");
       expect(await refused.text()).toBe("Too many downloads. Try again in a moment.");
       expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
-      expect(refused.headers.get("ratelimit")).toContain('"peppol.mcp_download.link";a=0;');
+      expect(refused.headers.get("ratelimit")).toMatch(/^"peppol\.mcp_download\.link";a=0;w=\d+$/);
       expect((await open(other.structuredContent.url)).status).toBe(200);
     } finally {
       setSystemTime();
