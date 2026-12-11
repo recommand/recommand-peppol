@@ -8,10 +8,10 @@ import type { DeliveryStatus } from "@peppol/data/deliveries/model";
  * the same counts for the period of equal length right before it, where the outgoing
  * documents' deliveries stand, and the counts per calendar day.
  *
- * A document counts in the period it was created in. Its delivery status is the
- * summary across its deliveries, the rule the document list filters on (see
- * `summarizeDeliveryStatus`): delivered when one delivery arrived, failed when every
- * delivery failed, pending while any is still open, and none without deliveries.
+ * A document counts in the period it was created in. Its delivery status is failed
+ * when any of its deliveries failed, as "Needs attention" counts it, even when another
+ * channel such as an email fallback arrived; otherwise delivered when one delivery
+ * arrived, pending while any is still open, and none without deliveries.
  */
 
 export type DocumentStatsOptions = {
@@ -32,7 +32,7 @@ export type DocumentStatsDay = {
   date: string;
   sent: number;
   received: number;
-  /** Documents sent that day whose every delivery failed. */
+  /** Documents sent that day with at least one failed delivery. */
   failed: number;
 };
 
@@ -42,7 +42,7 @@ export type DocumentStats = {
   sent: number;
   received: number;
   previous: { sent: number; received: number };
-  /** Outgoing documents of the period by their summarised delivery status. */
+  /** Outgoing documents of the period by their delivery status, as the module comment describes. */
   deliveryStatus: DeliveryStatusCounts;
   days: DocumentStatsDay[];
 };
@@ -90,8 +90,8 @@ export async function getDocumentStats(
   const deliveryStatus = sql<DeliveryStatus | null>`case when ${inPeriod} and ${transmittedDocuments.direction} = 'outgoing' then (
     select case
       when count(*) = 0 then null
+      when bool_or(${documentDeliveries.status} = 'failed') then 'failed'
       when bool_or(${documentDeliveries.status} = 'delivered') then 'delivered'
-      when bool_and(${documentDeliveries.status} = 'failed') then 'failed'
       else 'pending'
     end
     from ${documentDeliveries}

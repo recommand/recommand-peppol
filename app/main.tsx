@@ -151,7 +151,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       groupId: "developer",
       title: t`Docs`,
       icon: BookOpen,
-      href: "https://recommand.eu/docs",
+      href: "https://docs.recommand.eu",
       external: true,
       order: 4,
     });

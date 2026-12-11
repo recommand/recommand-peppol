@@ -59,8 +59,8 @@ const documentCountsResponse = z
 
 const deliveryStatusCountsResponse = z
   .object({
-    delivered: z.number().int().openapi({ description: "Sent documents that reached the recipient over at least one channel." }),
-    failed: z.number().int().openapi({ description: "Sent documents whose every delivery failed." }),
+    delivered: z.number().int().openapi({ description: "Sent documents that reached the recipient over at least one channel, none of whose deliveries failed." }),
+    failed: z.number().int().openapi({ description: "Sent documents with at least one failed delivery, also when another channel reached the recipient." }),
     pending: z.number().int().openapi({ description: "Sent documents still awaiting confirmation." }),
     none: z.number().int().openapi({ description: "Sent documents without deliveries, such as filed reports." }),
   })
@@ -71,7 +71,7 @@ const documentStatsDayResponse = z
     date: z.string().openapi({ description: "Calendar day in the requested time zone, as YYYY-MM-DD.", examples: ["2026-10-01"] }),
     sent: z.number().int().openapi({ description: "Documents sent that day." }),
     received: z.number().int().openapi({ description: "Documents received that day." }),
-    failed: z.number().int().openapi({ description: "Documents sent that day whose every delivery failed." }),
+    failed: z.number().int().openapi({ description: "Documents sent that day with at least one failed delivery." }),
   })
   .openapi({ ref: "DocumentStatsDay" });
 
@@ -82,7 +82,7 @@ export const documentStatsResponse = z
     sent: z.number().int().openapi({ description: "Documents sent in the period." }),
     received: z.number().int().openapi({ description: "Documents received in the period." }),
     previous: documentCountsResponse.openapi({ description: "The same counts for the previous period." }),
-    deliveryStatus: deliveryStatusCountsResponse.openapi({ description: "Documents sent in the period, by their summarised delivery status." }),
+    deliveryStatus: deliveryStatusCountsResponse.openapi({ description: "Documents sent in the period, by delivery status: failed when any delivery failed, else delivered when one arrived, else pending." }),
     days: z.array(documentStatsDayResponse).openapi({ description: "One entry per calendar day of the period, also for days without documents." }),
   })
   .openapi({ ref: "DocumentStats" });

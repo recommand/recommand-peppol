@@ -57,8 +57,10 @@ export function CreditNoteForm({
   const setCreditNote = onChange;
   const lastAutoCreditNoteNumberRef = useRef<string | null>(null);
   const lastAutoIbanRef = useRef<string | null>(null);
-  // A new document for each team, company and document type. The page starts
-  // an empty one when the type changes; this fills in the defaults.
+  // A new document for each team and document type. The page starts an empty
+  // one when the type changes; this fills in the defaults. Choosing another
+  // sending company keeps what was entered: the effects below replace the
+  // company's details and any number or IBAN that was filled in for it.
   useEffect(() => {
     setCreditNote(fillDefaults(() => ({
       creditNoteNumber: "",
@@ -69,7 +71,7 @@ export function CreditNoteForm({
     })));
     lastAutoCreditNoteNumberRef.current = null;
     lastAutoIbanRef.current = null;
-  }, [activeTeam?.id, companyId, isSelfBilling]);
+  }, [activeTeam?.id, isSelfBilling]);
 
   // Auto-populate company info when company changes
   useEffect(() => {

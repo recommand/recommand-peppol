@@ -8,7 +8,7 @@ import {
   emptyWebhookAction,
   wildcardEventType,
 } from "@core/components/rules/rule-constants";
-import { normalizeConditionValueForOperator, parseRecipients } from "@core/components/rules/rule-helpers";
+import { isIncompleteConditionRow, normalizeConditionValueForOperator, parseRecipients } from "@core/components/rules/rule-helpers";
 import type { EventTypeDto, RuleEditorDraft } from "@core/components/rules/types";
 import { FormLabel, fieldLabelClassName } from "@core/components/form-section";
 import { Badge } from "@core/components/ui/badge";
@@ -251,11 +251,14 @@ export function ConditionsStep({
   eventType,
   conditionOptions,
   setDraft,
+  showIncomplete = false,
 }: {
   draft: RuleEditorDraft;
   eventType: EventTypeDto | undefined;
   conditionOptions: ConditionPickerOptions;
   setDraft: SetDraft;
+  /** Marks the conditions that still need a value, once saving was tried. */
+  showIncomplete?: boolean;
 }) {
   const { t } = useTranslation();
   const [openSelectId, setOpenSelectId] = useState<string | null>(null);
@@ -314,8 +317,11 @@ export function ConditionsStep({
                 ? (field.enumOptions ?? (field.enumValues ?? []).map((value) => ({ value, label: value })))
                 : null;
 
+            const isIncomplete = showIncomplete && isIncompleteConditionRow(row);
+
             return (
-              <div key={row.id} className="flex flex-col gap-2 sm:flex-row sm:items-start">
+              <div key={row.id} className="flex flex-col gap-1">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
                 <span className={cn("w-12 shrink-0 sm:pt-2.5", fieldLabelClassName)}>
                   {index === 0 ? t`Where` : t`And`}
                 </span>
@@ -399,6 +405,12 @@ export function ConditionsStep({
                 >
                   <X />
                 </Button>
+              </div>
+              {isIncomplete && (
+                <p role="alert" className="text-xs text-destructive sm:pl-14">
+                  {t`Choose a value or remove this condition.`}
+                </p>
+              )}
               </div>
             );
           })}
