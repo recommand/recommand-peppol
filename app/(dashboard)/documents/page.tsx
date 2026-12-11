@@ -12,7 +12,7 @@ import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam } from "@core/hooks/user";
-import { Trash2, Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown, Copy } from "lucide-react";
+import { Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown, Copy } from "lucide-react";
 import { useIsPlayground } from "@peppol/lib/client/playgrounds";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { TransmittedDocumentWithoutBody } from "@peppol/data/transmitted-documents";
@@ -107,7 +107,7 @@ const VIEW_STATUSES: Record<View, DocumentStatus[]> = {
 };
 
 /** The filters the API takes one value for, so choosing a second value replaces the first. */
-const SINGLE_VALUE_FILTERS = ["status", "type", "createdAt", "validation"];
+const SINGLE_VALUE_FILTERS = ["status", "type", "createdAt", "validation", "isUnread"];
 
 /** Combines two sets of conditions: both date bounds narrow, the rest of `b` wins. */
 function mergeQueries(a: DocumentsQuery, b: DocumentsQuery): DocumentsQuery {
@@ -239,6 +239,23 @@ export default function Page() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [globalFilter, setGlobalFilter] = useState("");
+
+  // A link such as a company's "View documents" opens the list on that one
+  // company: `?company=<id>` replaces the filters kept from an earlier visit,
+  // and is then removed from the address so it does not stick.
+  const linkedCompanyId = searchParams.get("company");
+  useEffect(() => {
+    if (!linkedCompanyId) return;
+    setColumnFilters([{ id: "companyId", value: [linkedCompanyId] }]);
+    setGlobalFilter("");
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("company");
+      next.delete("view");
+      next.delete("page");
+      return next;
+    }, { replace: true });
+  }, [linkedCompanyId, setColumnFilters, setSearchParams]);
   const [totalPages, setTotalPages] = useState(0);
   const [totalDocuments, setTotalDocuments] = useState(0);
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
@@ -1312,6 +1329,7 @@ export default function Page() {
     {
       id: "isUnread",
       title: t`Read status`,
+      single: true,
       options: [
         { label: t`Unread`, value: "true", icon: Mail },
         { label: t`Read`, value: "false", icon: MailOpen },
@@ -1373,7 +1391,6 @@ export default function Page() {
                 onConfirm={handleDeleteAllDocuments}
                 trigger={
                   <Button variant="destructive">
-                    <Trash2 className="h-4 w-4 mr-2" />
                     {t`Delete all`}
                   </Button>
                 }
@@ -1519,7 +1536,6 @@ export default function Page() {
                     size="sm"
                     disabled={isBulkBusy}
                   >
-                    <Trash2 className="mr-2 h-4 w-4" />
                     {t`Delete`}
                   </Button>
                 }

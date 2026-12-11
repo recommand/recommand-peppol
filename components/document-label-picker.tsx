@@ -8,6 +8,7 @@ import {
 } from "@core/components/ui/popover";
 import type { Label } from "@peppol/types/label";
 import { useTranslation } from "@core/hooks/use-translation";
+import { cn } from "@core/lib/utils";
 
 interface DocumentLabelPickerProps {
   labels: Label[];
@@ -75,19 +76,29 @@ export function DocumentLabelPicker({
                   key={label.id}
                   type="button"
                   disabled={updatingLabelId !== null}
+                  aria-pressed={isAssigned}
                   onClick={() => handleSelect(label)}
                   className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50"
                 >
+                  {/* A document can carry several labels, so a checkbox, as every multiple choice shows */}
+                  {isUpdating ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "flex size-4 shrink-0 items-center justify-center rounded-sm border border-primary",
+                        isAssigned ? "bg-primary text-primary-foreground" : "opacity-50"
+                      )}
+                    >
+                      {isAssigned && <Check className="size-3.5" />}
+                    </span>
+                  )}
                   <div
-                    className="h-3 w-3 rounded-full"
+                    className="h-3 w-3 shrink-0 rounded-full"
                     style={{ backgroundColor: label.colorHex }}
                   />
                   <span className="flex-1">{label.name}</span>
-                  {isUpdating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    isAssigned && <Check className="h-4 w-4" />
-                  )}
                 </button>
               );
             })}

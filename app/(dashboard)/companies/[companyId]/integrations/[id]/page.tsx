@@ -425,7 +425,7 @@ export default function IntegrationDetailPage() {
             description={t`${integrationName} stops processing documents for this company. Its configuration and state are deleted.`}
             confirmButtonText={t`Delete integration`}
             onConfirm={handleDeleteIntegration}
-            trigger={<Button variant="outline">{t`Delete`}</Button>}
+            trigger={<Button variant="destructive">{t`Delete`}</Button>}
           />
           <Button onClick={handleSaveIntegration} disabled={isSaving}>
             {isSaving && <Spinner aria-hidden />}
