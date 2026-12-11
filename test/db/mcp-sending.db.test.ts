@@ -750,12 +750,30 @@ describe.skipIf(!testDatabaseUrl)("sending through the MCP server against Postgr
        VALUES ('c_elsewhere', 'team_elsewhere', 'Elsewhere BV', 'Kouter 3', '9000', 'Gent', 'BE', 'recommand-ap1', 'recommand-smp1')`
     );
     await pool.query(
-      `INSERT INTO peppol_prepared_sends (id, expires_at, input, company_id, team_id) VALUES ('prs_elsewhere', now() + interval '1 minute', $1, 'c_elsewhere', 'team_elsewhere')`,
+      `INSERT INTO peppol_prepared_sends (id, expires_at, input, company_id, team_id, api_key_id, created_by_user_id)
+       VALUES ('prs_elsewhere', now() + interval '1 minute', $1, 'c_elsewhere', 'team_elsewhere', 'key_sender', 'usr_key_sender')`,
       [JSON.stringify(invoice("INV-ELSEWHERE"))]
     );
 
     expect((await callTool("send_document", { handle })).structuredContent.code).toBe("expired");
     expect((await callTool("send_document", { handle: "prs_elsewhere" })).structuredContent.code).toBe("not_found");
     expect(mailed).toBe(0);
+  });
+
+  it("refuses a handle another credential of the team prepared as it refuses one that doesn't exist, and sends it for the one that did", async () => {
+    mailed = 0;
+    mailAnswer = async () => ({ messageId: "msg-other" });
+    const other = await seedKey("key_other_sender", ["exchange.documents.send"]);
+    const { handle } = (await callTool("prepare_send", { companyId: COMPANY_ID, ...invoice("INV-OTHER") })).structuredContent;
+    const notFound = (id: string) => ({ isError: true, structuredContent: { code: "not_found", message: `There's no prepared document ${id} in this team.` } });
+
+    expect(await callTool("send_document", { handle: "prs_unknown" }, other)).toMatchObject(notFound("prs_unknown"));
+    expect(await callTool("send_document", { handle }, other)).toMatchObject(notFound(handle));
+    expect(mailed).toBe(0);
+
+    expect((await callTool("send_document", { handle })).isError).toBeFalsy();
+    expect(mailed).toBe(1);
+    // Once it's sent, what the send came to isn't the other credential's to read either
+    expect(await callTool("send_document", { handle }, other)).toMatchObject(notFound(handle));
   });
 });

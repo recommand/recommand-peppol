@@ -1,11 +1,12 @@
 import type { IdempotencyKeyRecord } from "@core/data/idempotency-keys";
 import { IDEMPOTENCY_KEY_RETENTION_MS, idempotencyKeyIsStale } from "@core/data/idempotency-keys";
+import type { ActorPrincipal } from "@core/data/principal-permissions";
 import { idempotencyKeys } from "@core/db/schema";
 import { preparedSends } from "@peppol/db/schema";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
 import { sendDocumentScope } from "@peppol/utils/pipelines/sending/idempotency";
 import { db } from "@recommand/db";
-import { and, eq, getTableColumns, gt, lt, notExists, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, gt, isNull, lt, notExists, sql } from "drizzle-orm";
 
 /** How long a prepared document can be sent: long enough to show it to the user and get their approval. */
 const PREPARED_SEND_LIFETIME_MS = 15 * 60 * 1_000;
@@ -14,16 +15,28 @@ export type PreparedSend = typeof preparedSends.$inferSelect;
 
 export type SendOutcome = IdempotencyKeyRecord & { stale: boolean };
 
-/** Stores a document prepared to send. */
-export const createPreparedSend = async (preparedSend: {
+/** The columns that record who prepared a document, with the API key or OAuth grant they used. */
+const creatorOf = (principal: ActorPrincipal) =>
+  principal.type === "oauth_grant"
+    ? { apiKeyId: null, createdByUserId: principal.userId, grantId: principal.grantId }
+    : principal.type === "api_key"
+      ? { apiKeyId: principal.apiKeyId, createdByUserId: principal.ownerUserId, grantId: null }
+      : { apiKeyId: null, createdByUserId: principal.userId, grantId: null };
+
+/** Stores a document prepared to send, for the credential that prepared it to send. */
+export const createPreparedSend = async ({
+  principal,
+  ...preparedSend
+}: {
   companyId: string;
   fixedRoute: boolean;
   input: SendDocument;
+  principal: ActorPrincipal;
   teamId: string;
 }) => {
   const [created] = await db
     .insert(preparedSends)
-    .values({ ...preparedSend, expiresAt: new Date(Date.now() + PREPARED_SEND_LIFETIME_MS) })
+    .values({ ...preparedSend, ...creatorOf(principal), expiresAt: new Date(Date.now() + PREPARED_SEND_LIFETIME_MS) })
     .returning();
 
   return created!;
@@ -57,12 +70,25 @@ export const purgeExpiredPreparedSends = async () => {
   );
 };
 
-/** A prepared document of the team, or null when there's none with that ID, also when another team prepared it. */
-export const getPreparedSend = async (teamId: string, id: string): Promise<PreparedSend | null> => {
+/**
+ * A document the credential prepared in the team, or null when there's none with that ID, also when another
+ * team or another credential of the team prepared it: another connected app or API key of the same user
+ * included, so a handle that leaks to one can't be sent by it.
+ */
+export const getPreparedSend = async (teamId: string, id: string, principal: ActorPrincipal): Promise<PreparedSend | null> => {
+  const { apiKeyId, createdByUserId, grantId } = creatorOf(principal);
   const [preparedSend] = await db
     .select()
     .from(preparedSends)
-    .where(and(eq(preparedSends.id, id), eq(preparedSends.teamId, teamId)))
+    .where(
+      and(
+        eq(preparedSends.id, id),
+        eq(preparedSends.teamId, teamId),
+        eq(preparedSends.createdByUserId, createdByUserId),
+        apiKeyId ? eq(preparedSends.apiKeyId, apiKeyId) : isNull(preparedSends.apiKeyId),
+        grantId ? eq(preparedSends.grantId, grantId) : isNull(preparedSends.grantId)
+      )
+    )
     .limit(1);
 
   return preparedSend ?? null;

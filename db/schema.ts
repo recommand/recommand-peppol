@@ -1096,6 +1096,14 @@ export const preparedSends = pgTable(
       .references(() => teams.id, { onDelete: "cascade" })
       .notNull(),
 
+    // Who prepared the document, and the API key or OAuth grant they prepared it with, if any: only that
+    // credential sends it, and deleting the key or revoking the grant deletes it
+    apiKeyId: text("api_key_id").references(() => apiKeys.id, { onDelete: "cascade" }),
+    createdByUserId: text("created_by_user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    grantId: text("grant_id").references(() => oauthGrants.id, { onDelete: "cascade" }),
+
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
