@@ -4,6 +4,7 @@ import { Button, ButtonLink } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { StatusPixel } from "@core/components/ui/status-pixel";
 import { useTranslation } from "@core/hooks/use-translation";
+import { formatNumber } from "@core/lib/number-format";
 import { useUserStore } from "@core/lib/user-store";
 import { cn } from "@core/lib/utils";
 import type { Overview } from "@peppol/api/overview";
@@ -63,7 +64,7 @@ export function OnboardingOverview({ teamId, teamName, state }: { teamId: string
     }
   };
 
-  const number = (value: number) => new Intl.NumberFormat(language).format(value);
+  const number = (value: number) => formatNumber(value, language);
   const countLabel = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
   const steps: ChecklistStep[] = [
@@ -147,11 +148,7 @@ export function OnboardingOverview({ teamId, teamName, state }: { teamId: string
       description: state.isPlayground
         ? t`Nothing leaves Recommand: the playground simulates the network, including failures.`
         : t`A playground team simulates the network, including failures.`,
-      detail: state.hasSentDocument
-        ? t`Sent from this team`
-        : state.hasSentPlaygroundDocument
-          ? t`Sent from a playground`
-          : t`Skipped`,
+      detail: state.hasSentPlaygroundDocument ? t`Sent from a playground` : t`Skipped`,
       done: state.done.testDocument,
       action: (isCurrent: boolean) => {
         const variant = isCurrent ? "default" : "outline";
@@ -249,7 +246,7 @@ export function OnboardingOverview({ teamId, teamName, state }: { teamId: string
         </section>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <OnboardingDocumentsCard teamId={teamId} hasDocuments={state.hasSentDocument} />
+          <OnboardingDocumentsCard teamId={teamId} hasDocuments={state.hasDocument} />
           <NeedsAttention
             teamId={teamId}
             companyIds={[]}
@@ -367,12 +364,13 @@ function PlaygroundCard({ playgroundTeamId }: { playgroundTeamId: string | null 
   const { t } = useTranslation();
   const navigate = useNavigate();
   const setActiveTeam = useUserStore((store) => store.setActiveTeam);
-  const buttonClassName = "bg-evergreen-100 text-evergreen-950 hover:bg-evergreen-200";
+  // Sidebar tokens, so the card follows whichever theme the app runs with.
+  const buttonClassName = "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90";
 
   return (
     <section className="flex flex-col gap-3 rounded-lg bg-sidebar px-6 py-5">
       <span className="text-micro font-semibold uppercase tracking-wide text-sidebar-label">{t`Playground`}</span>
-      <h2 className="text-base font-semibold text-white">{t`Test without touching the network`}</h2>
+      <h2 className="text-base font-semibold text-sidebar-primary">{t`Test without touching the network`}</h2>
       <p className="text-[13px] leading-5 text-sidebar-muted-foreground">
         {t`A playground team has its own API keys. Simulate an incoming invoice, a delivery failure or a verification result.`}
       </p>

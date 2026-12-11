@@ -67,7 +67,7 @@ const count = async (table: string) => Number((await pool.query(`SELECT count(*)
 
 /** How many send requests the metrics counted with an outcome, as Prometheus reads them. */
 const countedSends = async (outcome: string) => {
-  const { registry } = await import("../../utils/metrics");
+  const { registry } = await import("@core/lib/metrics");
 
   return registry
     .render()

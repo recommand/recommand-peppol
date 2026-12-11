@@ -56,6 +56,7 @@ const _getOverviewStats = server.get(
         })
       );
     } catch (error) {
+      console.error(error);
       return c.json(actionFailure("Failed to fetch document statistics"), 500);
     }
   }

@@ -55,13 +55,20 @@ export type OverviewOnboardingState = {
   /** Webhook endpoints in the team's enabled rules, or null when the user may not see the rules. */
   webhooks: number | null;
   failingWebhooks: FailingWebhook[];
-  hasSentDocument: boolean;
+  /** The team sent or received a document: it is past onboarding. */
+  hasDocument: boolean;
   hasSentPlaygroundDocument: boolean;
   playgroundTeamId: string | null;
   skipped: Set<string>;
   done: { verification: boolean; apiKey: boolean; testDocument: boolean; webhookRule: boolean };
-  /** Every step is done or skipped: the overview shows the dashboard. */
+  /**
+   * The overview shows the dashboard: the team has a document, or every step
+   * is done or skipped. This is decided for the team, so every member of an
+   * active team sees the dashboard, whatever keys they hold or steps they skipped.
+   */
   isComplete: boolean;
+  /** The user may not see this team's documents, so the overview has nothing to show. */
+  isDocumentAccessDenied: boolean;
 };
 
 /**
@@ -81,9 +88,10 @@ export function useOverviewOnboarding(teamId: string): {
   const [facts, setFacts] = useState<{
     teamId: string;
     failed: boolean;
+    isDocumentAccessDenied: boolean;
     isPlayground: boolean;
     apiKeys: number | null;
-    hasSentDocument: boolean;
+    hasDocument: boolean;
     hasSentPlaygroundDocument: boolean;
     playgroundTeamId: string | null;
     companies: OnboardingCompany[];
@@ -99,6 +107,7 @@ export function useOverviewOnboarding(teamId: string): {
         (async () => {
           try {
             const response = await overviewClient[":teamId"]["overview"]["onboarding"].$get({ param: { teamId } });
+            if (response.status === 403) return "denied" as const;
             const json = await response.json();
             return json.success ? json.onboarding : null;
           } catch {
@@ -117,13 +126,14 @@ export function useOverviewOnboarding(teamId: string): {
         getPlayground(teamId).catch(() => null),
       ]);
       if (cancelled) return;
-      if (!onboarding) {
+      if (!onboarding || onboarding === "denied") {
         setFacts({
           teamId,
           failed: true,
+          isDocumentAccessDenied: onboarding === "denied",
           isPlayground: false,
           apiKeys: null,
-          hasSentDocument: false,
+          hasDocument: false,
           hasSentPlaygroundDocument: false,
           playgroundTeamId: null,
           companies: [],
@@ -134,11 +144,12 @@ export function useOverviewOnboarding(teamId: string): {
       setFacts({
         teamId,
         failed: false,
+        isDocumentAccessDenied: false,
         isPlayground: playground?.isPlayground ?? false,
         apiKeys: apiKeys
           ? apiKeys.filter((key) => !key.expiresAt || new Date(key.expiresAt).getTime() > now).length
           : null,
-        hasSentDocument: onboarding.hasSentDocument,
+        hasDocument: onboarding.hasDocument,
         hasSentPlaygroundDocument: onboarding.hasSentPlaygroundDocument,
         playgroundTeamId: onboarding.playgroundTeamId,
         companies: onboarding.companies,
@@ -178,7 +189,7 @@ export function useOverviewOnboarding(teamId: string): {
       verification: companyToVerify === null || skipped.has(OVERVIEW_ONBOARDING_STEPS.VERIFICATION),
       apiKey: facts.apiKeys === null || facts.apiKeys > 0 || skipped.has(OVERVIEW_ONBOARDING_STEPS.API_KEY),
       testDocument:
-        facts.hasSentDocument || facts.hasSentPlaygroundDocument || skipped.has(OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT),
+        facts.hasDocument || facts.hasSentPlaygroundDocument || skipped.has(OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT),
       webhookRule: webhooks === null || webhooks > 0 || skipped.has(OVERVIEW_ONBOARDING_STEPS.WEBHOOK_RULE),
     };
 
@@ -191,14 +202,16 @@ export function useOverviewOnboarding(teamId: string): {
       apiKeys: facts.apiKeys,
       webhooks,
       failingWebhooks: webhookHealth.health?.failing ?? [],
-      hasSentDocument: facts.hasSentDocument,
+      hasDocument: facts.hasDocument,
       hasSentPlaygroundDocument: facts.hasSentPlaygroundDocument,
       playgroundTeamId: facts.playgroundTeamId,
       skipped,
       done,
       isComplete:
         facts.failed ||
+        facts.hasDocument ||
         (facts.companies.length > 0 && done.verification && done.apiKey && done.testDocument && done.webhookRule),
+      isDocumentAccessDenied: facts.isDocumentAccessDenied,
     };
   }, [facts, teamId, verificationSettings, webhookHealth, completedSteps, signUpRegistry]);
 

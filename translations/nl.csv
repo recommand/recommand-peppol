@@ -1380,13 +1380,11 @@ The document as rendered; no PDF is attached. Updates as you type.,Het document 
 1 delivery failed,1 aflevering mislukt
 1 delivery outcome unknown,1 afleverstatus onbekend
 All documents,Alle documenten
-Check,Controleren
 Documents per day,Documenten per dag
 Failed delivery,Mislukte aflevering
 Failed to load document statistics,Laden van de documentstatistieken mislukt
 Last {0} days,Laatste {0} dagen
 Log,Log
-No confirmation after 4 h,Geen bevestiging na 4 u
 No deliveries in this period,Geen afleveringen in deze periode
 No documents yet.,Nog geen documenten.
 Not set up,Niet ingesteld
@@ -1435,7 +1433,6 @@ Read the quickstart,Lees de quickstart
 Send a test document,Een testdocument verzenden
 Send a test document in the playground,Een testdocument verzenden in de testomgeving
 Sent from a playground,Verzonden vanuit een testomgeving
-Sent from this team,Verzonden vanuit dit team
 Skip,Overslaan
 Skipped,Overgeslagen
 Start a new verification\, or contact support@recommand.eu if it fails again.,Start een nieuwe verificatie\, of neem contact op met support@recommand.eu als ze opnieuw mislukt.
@@ -1471,3 +1468,7 @@ What you confirm,Wat je bevestigt
 Your details,Jouw gegevens
 {0} connects {1} to the Peppol network through Recommand. Nothing is activated until you complete this verification.,{0} verbindt {1} via Recommand met het Peppol-netwerk. Er wordt niets geactiveerd tot je deze verificatie voltooit.
 {0} has been successfully verified and is now active on the Peppol network. You can close this page.,{0} is succesvol geverifieerd en is nu actief op het Peppol-netwerk. Je kunt deze pagina sluiten.
+This team's documents aren't available to you.,De documenten van dit team zijn niet beschikbaar voor jou.
+No confirmation after {0} h,Geen bevestiging na {0} u
+Create key,Sleutel aanmaken
+Open verification link,Verificatielink openen

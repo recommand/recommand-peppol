@@ -10,6 +10,7 @@ import { checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/li
 import { IntegrationFailureNotification } from "@peppol/emails/integration-failure-notification";
 import { log } from "@recommand/lib/logger";
 import { getTeamNotificationT } from "@peppol/data/notification-language";
+import { appUrl } from "@peppol/utils/app-urls";
 
 function flattenFieldsToObject(fields: IntegrationConfigurationField[]): Record<string, unknown> {
     return fields.reduce((acc, field) => {
@@ -103,7 +104,7 @@ async function sendFailureEmailToTeam({
             companyName,
             event,
             failedTasks,
-            integrationUrl: `${(process.env.BASE_URL ?? "https://app.recommand.eu").replace(/\/$/, "")}/companies/${integration.companyId}?tab=integrations`,
+            integrationUrl: appUrl(`/companies/${integration.companyId}?tab=integrations`),
         });
 
         for (const recipientEmail of recipientEmails) {

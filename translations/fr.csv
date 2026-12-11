@@ -1380,13 +1380,11 @@ The document as rendered; no PDF is attached. Updates as you type.,Le document t
 1 delivery failed,1 livraison en échec
 1 delivery outcome unknown,1 résultat de livraison inconnu
 All documents,Tous les documents
-Check,Vérifier
 Documents per day,Documents par jour
 Failed delivery,Livraison en échec
 Failed to load document statistics,Impossible de charger les statistiques des documents
 Last {0} days,{0} derniers jours
 Log,Journal
-No confirmation after 4 h,Aucune confirmation après 4 h
 No deliveries in this period,Aucune livraison sur cette période
 No documents yet.,Aucun document pour l'instant.
 Not set up,Non configuré
@@ -1435,7 +1433,6 @@ Read the quickstart,Lire le guide de démarrage
 Send a test document,Envoyer un document de test
 Send a test document in the playground,Envoyer un document de test dans l'environnement de test
 Sent from a playground,Envoyé depuis un environnement de test
-Sent from this team,Envoyé depuis cette équipe
 Skip,Passer
 Skipped,Passée
 Start a new verification\, or contact support@recommand.eu if it fails again.,Lancez une nouvelle vérification\, ou contactez support@recommand.eu si elle échoue à nouveau.
@@ -1471,3 +1468,7 @@ What you confirm,Ce que vous confirmez
 Your details,Vos informations
 {0} connects {1} to the Peppol network through Recommand. Nothing is activated until you complete this verification.,{0} connecte {1} au réseau Peppol via Recommand. Rien n'est activé tant que vous n'avez pas terminé cette vérification.
 {0} has been successfully verified and is now active on the Peppol network. You can close this page.,{0} a été vérifiée avec succès et est désormais active sur le réseau Peppol. Vous pouvez fermer cette page.
+This team's documents aren't available to you.,Les documents de cette équipe ne vous sont pas accessibles.
+No confirmation after {0} h,Aucune confirmation après {0} h
+Create key,Créer la clé
+Open verification link,Ouvrir le lien de vérification

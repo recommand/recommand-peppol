@@ -26,6 +26,7 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
 import { CompanyChecklistDetail } from "@peppol/components/overview/onboarding/company-checklist-detail";
+import { useIsChecklistShown } from "@peppol/components/overview/onboarding/checklist-visibility";
 
 const companiesClient = rc<Companies>("peppol");
 
@@ -34,13 +35,16 @@ const loginArtwork = new URL("./assets/login-undercurrent.png", import.meta.url)
 /**
  * Sending is the app's main action. It sits in the top bar where documents
  * are the subject: the overview and the documents list. A document's own page
- * has its own actions, and other pages are about other things.
+ * has its own actions, and other pages are about other things. While the
+ * overview shows the onboarding checklist, the checklist says what to do next.
  */
 function SendDocumentAction() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const isChecklistShown = useIsChecklistShown();
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path !== "/" && path !== "/documents") return null;
+  if (path === "/" && isChecklistShown) return null;
   return <ButtonLink render={<Link to="/send-document" />}>{t`Send document`}</ButtonLink>;
 }
 

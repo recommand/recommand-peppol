@@ -29,7 +29,8 @@ import {
   type OverviewQuotaCard,
   PlaygroundQuotaCard,
 } from "@peppol/components/overview/quota";
-import { useWebhookHealth } from "@peppol/components/overview/use-overview-health";
+import type { FailingWebhook } from "@peppol/components/overview/use-overview-health";
+import { setChecklistShown } from "@peppol/components/overview/onboarding/checklist-visibility";
 import { getPlayground } from "@peppol/lib/client/playgrounds";
 import type { DocumentStatsDay } from "@peppol/data/document-stats";
 import { rc } from "@recommand/lib/client";
@@ -59,6 +60,12 @@ export default function Page() {
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   const { state } = useOverviewOnboarding(activeTeam?.id ?? "");
+  const showsChecklist = Boolean(activeTeam && state && !state.isComplete);
+
+  useEffect(() => {
+    setChecklistShown(showsChecklist);
+    return () => setChecklistShown(false);
+  }, [showsChecklist]);
 
   if (activeTeam && state && !state.isComplete) {
     return <OnboardingOverview teamId={activeTeam.id} teamName={activeTeam.name} state={state} />;
@@ -75,10 +82,17 @@ export default function Page() {
       </PageTemplate>
     );
   }
-  return <Dashboard />;
+  if (state.isDocumentAccessDenied) {
+    return (
+      <PageTemplate breadcrumbs={[{ label: t`Overview` }]}>
+        <p className="text-sm text-muted-foreground">{t`This team's documents aren't available to you.`}</p>
+      </PageTemplate>
+    );
+  }
+  return <Dashboard failingWebhooks={state.failingWebhooks} />;
 }
 
-function Dashboard() {
+function Dashboard({ failingWebhooks }: { failingWebhooks: FailingWebhook[] }) {
   const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
   const verificationSettings = useTeamVerificationSettings();
@@ -203,8 +217,6 @@ function Dashboard() {
     };
   }, [activeTeam?.id, period, companyIds, timeZone, t]);
 
-  const webhookHealth = useWebhookHealth(activeTeam?.id ?? "");
-
   const companiesById = useMemo(
     () => new Map((companies ?? []).map((company) => [company.id, company.name])),
     [companies]
@@ -237,9 +249,10 @@ function Dashboard() {
     : 0;
   const deliveredShare =
     stats && outgoingWithDeliveries > 0
-      ? new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 1 }).format(
-          stats.deliveryStatus.delivered / outgoingWithDeliveries
-        )
+      ? formatNumber(stats.deliveryStatus.delivered / outgoingWithDeliveries, language, {
+          style: "percent",
+          maximumFractionDigits: 1,
+        })
       : "—";
 
   const companyCount = companies?.length ?? 0;
@@ -333,7 +346,7 @@ function Dashboard() {
               teamId={activeTeam.id}
               companyIds={companyIds}
               unverifiedCompanies={unverifiedCompanies}
-              failingWebhooks={webhookHealth.isLoading ? null : (webhookHealth.health?.failing ?? [])}
+              failingWebhooks={failingWebhooks}
             />
           </div>
           <RecentDocuments teamId={activeTeam.id} companyIds={companyIds} companiesById={companiesById} />

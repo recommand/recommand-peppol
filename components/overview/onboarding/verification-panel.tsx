@@ -2,18 +2,14 @@ import { AsyncButton } from "@core/components/async-button";
 import { toast } from "@core/components/ui/sonner";
 import { StatusPixel } from "@core/components/ui/status-pixel";
 import { useTranslation } from "@core/hooks/use-translation";
+import { formatDate } from "@core/lib/date-format";
 import { createVerificationSession } from "@peppol/components/companies/verification-callout";
 import type { OnboardingCompany } from "./use-overview-onboarding";
 import type { ComponentProps } from "react";
 
 /** When something happened: the time for today, the date and time before that. */
 export function formatMoment(iso: string, language: string): string {
-  const moment = new Date(iso);
-  const isToday = moment.toDateString() === new Date().toDateString();
-  return new Intl.DateTimeFormat(
-    language,
-    isToday ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }
-  ).format(moment);
+  return formatDate(iso, "eventTime", language);
 }
 
 /**
@@ -65,8 +61,9 @@ export function VerificationPanel({ teamId, company }: { teamId: string; company
 
   const handleCopy = async () => {
     try {
-      const { verificationLogId } = await createVerificationSession(teamId, company.id);
-      await navigator.clipboard.writeText(`${window.location.origin}/company-verification/${verificationLogId}/verify`);
+      // The server's link, which carries the team's own domain when it has one.
+      const { verificationUrl } = await createVerificationSession(teamId, company.id);
+      await navigator.clipboard.writeText(verificationUrl);
       toast.success(t`Verification link copied`);
     } catch (error) {
       toast.error(t`Failed to copy the verification link: ${error instanceof Error ? error.message : String(error)}`);

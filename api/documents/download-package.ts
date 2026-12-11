@@ -7,17 +7,9 @@ import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@c
 import { describeRoute } from "hono-openapi";
 import { pdfGenerationModeSchema } from "./shared";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
-import {
-    hydrateDocumentParsedAttachments,
-    originalPayloadFilename,
-    resolveDocumentOriginalPayload,
-    resolveDocumentXmlAndAttachments,
-} from "@peppol/data/offload/storage";
 import { describeErrorResponse } from "@core/lib/api-docs";
 import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
-import JSZip from "jszip";
-import { renderDocumentPdf } from "@peppol/utils/document-renderer";
-import { createAttachmentFilenameAllocator } from "@peppol/utils/attachment-filenames";
+import { buildDocumentPackage } from "@peppol/utils/document-files";
 
 const server = new Server();
 
@@ -103,80 +95,13 @@ async function _downloadPackageImplementation(c: DownloadPackageContext) {
             return c.json(actionFailure("Document not found"), 404);
         }
 
-        // Create a new zip file
-        const zip = new JSZip();
-
-        const [{ xml, attachments }, originalPayload] = await Promise.all([
-            resolveDocumentXmlAndAttachments(document),
-            resolveDocumentOriginalPayload(document),
-        ]);
-
-        const parsed = hydrateDocumentParsedAttachments(document.parsed, attachments);
-
-        // Add document metadata as JSON
-        const {
-            xml: _xml,
-            xmlLocation,
-            attachmentsLocation,
-            originalPayloadLocation,
-            originalPayloadContainerFormat,
-            s3KeyPrefix,
-            ...documentMetadata
-        } = { ...document, parsed };
-        zip.file("document.json", JSON.stringify(documentMetadata, null, 2));
-
-        // Add XML if available
-        if (xml) {
-            zip.file("document.xml", xml);
-        }
-
-        if (originalPayload) {
-            zip.file(originalPayloadFilename(document.originalPayloadContainerFormat), originalPayload);
-        }
-
-        // If there are attachments, add them to the zip
-        let hasPdfAttachment = false;
-        if (attachments) {
-            const attachmentFilename = createAttachmentFilenameAllocator([
-                "document.json",
-                "document.xml",
-                originalPayloadFilename(document.originalPayloadContainerFormat),
-                "auto-generated.pdf",
-            ]);
-            for (const attachment of attachments) {
-                const base64 = attachment.embeddedDocument;
-                const mimeCode = attachment.mimeCode;
-
-                if (base64 && mimeCode) {
-                    zip.file(attachmentFilename(attachment), Buffer.from(base64, 'base64'));
-                    if (mimeCode === "application/pdf") {
-                        hasPdfAttachment = true;
-                    }
-                }
-            }
-        }
-
-        // Conditionally generate and add PDF based on the generatePdf flag
-        const shouldgeneratePdf = generatePdf === "always" || (generatePdf === "when_no_pdf_attachment" && !hasPdfAttachment);
-        
-        if (shouldgeneratePdf) {
-            try {
-                const pdfBuffer = await renderDocumentPdf(document);
-                zip.file("auto-generated.pdf", pdfBuffer);
-            } catch (error) {
-                // If PDF generation fails, we still want to return the rest of the package
-                console.error("Failed to generate PDF for document package:", error);
-            }
-        }
-
-        // Generate the zip file
-        const zipBuffer = await zip.generateAsync({ type: "nodebuffer" });
+        const zipBuffer = await buildDocumentPackage(document, { generatePdf });
 
         // Set headers for file download
         c.header("Content-Type", "application/zip");
         c.header("Content-Disposition", `attachment; filename="${documentId}.zip"`);
 
-        return c.body(new Uint8Array(zipBuffer));
+        return c.body(zipBuffer);
     } catch (error) {
         return c.json(actionFailure("Failed to download document"), 500);
     }
