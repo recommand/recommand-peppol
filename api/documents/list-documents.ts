@@ -7,6 +7,10 @@ import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@c
 import { describeRoute } from "hono-openapi";
 import {
   getTransmittedDocuments,
+  TRANSMITTED_DOCUMENT_OUTCOMES,
+  TRANSMITTED_DOCUMENT_SORTS,
+  type TransmittedDocumentOutcome,
+  type TransmittedDocumentSort,
 } from "@peppol/data/transmitted-documents";
 import {
   booleanQuerySchema,
@@ -85,7 +89,17 @@ const getTransmittedDocumentsQuerySchema = paginationQuery({ defaultLimit: 10, m
   }),
 });
 
-type GetTransmittedDocumentsContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, {in: { query: z.input<typeof getTransmittedDocumentsQuerySchema> }, out: { query: z.infer<typeof getTransmittedDocumentsQuerySchema> } }>;
+/**
+ * The web app's own list, which also sorts and filters on the status its
+ * documents view shows. Not part of the documented API.
+ */
+const getConsoleDocumentsQuerySchema = getTransmittedDocumentsQuerySchema.extend({
+  sort: z.enum(TRANSMITTED_DOCUMENT_SORTS).optional(),
+  outcome: z.enum(TRANSMITTED_DOCUMENT_OUTCOMES).optional(),
+  validation: z.enum(["invalid", "not_supported", "error"]).optional(),
+});
+
+type ListContext<Schema extends z.ZodTypeAny> = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, {in: { query: z.input<Schema> }, out: { query: z.infer<Schema> } }>;
 
 const _transmittedDocumentsMinimal = server.get(
     "/documents",
@@ -94,7 +108,8 @@ const _transmittedDocumentsMinimal = server.get(
     requirePermission("exchange.documents.read"),
     getTransmittedDocumentsRouteDescription,
     zodValidator("query", getTransmittedDocumentsQuerySchema),
-    _getTransmittedDocumentsImplementation,
+    (c: ListContext<typeof getTransmittedDocumentsQuerySchema>) =>
+      _getTransmittedDocumentsImplementation(c, c.req.valid("query")),
 );
 
 const _transmittedDocuments = server.get(
@@ -103,15 +118,23 @@ const _transmittedDocuments = server.get(
     requireDocumentAccess(),
     requirePermission("exchange.documents.read"),
     describeRoute({hide: true}),
-    zodValidator("query", getTransmittedDocumentsQuerySchema),
-    _getTransmittedDocumentsImplementation,
+    zodValidator("query", getConsoleDocumentsQuerySchema),
+    (c: ListContext<typeof getConsoleDocumentsQuerySchema>) =>
+      _getTransmittedDocumentsImplementation(c, c.req.valid("query")),
 );
 
-async function _getTransmittedDocumentsImplementation(c: GetTransmittedDocumentsContext) {
+async function _getTransmittedDocumentsImplementation(
+  c: Context,
+  query: z.infer<typeof getTransmittedDocumentsQuerySchema> & {
+    sort?: TransmittedDocumentSort;
+    outcome?: TransmittedDocumentOutcome;
+    validation?: "invalid" | "not_supported" | "error";
+  }
+) {
   try {
-    const { page, limit, companyId, labelId, direction, search, type, from, to, isUnread, envelopeId, deliveryStatus, deliveryFailed, excludeAttachments } = c.req.valid("query");
+    const { page, limit, companyId, labelId, direction, search, type, from, to, isUnread, envelopeId, deliveryStatus, deliveryFailed, excludeAttachments, sort, outcome, validation } = query;
     const { documents, total } = await getTransmittedDocuments(
-      c.var.team.id,
+      (c as ListContext<typeof getTransmittedDocumentsQuerySchema>).var.team.id,
       {
         page,
         limit,
@@ -134,7 +157,10 @@ async function _getTransmittedDocumentsImplementation(c: GetTransmittedDocuments
         envelopeId,
         deliveryStatus,
         deliveryFailed,
+        outcome,
+        validation,
         excludeAttachments,
+        sort,
       }
     );
 

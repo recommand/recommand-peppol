@@ -47,15 +47,38 @@ export async function getLabelsForSuppliers(supplierIds: string[]): Promise<Map<
   return supplierLabelsMap;
 }
 
+/** The orders the suppliers list can be sorted in; a leading `-` sorts descending. */
+export const SUPPLIER_SORTS = ["createdAt", "-createdAt", "name", "-name"] as const;
+export type SupplierSort = (typeof SUPPLIER_SORTS)[number];
+
+function supplierSortOrder(sort: SupplierSort): SQL[] {
+  const descending = sort.startsWith("-");
+  const direction = (expression: SQL) => (descending ? sql`${expression} desc` : sql`${expression} asc`);
+  switch (sort.replace(/^-/, "")) {
+    case "name":
+      return [
+        direction(sql`lower(${supportingDataSuppliers.name})`),
+        desc(supportingDataSuppliers.createdAt),
+        desc(supportingDataSuppliers.id),
+      ];
+    default:
+      return [
+        direction(sql`${supportingDataSuppliers.createdAt}`),
+        direction(sql`${supportingDataSuppliers.id}`),
+      ];
+  }
+}
+
 export async function getSuppliers(
   teamId: string,
   options: {
     page?: number;
     limit?: number;
     search?: string;
+    sort?: SupplierSort;
   } = {}
 ): Promise<{ suppliers: SupplierWithLabels[]; total: number }> {
-  const { page = 1, limit = 10, search } = options;
+  const { page = 1, limit = 10, search, sort = "-createdAt" } = options;
   const offset = (page - 1) * limit;
 
   const whereClause = [eq(supportingDataSuppliers.teamId, teamId)];
@@ -89,7 +112,7 @@ export async function getSuppliers(
     })
     .from(supportingDataSuppliers)
     .where(and(...whereClause))
-    .orderBy(desc(supportingDataSuppliers.createdAt))
+    .orderBy(...supplierSortOrder(sort))
     .limit(limit)
     .offset(offset);
 

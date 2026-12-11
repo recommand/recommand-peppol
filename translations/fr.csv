@@ -754,7 +754,7 @@ In SMP,Dans le SMP
 Incoming mail copy,Copie du courrier entrant
 Invoice number,Numéro de facture
 Issue date,Date d'émission
-Label name or external ID,Nom du libellé ou ID externe
+Label name\, ID or external ID,Nom du libellé\, ID ou ID externe
 Labels are shared by every company in this team.,Les libellés sont partagés par toutes les entreprises de cette équipe.
 Last 30 days,30 derniers jours
 Last 7 days,7 derniers jours
@@ -769,7 +769,7 @@ Looking up the recipient…,Recherche du destinataire…
 Manage,Gérer
 Marked as read,Marqué comme lu
 Mode,Mode
-Name\, VAT or Peppol ID,Nom\, TVA ou ID Peppol
+Name\, city\, VAT or Peppol ID,Nom\, ville\, TVA ou ID Peppol
 Needs attention,Action requise
 Network tools,Outils réseau
 New label,Nouveau libellé
@@ -1456,3 +1456,20 @@ No confirmation after {0} h,Aucune confirmation après {0} h
 Create key,Créer la clé
 Open verification link,Ouvrir le lien de vérification
 Test the API without billing,Testez l'API sans facturation
+Enterprise no.,N° d’entreprise
+Rule ID,ID de la règle
+1 error,1 erreur
+Channel,Canal
+Copy {0},Copier {0}
+Delivered to,Livré à
+Direction,Sens
+Email ({0}),E-mail ({0})
+Excl. VAT,HT
+Not sent to anyone,Envoyé à personne
+Not sent,Non envoyé
+Peppol + email,Peppol + e-mail
+Read at,Lu le
+Show documents,Afficher les documents
+Valid,Valide
+no delivery record,aucun suivi de livraison
+{0} errors,{0} erreurs

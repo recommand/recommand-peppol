@@ -8,7 +8,7 @@ import type {
   AuthenticatedUserContext,
 } from "@core/lib/auth-middleware";
 import { describeRoute } from "hono-openapi";
-import { getCustomers } from "@peppol/data/customers";
+import { CUSTOMER_SORTS, type CustomerSort, getCustomers } from "@peppol/data/customers";
 import {
   describeErrorResponse,
   describeSuccessResponse,
@@ -45,20 +45,25 @@ const getCustomersQuerySchema = paginationQuery({ defaultLimit: 10, maxLimit: 10
   }),
 });
 
+/** The web app's own list, which can also be sorted. Not part of the documented API. */
+const getConsoleCustomersQuerySchema = getCustomersQuerySchema.extend({
+  sort: z.enum(CUSTOMER_SORTS).optional(),
+});
+
 const getCustomersParamSchema = z.object({
   teamId: z.string(),
 });
 
-type GetCustomersContext = Context<
+type GetCustomersContext<Schema extends z.ZodTypeAny> = Context<
   AuthenticatedUserContext & AuthenticatedTeamContext,
   string,
   {
     in: {
-      query: z.input<typeof getCustomersQuerySchema>;
+      query: z.input<Schema>;
       param: z.input<typeof getCustomersParamSchema>;
     };
     out: {
-      query: z.infer<typeof getCustomersQuerySchema>;
+      query: z.infer<Schema>;
       param: z.infer<typeof getCustomersParamSchema>;
     };
   }
@@ -70,7 +75,7 @@ const _getCustomersMinimal = server.get(
   requirePermission("exchange.customers.read"),
   getCustomersRouteDescription,
   zodValidator("query", getCustomersQuerySchema),
-  _getCustomersImplementation
+  (c: GetCustomersContext<typeof getCustomersQuerySchema>) => _getCustomersImplementation(c, c.req.valid("query"))
 );
 
 const _getCustomers = server.get(
@@ -78,18 +83,22 @@ const _getCustomers = server.get(
   requireIntegrationSupportedTeamAccess(),
   requirePermission("exchange.customers.read"),
   describeRoute({ hide: true }),
-  zodValidator("query", getCustomersQuerySchema),
+  zodValidator("query", getConsoleCustomersQuerySchema),
   zodValidator("param", getCustomersParamSchema),
-  _getCustomersImplementation
+  (c: GetCustomersContext<typeof getConsoleCustomersQuerySchema>) => _getCustomersImplementation(c, c.req.valid("query"))
 );
 
-async function _getCustomersImplementation(c: GetCustomersContext) {
+async function _getCustomersImplementation(
+  c: GetCustomersContext<typeof getCustomersQuerySchema>,
+  query: z.infer<typeof getCustomersQuerySchema> & { sort?: CustomerSort }
+) {
   try {
-    const { page, limit, search } = c.req.valid("query");
+    const { page, limit, search, sort } = query;
     const { customers, total } = await getCustomers(c.var.team.id, {
       page,
       limit,
       search,
+      sort,
     });
 
     return c.json(

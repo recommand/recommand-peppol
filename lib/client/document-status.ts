@@ -5,15 +5,17 @@ import type { DeliveryFailureCategory, DeliverySummary } from "@peppol/data/deli
  * Where a document stands, as the documents view shows it:
  *
  * - `received`: an incoming document;
- * - `delivered`: an outgoing document that arrived on at least one channel;
+ * - `delivered`: an outgoing document that arrived on at least one channel, or
+ *   one handed to a channel before deliveries were recorded;
  * - `failed`: an outgoing document one of whose deliveries failed;
  * - `sending`: an outgoing document whose channel has not yet confirmed arrival;
- * - `unknown`: an outgoing document still unconfirmed after `UNKNOWN_OUTCOME_AFTER_MS`,
- *   or one without delivery records.
+ * - `unknown`: an outgoing document still unconfirmed after `UNKNOWN_OUTCOME_AFTER_MS`;
+ * - `notSent`: an outgoing document that was never handed to a channel, such as
+ *   a filed report.
  */
-export type DocumentStatus = "received" | "delivered" | "failed" | "sending" | "unknown";
+export type DocumentStatus = "received" | "delivered" | "failed" | "sending" | "unknown" | "notSent";
 
-export const DOCUMENT_STATUSES: DocumentStatus[] = ["delivered", "sending", "unknown", "failed", "received"];
+export const DOCUMENT_STATUSES: DocumentStatus[] = ["delivered", "sending", "unknown", "notSent", "failed", "received"];
 
 /** Most deliveries are confirmed within minutes; past this, the outcome is called unknown. */
 export const UNKNOWN_OUTCOME_AFTER_MS = 4 * 60 * 60 * 1000;
@@ -21,6 +23,8 @@ export const UNKNOWN_OUTCOME_AFTER_MS = 4 * 60 * 60 * 1000;
 type StatusInput = {
   direction: "incoming" | "outgoing";
   createdAt: Date | string;
+  sentOverPeppol?: boolean;
+  sentOverEmail?: boolean;
   deliveries?: DeliverySummary[] | null;
   deliveryStatus?: "pending" | "delivered" | "failed" | null;
 };
@@ -33,6 +37,11 @@ export function getDocumentStatus(document: StatusInput, now = Date.now()): Docu
   if (document.deliveryStatus === "pending") {
     const age = now - new Date(document.createdAt).getTime();
     return age > UNKNOWN_OUTCOME_AFTER_MS ? "unknown" : "sending";
+  }
+  if (deliveries.length === 0) {
+    // Before deliveries were recorded, a send only succeeded once the channel
+    // accepted the document.
+    return document.sentOverPeppol || document.sentOverEmail ? "delivered" : "notSent";
   }
   return "unknown";
 }
@@ -51,6 +60,8 @@ export function getDocumentStatusPixel(status: DocumentStatus): {
       return { shape: "half", tone: "normal" };
     case "unknown":
       return { shape: "unknown", tone: "normal" };
+    case "notSent":
+      return { shape: "outline", tone: "normal" };
     case "received":
       return { shape: "filled", tone: "normal" };
   }
@@ -62,6 +73,7 @@ export function getDocumentStatusLabel(t: TranslationFunction, status: DocumentS
     failed: t("Failed"),
     sending: t("Sending"),
     unknown: t("Unknown outcome"),
+    notSent: t("Not sent"),
     received: t("Received"),
   };
   return labels[status];

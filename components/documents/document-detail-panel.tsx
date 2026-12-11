@@ -19,6 +19,8 @@ import {
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 import { DeliveryFailureCallout } from "@peppol/components/documents/delivery-failure-callout";
 import { buildDocumentTimeline } from "@peppol/components/documents/document-timeline";
+import { DeliveryRecipients } from "@peppol/components/documents/delivery-recipients";
+import { ValidationDetailText } from "@peppol/components/validation-details";
 import { DocumentLabelPicker } from "@peppol/components/document-label-picker";
 import { LabelBadge } from "@peppol/components/label-badge";
 import type { Label } from "@peppol/types/label";
@@ -68,6 +70,7 @@ export function DocumentDetailPanel({
     failed: t`Delivery failed`,
     sending: t`Awaiting confirmation`,
     unknown: t`Unknown outcome`,
+    notSent: t`Not sent`,
     received: t`Received`,
   };
 
@@ -98,11 +101,9 @@ export function DocumentDetailPanel({
           <AsyncButton variant="outline" size="sm" onClick={onDownload}>
             {t`Download package`}
           </AsyncButton>
-          {!outgoing && (
-            <AsyncButton variant="outline" size="sm" onClick={onToggleRead}>
-              {document.readAt ? t`Mark as unread` : t`Mark as read`}
-            </AsyncButton>
-          )}
+          <AsyncButton variant="outline" size="sm" onClick={onToggleRead}>
+            {document.readAt ? t`Mark as unread` : t`Mark as read`}
+          </AsyncButton>
         </>
       }
       footerEnd={
@@ -188,16 +189,15 @@ export function DocumentDetailPanel({
 
       <DetailSection title={t`Details`}>
         <DetailList>
-          {outgoing ? (
-            <DetailItem label={t`Recipient`} mono>
-              {summary.counterpartyAddress ?? "—"}
-            </DetailItem>
-          ) : (
+          {!outgoing && (
             <DetailItem label={t`Sender`} mono>
               {document.senderId}
             </DetailItem>
           )}
           <DetailItem label={t`Company`}>{companyName ?? document.companyId}</DetailItem>
+          <DetailItem label={t`Validation`}>
+            <ValidationDetailText validation={document.validation} />
+          </DetailItem>
           <DetailItem label={t`Created`}>
             <DateTime value={document.createdAt} format="dateTime" />
           </DetailItem>
@@ -217,6 +217,12 @@ export function DocumentDetailPanel({
           </DetailItem>
         </DetailList>
       </DetailSection>
+
+      {outgoing && (
+        <DetailSection title={t`Delivered to`}>
+          <DeliveryRecipients document={document} />
+        </DetailSection>
+      )}
     </SidePanel>
   );
 }

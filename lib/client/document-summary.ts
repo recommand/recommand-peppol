@@ -7,7 +7,29 @@ type SummaryInput = {
   parsed: unknown;
 };
 
-type ParsedParty = { name?: string | null } | null | undefined;
+type ParsedParty =
+  | {
+      name?: string | null;
+      vatNumber?: string | null;
+      enterpriseNumber?: string | null;
+      street?: string | null;
+      city?: string | null;
+      postalZone?: string | null;
+      country?: string | null;
+    }
+  | null
+  | undefined;
+
+/** What the documents view knows of the other party, from the document itself. */
+export type CounterpartyDetails = {
+  name: string | null;
+  address: string | null;
+  vatNumber: string | null;
+  enterpriseNumber: string | null;
+  /** Postal address lines, without the country. */
+  postalAddress: string[];
+  country: string | null;
+};
 
 type ParsedBilling = {
   invoiceNumber?: string | null;
@@ -15,7 +37,11 @@ type ParsedBilling = {
   currency?: string | null;
   seller?: ParsedParty;
   buyer?: ParsedParty;
-  totals?: { taxInclusiveAmount?: string | number | null; payableAmount?: string | number | null } | null;
+  totals?: {
+    taxExclusiveAmount?: string | number | null;
+    taxInclusiveAmount?: string | number | null;
+    payableAmount?: string | number | null;
+  } | null;
 };
 
 const BILLING_TYPES = ["invoice", "creditNote"];
@@ -30,7 +56,9 @@ export function getDocumentSummary(document: SummaryInput): {
   number: string | null;
   counterpartyName: string | null;
   counterpartyAddress: string | null;
+  counterparty: CounterpartyDetails;
   amount: number | null;
+  amountExcludingVat: number | null;
   currency: string;
 } {
   const parsed = (document.parsed ?? null) as ParsedBilling | null;
@@ -41,16 +69,34 @@ export function getDocumentSummary(document: SummaryInput): {
   const receiver = isBilling ? parsed?.buyer : isSelfBilling ? parsed?.seller : undefined;
   const outgoing = document.direction === "outgoing";
 
-  const rawAmount = parsed?.totals?.payableAmount ?? parsed?.totals?.taxInclusiveAmount ?? null;
-  const amount = rawAmount === null || rawAmount === undefined ? null : Number(rawAmount);
+  const amount = toAmount(parsed?.totals?.payableAmount ?? parsed?.totals?.taxInclusiveAmount);
+  const party = outgoing ? receiver : sender;
+  const counterpartyName = party?.name ?? null;
+  const counterpartyAddress = outgoing
+    ? document.receiverId ?? document.emailRecipients?.[0] ?? null
+    : document.senderId;
+  const cityLine = [party?.postalZone, party?.city].filter(Boolean).join(" ");
 
   return {
     number: parsed?.invoiceNumber ?? parsed?.creditNoteNumber ?? null,
-    counterpartyName: (outgoing ? receiver?.name : sender?.name) ?? null,
-    counterpartyAddress: outgoing
-      ? document.receiverId ?? document.emailRecipients?.[0] ?? null
-      : document.senderId,
-    amount: amount !== null && Number.isFinite(amount) ? amount : null,
+    counterpartyName,
+    counterpartyAddress,
+    counterparty: {
+      name: counterpartyName,
+      address: counterpartyAddress,
+      vatNumber: party?.vatNumber ?? null,
+      enterpriseNumber: party?.enterpriseNumber ?? null,
+      postalAddress: [party?.street, cityLine].filter((line): line is string => Boolean(line)),
+      country: party?.country ?? null,
+    },
+    amount,
+    amountExcludingVat: toAmount(parsed?.totals?.taxExclusiveAmount),
     currency: parsed?.currency || "EUR",
   };
+}
+
+function toAmount(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : null;
 }

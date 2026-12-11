@@ -6,6 +6,8 @@ import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { describeRoute } from "hono-openapi";
 import {
+  SUPPLIER_SORTS,
+  type SupplierSort,
   getSuppliers,
 } from "@peppol/data/suppliers";
 import {
@@ -41,11 +43,16 @@ const getSuppliersQuerySchema = paginationQuery({ defaultLimit: 10, maxLimit: 10
   }),
 });
 
+/** The web app's own list, which can also be sorted. Not part of the documented API. */
+const getConsoleSuppliersQuerySchema = getSuppliersQuerySchema.extend({
+  sort: z.enum(SUPPLIER_SORTS).optional(),
+});
+
 const getSuppliersParamSchema = z.object({
   teamId: z.string(),
 });
 
-type GetSuppliersContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext, string, {in: { query: z.input<typeof getSuppliersQuerySchema>, param: z.input<typeof getSuppliersParamSchema> }, out: { query: z.infer<typeof getSuppliersQuerySchema>, param: z.infer<typeof getSuppliersParamSchema> } }>;
+type GetSuppliersContext<Schema extends z.ZodTypeAny> = Context<AuthenticatedUserContext & AuthenticatedTeamContext, string, {in: { query: z.input<Schema>, param: z.input<typeof getSuppliersParamSchema> }, out: { query: z.infer<Schema>, param: z.infer<typeof getSuppliersParamSchema> } }>;
 
 const _getSuppliersMinimal = server.get(
     "/suppliers",
@@ -53,7 +60,7 @@ const _getSuppliersMinimal = server.get(
     requirePermission("exchange.suppliers.read"),
     getSuppliersRouteDescription,
     zodValidator("query", getSuppliersQuerySchema),
-    _getSuppliersImplementation,
+    (c: GetSuppliersContext<typeof getSuppliersQuerySchema>) => _getSuppliersImplementation(c, c.req.valid("query")),
 );
 
 const _getSuppliers = server.get(
@@ -61,20 +68,24 @@ const _getSuppliers = server.get(
     requireIntegrationSupportedTeamAccess(),
     requirePermission("exchange.suppliers.read"),
     describeRoute({hide: true}),
-    zodValidator("query", getSuppliersQuerySchema),
+    zodValidator("query", getConsoleSuppliersQuerySchema),
     zodValidator("param", getSuppliersParamSchema),
-    _getSuppliersImplementation,
+    (c: GetSuppliersContext<typeof getConsoleSuppliersQuerySchema>) => _getSuppliersImplementation(c, c.req.valid("query")),
 );
 
-async function _getSuppliersImplementation(c: GetSuppliersContext) {
+async function _getSuppliersImplementation(
+  c: GetSuppliersContext<typeof getSuppliersQuerySchema>,
+  query: z.infer<typeof getSuppliersQuerySchema> & { sort?: SupplierSort },
+) {
   try {
-    const { page, limit, search } = c.req.valid("query");
+    const { page, limit, search, sort } = query;
     const { suppliers, total } = await getSuppliers(
       c.var.team.id,
       {
         page,
         limit,
         search,
+        sort,
       }
     );
 
