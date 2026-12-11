@@ -9,6 +9,7 @@ import {
   ReferencesSection,
 } from "./document-sections";
 import { useFieldError } from "./send-errors";
+import type { CompanyDetailsRequest, CompanyDetailsStatus } from "./company-details";
 import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
 import type { Party } from "@peppol/utils/parsing/invoice/schemas";
 import { format } from "date-fns";
@@ -22,6 +23,7 @@ import { DocumentType } from "@peppol/utils/parsing/send-document";
 import {
   applyCustomerParty,
   fillDefaults,
+  releaseCompanyDetails,
   type DocumentDraft,
   type Updater,
 } from "./document-updates";
@@ -34,6 +36,12 @@ interface CreditNoteFormProps {
   /** Receives an updater, applied to the latest document. */
   onChange: (update: Updater<DocumentDraft>) => void;
   companyId: string;
+  /** Told how far the requests for the sending company's details have come. */
+  onCompanyDetailsChange?: (
+    companyId: string,
+    request: CompanyDetailsRequest,
+    status: CompanyDetailsStatus
+  ) => void;
   isSelfBilling?: boolean;
   customerParty?: Party;
   /** Rows of the shared form shown before and after this document's own. */
@@ -45,6 +53,7 @@ export function CreditNoteForm({
   document,
   onChange,
   companyId,
+  onCompanyDetailsChange,
   isSelfBilling = false,
   customerParty,
   rowsBefore,
@@ -73,6 +82,24 @@ export function CreditNoteForm({
     lastAutoIbanRef.current = null;
   }, [activeTeam?.id, isSelfBilling]);
 
+  // What was filled in for the previous company goes at once, so that a
+  // document sent before the new company's details arrive, or after they
+  // failed to, does not carry the previous company's name, number or IBAN.
+  useEffect(() => {
+    setCreditNote(
+      fillDefaults(
+        releaseCompanyDetails({
+          companyKey: isSelfBilling ? "buyer" : "seller",
+          iban: lastAutoIbanRef.current,
+          number: lastAutoCreditNoteNumberRef.current,
+          numberField: "creditNoteNumber",
+        })
+      )
+    );
+    lastAutoCreditNoteNumberRef.current = null;
+    lastAutoIbanRef.current = null;
+  }, [companyId]);
+
   // Auto-populate company info when company changes
   useEffect(() => {
     // A late answer must not land in the next document: this form may be gone,
@@ -81,6 +108,7 @@ export function CreditNoteForm({
     const loadCompanyInfo = async () => {
       if (!companyId || !activeTeam?.id) return;
 
+      onCompanyDetailsChange?.(companyId, "company", "loading");
       try {
         const response = await companiesClient[":teamId"]["companies"][
           ":companyId"
@@ -111,9 +139,15 @@ export function CreditNoteForm({
               ? { buyer: companyInfo }
               : { seller: companyInfo }),
           }));
+          onCompanyDetailsChange?.(companyId, "company", "loaded");
+        } else {
+          onCompanyDetailsChange?.(companyId, "company", "failed");
         }
       } catch (error) {
         console.error("Failed to load company info:", error);
+        if (!cancelled) {
+          onCompanyDetailsChange?.(companyId, "company", "failed");
+        }
       }
     };
 
@@ -128,6 +162,7 @@ export function CreditNoteForm({
     const run = async () => {
       if (!companyId) return;
 
+      onCompanyDetailsChange?.(companyId, "defaults", "loading");
       const documentType = isSelfBilling
         ? DocumentType.SELF_BILLING_CREDIT_NOTE
         : DocumentType.CREDIT_NOTE;
@@ -140,7 +175,11 @@ export function CreditNoteForm({
           query: { documentType },
         });
         const json: any = await response.json();
-        if (cancelled || !json?.success) return;
+        if (cancelled) return;
+        if (!json?.success) {
+          onCompanyDetailsChange?.(companyId, "defaults", "failed");
+          return;
+        }
 
         const suggestedNumberRaw = json?.documentNumber;
         const suggestedNumber =
@@ -218,8 +257,11 @@ export function CreditNoteForm({
 
           return next;
         }));
+        onCompanyDetailsChange?.(companyId, "defaults", "loaded");
       } catch {
-        return;
+        if (!cancelled) {
+          onCompanyDetailsChange?.(companyId, "defaults", "failed");
+        }
       }
     };
 
