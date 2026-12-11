@@ -620,7 +620,8 @@ Peppol BIS Self-Billing 3.0 Credit Note,Peppol BIS Self-Billing 3.0-creditnota
 This link was withdrawn because an earlier verification of {0} had already been submitted. It is not a rejection\, and you do not need to submit anything here.,Deze link is ingetrokken omdat er al een eerdere verificatie voor {0} was ingediend. Dit is geen afwijzing en je hoeft hier niets in te dienen.
 Set up later,Later instellen
 Edit details,Gegevens aanpassen
-Working through the API for clients? Choose ‘Set up later’ and add their companies later.,Werk je via de API voor klanten? Kies ‘Later instellen’ en voeg hun bedrijven later toe.
+Working through the API for clients?,Werk je via de API voor klanten?
+You can add their companies once your account is ready.,Je kunt hun bedrijven toevoegen zodra je account klaar is.
 Invalid,Ongeldig
 Not validated,Niet gevalideerd
 No validation rules are available for this document type\, so its content was not checked.,Voor dit documenttype zijn geen validatieregels beschikbaar\, dus de inhoud werd niet gecontroleerd.
@@ -753,7 +754,7 @@ In SMP,In SMP
 Incoming mail copy,E-mailkopie van inkomende documenten
 Invoice number,Factuurnummer
 Issue date,Datum
-Label name or external ID,Labelnaam of externe ID
+Label name\, ID or external ID,Labelnaam\, ID of externe ID
 Labels are shared by every company in this team.,Labels worden gedeeld door alle bedrijven in dit team.
 Last 30 days,Afgelopen 30 dagen
 Last 7 days,Afgelopen 7 dagen
@@ -768,7 +769,7 @@ Looking up the recipient…,Ontvanger opzoeken…
 Manage,Beheren
 Marked as read,Gemarkeerd als gelezen
 Mode,Modus
-Name\, VAT or Peppol ID,Naam\, btw-nummer of Peppol-ID
+Name\, city\, VAT or Peppol ID,Naam\, stad\, btw-nummer of Peppol-ID
 Needs attention,Vereist aandacht
 Network tools,Netwerktools
 New label,Nieuw label
@@ -1472,3 +1473,21 @@ This team's documents aren't available to you.,De documenten van dit team zijn n
 No confirmation after {0} h,Geen bevestiging na {0} u
 Create key,Sleutel aanmaken
 Open verification link,Verificatielink openen
+Test the API without billing,Test de API zonder facturatie
+Enterprise no.,Ondernemingsnr.
+Rule ID,Regel-ID
+1 error,1 fout
+Channel,Kanaal
+Copy {0},{0} kopiëren
+Delivered to,Afgeleverd aan
+Direction,Richting
+Email ({0}),E-mail ({0})
+Excl. VAT,Excl. btw
+Not sent to anyone,Naar niemand verzonden
+Not sent,Niet verzonden
+Peppol + email,Peppol + e-mail
+Read at,Gelezen op
+Show documents,Documenten tonen
+Valid,Geldig
+no delivery record,geen afleverregistratie
+{0} errors,{0} fouten

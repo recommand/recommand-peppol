@@ -81,18 +81,15 @@ export function Step1Vat({ teamId, data, onNext, onCancel, offerSetUpLater }: St
                 onChange={mergeIdentityData}
             />
             <div className="flex justify-between gap-2 pt-2">
-                <Button type="button" variant="outline" onClick={onCancel}>
-                    {offerSetUpLater ? t`Set up later` : t`Cancel`}
-                </Button>
-                <AsyncButton type="submit" onClick={handleNext} disabled={!canContinue}>
+                {!offerSetUpLater && (
+                    <Button type="button" variant="outline" onClick={onCancel}>
+                        {t`Cancel`}
+                    </Button>
+                )}
+                <AsyncButton type="submit" className="ml-auto" onClick={handleNext} disabled={!canContinue}>
                     {t`Next`}
                 </AsyncButton>
             </div>
-            {offerSetUpLater && (
-                <p className="text-xs text-pretty text-muted-foreground">
-                    {t`Working through the API for clients? Choose ‘Set up later’ and add their companies later.`}
-                </p>
-            )}
         </form>
     );
 }

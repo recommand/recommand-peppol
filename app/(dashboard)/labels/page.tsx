@@ -159,8 +159,7 @@ export default function Page() {
       (label) =>
         (tab === "all" || label.externalId) &&
         (!query ||
-          label.name.toLowerCase().includes(query) ||
-          (label.externalId ?? "").toLowerCase().includes(query))
+          [label.name, label.id, label.externalId].some((value) => (value ?? "").toLowerCase().includes(query)))
     );
     const byName = (a: Label, b: Label) => a.name.localeCompare(b.name, language);
     return filtered.sort((a, b) => {
@@ -318,7 +317,7 @@ export default function Page() {
             setSearch(event.target.value);
             onPaginationChange({ pageIndex: 0, pageSize: paginationState.pageSize });
           }}
-          placeholder={t`Label name or external ID`}
+          placeholder={t`Label name, ID or external ID`}
           className="w-full sm:w-[250px]"
           aria-label={t`Search labels`}
         />

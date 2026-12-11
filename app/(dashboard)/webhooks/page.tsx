@@ -36,6 +36,7 @@ import {
 import { toast } from "@core/components/ui/sonner";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { Switch } from "@core/components/ui/switch";
+import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { useActiveTeam } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
 import { isInteractiveTarget } from "@core/lib/dom";
@@ -57,7 +58,7 @@ import {
   getFilteredRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { Loader2, MoreHorizontal, Plus, Webhook } from "lucide-react";
+import { Copy, Loader2, MoreHorizontal, Plus, Webhook } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -77,6 +78,10 @@ export default function Page() {
   const activeTeam = useActiveTeam();
   const { eventTypes, conditionOptions, wildcardAvailable } = useRuleContext();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { columnVisibility, setColumnVisibility } = useDataTableState({
+    tableId: "rules",
+    defaultColumnVisibility: { ruleId: false, updatedAt: false },
+  });
 
   const [rules, setRules] = useState<RuleDto[]>([]);
   const [lastDeliveries, setLastDeliveries] = useState<Record<string, RuleDeliveryDto | undefined>>({});
@@ -232,10 +237,30 @@ export default function Page() {
         header: t`Rule`,
         meta: { label: t`Rule` },
         cell: ({ row }) => (
-          <div className={cn("flex min-w-0 flex-col gap-0.5", !row.original.enabled && "text-muted-foreground")}>
-            <span className="truncate font-medium">{row.original.name}</span>
-            <span className="truncate font-mono text-xs text-muted-foreground">{row.original.id}</span>
+          <div className={cn("min-w-0 truncate font-medium", !row.original.enabled && "text-muted-foreground")}>
+            {row.original.name}
           </div>
+        ),
+      },
+      {
+        id: "ruleId",
+        accessorFn: (rule) => rule.id,
+        header: t`Rule ID`,
+        meta: { label: t`Rule ID` },
+        cell: ({ row }) => (
+          <button
+            type="button"
+            className="inline-flex max-w-full items-center gap-1.5 rounded-sm font-mono text-xs text-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => {
+              navigator.clipboard.writeText(row.original.id);
+              toast.success(t`Rule ID copied to clipboard`);
+            }}
+            title={t`Copy rule ID`}
+            aria-label={t`Copy rule ID`}
+          >
+            <span className="truncate">{row.original.id}</span>
+            <Copy className="size-3 shrink-0 text-muted-foreground" />
+          </button>
         ),
       },
       {
@@ -317,6 +342,20 @@ export default function Page() {
         },
       },
       {
+        id: "updatedAt",
+        accessorFn: (rule) => rule.updatedAt ?? rule.createdAt,
+        header: () => <div className="text-right">{t`Updated`}</div>,
+        meta: { label: t`Updated` },
+        size: 96,
+        cell: ({ row }) => (
+          <DateTime
+            value={row.original.updatedAt ?? row.original.createdAt}
+            format="compact"
+            className="block text-right text-xs whitespace-nowrap text-muted-foreground"
+          />
+        ),
+      },
+      {
         id: "menu",
         enableHiding: false,
         size: 48,
@@ -385,8 +424,9 @@ export default function Page() {
     getRowId: (rule) => rule.id,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
-    state: { globalFilter },
+    state: { globalFilter, columnVisibility },
     onGlobalFilterChange: setGlobalFilter,
+    onColumnVisibilityChange: setColumnVisibility,
     globalFilterFn: (row, _columnId, filterValue) => {
       const query = String(filterValue ?? "").trim().toLowerCase();
       if (!query) return true;

@@ -1,6 +1,6 @@
 import { documentDeliveries, labels, supportedDocumentTypeEnum, transmittedDocuments, transmittedDocumentLabels } from "@peppol/db/schema";
 import { db } from "@recommand/db";
-import { eq, and, or, sql, desc, isNull, isNotNull, inArray, ilike, gte, lt, count } from "drizzle-orm";
+import { eq, and, or, sql, desc, asc, isNull, isNotNull, inArray, ilike, gte, lt, count, type SQL } from "drizzle-orm";
 import type { Label } from "@peppol/data/labels";
 import type { FrenchReportingStatusSummary } from "./fr-reporting-submissions";
 import type { DeliveryStatus, DeliverySummary } from "./deliveries/model";
@@ -13,6 +13,7 @@ import {
   teamDocumentsS3Prefix,
 } from "./offload/storage";
 import { enqueueS3PrefixDeletions } from "./s3-deletion";
+import { UNKNOWN_OUTCOME_AFTER_MS } from "@peppol/lib/client/document-status";
 import {
   mapWithConcurrency,
   S3_REQUEST_CONCURRENCY,
@@ -135,6 +136,67 @@ async function getLabelsForDocuments(documentIds: string[]): Promise<Map<string,
   return documentLabelsMap;
 }
 
+/** The orders the documents list can be sorted in; a leading `-` sorts descending. */
+export const TRANSMITTED_DOCUMENT_SORTS = [
+  "createdAt",
+  "-createdAt",
+  "number",
+  "-number",
+  "counterparty",
+  "-counterparty",
+  "amount",
+  "-amount",
+] as const;
+export type TransmittedDocumentSort = (typeof TRANSMITTED_DOCUMENT_SORTS)[number];
+
+/**
+ * Where an outgoing document stands, the way the documents view shows it,
+ * which `getDocumentStatus` computes for a single document:
+ *
+ * - `delivered`: arrived on a channel and failed on none, or handed to a
+ *   channel before deliveries were recorded (then a send only succeeded once
+ *   the channel accepted it);
+ * - `unknown`: still awaiting the channel's confirmation after
+ *   `UNKNOWN_OUTCOME_AFTER_MS`;
+ * - `notSent`: never handed to a channel, such as a filed report.
+ */
+export const TRANSMITTED_DOCUMENT_OUTCOMES = ["delivered", "unknown", "notSent"] as const;
+export type TransmittedDocumentOutcome = (typeof TRANSMITTED_DOCUMENT_OUTCOMES)[number];
+
+// The total as a number, or null when the parsed document has none or it isn't
+// numeric, so a malformed value sorts last instead of failing the query.
+const parsedAmount = (field: "payableAmount" | "taxInclusiveAmount") => {
+  const value = sql`(${transmittedDocuments.parsed} -> 'totals' ->> ${field})`;
+  return sql`case when ${value} ~ '^-?[0-9]+(\.[0-9]+)?$' then ${value}::numeric end`;
+};
+
+function sortOrder(sort: TransmittedDocumentSort): SQL[] {
+  const descending = sort.startsWith("-");
+  const direction = (expression: SQL | typeof transmittedDocuments.createdAt) =>
+    descending ? sql`${expression} desc nulls last` : sql`${expression} asc nulls last`;
+  const tieBreak = [desc(transmittedDocuments.createdAt), desc(transmittedDocuments.id)];
+  switch (sort.replace(/^-/, "")) {
+    case "number":
+      return [direction(sql`lower(${transmittedDocuments.documentNumber})`), ...tieBreak];
+    case "counterparty":
+      return [
+        direction(
+          sql`lower(case when ${transmittedDocuments.direction} = 'outgoing' then ${transmittedDocuments.receiverName} else ${transmittedDocuments.senderName} end)`
+        ),
+        ...tieBreak,
+      ];
+    case "amount":
+      return [
+        direction(sql`coalesce(${parsedAmount("payableAmount")}, ${parsedAmount("taxInclusiveAmount")})`),
+        ...tieBreak,
+      ];
+    default:
+      return descending
+        ? tieBreak
+        : [asc(transmittedDocuments.createdAt), asc(transmittedDocuments.id)];
+  }
+}
+
 export async function getTransmittedDocuments(
   teamId: string,
   options: {
@@ -153,10 +215,13 @@ export async function getTransmittedDocuments(
     peppolConversationId?: string | null;
     deliveryStatus?: DeliveryStatus;
     deliveryFailed?: boolean;
+    outcome?: TransmittedDocumentOutcome;
+    validation?: "invalid" | "not_supported" | "error";
     excludeAttachments?: boolean;
+    sort?: TransmittedDocumentSort;
   } = {}
 ): Promise<{ documents: TransmittedDocumentWithoutBody[]; total: number }> {
-  const { page = 1, limit = 10, companyId, labelId, direction, search, type, from, to, isUnread, envelopeId, peppolMessageId, peppolConversationId, deliveryStatus, deliveryFailed, excludeAttachments = false } = options;
+  const { page = 1, limit = 10, companyId, labelId, direction, search, type, from, to, isUnread, envelopeId, peppolMessageId, peppolConversationId, deliveryStatus, deliveryFailed, outcome, validation, excludeAttachments = false, sort = "-createdAt" } = options;
   const offset = (page - 1) * limit;
   const trimmedSearch = search?.trim();
   const normalizedLabelIds = labelId ? [...new Set(labelId)] : undefined;
@@ -245,6 +310,31 @@ export async function getTransmittedDocuments(
   } else if (deliveryFailed === false) {
     whereClause.push(sql`not ${hasDeliveryWithStatus("failed")}`);
   }
+  if (validation) {
+    whereClause.push(sql`${transmittedDocuments.validation} ->> 'result' = ${validation}`);
+  }
+  if (outcome) {
+    const hasNoDeliveries = sql`not exists (select 1 from ${documentDeliveries} where ${documentDeliveries.transmittedDocumentId} = ${transmittedDocuments.id})`;
+    const wasHandedToChannel = or(eq(transmittedDocuments.sentOverPeppol, true), eq(transmittedDocuments.sentOverEmail, true))!;
+    whereClause.push(eq(transmittedDocuments.direction, "outgoing"));
+    if (outcome === "notSent") {
+      whereClause.push(hasNoDeliveries, sql`not (${wasHandedToChannel})`);
+    } else if (outcome === "delivered") {
+      whereClause.push(
+        or(
+          and(hasDeliveryWithStatus("delivered"), sql`not ${hasDeliveryWithStatus("failed")}`),
+          and(hasNoDeliveries, wasHandedToChannel)
+        )!
+      );
+    } else {
+      whereClause.push(
+        hasDeliveryWithStatus("pending"),
+        sql`not ${hasDeliveryWithStatus("delivered")}`,
+        sql`not ${hasDeliveryWithStatus("failed")}`,
+        lt(transmittedDocuments.createdAt, new Date(Date.now() - UNKNOWN_OUTCOME_AFTER_MS))
+      );
+    }
+  }
 
   // Get total count
   const total = await db
@@ -285,7 +375,7 @@ export async function getTransmittedDocuments(
     })
     .from(transmittedDocuments)
     .where(and(...whereClause))
-    .orderBy(desc(transmittedDocuments.createdAt))
+    .orderBy(...sortOrder(sort))
     .limit(limit)
     .offset(offset);
 

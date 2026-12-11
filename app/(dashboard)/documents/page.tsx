@@ -5,7 +5,6 @@ import { DataTable } from "@core/components/data-table";
 import {
   type ColumnDef,
   getCoreRowModel,
-  getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
 import type { ColumnFiltersState, RowSelectionState, SortingState, Updater } from "@tanstack/react-table";
@@ -13,7 +12,7 @@ import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam } from "@core/hooks/user";
-import { Trash2, Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown } from "lucide-react";
+import { Trash2, Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown, Copy } from "lucide-react";
 import { useIsPlayground } from "@peppol/lib/client/playgrounds";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { TransmittedDocumentWithoutBody } from "@peppol/data/transmitted-documents";
@@ -21,6 +20,8 @@ import type { TransmittedDocuments } from "@peppol/api/documents";
 import type { Companies } from "@peppol/api/companies";
 import type { Labels } from "@peppol/api/labels";
 import { DataTablePagination } from "@core/components/data-table/pagination";
+import { ColumnHeader } from "@core/components/data-table/column-header";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@core/components/ui/hover-card";
 import {
   DataTableToolbar,
   type FilterConfig,
@@ -56,14 +57,17 @@ import {
   getDocumentStatusLabel,
   getDocumentStatusPixel,
 } from "@peppol/lib/client/document-status";
-import { getDocumentSummary } from "@peppol/lib/client/document-summary";
+import { type CounterpartyDetails, getDocumentSummary } from "@peppol/lib/client/document-summary";
+import { getValidationListText } from "@peppol/lib/client/validation-status";
+import { getDocumentChannelLabel } from "@peppol/components/documents/delivery-recipients";
+import type { TransmittedDocumentOutcome, TransmittedDocumentSort } from "@peppol/data/transmitted-documents";
 import { DocumentDetailPanel } from "@peppol/components/documents/document-detail-panel";
 
 const client = rc<TransmittedDocuments>("peppol");
 const companiesClient = rc<Companies>("peppol");
 const labelsClient = rc<Labels>("v1");
 
-const VIEWS = ["all", "sent", "received", "failed", "unknown"] as const;
+const VIEWS = ["all", "sent", "received", "failed", "unknown", "notSent"] as const;
 type View = (typeof VIEWS)[number];
 const DATE_RANGES = ["today", "7d", "30d"] as const;
 type DateRange = (typeof DATE_RANGES)[number];
@@ -72,9 +76,21 @@ type DocumentsQuery = {
   direction?: "incoming" | "outgoing";
   deliveryStatus?: "pending" | "delivered" | "failed";
   deliveryFailed?: "true";
+  outcome?: TransmittedDocumentOutcome;
   from?: Date;
   to?: Date;
 };
+
+const VALIDATION_FILTERS = ["invalid", "not_supported", "error"] as const;
+
+/** The columns the list sorts on, with the order the server sorts them in. */
+const SORTS: Record<string, { asc: TransmittedDocumentSort; desc: TransmittedDocumentSort }> = {
+  document: { asc: "number", desc: "-number" },
+  counterparty: { asc: "counterparty", desc: "-counterparty" },
+  amount: { asc: "amount", desc: "-amount" },
+  createdAt: { asc: "createdAt", desc: "-createdAt" },
+};
+const DEFAULT_SORTING = [{ id: "createdAt", desc: true }];
 
 /**
  * The statuses a document in each view can have, which are the ones the status
@@ -87,10 +103,11 @@ const VIEW_STATUSES: Record<View, DocumentStatus[]> = {
   received: [],
   failed: [],
   unknown: [],
+  notSent: [],
 };
 
 /** The filters the API takes one value for, so choosing a second value replaces the first. */
-const SINGLE_VALUE_FILTERS = ["status", "type", "createdAt"];
+const SINGLE_VALUE_FILTERS = ["status", "type", "createdAt", "validation"];
 
 /** Combines two sets of conditions: both date bounds narrow, the rest of `b` wins. */
 function mergeQueries(a: DocumentsQuery, b: DocumentsQuery): DocumentsQuery {
@@ -112,7 +129,9 @@ function viewQuery(view: View): DocumentsQuery {
     case "failed":
       return { deliveryFailed: "true" };
     case "unknown":
-      return { deliveryStatus: "pending", to: unknownOutcomeBefore() };
+      return { outcome: "unknown" };
+    case "notSent":
+      return { outcome: "notSent" };
     default:
       return {};
   }
@@ -123,13 +142,15 @@ function statusQuery(status: DocumentStatus | undefined): DocumentsQuery {
     case "received":
       return { direction: "incoming" };
     case "delivered":
-      return { deliveryStatus: "delivered" };
+      return { outcome: "delivered" };
     case "failed":
       return { deliveryFailed: "true" };
     case "sending":
       return { deliveryStatus: "pending", from: unknownOutcomeBefore() };
     case "unknown":
-      return { deliveryStatus: "pending", to: unknownOutcomeBefore() };
+      return { outcome: "unknown" };
+    case "notSent":
+      return { outcome: "notSent" };
     default:
       return {};
   }
@@ -155,14 +176,22 @@ export default function Page() {
     setColumnVisibility,
     paginationState,
     onPaginationChange,
+    sortingState,
+    onSortingChange,
   } = useDataTableState({
     tableId: "documents",
     defaultLimit: 25,
+    defaultSorting: DEFAULT_SORTING,
     defaultColumnVisibility: {
       labels: false,
       type: false,
       isUnread: false,
       labelId: false,
+      validation: false,
+      amountExcludingVat: false,
+      documentId: false,
+      readAt: false,
+      direction: false,
     },
   });
   const [searchParams, setSearchParams] = useSearchParams();
@@ -209,7 +238,6 @@ export default function Page() {
     []
   );
   const [isLoading, setIsLoading] = useState(true);
-  const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
   const [totalPages, setTotalPages] = useState(0);
   const [totalDocuments, setTotalDocuments] = useState(0);
@@ -269,9 +297,22 @@ export default function Page() {
       search: globalFilter || undefined,
       type: single("type") as ParsedOrUnknownDocumentType | undefined,
       isUnread: single("isUnread") as "true" | "false" | undefined,
+      validation: single("validation") as (typeof VALIDATION_FILTERS)[number] | undefined,
       excludeAttachments: true,
     };
   }, [columnFilters, globalFilter]);
+
+  const sort = useMemo(() => {
+    const [first] = sortingState;
+    const order = first ? SORTS[first.id] : undefined;
+    return order ? (first.desc ? order.desc : order.asc) : undefined;
+  }, [sortingState]);
+
+  // A new order starts again from the first page.
+  const handleSortingChange = useCallback((updater: Updater<SortingState>) => {
+    onSortingChange(updater);
+    onPaginationChange({ pageIndex: 0, pageSize: limit });
+  }, [onSortingChange, onPaginationChange, limit]);
 
   // The status and date filters as conditions for a view. A status only counts
   // in a view that offers it, which also keeps the counts on the other tabs
@@ -304,6 +345,7 @@ export default function Page() {
         query: {
           ...baseQuery,
           ...filterQuery(view),
+          sort,
           page: page,
           limit: limit,
         },
@@ -334,7 +376,7 @@ export default function Page() {
     } finally {
       setIsLoading(false);
     }
-  }, [activeTeam?.id, page, limit, baseQuery, filterQuery, view, t]);
+  }, [activeTeam?.id, page, limit, baseQuery, filterQuery, view, sort, t]);
 
   const fetchCounts = useCallback(async () => {
     if (!activeTeam?.id) return;
@@ -943,11 +985,13 @@ export default function Page() {
     },
     {
       id: "document",
-      header: t`Document`,
+      accessorFn: (row) => getDocumentSummary(row).number,
+      header: ({ column }) => <ColumnHeader column={column} title={t`Document`} />,
       meta: { label: t`Document` },
       cell: ({ row }) => {
         const summary = getDocumentSummary(row.original);
         const outgoing = row.original.direction === "outgoing";
+        const validation = getValidationListText(t, row.original.validation);
         return (
           <div className="flex flex-col items-start">
             <Link
@@ -964,10 +1008,19 @@ export default function Page() {
             >
               {summary.number ?? row.original.id.slice(0, 12)}
             </Link>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs whitespace-nowrap text-muted-foreground">
               <span aria-hidden="true">{outgoing ? "↗" : "↙"}</span>
               <span className="sr-only">{outgoing ? t`Sent` : t`Received`}</span>{" "}
               {getDocumentTypeLabel(t, row.original.type)}
+              {row.original.reporting && <> · {t`E-reporting`}</>}
+              {validation && (
+                <>
+                  {" · "}
+                  <span className={cn(row.original.validation?.result === "invalid" && "text-warning-foreground")}>
+                    {validation}
+                  </span>
+                </>
+              )}
             </span>
           </div>
         );
@@ -976,16 +1029,34 @@ export default function Page() {
     },
     {
       id: "counterparty",
-      header: t`Counterparty`,
+      accessorFn: (row) => getDocumentSummary(row).counterpartyName,
+      header: ({ column }) => <ColumnHeader column={column} title={t`Counterparty`} />,
       meta: { label: t`Counterparty` },
       cell: ({ row }) => {
         const summary = getDocumentSummary(row.original);
         const unread = row.original.direction === "incoming" && row.original.readAt === null;
         return (
           <div className="flex max-w-44 min-w-0 flex-col">
-            <span className={cn("truncate", unread && "font-semibold")}>
-              {summary.counterpartyName ?? summary.counterpartyAddress ?? "—"}
-            </span>
+            <HoverCard>
+              <HoverCardTrigger
+                render={<span />}
+                className={cn(
+                  "block truncate decoration-muted-foreground/60 decoration-dotted underline-offset-4 hover:underline",
+                  unread && "font-semibold"
+                )}
+              >
+                {summary.counterpartyName ?? summary.counterpartyAddress ?? "—"}
+              </HoverCardTrigger>
+              <HoverCardContent onClick={(event) => event.stopPropagation()}>
+                <CounterpartyCard
+                  counterparty={summary.counterparty}
+                  onShowDocuments={(search) => {
+                    setGlobalFilter(search);
+                    onPaginationChange({ pageIndex: 0, pageSize: limit });
+                  }}
+                />
+              </HoverCardContent>
+            </HoverCard>
             {summary.counterpartyName && summary.counterpartyAddress && (
               <span className="truncate font-mono text-xs text-muted-foreground">
                 {summary.counterpartyAddress}
@@ -994,6 +1065,16 @@ export default function Page() {
           </div>
         );
       },
+    },
+    {
+      id: "channel",
+      header: t`Channel`,
+      meta: { label: t`Channel` },
+      cell: ({ row }) => (
+        <div className="whitespace-nowrap text-muted-foreground">
+          {getDocumentChannelLabel(row.original, t) ?? "—"}
+        </div>
+      ),
     },
     {
       id: "companyId",
@@ -1005,8 +1086,54 @@ export default function Page() {
       ),
     },
     {
+      id: "direction",
+      header: t`Direction`,
+      meta: { label: t`Direction` },
+      cell: ({ row }) => (
+        <div className="whitespace-nowrap text-muted-foreground">
+          {row.original.direction === "outgoing" ? t`Sent` : t`Received`}
+        </div>
+      ),
+    },
+    {
+      id: "documentId",
+      header: t`Document ID`,
+      meta: { label: t`Document ID` },
+      cell: ({ row }) => (
+        <button
+          type="button"
+          className="inline-flex max-w-40 items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+          onClick={(event) => {
+            event.stopPropagation();
+            navigator.clipboard.writeText(row.original.id);
+            toast.success(t`Document ID copied to clipboard`);
+          }}
+          title={t`Copy document ID`}
+        >
+          <span className="truncate">{row.original.id}</span>
+          <Copy className="size-3.5 shrink-0" />
+        </button>
+      ),
+    },
+    {
+      id: "amountExcludingVat",
+      header: () => <div className="text-right">{t`Excl. VAT`}</div>,
+      meta: { label: t`Excl. VAT` },
+      cell: ({ row }) => {
+        const summary = getDocumentSummary(row.original);
+        return (
+          <div className="text-right whitespace-nowrap text-muted-foreground">
+            {summary.amountExcludingVat !== null ? formatAmount(summary.amountExcludingVat, summary.currency, language) : "—"}
+          </div>
+        );
+      },
+    },
+    {
       id: "amount",
-      header: () => <div className="text-right">{t`Amount`}</div>,
+      accessorFn: (row) => getDocumentSummary(row).amount,
+      header: ({ column }) => (
+        <ColumnHeader column={column} title={t`Amount`} className="justify-end [&>*]:mr-[-0.75rem] [&>*]:ml-0" />
+      ),
       meta: { label: t`Amount` },
       cell: ({ row }) => {
         const summary = getDocumentSummary(row.original);
@@ -1018,9 +1145,26 @@ export default function Page() {
       },
     },
     {
+      id: "readAt",
+      header: () => <div className="text-right">{t`Read at`}</div>,
+      meta: { label: t`Read at` },
+      cell: ({ row }) =>
+        row.original.readAt ? (
+          <DateTime
+            value={row.original.readAt}
+            format="compact"
+            className="block text-right text-xs whitespace-nowrap text-muted-foreground"
+          />
+        ) : (
+          <div className="text-right text-muted-foreground">—</div>
+        ),
+    },
+    {
       id: "createdAt",
       accessorKey: "createdAt",
-      header: () => <div className="text-right">{t`Time`}</div>,
+      header: ({ column }) => (
+        <ColumnHeader column={column} title={t`Time`} className="justify-end [&>*]:mr-[-0.75rem] [&>*]:ml-0" />
+      ),
       meta: { label: t`Time` },
       cell: ({ row }) => (
         <DateTime
@@ -1065,6 +1209,13 @@ export default function Page() {
     },
     { id: "type", accessorKey: "type", header: () => null, cell: () => null, enableHiding: false },
     {
+      id: "validation",
+      accessorFn: (row) => row.validation?.result ?? null,
+      header: () => null,
+      cell: () => null,
+      enableHiding: false,
+    },
+    {
       id: "isUnread",
       accessorFn: (row) => (row.readAt === null ? "true" : "false"),
       header: () => null,
@@ -1080,6 +1231,8 @@ export default function Page() {
     },
   ], [
     companiesById,
+    limit,
+    onPaginationChange,
     handleAssignLabel,
     handleRowSelectionChange,
     handleUnassignLabel,
@@ -1095,14 +1248,14 @@ export default function Page() {
     columns,
     getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    onSortingChange: setSorting,
+    onSortingChange: handleSortingChange,
+    manualSorting: true,
     onColumnFiltersChange: handleColumnFiltersChange,
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
     enableRowSelection: true,
     state: {
-      sorting,
+      sorting: sortingState,
       globalFilter,
       columnFilters,
       columnVisibility,
@@ -1137,6 +1290,16 @@ export default function Page() {
         label: getDocumentTypeLabel(t, value),
         value,
       })),
+    },
+    {
+      id: "validation",
+      title: t`Validation`,
+      single: true,
+      options: [
+        { label: t`Invalid`, value: "invalid" },
+        { label: t`Not validated`, value: "not_supported" },
+        { label: t`Validation unavailable`, value: "error" },
+      ],
     },
     {
       id: "companyId",
@@ -1187,6 +1350,7 @@ export default function Page() {
     received: t`Received`,
     failed: t`Failed`,
     unknown: t`Unknown outcome`,
+    notSent: t`Not sent`,
   };
 
   const companyCount = companies.length;
@@ -1386,5 +1550,56 @@ export default function Page() {
         onOpenChange={setIsExportDialogOpen}
       />
     </PageTemplate>
+  );
+}
+
+/**
+ * Who the other party is, as far as the document says: its Peppol address, VAT
+ * and enterprise numbers and its postal address, with a link to its other
+ * documents.
+ */
+function CounterpartyCard({
+  counterparty,
+  onShowDocuments,
+}: {
+  counterparty: CounterpartyDetails;
+  /** Narrows the list to the documents found by this search. */
+  onShowDocuments: (search: string) => void;
+}) {
+  const { t } = useTranslation();
+  const rows: [string, string | null, boolean][] = [
+    [t`Peppol ID`, counterparty.address, true],
+    [t`VAT`, counterparty.vatNumber, true],
+    [t`Enterprise no.`, counterparty.enterpriseNumber, true],
+    [
+      t`Address`,
+      [...counterparty.postalAddress, counterparty.country].filter(Boolean).join(", ") || null,
+      false,
+    ],
+  ];
+  const search = counterparty.address ?? counterparty.name;
+  return (
+    <div className="flex flex-col gap-3">
+      <span className="font-medium">{counterparty.name ?? counterparty.address ?? "—"}</span>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs">
+        {rows
+          .filter(([, value]) => value)
+          .map(([label, value, mono]) => (
+            <div key={label} className="contents">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className={cn("break-words", mono && "font-mono")}>{value}</dd>
+            </div>
+          ))}
+      </dl>
+      {search && (
+        <button
+          type="button"
+          onClick={() => onShowDocuments(search)}
+          className="self-start text-xs font-medium underline-offset-4 hover:underline"
+        >
+          {t`Show documents`}
+        </button>
+      )}
+    </div>
   );
 }
