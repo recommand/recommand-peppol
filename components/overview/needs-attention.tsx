@@ -92,7 +92,8 @@ export function NeedsAttention({
   emptyText,
 }: {
   teamId: string;
-  companyIds: string[];
+  /** The companies to look at, all when empty; null while the selection is unknown, which loads nothing yet. */
+  companyIds: string[] | null;
   /** Names of the companies the team still has to verify, or null while unknown. */
   unverifiedCompanies: string[] | null;
   /** The team's webhooks whose last delivery failed, or null while unknown. */
@@ -104,9 +105,11 @@ export function NeedsAttention({
   const [failed, setFailed] = useState<DocumentsSample | null>(null);
   const [unknown, setUnknown] = useState<DocumentsSample | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const companyKey = companyIds.join(",");
+  const [hasFailed, setHasFailed] = useState(false);
+  const companyKey = companyIds?.join(",") ?? null;
 
   useEffect(() => {
+    if (companyIds === null) return;
     let cancelled = false;
     setIsLoading(true);
     (async () => {
@@ -124,10 +127,12 @@ export function NeedsAttention({
         if (cancelled) return;
         setFailed(failedSample);
         setUnknown(unknownSample);
+        setHasFailed(failedSample === null || unknownSample === null);
       } catch {
         if (cancelled) return;
         setFailed(null);
         setUnknown(null);
+        setHasFailed(true);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -138,6 +143,8 @@ export function NeedsAttention({
     // companyKey stands in for companyIds, a new array on every render.
   }, [teamId, companyKey]);
 
+  // Every part has to be known first, or the all-clear would show before an item comes in.
+  const isPending = isLoading || companyIds === null || unverifiedCompanies === null || failingWebhooks === null;
   const items: ReactNode[] = [];
   let count = 0;
 
@@ -232,20 +239,27 @@ export function NeedsAttention({
     <section className="flex min-w-0 flex-col rounded-lg border bg-muted px-6 pt-5 pb-1.5">
       <div className="flex items-center justify-between gap-4 pb-1.5">
         <h2 className="text-base font-semibold">{t`Needs attention`}</h2>
-        {!isLoading && count > 0 && (
+        {!isPending && count > 0 && (
           <span className="rounded-sm bg-warning-soft px-2 py-0.5 text-micro text-warning-foreground tabular-nums">
             {formatNumber(count, language)}
           </span>
         )}
       </div>
-      {isLoading ? (
+      {isPending ? (
         <div className="flex flex-col gap-3 py-3">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
         </div>
       ) : (
         <ul className="flex flex-col">
-          {items.length > 0 ? items : <li className="py-3 text-sm text-muted-foreground">{emptyText ?? t`Nothing needs your attention.`}</li>}
+          {/* Without the documents, an empty list would claim that nothing failed. */}
+          {hasFailed && (
+            <li className="border-b py-3 text-sm text-muted-foreground last:border-b-0">{t`Failed to load documents`}</li>
+          )}
+          {items}
+          {items.length === 0 && !hasFailed && (
+            <li className="py-3 text-sm text-muted-foreground">{emptyText ?? t`Nothing needs your attention.`}</li>
+          )}
         </ul>
       )}
     </section>

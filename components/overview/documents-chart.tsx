@@ -3,6 +3,7 @@ import { Skeleton } from "@core/components/ui/skeleton";
 import { useTranslation } from "@core/hooks/use-translation";
 import { toIntlLocale } from "@core/lib/intl-locale";
 import { formatNumber } from "@core/lib/number-format";
+import { cn } from "@core/lib/utils";
 import type { DocumentStatsDay } from "@peppol/data/document-stats";
 import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
@@ -25,7 +26,20 @@ function calendarDay(date: string): Date {
  * The documents sent and received per day, stacked: received at the bottom,
  * then the sent documents, with the sends whose every delivery failed on top.
  */
-export function DocumentsChart({ days, isLoading }: { days: DocumentStatsDay[]; isLoading?: boolean }) {
+export function DocumentsChart({
+  days,
+  isLoading,
+  isStale,
+  hasFailed,
+}: {
+  days: DocumentStatsDay[];
+  /** No days yet: a skeleton in the chart's place. */
+  isLoading?: boolean;
+  /** New days are on their way: the current ones stay, dimmed. */
+  isStale?: boolean;
+  /** The days could not be loaded. */
+  hasFailed?: boolean;
+}) {
   const { t, language } = useTranslation();
 
   const config = {
@@ -59,7 +73,7 @@ export function DocumentsChart({ days, isLoading }: { days: DocumentStatsDay[]; 
   const ticks = data.filter((_, index) => index % Math.max(1, Math.ceil(data.length / 5)) === 0).map((day) => day.date);
 
   return (
-    <section className="flex min-w-0 flex-col gap-4 rounded-lg border px-6 py-5">
+    <section className="flex min-w-0 flex-col gap-4 rounded-lg border px-6 py-5" aria-busy={isLoading || isStale}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <h2 className="text-base font-semibold">{t`Documents per day`}</h2>
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -72,8 +86,15 @@ export function DocumentsChart({ days, isLoading }: { days: DocumentStatsDay[]; 
       </div>
       {isLoading ? (
         <Skeleton className="h-60 w-full" />
+      ) : hasFailed ? (
+        <p className="flex h-60 items-center justify-center text-sm text-muted-foreground">
+          {t`Failed to load document statistics`}
+        </p>
       ) : (
-        <ChartContainer config={config} className="aspect-auto h-60 w-full">
+        <ChartContainer
+          config={config}
+          className={cn("aspect-auto h-60 w-full transition-opacity", isStale && "opacity-50")}
+        >
           {/* The left margin leaves room for the first date label, centred under the first bar. */}
           <BarChart data={data} barCategoryGap="18%" margin={{ left: 16 }} accessibilityLayer>
             <CartesianGrid vertical={false} />

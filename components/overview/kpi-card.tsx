@@ -10,6 +10,7 @@ export function KpiCard({
   detail,
   badge,
   isLoading,
+  isStale,
   children,
 }: {
   label: string;
@@ -17,12 +18,15 @@ export function KpiCard({
   detail?: ReactNode;
   /** Next to the label, such as a mark that the figure is sample data. */
   badge?: ReactNode;
+  /** No figure yet: skeletons in its place. */
   isLoading?: boolean;
+  /** A new figure is on its way: the current one stays, dimmed. */
+  isStale?: boolean;
   /** Below the detail, such as a meter. */
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-lg border px-5 py-4">
+    <div className="flex min-w-0 flex-col gap-2 rounded-lg border px-5 py-4" aria-busy={isLoading || isStale}>
       <div className="flex items-center justify-between gap-2">
         <span className={cn(fieldLabelClassName, "truncate font-semibold")}>{label}</span>
         {badge}
@@ -33,10 +37,10 @@ export function KpiCard({
           <Skeleton className="h-4 w-32" />
         </>
       ) : (
-        <>
+        <div className={cn("flex flex-col gap-2 transition-opacity", isStale && "opacity-50")}>
           <span className="text-kpi tracking-tight tabular-nums">{value}</span>
           {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
-        </>
+        </div>
       )}
       {children}
     </div>

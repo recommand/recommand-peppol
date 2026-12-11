@@ -6,14 +6,15 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { useActiveTeam } from "@core/hooks/user";
 import { useUIConfig } from "@core/lib/ui-config-store";
 import { formatNumber } from "@core/lib/number-format";
-import type { Companies } from "@peppol/api/companies";
 import type { Overview } from "@peppol/api/overview";
-import { getCompanyVerificationState, useTeamVerificationSettings } from "@peppol/components/companies/peppol-status";
 import { DocumentsChart } from "@peppol/components/overview/documents-chart";
 import { KpiCard } from "@peppol/components/overview/kpi-card";
 import { NeedsAttention } from "@peppol/components/overview/needs-attention";
 import { OnboardingOverview } from "@peppol/components/overview/onboarding/onboarding-overview";
-import { useOverviewOnboarding } from "@peppol/components/overview/onboarding/use-overview-onboarding";
+import {
+  type OverviewOnboardingState,
+  useOverviewOnboarding,
+} from "@peppol/components/overview/onboarding/use-overview-onboarding";
 import {
   DEFAULT_OVERVIEW_PERIOD,
   OVERVIEW_PERIODS,
@@ -28,19 +29,15 @@ import {
   OVERVIEW_QUOTA_UI_CONFIG,
   type OverviewQuotaCard,
   PlaygroundQuotaCard,
+  QuotaCardSkeleton,
 } from "@peppol/components/overview/quota";
-import type { FailingWebhook } from "@peppol/components/overview/use-overview-health";
 import { setChecklistShown } from "@peppol/components/overview/onboarding/checklist-visibility";
-import { getPlayground } from "@peppol/lib/client/playgrounds";
 import type { DocumentStatsDay } from "@peppol/data/document-stats";
 import { rc } from "@recommand/lib/client";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 const overviewClient = rc<Overview>("peppol");
-const companiesClient = rc<Companies>("peppol");
-
-type OverviewCompany = { id: string; name: string; country: string; isVerified: boolean };
 
 type Stats = {
   sent: number;
@@ -51,6 +48,14 @@ type Stats = {
 };
 
 const ALL_COMPANIES = "all";
+
+/**
+ * The 4 key figures, or 3 when the team has no quota card. With 3, the last
+ * spans the second row on two columns and they share one row on wide screens,
+ * so the grid has no gap.
+ */
+const KPI_GRID_CLASS_NAME =
+  "grid gap-4 sm:grid-cols-2 sm:[&>:nth-child(3):last-child]:col-span-2 xl:grid-cols-4 xl:has-[>:nth-child(3):last-child]:grid-cols-3 xl:[&>:nth-child(3):last-child]:col-span-1";
 
 /**
  * The home page: while the team is still getting to its first delivered
@@ -70,32 +75,23 @@ export default function Page() {
   if (activeTeam && state && !state.isComplete) {
     return <OnboardingOverview teamId={activeTeam.id} teamName={activeTeam.name} state={state} />;
   }
-  if (!activeTeam || !state) {
-    return (
-      <PageTemplate breadcrumbs={[{ label: t`Overview` }]}>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((index) => (
-            <Skeleton key={index} className="h-28 rounded-lg" />
-          ))}
-        </div>
-        <Skeleton className="h-80 rounded-lg" />
-      </PageTemplate>
-    );
-  }
-  if (state.isDocumentAccessDenied) {
+  if (activeTeam && state?.isDocumentAccessDenied) {
     return (
       <PageTemplate breadcrumbs={[{ label: t`Overview` }]}>
         <p className="text-sm text-muted-foreground">{t`This team's documents aren't available to you.`}</p>
       </PageTemplate>
     );
   }
-  return <Dashboard failingWebhooks={state.failingWebhooks} />;
+  // While the state loads, the dashboard shows its own skeletons, so the
+  // content comes in where they were. Another team starts afresh.
+  return <Dashboard key={activeTeam?.id} state={activeTeam ? state : null} />;
 }
 
-function Dashboard({ failingWebhooks }: { failingWebhooks: FailingWebhook[] }) {
+/** The dashboard, in skeletons while `state` is null. */
+function Dashboard({ state }: { state: OverviewOnboardingState | null }) {
   const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
-  const verificationSettings = useTeamVerificationSettings();
+  const teamId = activeTeam?.id ?? "";
   const [searchParams, setSearchParams] = useSearchParams();
 
   const period: OverviewPeriod = isOverviewPeriod(searchParams.get("period"))
@@ -103,11 +99,8 @@ function Dashboard({ failingWebhooks }: { failingWebhooks: FailingWebhook[] }) {
     : DEFAULT_OVERVIEW_PERIOD;
   const companyFilter = searchParams.get("company") ?? ALL_COMPANIES;
 
-  const [companies, setCompanies] = useState<OverviewCompany[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
-  // Null until known, so a playground never shows a quota for a moment.
-  const [isPlayground, setIsPlayground] = useState<boolean | null>(null);
   const QuotaCard = useUIConfig<OverviewQuotaCard | null>(OVERVIEW_QUOTA_UI_CONFIG, null);
   const timeZone = useMemo(() => browserTimeZone(), []);
 
@@ -123,72 +116,35 @@ function Dashboard({ failingWebhooks }: { failingWebhooks: FailingWebhook[] }) {
     );
   };
 
+  // The onboarding state already holds the team's companies; null while it loads.
+  const companies = useMemo(
+    () => (state ? [...state.companies].sort((a, b) => a.name.localeCompare(b.name)) : null),
+    [state?.companies]
+  );
+  const hasFailed = state?.hasFailed ?? false;
   useEffect(() => {
-    if (!activeTeam?.id) return;
-    let cancelled = false;
-    setCompanies(null);
-    (async () => {
-      try {
-        const response = await companiesClient[":teamId"]["companies"].$get({
-          param: { teamId: activeTeam.id },
-          query: {},
-        });
-        const json = await response.json();
-        if (cancelled) return;
-        if (json.success) {
-          setCompanies(
-            json.companies.map((company) => ({
-              id: company.id,
-              name: company.name,
-              country: company.country,
-              isVerified: company.isVerified,
-            }))
-          );
-        } else {
-          setCompanies([]);
-          toast.error(t`Failed to load companies`);
-        }
-      } catch {
-        if (cancelled) return;
-        setCompanies([]);
-        toast.error(t`Failed to load companies`);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTeam?.id, t]);
-
-  useEffect(() => {
-    if (!activeTeam?.id) return;
-    let cancelled = false;
-    setIsPlayground(null);
-    getPlayground(activeTeam.id)
-      .then((playground) => {
-        if (!cancelled) setIsPlayground(playground?.isPlayground ?? false);
-      })
-      .catch(() => {
-        if (!cancelled) setIsPlayground(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTeam?.id]);
+    if (hasFailed) toast.error(t`Failed to load companies`);
+  }, [hasFailed, t]);
 
   // A company filter for a company the team does not have, such as after
-  // switching teams, shows everything.
+  // switching teams, shows everything. Null until the companies are known,
+  // so nothing loads for all companies first.
   const selectedCompany = companies?.find((company) => company.id === companyFilter) ?? null;
-  const companyIds = useMemo(() => (selectedCompany ? [selectedCompany.id] : []), [selectedCompany]);
+  const companyIds = useMemo(
+    () => (companies === null ? null : selectedCompany ? [selectedCompany.id] : []),
+    [companies, selectedCompany]
+  );
 
   useEffect(() => {
-    if (!activeTeam?.id) return;
+    if (!teamId || companyIds === null) return;
     let cancelled = false;
+    // The figures on screen stay until the new ones arrive.
     setIsLoadingStats(true);
     (async () => {
       try {
         const { from, to } = overviewPeriodRange(period);
         const response = await overviewClient[":teamId"]["overview"]["stats"].$get({
-          param: { teamId: activeTeam.id },
+          param: { teamId },
           query: {
             companyId: companyIds,
             from,
@@ -215,19 +171,26 @@ function Dashboard({ failingWebhooks }: { failingWebhooks: FailingWebhook[] }) {
     return () => {
       cancelled = true;
     };
-  }, [activeTeam?.id, period, companyIds, timeZone, t]);
+  }, [teamId, period, companyIds, timeZone, t]);
+
+  // Skeletons only until the first figures; after that, a new period or
+  // company dims the figures on screen until the new ones are in.
+  const isFirstStatsLoad = isLoadingStats && stats === null;
+  const areStatsStale = isLoadingStats && stats !== null;
+  const hasStatsFailed = !isLoadingStats && stats === null;
 
   const companiesById = useMemo(
     () => new Map((companies ?? []).map((company) => [company.id, company.name])),
     [companies]
   );
   const unverifiedCompanies = useMemo(() => {
-    if (!companies || !verificationSettings.isLoaded) return null;
+    if (!companies || !state) return null;
+    const unverifiedIds = new Set(state.unverifiedCompanies.map((company) => company.id));
     return companies
       .filter((company) => !selectedCompany || company.id === selectedCompany.id)
-      .filter((company) => getCompanyVerificationState(company, verificationSettings).required)
+      .filter((company) => unverifiedIds.has(company.id))
       .map((company) => company.name);
-  }, [companies, selectedCompany, verificationSettings]);
+  }, [companies, selectedCompany, state?.unverifiedCompanies]);
 
   const periodLabels: Record<string, string> = Object.fromEntries(
     OVERVIEW_PERIODS.map((days) => [String(days), t`Last ${days} days`])
@@ -258,7 +221,8 @@ function Dashboard({ failingWebhooks }: { failingWebhooks: FailingWebhook[] }) {
   const companyCount = companies?.length ?? 0;
   const description =
     companies === null
-      ? undefined
+      ? // Holds the line's place until the companies are known, so nothing moves down.
+        " "
       : companyCount === 1
         ? t`1 company on the Peppol network through your integration.`
         : t`${formatNumber(companyCount, language)} companies on the Peppol network through your integration.`;
@@ -269,23 +233,27 @@ function Dashboard({ failingWebhooks }: { failingWebhooks: FailingWebhook[] }) {
       description={description}
       controls={
         <>
-          <Select
-            value={selectedCompany ? selectedCompany.id : ALL_COMPANIES}
-            onValueChange={(value) => setFilter("company", String(value ?? ALL_COMPANIES), ALL_COMPANIES)}
-            items={companyLabels}
-          >
-            <SelectTrigger aria-label={t`Company`} className="max-w-56">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_COMPANIES}>{t`All companies`}</SelectItem>
-              {(companies ?? []).map((company) => (
-                <SelectItem key={company.id} value={company.id}>
-                  {company.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {companies === null ? (
+            <Skeleton className="h-control w-40 rounded-lg" />
+          ) : (
+            <Select
+              value={selectedCompany ? selectedCompany.id : ALL_COMPANIES}
+              onValueChange={(value) => setFilter("company", String(value ?? ALL_COMPANIES), ALL_COMPANIES)}
+              items={companyLabels}
+            >
+              <SelectTrigger aria-label={t`Company`} className="max-w-56">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_COMPANIES}>{t`All companies`}</SelectItem>
+                {companies.map((company) => (
+                  <SelectItem key={company.id} value={company.id}>
+                    {company.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <Select
             value={String(period)}
             onValueChange={(value) => setFilter("period", String(value), String(DEFAULT_OVERVIEW_PERIOD))}
@@ -305,18 +273,20 @@ function Dashboard({ failingWebhooks }: { failingWebhooks: FailingWebhook[] }) {
         </>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={KPI_GRID_CLASS_NAME}>
         <KpiCard
           label={t`Sent · ${period} days`}
           value={stats ? formatNumber(stats.sent, language) : "—"}
           detail={stats && changeText(stats.sent, stats.previous.sent)}
-          isLoading={isLoadingStats}
+          isLoading={isFirstStatsLoad}
+          isStale={areStatsStale}
         />
         <KpiCard
           label={t`Received · ${period} days`}
           value={stats ? formatNumber(stats.received, language) : "—"}
           detail={stats && changeText(stats.received, stats.previous.received)}
-          isLoading={isLoadingStats}
+          isLoading={isFirstStatsLoad}
+          isStale={areStatsStale}
         />
         <KpiCard
           label={t`Delivered`}
@@ -327,31 +297,34 @@ function Dashboard({ failingWebhooks }: { failingWebhooks: FailingWebhook[] }) {
               ? t`${formatNumber(stats.deliveryStatus.pending, language)} pending · ${formatNumber(stats.deliveryStatus.failed, language)} failed`
               : t`No deliveries in this period`)
           }
-          isLoading={isLoadingStats}
+          isLoading={isFirstStatsLoad}
+          isStale={areStatsStale}
         />
-        {isPlayground === null ? (
-          <KpiCard label={t`Quota`} value="" isLoading />
-        ) : isPlayground ? (
+        {/* Until the team is known to be a playground or not; the quota card loads behind the same skeleton. */}
+        {state === null ? (
+          <QuotaCardSkeleton />
+        ) : state.isPlayground ? (
           <PlaygroundQuotaCard />
         ) : (
-          QuotaCard && activeTeam && <QuotaCard teamId={activeTeam.id} />
+          QuotaCard && teamId && <QuotaCard teamId={teamId} />
         )}
       </div>
 
-      {activeTeam && (
-        <>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <DocumentsChart days={stats?.days ?? []} isLoading={isLoadingStats} />
-            <NeedsAttention
-              teamId={activeTeam.id}
-              companyIds={companyIds}
-              unverifiedCompanies={unverifiedCompanies}
-              failingWebhooks={failingWebhooks}
-            />
-          </div>
-          <RecentDocuments teamId={activeTeam.id} companyIds={companyIds} companiesById={companiesById} />
-        </>
-      )}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <DocumentsChart
+          days={stats?.days ?? []}
+          isLoading={isFirstStatsLoad}
+          isStale={areStatsStale}
+          hasFailed={hasStatsFailed}
+        />
+        <NeedsAttention
+          teamId={teamId}
+          companyIds={companyIds}
+          unverifiedCompanies={unverifiedCompanies}
+          failingWebhooks={state?.failingWebhooks ?? null}
+        />
+      </div>
+      <RecentDocuments teamId={teamId} companyIds={companyIds} companiesById={companiesById} />
     </PageTemplate>
   );
 }
