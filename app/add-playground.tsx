@@ -14,6 +14,7 @@ export default function AddPlayground() {
     registerMenuItem({
       id: 'team.add-playground',
       title: t`Add playground`,
+      description: t`Test the API without billing`,
       icon: ToyBrick,
       onClick: () => {
         setIsOpen(true);
