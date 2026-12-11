@@ -132,7 +132,7 @@ const requireXml = (document: PublicTransmittedDocumentWithLabels) => {
 
 registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
-  description: `Get a link that downloads a document as a file, for the user to open. \`pdf\` is the invoice or credit note as a PDF: the one its sender attached when it can be told apart (named after the document number, described or named as the invoice, or the only PDF attached when nothing describes it as something else), or else a rendering of the document, and the result's \`pdfSource\` says which (\`attachment\` or \`rendered\`). \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF); and \`attachment\` is one of its attachments as its sender attached it, named by \`attachment\`. When the document has attachments, a \`pdf\` or \`attachment\` result lists them by \`index\` (the first ${LISTED_ATTACHMENTS}, with \`attachmentCount\` when there are more), so you can offer the user the sender's own PDF, or another attachment, when the one you got isn't what they wanted. Give the user the \`url\`: it works for ${DOWNLOAD_LINK_LIFETIME_MS / 60_000} minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.`,
+  description: `Get a link that downloads a document as a file, for the user to open. \`pdf\` is the invoice or credit note as a PDF: the one its sender attached (the one named or described as the invoice when there are several, else the first), or a rendering of the document when none is attached. The result's \`pdfSource\` says which (\`attachment\` or \`rendered\`), and for an attached one, \`pdfMatch\` says how it was picked: \`named\` (named or described as the invoice), \`only\` (the only PDF attached) or \`first\` (the first of several, none named as the invoice), so you can tell the user and offer the other attachments. \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF); and \`attachment\` is one of its attachments as its sender attached it, named by \`attachment\`. When the document has attachments, a \`pdf\` or \`attachment\` result lists them by \`index\` (the first ${LISTED_ATTACHMENTS}, with \`attachmentCount\` when there are more), so you can offer the user another attachment when the one you got isn't what they wanted. Give the user the \`url\`: it works for ${DOWNLOAD_LINK_LIFETIME_MS / 60_000} minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.`,
   handler: async (context, { attachment, documentId, format }) => {
     if ((format === "attachment") !== (attachment !== undefined)) {
       throw new McpToolError("`attachment` names the attachment to download with the `attachment` format, and goes with no other format.", "invalid_input");
@@ -176,6 +176,7 @@ registerTool({
       filename: `${document.id}.${FILE_EXTENSIONS[format]}`,
       format,
       mimeType: MIME_TYPES[format],
+      ...(pdfAttachment ? { pdfMatch: pdfAttachment.match } : {}),
       ...(format === "pdf" ? { pdfSource: pdfAttachment ? "attachment" : "rendered" } : {}),
       url,
     };

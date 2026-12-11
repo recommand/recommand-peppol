@@ -94,7 +94,7 @@ export async function buildDocumentPackage(
 export type IndexedAttachment = { attachment: Attachment; index: number };
 
 // What a sender calls the invoice or credit note in an attachment's description or file name, in English,
-// Dutch, French and German, such as "Original invoice" or "Factuur nr. 1"
+// Dutch, French and German, such as "Invoice" or "Factuur nr. 1"
 const INVOICE_DESCRIPTIONS = new Set([
   "avoir",
   "credit note",
@@ -113,6 +113,9 @@ const NUMBER_MARKERS = new Set(["no", "nr", "num", "number", "nummer", "numéro"
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// The number on its own, not as part of a longer one: `INV-1` isn't in `INV-10`
+const numberAlone = (number: string, flags = "u") => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(number)}(?![\\p{L}\\p{N}])`, flags);
+
 const isPdf = ({ embeddedDocument, mimeCode }: Attachment) => !!embeddedDocument && mimeCode?.toLowerCase() === "application/pdf";
 
 // Control characters count as nothing, so a description made only of them is no description
@@ -121,63 +124,76 @@ const normalized = (value: string | null | undefined) => (value ?? "").replace(/
 const fileStem = (filename: string | null | undefined) => normalized(filename).replace(/\.[^.]*$/, "").trim();
 
 /**
- * Whether a description or file name calls an attachment the invoice or credit note: what's left once the
- * document number, a file extension and the words marking a number are gone is nothing, as in "INV-1.pdf"
- * or "Factuur nr. INV-1", or holds one of the words for it, as in "Original invoice".
+ * How a description or file name calls an attachment the invoice or credit note, once the document number
+ * on its own, a file extension and the words marking a number are gone: `exact` when nothing is left or
+ * only the word for it, as in "INV-1.pdf", "Factuur nr. INV-1" or "Invoice", and `contains` when the word
+ * is among others, as in "Original invoice", but also in an annex's "Bijlage bij factuur INV-1".
  */
-const namesTheDocument = (text: string, number: string | null) => {
+const invoiceMatch = (text: string, number: string | null): "contains" | "exact" | null => {
   if (!text) {
-    return false;
+    return null;
   }
 
-  const words = text
-    .replace(number ?? "", "")
+  const left = (number ? text.replace(numberAlone(number, "gu"), " ") : text)
     .replace(/\.[\p{L}\p{N}]{1,5}$/u, "")
     .replace(/[\s\p{P}]+/gu, " ")
     .trim()
     .split(" ")
-    .filter((word) => !!word && !NUMBER_MARKERS.has(word));
-  const left = ` ${words.join(" ")} `;
+    .filter((word) => !!word && !NUMBER_MARKERS.has(word))
+    .join(" ");
+  if (!left || INVOICE_DESCRIPTIONS.has(left)) {
+    return "exact";
+  }
 
-  return words.length === 0 || [...INVOICE_DESCRIPTIONS].some((description) => left.includes(` ${description} `));
+  return [...INVOICE_DESCRIPTIONS].some((description) => ` ${left} `.includes(` ${description} `)) ? "contains" : null;
 };
 
 const onlyOne = (matches: IndexedAttachment[]) => (matches.length === 1 ? matches[0] : undefined);
 
+/** How the attached PDF was picked: named or described as the invoice, the only PDF attached, or the first of several. */
+export type PdfMatch = "first" | "named" | "only";
+
+export type InvoicePdfAttachment = IndexedAttachment & { match: PdfMatch };
+
 /**
- * The attached PDF that is the invoice or credit note as its sender issued it, if one can be told apart. In
- * this order: a PDF whose file name is the document number, or the only one whose reference ID is, since
- * some senders give every attachment the document number as its ID; one whose description calls it the
- * invoice or credit note; one whose file name does; the only PDF whose file name holds the number on its
- * own, since senders often put the number in the name of every attachment; and a lone PDF without a
- * description. A PDF whose description names something else never counts as named after the number. A lone
- * PDF described as something else, or several PDFs none of which stands out, could be terms, a timesheet or
- * a delivery note, so there is none, and the PDF is rendered from the document's data instead.
+ * The attached PDF to serve as the invoice or credit note: the sender's own PDF is the invoice as it was
+ * issued, so one is served whenever there is one. In this order: the first PDF whose description or file
+ * name calls it the invoice exactly, or whose file name is the document number, or the only one whose
+ * reference ID is, since some senders give every attachment the document number as its ID; the only PDF
+ * whose description or file name holds the word for it among others, since annexes are described that way
+ * too; the only PDF whose file name holds the number on its own, since senders often put the number in the
+ * name of every attachment; the only PDF attached; and otherwise the first. A PDF whose description names
+ * something else never counts as named through its file name or reference ID. Null only when no PDF is
+ * attached, and the PDF is rendered from the document's data instead.
  */
 export const invoicePdfAttachment = (
   document: Pick<PublicTransmittedDocumentWithLabels, "parsed" | "type">,
   attachments: Attachment[]
-): IndexedAttachment | null => {
+): InvoicePdfAttachment | null => {
   const pdfs = attachments.map((attachment, index) => ({ attachment, index })).filter(({ attachment }) => isPdf(attachment));
+  if (pdfs.length === 0) {
+    return null;
+  }
+
   const number =
     normalized(document.parsed ? getDocumentType(document.type)?.extractDocumentNumber(document.parsed as never) : null) || null;
-  // The number on its own, not as part of a longer one: `INV-1` isn't in `INV-10`
-  const standsAlone = number ? new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(number)}($|[^\\p{L}\\p{N}])`, "u") : null;
-  const candidates = pdfs.filter(
-    ({ attachment: { description } }) => !normalized(description) || namesTheDocument(normalized(description), number)
-  );
+  const describedAs = ({ attachment: { description } }: IndexedAttachment) => invoiceMatch(normalized(description), number);
+  const filenamedAs = ({ attachment: { filename } }: IndexedAttachment) => invoiceMatch(fileStem(filename), number);
+  const candidates = pdfs.filter((pdf) => !normalized(pdf.attachment.description) || !!describedAs(pdf));
   const withNumberAsId = number ? onlyOne(pdfs.filter(({ attachment: { id } }) => normalized(id) === number)) : undefined;
-  const named =
-    candidates.find(({ attachment: { filename } }) => !!number && fileStem(filename) === number) ??
-    (withNumberAsId && candidates.includes(withNumberAsId) ? withNumberAsId : undefined);
-  const described = pdfs.find(({ attachment: { description } }) => namesTheDocument(normalized(description), number));
-  const namedInFilename = candidates.find(({ attachment: { filename } }) => namesTheDocument(fileStem(filename), number));
-  const holdingNumber = standsAlone
-    ? onlyOne(candidates.filter(({ attachment: { filename } }) => standsAlone.test(fileStem(filename))))
+  const exact = pdfs.find(
+    (pdf) => describedAs(pdf) === "exact" || (candidates.includes(pdf) && (filenamedAs(pdf) === "exact" || pdf === withNumberAsId))
+  );
+  const containing = onlyOne(candidates.filter((pdf) => describedAs(pdf) === "contains" || filenamedAs(pdf) === "contains"));
+  const holdingNumber = number
+    ? onlyOne(candidates.filter(({ attachment: { filename } }) => numberAlone(number).test(fileStem(filename))))
     : undefined;
-  const lone = pdfs.length === 1 && !normalized(pdfs[0]!.attachment.description) ? pdfs[0] : undefined;
+  const named = exact ?? containing ?? holdingNumber;
+  if (named) {
+    return { ...named, match: "named" };
+  }
 
-  return named ?? described ?? namedInFilename ?? holdingNumber ?? lone ?? null;
+  return { ...pdfs[0]!, match: pdfs.length === 1 ? "only" : "first" };
 };
 
 /** One of a document's attachments with contents, by its position among them, or `null` when there's none there. */
@@ -223,9 +239,9 @@ export type DocumentFile = {
 /**
  * One of the files the app offers for a document: `document.json`, the XML as it went over the network,
  * a PDF, the package of everything stored for it, or one of its attachments by `attachmentIndex`. The PDF
- * is the attached invoice when `invoicePdfAttachment` finds one, or a rendering of the document. Null for a
- * document without XML or without that attachment; a PDF that has to be rendered and can't be fails as the
- * renderer does.
+ * is the attached one `invoicePdfAttachment` picks, or a rendering of the document when none is attached.
+ * Null for a document without XML or without that attachment; a PDF that has to be rendered and can't be
+ * fails as the renderer does.
  */
 export async function documentFile(
   document: PublicTransmittedDocumentWithLabels,

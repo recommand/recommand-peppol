@@ -201,6 +201,7 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
       const zip = await callTool("download_document", { documentId: "doc_xml", format: "package" });
       expect(render).not.toHaveBeenCalled();
       expect(pdf.structuredContent).not.toHaveProperty("contents");
+      expect(pdf.structuredContent).not.toHaveProperty("pdfMatch");
       expect(pdf.structuredContent.pdfSource).toBe("rendered");
 
       const pdfResponse = await open(pdf.structuredContent.url);
@@ -217,23 +218,24 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     }
   });
 
-  it("renders the PDF when the only attached one is described as something else, and lists the attachments", async () => {
-    const render = spyOn(globalThis, "fetch").mockImplementation((async () => new Response(new Uint8Array([37, 80, 68, 70]))) as never);
+  it("hands over the only attached PDF even when it's described as something else, and lists the attachments", async () => {
+    const render = spyOn(globalThis, "fetch");
     try {
       const { structuredContent } = await callTool("download_document", { documentId: "doc_xml", format: "pdf" });
-      expect(structuredContent).not.toHaveProperty("attachment");
       expect(structuredContent).toMatchObject({
+        attachment: 0,
         attachments: [{ description: "General terms", filename: "terms.pdf", index: 0, mimeType: "application/pdf" }],
         filename: "doc_xml.pdf",
         mimeType: "application/pdf",
-        pdfSource: "rendered",
+        pdfMatch: "only",
+        pdfSource: "attachment",
       });
       expect(structuredContent.attachments[0]).not.toHaveProperty("embeddedDocument");
 
       const response = await open(structuredContent.url);
       expect(response.headers.get("content-type")).toBe("application/pdf");
-      expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([37, 80, 68, 70]));
-      expect(render).toHaveBeenCalledTimes(1);
+      expect(Buffer.from(await response.arrayBuffer()).toString()).toBe("%PDF-");
+      expect(render).not.toHaveBeenCalled();
     } finally {
       render.mockRestore();
     }
@@ -251,7 +253,7 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
       ]);
 
       const { structuredContent } = await callTool("download_document", { documentId: "doc_lone", format: "pdf" });
-      expect(structuredContent).toMatchObject({ attachment: 0, pdfSource: "attachment" });
+      expect(structuredContent).toMatchObject({ attachment: 0, pdfMatch: "only", pdfSource: "attachment" });
       expect(Buffer.from(await (await open(structuredContent.url)).arrayBuffer()).toString()).toBe("%PDF-");
       expect(render).not.toHaveBeenCalled();
     } finally {
@@ -259,8 +261,8 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     }
   });
 
-  it("picks the attached PDF named after the document number among several, and renders when none is", async () => {
-    const render = spyOn(globalThis, "fetch").mockImplementation((async () => new Response(new Uint8Array([37, 80, 68, 70]))) as never);
+  it("picks the attached PDF named after the document number among several, and the first when none is", async () => {
+    const render = spyOn(globalThis, "fetch");
     try {
       const attachments = [
         { embeddedDocument: "aGk=", filename: "notes.txt", id: "NOTES", mimeCode: "text/plain" },
@@ -275,7 +277,7 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
       ]);
 
       const named = (await callTool("download_document", { documentId: "doc_attached", format: "pdf" })).structuredContent;
-      expect(named).toMatchObject({ attachment: 4, pdfSource: "attachment" });
+      expect(named).toMatchObject({ attachment: 4, pdfMatch: "named", pdfSource: "attachment" });
       expect(named.attachments.map(({ index }: { index: number }) => index)).toEqual([0, 2, 3, 4]);
       expect(Buffer.from(await (await open(named.url)).arrayBuffer()).toString()).toBe("%PDF-1.7");
 
@@ -283,11 +285,15 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
       await pool.query(`UPDATE peppol_transmitted_documents SET parsed = $1 WHERE id = 'doc_attached'`, [
         JSON.stringify({ attachments, invoiceNumber: "INV-2026-1" }),
       ]);
-      const rendered = (await callTool("download_document", { documentId: "doc_attached", format: "pdf" })).structuredContent;
-      expect(rendered).not.toHaveProperty("attachment");
-      expect(rendered).toMatchObject({ attachments: [{ index: 0 }, { index: 2 }, { index: 3 }, { index: 4 }], pdfSource: "rendered" });
-      expect(new Uint8Array(await (await open(rendered.url)).arrayBuffer())).toEqual(new Uint8Array([37, 80, 68, 70]));
-      expect(render).toHaveBeenCalledTimes(1);
+      const first = (await callTool("download_document", { documentId: "doc_attached", format: "pdf" })).structuredContent;
+      expect(first).toMatchObject({
+        attachment: 2,
+        attachments: [{ index: 0 }, { index: 2 }, { index: 3 }, { index: 4 }],
+        pdfMatch: "first",
+        pdfSource: "attachment",
+      });
+      expect(Buffer.from(await (await open(first.url)).arrayBuffer()).toString()).toBe("%PDF-1.6");
+      expect(render).not.toHaveBeenCalled();
     } finally {
       render.mockRestore();
     }
