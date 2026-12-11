@@ -7,7 +7,7 @@ import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam } from "@core/hooks/user";
-import { Loader2, CheckCircle2, XCircle, RotateCcw } from "lucide-react";
+import { Loader2, RotateCcw } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Section } from "@core/components/section";
 import { DateTime } from "@core/components/date-time";
@@ -27,7 +27,7 @@ import type { SortingState } from "@tanstack/react-table";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { DataTablePagination } from "@core/components/data-table/pagination";
 import { ColumnHeader } from "@core/components/data-table/column-header";
-import { Badge } from "@core/components/ui/badge";
+import { StatusLabel } from "@core/components/ui/status-pixel";
 import { getBuiltInIntegration, getIntegrationEventDescription } from "@peppol/utils/integrations";
 import BearerAuthentication from "@peppol/components/integrations/authentication/bearer-authentication";
 import CapabilitiesConfiguration from "@peppol/components/integrations/capabilities/capabilities-configuration";
@@ -309,14 +309,9 @@ export default function IntegrationDetailPage() {
       cell: ({ row }) => {
         const success = row.getValue("success") as boolean;
         return (
-          <Badge variant={success ? "default" : "destructive"} className="gap-1">
-            {success ? (
-              <CheckCircle2 className="h-3 w-3" />
-            ) : (
-              <XCircle className="h-3 w-3" />
-            )}
+          <StatusLabel tone={success ? "positive" : "attention"} className="text-sm font-normal whitespace-nowrap">
             {success ? t`Success` : t`Failed`}
-          </Badge>
+          </StatusLabel>
         );
       },
     },

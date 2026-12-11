@@ -87,7 +87,7 @@ export function RuleDeliveries({
             <StatusLabel
               shape={display.shape}
               tone={display.tone}
-              className={cn(display.mono && 'font-mono')}
+              className={cn('text-sm font-normal whitespace-nowrap', display.mono && 'font-mono')}
             >
               {display.label}
             </StatusLabel>
