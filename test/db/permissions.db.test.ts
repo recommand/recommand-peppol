@@ -186,6 +186,45 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
     );
   });
 
+  it("leaves out expired keys and keys with exchange permissions already, whatever core ones they have", async () => {
+    await pool.query("DELETE FROM user_permissions");
+    await pool.query(`INSERT INTO users (id, email, password_hash, is_admin) VALUES ('usr_admin', 'admin@example.com', 'unused', true)`);
+    await pool.query(
+      `INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('usr_admin', $1, 'exchange.companies.read')`,
+      [TEAM_ID]
+    );
+    await pool.query(
+      `INSERT INTO api_keys (id, name, user_id, team_id, type, secret_hash, expires_at) VALUES
+         ('key_admin', 'key_admin', 'usr_admin', $1, 'basic', 'unused', NULL),
+         ('key_core', 'key_core', 'usr_owner', $1, 'basic', 'unused', NULL),
+         ('key_expired', 'key_expired', 'usr_owner', $1, 'jwt', '', now() AT TIME ZONE 'UTC' - interval '1 minute'),
+         ('key_filled', 'key_filled', 'usr_owner', $1, 'basic', 'unused', NULL)`,
+      [TEAM_ID]
+    );
+    await pool.query(
+      `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES
+         ('api_key', 'key_core', $1, 'core.api_keys.read'), ('api_key', 'key_filled', $1, 'exchange.companies.read')`,
+      [TEAM_ID]
+    );
+    await pool.query(await readFile(MIGRATION, "utf-8"));
+
+    const { rows } = await pool.query(
+      `SELECT principal_id, array_agg(permission_id ORDER BY permission_id COLLATE "C") AS permission_ids
+       FROM principal_permissions GROUP BY principal_id ORDER BY principal_id`
+    );
+    const { getRegisteredPermissionsByScope } = await import("@core/lib/permissions");
+    const exchangePermissions = getRegisteredPermissionsByScope("team")
+      .map((permission) => permission.id)
+      .filter((id) => id.startsWith("exchange."))
+      .toSorted();
+    expect(rows).toEqual([
+      // The owner's rows don't hide what an admin's key gets
+      { permission_ids: exchangePermissions, principal_id: "key_admin" },
+      { permission_ids: ["core.api_keys.read", ...exchangePermissions], principal_id: "key_core" },
+      { permission_ids: ["exchange.companies.read"], principal_id: "key_filled" },
+    ]);
+  });
+
   it("refuses every route with team data to a key without permissions", async () => {
     await seedKey("key_none", []);
     const { default: peppol } = await import("../../index");
