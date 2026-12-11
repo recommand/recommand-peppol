@@ -197,7 +197,7 @@ export default function Page() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";
   const panel = useEntityPanel({ param: "document", fullPageHref: (id) => `/documents/${id}` });
-  const { openId: openDocumentId, isLargeScreen, toggle: togglePanel, close: closePanel } = panel;
+  const { openId: openDocumentId, close: closePanel } = panel;
   const setSearchParam = useCallback((key: string, value: string | null) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -997,14 +997,6 @@ export default function Page() {
             <Link
               to={`/documents/${row.original.id}`}
               className="rounded-sm font-mono text-sm outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={(event) => {
-                // A plain click or Enter does what clicking the row does. With
-                // a modifier key the browser opens the page in a new tab or window.
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                if (!isLargeScreen) return;
-                event.preventDefault();
-                togglePanel(row.original.id);
-              }}
             >
               {summary.number ?? row.original.id.slice(0, 12)}
             </Link>
@@ -1237,10 +1229,8 @@ export default function Page() {
     handleRowSelectionChange,
     handleUnassignLabel,
     labels,
-    isLargeScreen,
     language,
     t,
-    togglePanel,
   ]);
 
   const table = useReactTable({
