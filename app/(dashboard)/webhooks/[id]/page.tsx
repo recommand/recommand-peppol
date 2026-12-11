@@ -10,7 +10,7 @@ import {
   emptyWebhookAction,
   wildcardEventType,
 } from "@core/components/rules/rule-constants";
-import { buildCondition, flattenCondition } from "@core/components/rules/rule-helpers";
+import { buildCondition, flattenCondition, isIncompleteConditionRow } from "@core/components/rules/rule-helpers";
 import { requestJson } from "@core/components/rules/rules-api";
 import type {
   RuleConditionRow,
@@ -110,6 +110,7 @@ export default function Page() {
   const [draft, setDraft] = useState<RuleEditorDraft>(EMPTY_DRAFT);
   // The draft as last loaded or saved, to tell unsaved changes apart.
   const [savedDraft, setSavedDraft] = useState<RuleEditorDraft>(EMPTY_DRAFT);
+  const [showIncompleteConditions, setShowIncompleteConditions] = useState(false);
   const isDirty = useMemo(() => draftSnapshot(draft) !== draftSnapshot(savedDraft), [draft, savedDraft]);
   const { runUnguarded, prompt } = useUnsavedChanges(isDirty, { shouldBlock: leavesPage });
 
@@ -243,6 +244,13 @@ export default function Page() {
       toast.error(t`No active team selected`);
       return;
     }
+
+    if (draft.eventType !== wildcardEventType && draft.conditionRows.some(isIncompleteConditionRow)) {
+      setShowIncompleteConditions(true);
+      toast.error(t`Fill in or remove the empty condition before saving.`);
+      return;
+    }
+    setShowIncompleteConditions(false);
 
     const payload = {
       name: draft.name,
@@ -450,6 +458,7 @@ export default function Page() {
               eventType={eventType}
               conditionOptions={conditionOptions}
               setDraft={setDraft}
+              showIncomplete={showIncompleteConditions}
             />
 
             <ActionsStep draft={draft} eventType={eventType} setDraft={setDraft} />

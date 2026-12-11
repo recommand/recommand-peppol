@@ -62,10 +62,10 @@ describe.skipIf(!testDatabaseUrl)("document stats against PostgreSQL", () => {
     expect(utc.sent).toBe(4);
     expect(utc.received).toBe(1);
     expect(utc.previous).toEqual({ sent: 1, received: 1 });
-    // A document with one delivered and one failed delivery counts once, as delivered.
-    expect(utc.deliveryStatus).toEqual({ delivered: 1, failed: 1, pending: 1, none: 1 });
+    // A document with one delivered and one failed delivery counts once, as failed.
+    expect(utc.deliveryStatus).toEqual({ delivered: 0, failed: 2, pending: 1, none: 1 });
     expect(utc.days).toEqual([
-      { date: "2026-10-01", sent: 2, received: 0, failed: 1 },
+      { date: "2026-10-01", sent: 2, received: 0, failed: 2 },
       { date: "2026-10-02", sent: 2, received: 1, failed: 0 },
       { date: "2026-10-03", sent: 0, received: 0, failed: 0 },
     ]);

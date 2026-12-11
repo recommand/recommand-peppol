@@ -511,6 +511,14 @@ export function DocumentForm({
     }
   };
 
+  // Enter in a field never sends the document, which a stray keystroke could
+  // otherwise do; Cmd or Ctrl+Enter still does, like the Send document button.
+  const handleFormKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {
+    if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+    e.preventDefault();
+    if (e.metaKey || e.ctrlKey) formRef.current?.requestSubmit();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -642,7 +650,7 @@ export function DocumentForm({
         attempt: outcome?.kind === "failed" ? outcome.attempt : 0,
       }}
     >
-      <form ref={formRef} onSubmit={handleSubmit} className="flex flex-1 flex-col gap-6">
+      <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} className="flex flex-1 flex-col gap-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label={t`From`} htmlFor="company">
             <CompanySelector
