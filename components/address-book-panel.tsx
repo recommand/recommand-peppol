@@ -10,6 +10,7 @@ import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
 import { createRegionNames, regionDisplayName, sortByRegionDisplayName } from "@core/lib/regions";
 import { DocumentLabelPicker } from "@peppol/components/document-label-picker";
+import { LabelBadge } from "@peppol/components/label-badge";
 import type { Label } from "@peppol/types/label";
 import { COUNTRIES } from "@peppol/utils/countries";
 import { X } from "lucide-react";
@@ -351,10 +352,12 @@ export function AddressBookPanel({ book, entry, labels = [], onClose, onSave, on
               <FormLabel optional>{t`Labels`}</FormLabel>
               <div className="flex flex-wrap items-center gap-1.5">
                 {chosenLabels.map((label) => (
-                  <span key={label.id} className="inline-flex items-center gap-1.5 rounded-sm bg-accent px-2 py-1 text-xs">
-                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: label.colorHex }} />
-                    {label.name}
-                  </span>
+                  <LabelBadge
+                    key={label.id}
+                    name={label.name}
+                    colorHex={label.colorHex}
+                    onRemove={() => set({ labelIds: value.labelIds.filter((id) => id !== label.id) })}
+                  />
                 ))}
                 <DocumentLabelPicker
                   labels={labels}

@@ -8,9 +8,15 @@ import {
   emptyWebhookAction,
   wildcardEventType,
 } from "@core/components/rules/rule-constants";
-import { isIncompleteConditionRow, normalizeConditionValueForOperator, parseRecipients } from "@core/components/rules/rule-helpers";
+import {
+  isIncompleteConditionRow,
+  isValidEmail,
+  isValidUrl,
+  normalizeConditionValueForOperator,
+  parseRecipients,
+} from "@core/components/rules/rule-helpers";
 import type { EventTypeDto, RuleEditorDraft } from "@core/components/rules/types";
-import { FormLabel, fieldLabelClassName } from "@core/components/form-section";
+import { FormField, FormLabel, fieldLabelClassName } from "@core/components/form-section";
 import { Badge } from "@core/components/ui/badge";
 import { Button } from "@core/components/ui/button";
 import { Checkbox } from "@core/components/ui/checkbox";
@@ -30,6 +36,7 @@ import {
   SelectValue,
 } from "@core/components/ui/select";
 import { useTranslation } from "@core/hooks/use-translation";
+import type { TranslationFunction } from "@core/lib/translations";
 import type { EventFieldOperator, VersionedAction } from "@core/lib/rules/types";
 import { cn } from "@core/lib/utils";
 import { ChevronDown, X } from "lucide-react";
@@ -66,14 +73,33 @@ export function StepCard({
 }
 
 /** A removable value, such as an email address or a chosen company. */
-function Chip({ children, onRemove, removeLabel }: { children: ReactNode; onRemove?: () => void; removeLabel?: string }) {
+function Chip({
+  children,
+  onRemove,
+  removeLabel,
+  invalid,
+  className,
+}: {
+  children: ReactNode;
+  onRemove?: () => void;
+  removeLabel?: string;
+  /** The value is not accepted, such as a mistyped email address. */
+  invalid?: boolean;
+  className?: string;
+}) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-sm bg-accent px-2 py-1 text-xs whitespace-nowrap">
+    <span
+      className={cn(
+        "inline-flex max-w-full items-center gap-1 rounded-sm px-2 py-1 text-xs whitespace-nowrap",
+        invalid ? "bg-warning-soft text-warning-foreground" : "bg-accent",
+        className
+      )}
+    >
       <span className="truncate">{children}</span>
       {onRemove && (
         <button
           type="button"
-          className="-mr-0.5 text-muted-foreground hover:text-foreground"
+          className={cn("-mr-0.5 hover:text-foreground", invalid ? "text-warning-foreground" : "text-muted-foreground")}
           onClick={(event) => {
             event.stopPropagation();
             onRemove();
@@ -174,8 +200,33 @@ function ChipMultiSelect({
   );
 }
 
-/** Email addresses as chips; type or paste one or more and press Enter or a comma. */
-function RecipientInput({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
+/** The addresses that are not valid email addresses, as one message, or undefined. */
+function describeInvalidRecipients(to: string[], t: TranslationFunction) {
+  const invalid = to.filter((entry) => !isValidEmail(entry));
+  if (invalid.length === 0) return undefined;
+  return invalid.length === 1
+    ? t`${invalid[0]} is not a valid email address`
+    : t`These are not valid email addresses: ${invalid.join(", ")}`;
+}
+
+/**
+ * Email addresses as chips; type or paste one or more and press Enter or a
+ * comma. An address that is not valid is kept as a marked chip, so it can be
+ * seen and corrected, and the rule cannot be saved until it is.
+ */
+function RecipientInput({
+  id,
+  value,
+  onChange,
+  invalid,
+  describedBy,
+}: {
+  id: string;
+  value: string[];
+  onChange: (value: string[]) => void;
+  invalid?: boolean;
+  describedBy?: string;
+}) {
   const { t } = useTranslation();
   const [input, setInput] = useState("");
 
@@ -186,17 +237,28 @@ function RecipientInput({ value, onChange }: { value: string[]; onChange: (value
   }
 
   return (
-    <div className="flex min-h-control w-full flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-2 py-1 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
-      {value.map((entry) => (
-        <Chip
-          key={entry}
-          onRemove={() => onChange(value.filter((item) => item !== entry))}
-          removeLabel={t`Remove ${entry}`}
-        >
-          {entry}
-        </Chip>
-      ))}
+    <div
+      className={cn(
+        "flex min-h-control w-full flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-2 py-1 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
+        invalid && "border-warning"
+      )}
+    >
+      {value.map((entry) => {
+        const isInvalid = !isValidEmail(entry);
+        return (
+          <Chip
+            key={entry}
+            invalid={isInvalid}
+            className="font-mono"
+            onRemove={() => onChange(value.filter((item) => item !== entry))}
+            removeLabel={t`Remove ${entry}`}
+          >
+            {entry}
+          </Chip>
+        );
+      })}
       <input
+        id={id}
         type="email"
         multiple
         value={input}
@@ -215,11 +277,52 @@ function RecipientInput({ value, onChange }: { value: string[]; onChange: (value
         }}
         onBlur={() => commit(input)}
         placeholder={value.length === 0 ? "name@company.com" : t`+ address`}
-        aria-label={t`Recipients`}
-        className="h-7 min-w-32 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-placeholder"
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        className="h-7 min-w-32 flex-1 bg-transparent px-1 font-mono text-xs outline-none placeholder:font-sans placeholder:text-sm placeholder:text-placeholder"
       />
     </div>
   );
+}
+
+/** What is wrong with a rule draft, per field, in words for the user. */
+export type RuleDraftErrors = {
+  name?: string;
+  /** For the list of actions as a whole, such as an empty list. */
+  actionList?: string;
+  actions: Record<number, { url?: string; to?: string }>;
+};
+
+/** Checks a draft the way the rules API does, so a mistake shows at its field. */
+export function validateRuleDraft(draft: RuleEditorDraft, t: TranslationFunction): RuleDraftErrors {
+  const errors: RuleDraftErrors = { actions: {} };
+  if (!draft.name.trim()) errors.name = t`Name is required`;
+  if (draft.actions.length === 0) errors.actionList = t`Add at least one webhook or email.`;
+  draft.actions.forEach((action, index) => {
+    if (action.type === "webhook") {
+      if (!isValidUrl(action.config.url)) {
+        errors.actions[index] = {
+          url: action.config.url.trim() ? t`Enter a valid URL` : t`Enter the URL of your endpoint`,
+        };
+      }
+      return;
+    }
+    const to =
+      action.config.to.length === 0 ? t`Add at least one email address` : describeInvalidRecipients(action.config.to, t);
+    if (to) errors.actions[index] = { to };
+  });
+  return errors;
+}
+
+/** The first problem of a draft, for a message beside the field markers, or undefined. */
+export function firstRuleDraftError(errors: RuleDraftErrors) {
+  if (errors.name) return errors.name;
+  if (errors.actionList) return errors.actionList;
+  for (const actionErrors of Object.values(errors.actions)) {
+    if (actionErrors.url) return actionErrors.url;
+    if (actionErrors.to) return actionErrors.to;
+  }
+  return undefined;
 }
 
 export function getOperatorLabel(operator: EventFieldOperator, t: ReturnType<typeof useTranslation>["t"]) {
@@ -341,7 +444,7 @@ export function ConditionsStep({
                   <SelectTrigger className="w-full sm:w-40">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent alignItemWithTrigger={false}>
                     {fields.map((entry) => (
                       <SelectItem key={entry.path} value={entry.path}>
                         {entry.label}
@@ -362,7 +465,7 @@ export function ConditionsStep({
                   <SelectTrigger className="w-full sm:w-36">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent alignItemWithTrigger={false}>
                     {field.operators.map((operator) => (
                       <SelectItem key={operator} value={operator}>
                         {getOperatorLabel(operator, t)}
@@ -469,10 +572,13 @@ export function ActionsStep({
   draft,
   eventType,
   setDraft,
+  errors,
 }: {
   draft: RuleEditorDraft;
   eventType: EventTypeDto | undefined;
   setDraft: SetDraft;
+  /** Problems to show at their fields, once the user tried to save. */
+  errors?: RuleDraftErrors;
 }) {
   const { t } = useTranslation();
   const idPrefix = useId();
@@ -496,24 +602,30 @@ export function ActionsStep({
   return (
     <StepCard step={3} title={t`Then`}>
       {draft.actions.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t`Add at least one webhook or email.`}</p>
+        <p className={cn("text-sm", errors?.actionList ? "text-destructive" : "text-muted-foreground")}>
+          {t`Add at least one webhook or email.`}
+        </p>
       )}
       {draft.actions.map((action, index) => {
         const remove = canRemove
           ? () => setDraft((current) => ({ ...current, actions: current.actions.filter((_, i) => i !== index) }))
           : undefined;
 
+        const actionErrors = errors?.actions[index];
+
         if (action.type === "webhook") {
+          const urlId = `${idPrefix}-url-${index}`;
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: actions have no identity of their own.
             <ActionCard key={index} tag={t`Webhook`} title={t`POST to your endpoint`} onRemove={remove}>
               <div className="flex flex-col gap-3 sm:flex-row">
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <FormLabel htmlFor={`${idPrefix}-url-${index}`}>{t`URL`}</FormLabel>
+                <FormField label={t`URL`} htmlFor={urlId} error={actionErrors?.url} className="flex-1">
                   <Input
-                    id={`${idPrefix}-url-${index}`}
+                    id={urlId}
                     type="url"
                     required
+                    aria-invalid={Boolean(actionErrors?.url) || undefined}
+                    aria-describedby={actionErrors?.url ? `${urlId}-error` : undefined}
                     className="font-mono text-xs"
                     value={action.config.url}
                     onChange={(event) =>
@@ -523,7 +635,7 @@ export function ActionsStep({
                     }
                     placeholder="https://…"
                   />
-                </div>
+                </FormField>
                 <div className="flex flex-col gap-1.5 sm:w-56">
                   <FormLabel htmlFor={`${idPrefix}-secret-${index}`} optional>
                     {t`Signing secret`}
@@ -551,17 +663,26 @@ export function ActionsStep({
           );
         }
 
+        const toId = `${idPrefix}-to-${index}`;
+        // An address that is not valid shows at once; an empty list only once saving was tried.
+        const toError = describeInvalidRecipients(action.config.to, t) ?? actionErrors?.to;
+
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: actions have no identity of their own.
           <ActionCard key={index} tag={t`Email`} title={t`Email a copy`} onRemove={remove}>
-            <RecipientInput
-              value={action.config.to}
-              onChange={(to) =>
-                updateAction(index, (current) =>
-                  current.type === "email" ? { ...current, config: { ...current.config, to } } : current
-                )
-              }
-            />
+            <FormField label={t`Recipients`} htmlFor={toId} error={toError}>
+              <RecipientInput
+                id={toId}
+                value={action.config.to}
+                invalid={Boolean(toError)}
+                describedBy={toError ? `${toId}-error` : undefined}
+                onChange={(to) =>
+                  updateAction(index, (current) =>
+                    current.type === "email" ? { ...current, config: { ...current.config, to } } : current
+                  )
+                }
+              />
+            </FormField>
             {attachments.length > 0 && (
               <div className="flex flex-wrap gap-x-4 gap-y-2">
                 {attachments.map((attachment) => {
@@ -617,4 +738,41 @@ export function ActionsStep({
         ))}
     </StepCard>
   );
+}
+
+/** A field the rules API rejected, named the way the editor shows it, or undefined. */
+function describeRejectedField(path: string, draft: RuleEditorDraft, t: TranslationFunction) {
+  if (path === "name") return t`Name is required`;
+  if (path === "actions") return t`Add at least one webhook or email.`;
+  const recipient = /^actions\.(\d+)\.config\.to\.(\d+)$/.exec(path);
+  if (recipient) {
+    const action = draft.actions[Number(recipient[1])];
+    const address = action?.type === "email" ? action.config.to[Number(recipient[2])] : undefined;
+    return address ? t`${address} is not a valid email address` : t`Enter a valid email address`;
+  }
+  if (/^actions\.\d+\.config\.to$/.test(path)) return t`Add at least one email address`;
+  if (/^actions\.\d+\.config\.url$/.test(path)) return t`Enter a valid URL`;
+  return undefined;
+}
+
+/**
+ * Why the rules API did not save a rule, in words for the user. The API lists
+ * its errors by the path of the field they are about: a field the editor knows
+ * becomes what to fix in it, and any other error keeps its message without the
+ * path in front of it.
+ */
+export function describeRuleSaveFailure(
+  errors: Record<string, string[] | undefined> | undefined,
+  draft: RuleEditorDraft,
+  t: TranslationFunction
+) {
+  const messages = Object.entries(errors ?? {}).flatMap(([path, entries]) => {
+    const known = describeRejectedField(path, draft, t);
+    if (known) return [known];
+    return (entries ?? []).map((message) =>
+      t(message.startsWith(`${path}: `) ? message.slice(path.length + 2) : message)
+    );
+  });
+  const unique = [...new Set(messages)];
+  return unique.length > 0 ? unique.join("; ") : t`Failed to save rule`;
 }

@@ -30,6 +30,7 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@core/components/ui/select";
@@ -60,7 +61,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { Loader2, MoreHorizontal, Plus, Webhook } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 const VIEWS = ["all", "webhook", "email", "failing"] as const;
@@ -236,7 +237,7 @@ export default function Page() {
         id: "rule",
         accessorFn: (rule) => rule.name,
         header: t`Rule`,
-        meta: { label: t`Rule` },
+        meta: { label: t`Rule`, widthPercent: 18 },
         cell: ({ row }) => (
           <div className={cn("min-w-0 truncate font-medium", !row.original.enabled && "text-muted-foreground")}>
             {row.original.name}
@@ -248,6 +249,7 @@ export default function Page() {
         accessorFn: (rule) => rule.id,
         header: t`Rule ID`,
         meta: { label: t`Rule ID` },
+        size: 140,
         cell: ({ row }) => (
           <CopyIdCell value={row.original.id} label={t`Copy rule ID`} message={t`Rule ID copied to clipboard`} />
         ),
@@ -256,7 +258,7 @@ export default function Page() {
         id: "event",
         accessorFn: (rule) => getEventName(rule.eventType, eventTypes),
         header: t`Event`,
-        meta: { label: t`Event` },
+        meta: { label: t`Event`, widthPercent: 16 },
         cell: ({ row }) =>
           row.original.eventType === wildcardEventType ? (
             <span className="text-sm">{t`All supported webhook events`}</span>
@@ -273,7 +275,7 @@ export default function Page() {
         id: "condition",
         accessorFn: (rule) => describeCondition(rule, eventTypes, conditionOptions, t),
         header: t`Condition`,
-        meta: { label: t`Condition` },
+        meta: { label: t`Condition`, widthPercent: 20 },
         cell: ({ getValue }) => (
           <span className="line-clamp-2 text-sm whitespace-normal text-foreground/80">{getValue() as string}</span>
         ),
@@ -282,7 +284,7 @@ export default function Page() {
         id: "actions",
         accessorFn: (rule) => rule.actions.map(describeActionTarget).join(" "),
         header: t`Actions`,
-        meta: { label: t`Actions` },
+        meta: { label: t`Actions`, widthPercent: 20 },
         cell: ({ row }) => (
           <div className="flex min-w-0 flex-col gap-1">
             {row.original.actions.map((action, index) => (
@@ -290,7 +292,7 @@ export default function Page() {
               <div key={index} className="flex min-w-0 items-center gap-2">
                 <Badge variant="tag">{action.type === "webhook" ? t`Webhook` : t`Email`}</Badge>
                 <span
-                  className={cn("truncate text-sm text-foreground/80", action.type === "webhook" && "font-mono")}
+                  className="truncate font-mono text-sm text-foreground/80"
                   title={action.type === "webhook" ? action.config.url : action.config.to.join(", ")}
                 >
                   {describeActionTarget(action)}
@@ -350,57 +352,42 @@ export default function Page() {
         size: 48,
         header: () => null,
         cell: ({ row }) => (
-          <DropdownMenu
+          <RowMenu
+            label={t`Rule actions`}
             onOpenChange={(open) => {
               if (open) afterMenuCloseRef.current = null;
             }}
-            onOpenChangeComplete={(open) => {
-              if (open) return;
+            onClosed={() => {
               const action = afterMenuCloseRef.current;
               afterMenuCloseRef.current = null;
               action?.();
             }}
           >
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-muted-foreground"
-                  aria-label={t`Rule actions`}
-                  title={t`Rule actions`}
-                />
-              }
+            <DropdownMenuItem onClick={() => navigate(`/webhooks/${row.original.id}`)}>{t`Edit rule`}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => navigate(deliveriesHref(row.original.id))}>
+              {t`View deliveries`}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => {
+                navigator.clipboard.writeText(row.original.id);
+                toast.success(t`Rule ID copied to clipboard`);
+              }}
             >
-              <MoreHorizontal />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => navigate(`/webhooks/${row.original.id}`)}>{t`Edit rule`}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate(deliveriesHref(row.original.id))}>
-                {t`View deliveries`}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  navigator.clipboard.writeText(row.original.id);
-                  toast.success(t`Rule ID copied to clipboard`);
-                }}
-              >
-                {t`Copy rule ID`}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => {
-                  afterMenuCloseRef.current = () => {
-                    setRuleToDelete(row.original);
-                    setIsDeleteOpen(true);
-                  };
-                }}
-              >
-                {t`Delete rule`}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              {t`Copy rule ID`}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => {
+                afterMenuCloseRef.current = () => {
+                  setRuleToDelete(row.original);
+                  setIsDeleteOpen(true);
+                };
+              }}
+            >
+              {t`Delete rule`}
+            </DropdownMenuItem>
+          </RowMenu>
         ),
       },
     ],
@@ -517,10 +504,11 @@ export default function Page() {
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent alignItemWithTrigger={false}>
                       <SelectItem value="all">{t`All events`}</SelectItem>
+                      <SelectSeparator />
                       {wildcardAvailable && (
-                        <SelectItem value={wildcardEventType}>{t`All supported webhook events`}</SelectItem>
+                        <SelectItem value={wildcardEventType}>{t`Rules for every event`}</SelectItem>
                       )}
                       {eventTypes.map((eventType) => (
                         <SelectItem key={eventType.type} value={eventType.type}>
@@ -542,7 +530,7 @@ export default function Page() {
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent alignItemWithTrigger={false}>
                       <SelectItem value="all">{t`Enabled and disabled`}</SelectItem>
                       <SelectItem value="enabled">{t`Enabled`}</SelectItem>
                       <SelectItem value="disabled">{t`Disabled`}</SelectItem>
@@ -609,5 +597,64 @@ export default function Page() {
         onConfirm={() => (ruleToDelete ? deleteRule(ruleToDelete) : undefined)}
       />
     </PageTemplate>
+  );
+}
+
+/**
+ * The menu of a row. Closing it hands the focus back to the row rather than to
+ * the menu's button, so the arrow keys go on through the list and Enter opens
+ * the row instead of the menu again.
+ */
+function RowMenu({
+  label,
+  onOpenChange,
+  onClosed,
+  children,
+}: {
+  label: string;
+  onOpenChange: (open: boolean) => void;
+  /** Runs once the menu has closed and handed the focus back. */
+  onClosed: () => void;
+  children: ReactNode;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  return (
+    <DropdownMenu
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(open) => {
+        if (!open) onClosed();
+      }}
+    >
+      <DropdownMenuTrigger
+        render={
+          <Button
+            ref={triggerRef}
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground"
+            aria-label={label}
+            title={label}
+          />
+        }
+      >
+        <MoreHorizontal />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        finalFocus={() => {
+          // Focus the user moved on to something else, such as the search field, stays there.
+          const active = document.activeElement;
+          const movedOn =
+            active instanceof HTMLElement &&
+            active !== document.body &&
+            active !== triggerRef.current &&
+            !active.closest('[data-slot="dropdown-menu-content"]');
+          if (movedOn) return false;
+          return triggerRef.current?.closest<HTMLElement>("tr[tabindex]") ?? true;
+        }}
+      >
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

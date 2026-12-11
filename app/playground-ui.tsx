@@ -4,6 +4,7 @@ import {
   type TopbarEnvironmentUIConfig,
 } from '@core/lib/topbar-ui-config';
 import { useUIConfigActions } from '@core/lib/ui-config-store';
+import { ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG } from '@core/lib/onboarding-store';
 import { usePlayground } from '@peppol/lib/client/playgrounds';
 import { useEffect } from 'react';
 
@@ -17,6 +18,10 @@ export default function PlaygroundUI() {
   const playground = usePlayground();
   const isPlayground = playground?.isPlayground ?? false;
   const useTestNetwork = playground?.useTestNetwork ?? false;
+
+  useEffect(() => {
+    setUIConfig(ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG, isPlayground);
+  }, [isPlayground, setUIConfig]);
 
   useEffect(() => {
     if (!isPlayground) {

@@ -34,6 +34,34 @@ type DocumentTypeFormData = {
 
 const emptyForm: DocumentTypeFormData = { docTypeId: "", processId: "" };
 
+/** The message of a failed request, without the "Error:" a thrown error reads with in a template. */
+function errorMessage(error: unknown): string {
+    return (error instanceof Error ? error.message : String(error)).trim();
+}
+
+const sameDocumentType = (left: DocumentTypeFormData, right: DocumentTypeFormData) =>
+    left.docTypeId === right.docTypeId && left.processId === right.processId;
+
+// The words that name what a preset carries, as opposed to its standard or variant.
+const DOCUMENT_KIND = /\b(?:Invoice \+ Credit Note|Credit Note|Invoice)\b(?! (?:Lifecycle|Response))/;
+
+/**
+ * Orders presets by their standard, such as Peppol BIS Billing 3.0 or XRechnung 3.0 UBL,
+ * alphabetically, and within a standard the invoice before the credit note.
+ */
+function comparePresets(left: ReceivingCapability, right: ReceivingCapability): number {
+    const standard = (title: string) => title.replace(DOCUMENT_KIND, "").replace(/\s+/g, " ").trim();
+    const kind = (title: string) => {
+        const match = title.match(DOCUMENT_KIND)?.[0];
+        return match === "Credit Note" ? 1 : 0;
+    };
+    return (
+        standard(left.translatableTitle).localeCompare(standard(right.translatableTitle)) ||
+        kind(left.translatableTitle) - kind(right.translatableTitle) ||
+        left.translatableTitle.localeCompare(right.translatableTitle)
+    );
+}
+
 function DocumentTypeFields({
     idPrefix,
     value,
@@ -148,7 +176,7 @@ export function CompanyDocumentTypesManager({ teamId, companyId, onChange }: Com
                 return;
             }
 
-            setReceivingCapabilities(json.receivingCapabilities || []);
+            setReceivingCapabilities([...(json.receivingCapabilities || [])].sort(comparePresets));
         } catch (error) {
             console.error("Error fetching receiving capabilities:", error);
             toast.error(t`Failed to load supported document types`);
@@ -182,7 +210,7 @@ export function CompanyDocumentTypesManager({ teamId, companyId, onChange }: Com
             setIsAdding(false);
             onChange?.();
         } catch (error) {
-            toast.error(t`Failed to add document type: ${error}`);
+            toast.error(t`Failed to add document type: ${errorMessage(error)}`);
         } finally {
             setIsSubmitting(false);
             fetchDocumentTypes();
@@ -220,7 +248,7 @@ export function CompanyDocumentTypesManager({ teamId, companyId, onChange }: Com
             setEditFormData(emptyForm);
             onChange?.();
         } catch (error) {
-            toast.error(t`Failed to update document type: ${error}`);
+            toast.error(t`Failed to update document type: ${errorMessage(error)}`);
         } finally {
             setIsSubmitting(false);
             fetchDocumentTypes();
@@ -265,6 +293,14 @@ export function CompanyDocumentTypesManager({ teamId, companyId, onChange }: Com
         setFormData(emptyForm);
     };
 
+    // The presets not yet added to the company, apart from the one being edited.
+    const presetsFor = (editing: CompanyDocumentType | null) =>
+        receivingCapabilities.filter(
+            (preset) =>
+                (editing !== null && sameDocumentType(preset, editing)) ||
+                !documentTypes.some((documentType) => sameDocumentType(preset, documentType))
+        );
+
     return (
         <Section
             title={t`Document types`}
@@ -280,7 +316,7 @@ export function CompanyDocumentTypesManager({ teamId, companyId, onChange }: Com
             {isAdding && (
                 <div className="rounded-md border p-4">
                     <InlineForm onSubmit={handleAdd} onCancel={cancelAdd} isPending={isSubmitting}>
-                        <DocumentTypeFields idPrefix="add-document-type" value={formData} onChange={setFormData} presets={receivingCapabilities} />
+                        <DocumentTypeFields idPrefix="add-document-type" value={formData} onChange={setFormData} presets={presetsFor(null)} />
                     </InlineForm>
                 </div>
             )}
@@ -300,7 +336,7 @@ export function CompanyDocumentTypesManager({ teamId, companyId, onChange }: Com
                                             idPrefix={`edit-document-type-${documentType.id}`}
                                             value={editFormData}
                                             onChange={setEditFormData}
-                                            presets={receivingCapabilities}
+                                            presets={presetsFor(documentType)}
                                         />
                                     </InlineForm>
                                 </InlineListItem>

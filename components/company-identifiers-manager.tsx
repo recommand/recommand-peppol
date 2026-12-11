@@ -41,6 +41,8 @@ type CompanyIdentifiersManagerProps = {
     embedded?: boolean;
     /** Called after an identifier was added, changed or deleted. */
     onChange?: () => void;
+    /** Called with the identifiers each time the list is loaded. */
+    onLoad?: (identifiers: CompanyIdentifier[]) => void;
 };
 
 type IdentifierFormData = {
@@ -53,7 +55,12 @@ type MigrationState = Pick<ParticipantMigration, "id" | "direction" | "status" |
 
 const emptyForm: IdentifierFormData = { scheme: "", identifier: "", migrationKey: "" };
 
-export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = true, publishedOnSmp = true, embedded = false, onChange }: CompanyIdentifiersManagerProps) {
+/** The message of a failed request, without the "Error:" a thrown error reads with in a template. */
+function errorMessage(error: unknown): string {
+    return (error instanceof Error ? error.message : String(error)).trim();
+}
+
+export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = true, publishedOnSmp = true, embedded = false, onChange, onLoad }: CompanyIdentifiersManagerProps) {
     const { t } = useTranslation();
     const { format } = useDateFormat();
     const schemeName = useSchemeName();
@@ -124,10 +131,11 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
                 updatedAt: new Date(id.updatedAt),
             }));
             setIdentifiers(loaded);
+            onLoad?.(loaded);
             fetchLatestMigrations(loaded.map((identifier) => identifier.id));
         } catch (error) {
             console.error("Error fetching identifiers:", error);
-            toast.error(t`Failed to load Peppol identifiers: ${error}`);
+            toast.error(t`Failed to load Peppol identifiers: ${errorMessage(error)}`);
         } finally {
             setIsLoading(false);
         }
@@ -178,7 +186,7 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
             setMigratingId(null);
             setMigrationKey("");
         } catch (error) {
-            toast.error(t`Failed to migrate identifier: ${error}`);
+            toast.error(t`Failed to migrate identifier: ${errorMessage(error)}`);
         } finally {
             setIsSubmitting(false);
             fetchIdentifiers();
@@ -242,7 +250,7 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
             setIsAdding(false);
             onChange?.();
         } catch (error) {
-            toast.error(t`Failed to add Peppol ID: ${error}`);
+            toast.error(t`Failed to add Peppol ID: ${errorMessage(error)}`);
         } finally {
             setIsSubmitting(false);
             fetchIdentifiers();
@@ -280,7 +288,7 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
             setEditFormData(emptyForm);
             onChange?.();
         } catch (error) {
-            toast.error(t`Failed to update Peppol ID: ${error}`);
+            toast.error(t`Failed to update Peppol ID: ${errorMessage(error)}`);
         } finally {
             setIsSubmitting(false);
             fetchIdentifiers();
@@ -490,15 +498,15 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
                     );
                 }
                 const name = schemeName(identifier.scheme);
+                // The date says nothing while the company is being set up, where every identifier is new.
+                const details = [name, embedded ? null : t`updated ${format(identifier.updatedAt, "date")}`].filter(Boolean).join(" · ");
                 return (
                     <InlineListItem key={identifier.id}>
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="truncate font-mono text-xs" title={peppolId}>
                                 {peppolId}
                             </span>
-                            <span className="truncate text-xs text-muted-foreground">
-                                {[name, t`updated ${format(identifier.updatedAt, "date")}`].filter(Boolean).join(" · ")}
-                            </span>
+                            {details && <span className="text-xs text-muted-foreground">{details}</span>}
                             {restricted && !supportedSchemes.includes(identifier.scheme) && (
                                 <p className="text-xs text-destructive">
                                     {t`This scheme is not accepted by the Peppol registration of this company. Remove or change this identifier.`}

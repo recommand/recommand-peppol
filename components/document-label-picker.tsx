@@ -94,10 +94,8 @@ export function DocumentLabelPicker({
                       {isAssigned && <Check className="size-3.5" />}
                     </span>
                   )}
-                  <div
-                    className="h-3 w-3 shrink-0 rounded-full"
-                    style={{ backgroundColor: label.colorHex }}
-                  />
+                  {/* The label's colour as a square, as LabelBadge shows it */}
+                  <span aria-hidden className="size-2 shrink-0" style={{ backgroundColor: label.colorHex }} />
                   <span className="flex-1">{label.name}</span>
                 </button>
               );

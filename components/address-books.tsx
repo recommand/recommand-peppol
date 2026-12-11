@@ -29,6 +29,7 @@ import type { CustomerSort } from "@peppol/data/customers";
 import type { SupplierSort } from "@peppol/data/suppliers";
 import type { Labels } from "@peppol/api/labels";
 import type { Label } from "@peppol/types/label";
+import { LabelBadge } from "@peppol/components/label-badge";
 import {
   type ColumnDef,
   getCoreRowModel,
@@ -36,7 +37,6 @@ import {
   type Updater,
   useReactTable,
 } from "@tanstack/react-table";
-import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -49,6 +49,9 @@ export type { AddressBook };
 type Entry = AddressBookEntry;
 
 type Page = { entries: Entry[]; total: number; totalPages: number };
+
+/** A page of one address book, to tell it apart from the other book's while that loads. */
+type LoadedPage = Page & { book: AddressBook | null };
 
 const EXPORT_PAGE_SIZE = 100;
 const NEW_ENTRY = "new";
@@ -162,8 +165,9 @@ function download(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-function Muted({ children }: { children: string }) {
-  return <span className="text-sm text-muted-foreground">{children}</span>;
+/** An empty cell. */
+function Empty() {
+  return <span className="text-sm text-muted-foreground">—</span>;
 }
 
 /**
@@ -203,7 +207,7 @@ export function AddressBooksPage() {
 
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [data, setData] = useState<Page>({ entries: [], total: 0, totalPages: 0 });
+  const [data, setData] = useState<LoadedPage>({ entries: [], total: 0, totalPages: 0, book: null });
   const [isLoading, setIsLoading] = useState(true);
   const [totals, setTotals] = useState<Record<AddressBook, number | null>>({ customers: null, suppliers: null });
   const [teamLabels, setTeamLabels] = useState<Label[]>([]);
@@ -212,10 +216,18 @@ export function AddressBooksPage() {
   const [isPanelDirty, setIsPanelDirty] = useState(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
 
-  // Once a new entry is created, its form makes way for the entry without asking.
+  // Placeholder rows only until this book's first page is there; later pages
+  // and searches keep the rows in place while they load.
+  const isShowingOtherBook = data.book !== book;
+
+  // Once a new entry is created, its form makes way for the entry without
+  // asking. A search that leaves the open entry out closes it; without one,
+  // an entry opened from a link stays open, also when it is on another page.
   const panel = useEntityPanel({
     param: isCustomers ? "customer" : "supplier",
     isDirty: isPanelDirty && createdId === null,
+    visibleIds:
+      query && !isLoading && !isShowingOtherBook ? [NEW_ENTRY, ...data.entries.map((entry) => entry.id)] : null,
   });
   const { openId, open: openPanel, close: closePanel } = panel;
 
@@ -233,7 +245,7 @@ export function AddressBooksPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change of language needs no new request.
   const fetchEntries = useCallback(async () => {
     if (!teamId) {
-      setData({ entries: [], total: 0, totalPages: 0 });
+      setData({ entries: [], total: 0, totalPages: 0, book });
       setIsLoading(false);
       return;
     }
@@ -244,11 +256,11 @@ export function AddressBooksPage() {
         setPage(result.totalPages);
         return;
       }
-      setData(result);
+      setData({ ...result, book });
     } catch (error) {
       console.error("Error fetching address book:", error);
       toast.error(book === "customers" ? t`Failed to load customers` : t`Failed to load suppliers`);
-      setData({ entries: [], total: 0, totalPages: 0 });
+      setData({ entries: [], total: 0, totalPages: 0, book });
     } finally {
       setIsLoading(false);
     }
@@ -501,7 +513,7 @@ export function AddressBooksPage() {
             ))}
           </div>
         ) : (
-          <Muted>{t`No Peppol ID`}</Muted>
+          <Empty />
         ),
     };
     const created: ColumnDef<Entry> = {
@@ -526,7 +538,7 @@ export function AddressBooksPage() {
           meta: { label: t`City` },
           cell: ({ row }) => {
             const place = [row.original.city, row.original.country].filter(Boolean).join(" · ");
-            return place ? <span className="text-sm text-foreground/80">{place}</span> : <Muted>—</Muted>;
+            return place ? <span className="text-sm text-foreground/80">{place}</span> : <Empty />;
           },
         },
         {
@@ -539,7 +551,7 @@ export function AddressBooksPage() {
             row.original.email ? (
               <span className="text-sm text-foreground/80">{row.original.email}</span>
             ) : (
-              <Muted>{t`No email`}</Muted>
+              <Empty />
             ),
         },
         created,
@@ -556,17 +568,11 @@ export function AddressBooksPage() {
         enableSorting: false,
         cell: ({ row }) => {
           const labels = row.original.labels ?? [];
-          if (labels.length === 0) return <Muted>{t`None`}</Muted>;
+          if (labels.length === 0) return <Empty />;
           return (
             <div className="flex flex-wrap gap-1">
               {labels.map((label) => (
-                <span
-                  key={label.id}
-                  className="inline-flex items-center gap-1.5 rounded-sm bg-accent px-2 py-0.5 text-xs whitespace-nowrap text-foreground/80"
-                >
-                  <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: label.colorHex }} />
-                  {label.name}
-                </span>
+                <LabelBadge key={label.id} name={label.name} colorHex={label.colorHex} />
               ))}
             </div>
           );
@@ -665,22 +671,17 @@ export function AddressBooksPage() {
           />
           <DataTableViewOptions table={table} />
         </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <DataTable
-              columns={columns}
-              table={table}
-              arrangement="edge"
-              rowProps={(row) => panel.rowProps(row.original.id)}
+        <div className="flex flex-col gap-4">
+          <DataTable
+            columns={columns}
+            table={table}
+            arrangement="edge"
+            rowProps={(row) => panel.rowProps(row.original.id)}
             keyboardNavigation
-            />
-            <DataTablePagination table={table} variant="compact" />
-          </div>
-        )}
+            isLoading={isLoading && isShowingOtherBook}
+          />
+          {!isShowingOtherBook && <DataTablePagination table={table} variant="compact" />}
+        </div>
       </div>
     </PageTemplate>
   );

@@ -3,7 +3,7 @@ import { Input } from "@core/components/ui/input";
 import { useTranslation } from "@core/hooks/use-translation";
 import { cn } from "@core/lib/utils";
 import { Plus } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { LabelFormData } from "../types/label";
 
 /**
@@ -43,11 +43,25 @@ export function useLabelColorPresets() {
 type LabelFormProps = {
   value: LabelFormData;
   onChange: (value: LabelFormData) => void;
+  /** Whether the panel opening on the form puts the focus in the name, as for a new label. */
+  focusName?: boolean;
 };
 
 /** A label's name, colour and external ID, as edited in the label panel. */
-export function LabelForm({ value, onChange }: LabelFormProps) {
+export function LabelForm({ value, onChange, focusName = false }: LabelFormProps) {
   const { t } = useTranslation();
+  // While the browser's colour picker is open, Escape closes the picker and
+  // must not also close the panel, which would ask about unsaved changes.
+  const isPickingColour = useRef(false);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !isPickingColour.current) return;
+      isPickingColour.current = false;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
+  }, []);
   const presets = useLabelColorPresets();
   const current = value.colorHex.toUpperCase();
   const isCustom = !presets.some((preset) => preset.hex === current);
@@ -70,6 +84,7 @@ export function LabelForm({ value, onChange }: LabelFormProps) {
           onChange={(event) => onChange({ ...value, name: event.target.value })}
           required
           autoComplete="off"
+          data-panel-initial-focus={focusName ? "" : undefined}
         />
       </DetailSection>
 
@@ -108,7 +123,18 @@ export function LabelForm({ value, onChange }: LabelFormProps) {
             {!isCustom && <Plus className="size-3.5" />}
             <input
               type="color"
-              value={HEX_COLOR.test(value.colorHex) ? value.colorHex : "#000000"}
+              // The browser keeps a colour in lower case, so the value is
+              // given that way to match what the field holds
+              value={HEX_COLOR.test(value.colorHex) ? value.colorHex.toLowerCase() : "#000000"}
+              onClick={() => {
+                isPickingColour.current = true;
+              }}
+              onBlur={() => {
+                isPickingColour.current = false;
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") event.preventDefault();
+              }}
               onChange={(event) => onChange({ ...value, colorHex: event.target.value.toUpperCase() })}
               aria-label={t`Custom colour`}
               className="absolute inset-0 cursor-pointer opacity-0"

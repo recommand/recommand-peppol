@@ -1,6 +1,6 @@
 import { companies, companyIdentifiers, companyVerificationLog, teamExtensions } from "@peppol/db/schema";
 import { db } from "@recommand/db";
-import { eq, and, or, isNull, asc, inArray } from "drizzle-orm";
+import { eq, and, or, isNull, asc, inArray, ilike, sql } from "drizzle-orm";
 import { unregisterCompanyRegistrations, upsertCompanyRegistrations } from "./smp-providers";
 import { cleanEnterpriseNumber, cleanVatNumber, UserFacingError } from "@peppol/utils/util";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
@@ -30,9 +30,34 @@ export async function getCompanies(
   filters?: {
     enterpriseNumber?: string;
     vatNumber?: string;
+    /**
+     * Part of one of the company's Peppol identifiers, as `scheme:value` or as
+     * the value alone, such as `0088:5490000099015` or `5490000099015`.
+     */
+    identifier?: string;
   }
 ): Promise<Company[]> {
   const conditions = [eq(companies.teamId, teamId)];
+
+  const identifier = filters?.identifier?.trim();
+  if (identifier) {
+    // The text is matched as written: % and _ are not wildcards
+    const pattern = `%${identifier.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+    conditions.push(
+      inArray(
+        companies.id,
+        db
+          .select({ companyId: companyIdentifiers.companyId })
+          .from(companyIdentifiers)
+          .where(
+            or(
+              ilike(companyIdentifiers.identifier, pattern),
+              ilike(sql`${companyIdentifiers.scheme} || ':' || ${companyIdentifiers.identifier}`, pattern)
+            )
+          )
+      )
+    );
+  }
 
   if (filters?.enterpriseNumber) {
     const cleanedEnterpriseNumber = cleanEnterpriseNumber(filters.enterpriseNumber);

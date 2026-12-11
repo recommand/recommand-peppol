@@ -1499,3 +1499,25 @@ Remove label {0},Label {0} verwijderen
 Mark as read or unread,Als gelezen of ongelezen markeren
 Choose a value or remove this condition.,Kies een waarde of verwijder deze voorwaarde.
 Fill in or remove the empty condition before saving.,Vul de lege voorwaarde in of verwijder ze voordat je opslaat.
+{0} is not a valid email address,{0} is geen geldig e-mailadres
+These are not valid email addresses: {0},Dit zijn geen geldige e-mailadressen: {0}
+Add at least one email address,Voeg minstens één e-mailadres toe
+Enter a valid URL,Vul een geldige URL in
+Enter the URL of your endpoint,Vul de URL van je endpoint in
+Rules for every event,Regels voor elke gebeurtenis
+Belgian businesses without a VAT number enter their 10 digit enterprise number here. With a VAT number it is taken from that.,Belgische ondernemingen zonder btw-nummer vullen hier hun ondernemingsnummer van 10 cijfers in. Met een btw-nummer wordt het daaruit afgeleid.
+No Peppol identifier yet,Nog geen Peppol-identificatie
+Sending and receiving both need a Peppol identifier. None can be made from the numbers you entered: go back to add a VAT or enterprise number or add an identifier in the next step.,Voor verzenden en ontvangen is een Peppol-identificatie nodig. Uit de ingevulde nummers kan er geen worden gemaakt: ga terug om een btw- of ondernemingsnummer toe te voegen of voeg in de volgende stap een identificatie toe.
+The company is created. You can change its details later on the company page.,Het bedrijf is aangemaakt. Je kunt de gegevens later wijzigen op de bedrijfspagina.
+The company needs a Peppol identifier to send or receive documents. Add one here or later on the company page.,Het bedrijf heeft een Peppol-identificatie nodig om documenten te verzenden of te ontvangen. Voeg er hier een toe of later op de bedrijfspagina.
+PDF preview,PDF-voorbeeld
+Incoming: {0},Inkomend: {0}
+Outgoing: {0},Uitgaand: {0}
+1 needs attention,1 vereist aandacht
+Add at least one line.,Voeg minstens één lijn toe.
+{0} problems,{0} problemen
+Show all,Alles tonen
+Show less,Minder tonen
+The document was not sent: the company has to be verified first.,Het document is niet verzonden: het bedrijf moet eerst geverifieerd worden.
+Search countries...,Landen zoeken...
+No country found.,Geen land gevonden.

@@ -12,17 +12,24 @@ import { z } from "zod";
 import { useTranslation } from "@core/hooks/use-translation";
 import { createRegionNames, regionDisplayName, sortByRegionDisplayName } from "@core/lib/regions";
 import { schemeOptionLabel, useSchemeName } from "@peppol/components/companies/scheme-names";
+import { validateCompanyNumbers } from "@peppol/utils/identifier-validation";
+import { cleanEnterpriseNumber, cleanVatNumber } from "@peppol/utils/util";
 
 type CountryCode = z.infer<typeof zodValidCountryCodes>;
 
 export type CompanyIdentityFieldsValue = Pick<CompanyFormData, "country" | "vatNumber" | "enterpriseNumber" | "enterpriseNumberScheme">;
 export type CompanyDetailsFieldsValue = Pick<CompanyFormData, "name" | "address" | "postalCode" | "city" | "email" | "phone">;
+/** A message per identity field whose number does not pass its country's rules. */
+export type CompanyIdentityErrors = Partial<Record<"vatNumber" | "enterpriseNumber", string>>;
 
 type CompanyIdentityFieldsProps = {
     value: Partial<CompanyIdentityFieldsValue>;
     onChange: (updates: Partial<CompanyIdentityFieldsValue>) => void;
     showEnterpriseNumberForBelgianCompanies?: boolean;
     showDutchEnterpriseNumberSchemeAlert?: boolean;
+    errors?: CompanyIdentityErrors;
+    /** Called when the VAT or enterprise number field loses focus, to check what was typed. */
+    onFieldBlur?: (field: keyof CompanyIdentityErrors) => void;
 };
 
 type CompanyDetailsFieldsProps = {
@@ -48,8 +55,31 @@ export function hasRequiredCompanyDetails(value: Partial<CompanyDetailsFieldsVal
     return Boolean(value.name?.trim() && value.address?.trim() && String(value.postalCode ?? "").trim() && String(value.city ?? "").trim());
 }
 
-function describedBy(id: string, help: unknown) {
-    return help ? `${id}-help` : undefined;
+/**
+ * Checks the VAT and enterprise number against the country with the same rules the
+ * server applies when the company is saved, so a number in the wrong format is caught
+ * at the field instead of after submitting. Empty numbers pass: both are optional.
+ */
+export function validateCompanyIdentity(value: Partial<CompanyIdentityFieldsValue>): CompanyIdentityErrors {
+    const errors: CompanyIdentityErrors = {};
+    const country = value.country ?? null;
+    const vatNumber = cleanVatNumber(value.vatNumber?.trim() || null);
+    const enterpriseNumber = cleanEnterpriseNumber(value.enterpriseNumber?.trim() || null);
+    try {
+        validateCompanyNumbers({ country, vatNumber });
+    } catch (error) {
+        errors.vatNumber = error instanceof Error ? error.message : String(error);
+    }
+    try {
+        validateCompanyNumbers({ country, enterpriseNumber, enterpriseNumberScheme: value.enterpriseNumberScheme });
+    } catch (error) {
+        errors.enterpriseNumber = error instanceof Error ? error.message : String(error);
+    }
+    return errors;
+}
+
+function describedBy(id: string, help: unknown, error?: unknown) {
+    return [help ? `${id}-help` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
 }
 
 export function CompanyIdentityFields({
@@ -57,6 +87,8 @@ export function CompanyIdentityFields({
     onChange,
     showEnterpriseNumberForBelgianCompanies = false,
     showDutchEnterpriseNumberSchemeAlert = false,
+    errors,
+    onFieldBlur,
 }: CompanyIdentityFieldsProps) {
     const { t, language } = useTranslation();
     const schemeName = useSchemeName();
@@ -91,7 +123,9 @@ export function CompanyIdentityFields({
               ? t`For Andorran businesses, enter the NRT (e.g. L712345A). It becomes your Peppol ID under scheme 9922, with the AD prefix. Leave the VAT number empty if your invoices are not subject to VAT.`
               : country === "LU"
                 ? t`For Luxembourg businesses, enter the 11 digit matricule rather than the RCS number. The matricule becomes your Peppol ID under scheme 0240.`
-                : undefined;
+                : country === "BE"
+                  ? t`Belgian businesses without a VAT number enter their 10 digit enterprise number here. With a VAT number it is taken from that.`
+                  : undefined;
 
     return (
         <FormGrid>
@@ -128,12 +162,14 @@ export function CompanyIdentityFields({
                     />
                 )}
             </FormField>
-            <FormField label={t`VAT number`} htmlFor="company-vat-number" optional help={vatHelp} className="sm:col-span-2">
+            <FormField label={t`VAT number`} htmlFor="company-vat-number" optional help={vatHelp} error={errors?.vatNumber} className="sm:col-span-2">
                 <Input
                     id="company-vat-number"
                     value={vatNumber}
                     onChange={(event) => onChange({ vatNumber: event.target.value || null })}
-                    aria-describedby={describedBy("company-vat-number", vatHelp)}
+                    onBlur={() => onFieldBlur?.("vatNumber")}
+                    aria-describedby={describedBy("company-vat-number", vatHelp, errors?.vatNumber)}
+                    aria-invalid={errors?.vatNumber ? true : undefined}
                     autoComplete="off"
                 />
             </FormField>
@@ -156,13 +192,16 @@ export function CompanyIdentityFields({
                         htmlFor="company-enterprise-number"
                         optional
                         help={enterpriseNumberHelp}
+                        error={errors?.enterpriseNumber}
                         className="sm:col-span-2"
                     >
                         <Input
                             id="company-enterprise-number"
                             value={enterpriseNumber}
                             onChange={(event) => onChange({ enterpriseNumber: event.target.value || null })}
-                            aria-describedby={describedBy("company-enterprise-number", enterpriseNumberHelp)}
+                            onBlur={() => onFieldBlur?.("enterpriseNumber")}
+                            aria-describedby={describedBy("company-enterprise-number", enterpriseNumberHelp, errors?.enterpriseNumber)}
+                            aria-invalid={errors?.enterpriseNumber ? true : undefined}
                             autoComplete="off"
                         />
                         {showDutchEnterpriseNumberSchemeAlert && country === "NL" && enterpriseNumberScheme !== "0106" && enterpriseNumberScheme !== "0190" && enterpriseNumber.trim() && (

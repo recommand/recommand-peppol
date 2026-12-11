@@ -1,10 +1,13 @@
 import {
   useCallback,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type Dispatch,
+  type ReactNode,
   type SetStateAction,
 } from "react";
 import { FormField, FormSection } from "@core/components/form-section";
@@ -54,6 +57,9 @@ import {
   type SendErrors,
 } from "./send-errors";
 import { ToggleRow } from "./toggle-row";
+import { findMissingFields } from "./missing-fields";
+import { createVerificationSession } from "@peppol/components/companies/verification-callout";
+import { cn } from "@core/lib/utils";
 
 const client = rc<SendDocumentAPI>("peppol");
 const generateClient = rc<GenerateDocument>("peppol");
@@ -76,8 +82,13 @@ type Outcome =
       /** The form as it was, to drop the errors that are not about one field once anything changes. */
       form: Partial<SendDocument>;
       attempt: number;
+      /** Set when the company has to be verified before it can send: the company it was. */
+      unverifiedCompanyId?: string;
     }
   | null;
+
+/** The API's answer to a send from a company that has to be verified first. */
+const UNVERIFIED_COMPANY = /must be verified before sending/i;
 
 type Customer = {
   id: string;
@@ -364,11 +375,25 @@ export function DocumentForm({
       )
     );
   }, [outcome, payload]);
+  // The company's verification is not a matter of the form, so a change to it
+  // leaves that error in place.
+  const needsVerification =
+    outcome?.kind === "failed" &&
+    !!outcome.unverifiedCompanyId &&
+    outcome.unverifiedCompanyId === selectedCompanyId;
   const otherErrors =
-    outcome?.kind === "failed" && outcome.form === formData ? outcome.errors.other : [];
+    outcome?.kind === "failed" && (outcome.form === formData || needsVerification)
+      ? outcome.errors.other
+      : [];
 
-  const fail = (errors: Record<string, string[] | undefined> | undefined, sent: Partial<SendDocument>) => {
+  const fail = (
+    errors: Record<string, string[] | undefined> | undefined,
+    sent: Partial<SendDocument>,
+    status?: number
+  ) => {
     const parsed = parseSendErrors(errors);
+    const unverified =
+      status === 403 && parsed.other.some((message) => UNVERIFIED_COMPANY.test(message));
     attemptRef.current += 1;
     setOutcome({
       kind: "failed",
@@ -378,8 +403,45 @@ export function DocumentForm({
       ),
       form: formData,
       attempt: attemptRef.current,
+      unverifiedCompanyId: unverified ? selectedCompanyId : undefined,
     });
-    return parsed;
+    return { ...parsed, unverified };
+  };
+
+  // Checks the fields the form asks for, and reports every empty one at once.
+  const failOnMissingFields = (forValidation: boolean) => {
+    const missing = findMissingFields(formData, {
+      type,
+      counterparty: counterpartyKey,
+      forValidation,
+      messages: {
+        recipient: t`Fill in the recipient's Peppol ID, or turn on email delivery.`,
+        recipientToValidate: t`Fill in the recipient's Peppol ID to validate the document.`,
+        emailRecipient: t`Add an email recipient, or fill in the recipient's Peppol ID.`,
+        lines: t`Add at least one line.`,
+      },
+    });
+    if (Object.keys(missing).length === 0) return false;
+    fail(missing, payload);
+    return true;
+  };
+
+  // Starts the company's verification in a new tab, so the document being
+  // written stays open here. The tab opens on the click itself, before the
+  // session exists, because a browser blocks one opened later.
+  const startVerification = async () => {
+    if (!activeTeam?.id || !selectedCompanyId) return;
+    const tab = window.open("", "_blank");
+    try {
+      const { verificationUrl } = await createVerificationSession(activeTeam.id, selectedCompanyId);
+      if (tab) tab.location.href = verificationUrl;
+      else window.location.href = verificationUrl;
+    } catch (error) {
+      tab?.close();
+      toast.error(
+        t`Failed to create verification session: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   };
 
   // Brings the first marked field into view once the sections with errors have opened.
@@ -404,8 +466,28 @@ export function DocumentForm({
           ? "selfBilling"
           : null;
 
+  const partyFieldLabels: Record<string, string> = {
+    name: t`Company name`,
+    vatNumber: t`VAT number`,
+    street: t`Street address`,
+    street2: t`Address line 2`,
+    postalZone: t`Postal code`,
+    city: t`City`,
+    country: t`Country`,
+  };
+  const lineFieldLabels: Record<string, string> = {
+    name: t`Description`,
+    quantity: t`Quantity`,
+    netPriceAmount: t`Unit price`,
+    vat: t`VAT`,
+    unitCode: t`Unit`,
+    description: t`Description`,
+  };
+  const withField = (section: string, label: string | undefined) =>
+    label ? `${section} · ${label}` : section;
+
   const describePath = (path: string): string => {
-    const [root, field, index] = path.split(".");
+    const [root, field, index, subfield] = path.split(".");
     if (root === "recipient") return t`Peppol ID`;
     if (root === "email") return t`Delivery options`;
     if (root === "pdfGeneration") return t`Attachments`;
@@ -424,11 +506,13 @@ export function DocumentForm({
         case "dueDate":
           return t`Due date`;
         case "lines":
-          return index !== undefined && /^\d+$/.test(index) ? t`Line ${Number(index) + 1}` : t`Lines`;
+          return index !== undefined && /^\d+$/.test(index)
+            ? withField(t`Line ${Number(index) + 1}`, subfield && lineFieldLabels[subfield])
+            : t`Lines`;
         case "buyer":
-          return t`Buyer details`;
+          return withField(t`Buyer details`, index && partyFieldLabels[index]);
         case "seller":
-          return t`Seller details`;
+          return withField(t`Seller details`, index && partyFieldLabels[index]);
         case "paymentMeans":
           return t`Payment`;
         case "buyerReference":
@@ -466,7 +550,7 @@ export function DocumentForm({
       durationMs: Math.round(performance.now() - startedAt),
       body: json,
     });
-    return json;
+    return { json, status: response.status };
   };
 
   const handleValidate = async () => {
@@ -475,25 +559,13 @@ export function DocumentForm({
       return;
     }
     // Validating writes the document for a Peppol recipient, so it needs one.
-    if (!formData.recipient?.trim()) {
-      fail(
-        {
-          recipient: [
-            formData.email
-              ? t`Fill in the recipient's Peppol ID to validate the document.`
-              : t`Fill in the recipient's Peppol ID, or turn on email delivery.`,
-          ],
-        },
-        payload
-      );
-      return;
-    }
+    if (failOnMissingFields(true)) return;
     setIsValidating(true);
     try {
       // Generating writes and validates the document exactly as sending does,
       // without sending or storing it. It takes no email options.
       const { email: _email, ...request } = payload;
-      const json: any = await timed(() =>
+      const { json, status }: { json: any; status: number } = await timed(() =>
         generateClient[":companyId"]["generate"].$post({
           param: { companyId: selectedCompanyId },
           json: request as any,
@@ -502,7 +574,7 @@ export function DocumentForm({
       if (json.success) {
         setOutcome({ kind: "validated" });
       } else {
-        fail(json.errors, request);
+        fail(json.errors, request, status);
       }
     } catch {
       fail({ root: [t`The document could not be validated`] }, payload);
@@ -528,8 +600,6 @@ export function DocumentForm({
     }
 
     const hasRecipient = !!formData.recipient?.trim();
-    const hasEmailRecipients =
-      (formData.email?.to?.filter((e) => e).length ?? 0) > 0;
     const billingTypes: DocumentType[] = [
       DocumentType.INVOICE,
       DocumentType.CREDIT_NOTE,
@@ -540,15 +610,7 @@ export function DocumentForm({
       formData.documentType as DocumentType
     );
 
-    if (!hasRecipient && !formData.email) {
-      fail({ recipient: [t`Fill in the recipient's Peppol ID, or turn on email delivery.`] }, payload);
-      return;
-    }
-
-    if (!hasRecipient && !hasEmailRecipients) {
-      fail({ "email.to": [t`Add an email recipient, or fill in the recipient's Peppol ID.`] }, payload);
-      return;
-    }
+    if (failOnMissingFields(false)) return;
 
     if (!hasRecipient && !isBillingType) {
       toast.error(
@@ -560,7 +622,7 @@ export function DocumentForm({
     setIsSubmitting(true);
 
     try {
-      const json: any = await timed(() =>
+      const { json, status }: { json: any; status: number } = await timed(() =>
         client[":companyId"]["sendDocument"].$post({
           param: { companyId: selectedCompanyId },
           json: payload as SendDocument,
@@ -568,12 +630,18 @@ export function DocumentForm({
       );
 
       if (!json.success) {
-        const parsed = fail(json.errors, payload);
-        toast.error(
-          Object.keys(parsed.fields).length > 0
-            ? t`The document was not sent. Check the marked fields.`
-            : t`The document was not sent.`
-        );
+        const parsed = fail(json.errors, payload, status);
+        if (parsed.unverified) {
+          toast.error(t`The document was not sent: the company has to be verified first.`, {
+            action: { label: t`Start verification`, onClick: () => void startVerification() },
+          });
+        } else {
+          toast.error(
+            Object.keys(parsed.fields).length > 0
+              ? t`The document was not sent. Check the marked fields.`
+              : t`The document was not sent.`
+          );
+        }
       } else {
         toast.success(
           <div className="flex flex-col gap-1">
@@ -650,7 +718,9 @@ export function DocumentForm({
         attempt: outcome?.kind === "failed" ? outcome.attempt : 0,
       }}
     >
-      <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} className="flex flex-1 flex-col gap-6">
+      {/* The form checks its fields itself, to report every empty one at once
+          rather than the browser's first. */}
+      <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} noValidate className="flex flex-1 flex-col gap-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label={t`From`} htmlFor="company">
             <CompanySelector
@@ -733,19 +803,23 @@ export function DocumentForm({
               </StatusLabel>
             )}
             {outcome?.kind === "failed" && failureSummary.length > 0 && (
-              // The clamp sits on the text: on the label it would replace the
-              // flex layout that spaces the status square from the text
-              <StatusLabel
-                tone="attention"
-                className="items-start text-xs font-normal [&>[data-slot=status-pixel]]:mt-[3.5px]"
-                title={failureSummary.join("\n")}
-              >
-                <span className="line-clamp-2">
-                  {failureSummary.length === 1
-                    ? failureSummary[0]
-                    : t`${failureSummary.length} problems: ${failureSummary.join("; ")}`}
-                </span>
-              </StatusLabel>
+              <FailureSummary
+                key={outcome.attempt}
+                problems={failureSummary}
+                action={
+                  needsVerification && activeTeam?.id ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => void startVerification()}
+                    >
+                      {t`Start verification`}
+                    </Button>
+                  ) : null
+                }
+              />
             )}
             {(!outcome || (outcome.kind === "failed" && failureSummary.length === 0)) && (
               <span className="text-muted-foreground">
@@ -916,5 +990,83 @@ function DeliverySection({
     <FormSection collapsible title={t`Delivery options`} {...section}>
       <EmailOptions value={email ?? undefined} onChange={onChange} suggestedEmail={suggestedEmail} />
     </FormSection>
+  );
+}
+
+/** Joins problems into one line, without doubling the punctuation they end in. */
+function joinProblems(problems: string[]) {
+  return problems.map((problem) => problem.trim().replace(/[\s.;:,]+$/, "")).join("; ");
+}
+
+/**
+ * What stopped the last attempt, by the send button. Two lines at most, so the
+ * buttons stay put; "Show all" lists every problem.
+ */
+function FailureSummary({ problems, action }: { problems: string[]; action: ReactNode }) {
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const [clamped, setClamped] = useState(false);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const listId = useId();
+  const single = problems.length === 1;
+
+  // A single problem only needs "Show all" when it does not fit its two lines.
+  useLayoutEffect(() => {
+    const element = textRef.current;
+    if (!element || expanded) return;
+    const measure = () => setClamped(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [problems, expanded]);
+
+  const canExpand = !single || clamped || expanded;
+
+  return (
+    <div className="flex flex-col gap-1">
+      {/* The clamp sits on the text: on the label it would replace the flex
+          layout that spaces the status square from the text. */}
+      <StatusLabel
+        tone="attention"
+        className="items-start text-xs font-normal [&>[data-slot=status-pixel]]:mt-[3.5px]"
+      >
+        <span ref={textRef} className={cn("min-w-0", !expanded && "line-clamp-2")}>
+          {single
+            ? problems[0]
+            : expanded
+              ? t`${problems.length} problems`
+              : t`${problems.length} problems: ${joinProblems(problems)}`}
+        </span>
+      </StatusLabel>
+      {expanded && !single && (
+        <ul
+          id={listId}
+          className="flex max-h-48 list-disc flex-col gap-0.5 overflow-y-auto pl-[calc(17px+1rem)] text-warning-foreground"
+        >
+          {problems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </ul>
+      )}
+      {(canExpand || action) && (
+        <div className="flex flex-wrap items-center gap-x-4 pl-[17px]">
+          {canExpand && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="text-xs"
+              aria-expanded={expanded}
+              aria-controls={expanded && !single ? listId : undefined}
+              onClick={() => setExpanded((current) => !current)}
+            >
+              {expanded ? t`Show less` : t`Show all`}
+            </Button>
+          )}
+          {action}
+        </div>
+      )}
+    </div>
   );
 }

@@ -77,7 +77,15 @@ export function CompanySidePanel({
   const status = getCompanyPeppolStatus(company, settings);
   const verification = getCompanyVerificationState(company, settings);
   const published = isPublishedOnSmp(company, settings);
-  const incomingCopies = (data.notifications ?? []).filter((notification) => notification.notifyIncoming);
+  const notifications = data.notifications ?? [];
+  // Who gets mail about each direction: one address by name, more as a count.
+  const recipients = (direction: "notifyIncoming" | "notifyOutgoing") => {
+    const addresses = notifications.filter((notification) => notification[direction]);
+    if (addresses.length === 0) return null;
+    return addresses.length === 1 ? addresses[0].email : t`${addresses.length} addresses`;
+  };
+  const incomingRecipients = recipients("notifyIncoming");
+  const outgoingRecipients = recipients("notifyOutgoing");
   const subtitle = [company.vatNumber ?? company.enterpriseNumber, `${company.address}, ${company.postalCode} ${company.city}`]
     .filter(Boolean)
     .join(" · ");
@@ -166,14 +174,17 @@ export function CompanySidePanel({
       <DetailSection title={t`Settings`}>
         <DetailList>
           <DetailItem label={t`Sending and receiving`}>{modeLabel(company)}</DetailItem>
-          <DetailItem label={t`Incoming mail copy`}>
-            {data.notifications === undefined
-              ? "…"
-              : incomingCopies.length === 0
-                ? t`None`
-                : incomingCopies.length === 1
-                  ? incomingCopies[0].email
-                  : t`${incomingCopies.length} addresses`}
+          <DetailItem label={t`Email notifications`}>
+            {data.notifications === undefined ? (
+              "…"
+            ) : !incomingRecipients && !outgoingRecipients ? (
+              t`None`
+            ) : (
+              <span className="flex min-w-0 flex-col">
+                {incomingRecipients && <span className="truncate">{t`Incoming: ${incomingRecipients}`}</span>}
+                {outgoingRecipients && <span className="truncate">{t`Outgoing: ${outgoingRecipients}`}</span>}
+              </span>
+            )}
           </DetailItem>
           <DetailItem label={t`Webhooks`}>
             {data.webhookCount === undefined

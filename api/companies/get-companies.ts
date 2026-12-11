@@ -28,11 +28,16 @@ const getCompaniesRouteDescription = describeRoute({
 
 const getCompaniesQuerySchema = companyFilters;
 
+// The dashboard's list also finds companies by part of a Peppol identifier.
+const getTeamCompaniesQuerySchema = companyFilters.extend({
+    identifier: z.string().optional(),
+});
+
 const getCompaniesParamSchemaWithTeamId = z.object({
     teamId: z.string(),
 });
 
-type GetCompaniesContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { param: z.input<typeof getCompaniesParamSchemaWithTeamId>, query: z.input<typeof getCompaniesQuerySchema> }, out: { param: z.infer<typeof getCompaniesParamSchemaWithTeamId>, query: z.infer<typeof getCompaniesQuerySchema> } }>;
+type GetCompaniesContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { param: z.input<typeof getCompaniesParamSchemaWithTeamId>, query: z.input<typeof getTeamCompaniesQuerySchema> }, out: { param: z.infer<typeof getCompaniesParamSchemaWithTeamId>, query: z.infer<typeof getTeamCompaniesQuerySchema> } }>;
 
 const _getCompaniesMinimal = server.get(
     "/companies",
@@ -49,16 +54,17 @@ const _getCompanies = server.get(
     requirePermission("exchange.companies.read"),
     describeRoute({hide: true}),
     zodValidator("param", getCompaniesParamSchemaWithTeamId),
-    zodValidator("query", getCompaniesQuerySchema),
+    zodValidator("query", getTeamCompaniesQuerySchema),
     _getCompaniesImplementation,
 );
 
 async function _getCompaniesImplementation(c: GetCompaniesContext) {
     try {
-        const { enterpriseNumber, vatNumber } = c.req.valid("query");
+        const { enterpriseNumber, vatNumber, identifier } = c.req.valid("query");
         const allCompanies = await getCompanies(c.var.team.id, {
             enterpriseNumber,
             vatNumber,
+            identifier,
         });
         return c.json(actionSuccess({ companies: allCompanies.map(toCompanyResponse) }));
     } catch (error) {

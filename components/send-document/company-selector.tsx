@@ -89,7 +89,7 @@ export function CompanySelector({ value, onChange, id }: CompanySelectorProps) {
   if (isLoading) {
     return (
       <Select disabled>
-        <SelectTrigger>
+        <SelectTrigger id={id} className="w-full">
           <SelectValue placeholder={t`Loading companies...`} />
         </SelectTrigger>
       </Select>
@@ -99,7 +99,7 @@ export function CompanySelector({ value, onChange, id }: CompanySelectorProps) {
   if (companies.length === 0) {
     return (
       <Select disabled>
-        <SelectTrigger>
+        <SelectTrigger id={id} className="w-full">
           <SelectValue placeholder={t`No companies available`} />
         </SelectTrigger>
       </Select>
@@ -138,11 +138,18 @@ export function CompanySelector({ value, onChange, id }: CompanySelectorProps) {
       </SelectTrigger>
       <SelectContent>
         {companies.map((company) => (
-          <SelectItem key={company.id} value={company.id}>
-            <span className="flex w-full items-center justify-between gap-3">
-              <span>{company.name}</span>
+          // When the menu is narrower than a name and its Peppol ID, the name
+          // gives way: the item's text may shrink ([&>div] is its text
+          // element), so the check of the chosen company stays in view.
+          <SelectItem
+            key={company.id}
+            value={company.id}
+            className="[&>div]:min-w-0 [&>div]:shrink"
+          >
+            <span className="flex w-full min-w-0 items-center justify-between gap-3">
+              <span className="truncate">{company.name}</span>
               {company.peppolAddress && (
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   {company.peppolAddress}
                 </span>
               )}

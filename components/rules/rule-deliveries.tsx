@@ -118,7 +118,7 @@ export function RuleDeliveries({
                 {delivery.actionType === 'webhook' ? t`Webhook` : t`Email`}
               </Badge>
               <span
-                className={cn('truncate text-sm', delivery.actionType === 'webhook' && 'font-mono')}
+                className="truncate font-mono text-sm"
                 title={target}
               >
                 {target}

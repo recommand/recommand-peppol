@@ -9,10 +9,32 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
 import { useTeamVerificationSettings } from "@peppol/components/companies/peppol-status";
 import { CreateCompanyWizard, type CreateCompanyWizardState } from "@peppol/components/create-company-wizard";
-import type { Company } from "@peppol/types/company";
+import type { Company, CompanyFormData } from "@peppol/types/company";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+
+/**
+ * The request that creates the company as entered so far, with a placeholder for
+ * what is still empty. Optional numbers are left out once the other one is given.
+ */
+function createCompanyRequestExample(draft: CompanyFormData | undefined): Record<string, string | boolean> {
+  const value = (text: string | null | undefined) => text?.trim() || "…";
+  const vatNumber = draft?.vatNumber?.trim();
+  const enterpriseNumber = draft?.enterpriseNumber?.trim();
+  return {
+    name: value(draft?.name),
+    address: value(draft?.address),
+    postalCode: value(draft?.postalCode),
+    city: value(draft?.city),
+    country: draft?.country || "…",
+    ...(vatNumber || !enterpriseNumber ? { vatNumber: value(vatNumber) } : {}),
+    ...(enterpriseNumber
+      ? { ...(draft?.enterpriseNumberScheme ? { enterpriseNumberScheme: draft.enterpriseNumberScheme } : {}), enterpriseNumber }
+      : {}),
+    isSmpRecipient: draft?.isSmpRecipient ?? false,
+  };
+}
 
 type NextStep = { key: string; title: string; description: string; state: "done" | "current" | "upcoming" };
 
@@ -88,7 +110,7 @@ export default function AddCompanyPage() {
 
   const apiExample = onVerificationStep && company
     ? `POST /api/v1/companies/${company.id}/verify\n→ { "verificationUrl": "https://…" }`
-    : `POST /api/v1/companies\n{ "name": "…", "address": "…", "postalCode": "…",\n  "city": "…", "country": "BE", "vatNumber": "…" }`;
+    : `POST /api/v1/companies\n${JSON.stringify(createCompanyRequestExample(state?.draft), null, 2)}`;
 
   return (
     <PageTemplate
@@ -107,8 +129,8 @@ export default function AddCompanyPage() {
               teamId={activeTeam.id}
               verificationRequirements={settings.verificationRequirements}
               useTestNetwork={settings.useTestNetwork}
+              isPlayground={settings.isPlayground}
               onComplete={handleComplete}
-              onCancel={() => navigate("/companies")}
               onStateChange={setState}
               stepParam="step"
             />

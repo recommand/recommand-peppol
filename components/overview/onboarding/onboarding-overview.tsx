@@ -102,7 +102,8 @@ export function OnboardingOverview({ teamId, teamName, state }: { teamId: string
             skipId: OVERVIEW_ONBOARDING_STEPS.VERIFICATION,
           },
         ]
-      : state.companies.length > 0
+      : // A playground's companies need no verification, so the step is left out there.
+        state.companies.length > 0 && !state.isPlayground
         ? [
             {
               id: "verify",

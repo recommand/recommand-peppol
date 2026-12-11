@@ -1,5 +1,13 @@
 import { useTranslation } from '@core/hooks/use-translation';
-import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 // The API reports a request that does not match its schema per field, keyed by
 // the field's path in the request ("document.buyer.name") with the path
@@ -16,6 +24,11 @@ export type SendErrors = {
   other: string[];
 };
 
+// A document that fails its validation rules comes back with a general
+// headline next to the rules it broke. The headline adds nothing to a list of
+// those rules, so it is only kept when it is all there is.
+const GENERAL_VALIDATION_HEADLINE = /^Document validation failed\b/;
+
 export function parseSendErrors(
   errors: Record<string, string[] | undefined> | undefined,
 ): SendErrors {
@@ -31,7 +44,9 @@ export function parseSendErrors(
       message.startsWith(`${key}: `) ? message.slice(key.length + 2) : message,
     );
   }
-  return { fields, other };
+  const specific = other.filter((message) => !GENERAL_VALIDATION_HEADLINE.test(message));
+  const hasSpecific = specific.length > 0 || Object.keys(fields).length > 0;
+  return { fields, other: hasSpecific ? specific : other };
 }
 
 /** The value at a dotted path of the request, to tell whether it changed since. */
@@ -117,6 +132,15 @@ export function useFieldError(path: string): string | undefined {
   return useFieldErrors()(path);
 }
 
+/** Whether the errors of a field only say that it is empty. */
+export function useOnlyMissing(): (path: string) => boolean {
+  const { fields } = useContext(SendErrorsContext);
+  return (path) => {
+    const messages = fields[path];
+    return !!messages && messages.length > 0 && messages.every(isMissingValueMessage);
+  };
+}
+
 /** Whether any field under one of the paths has an error. */
 export function useHasErrorUnder(prefixes: string[]): boolean {
   const { fields } = useContext(SendErrorsContext);
@@ -159,10 +183,29 @@ export function useSectionError(paths: string[]): string | undefined {
     .join(' ');
 }
 
+/**
+ * The errors of a section, above its fields. Once its errors are resolved, its
+ * space stays taken until the next attempt: the fields under it would
+ * otherwise move up while they are being filled in.
+ */
 export function SectionError({ children }: { children?: ReactNode }) {
-  if (!children) return null;
+  const { attempt } = useContext(SendErrorsContext);
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [kept, setKept] = useState<{ attempt: number; height: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!children || !ref.current) return;
+    const height = ref.current.offsetHeight;
+    setKept((current) =>
+      current?.attempt === attempt && current.height === height ? current : { attempt, height },
+    );
+  });
+
+  if (!children) {
+    return kept?.attempt === attempt ? <div aria-hidden="true" style={{ height: kept.height }} /> : null;
+  }
   return (
-    <p role="alert" className="text-xs text-destructive">
+    <p ref={ref} role="alert" className="text-xs text-destructive">
       {children}
     </p>
   );

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Company, CompanyFormData } from "@peppol/types/company";
 import { defaultCompanyFormData } from "@peppol/types/company";
-import { Step1Vat } from "./step-1-vat";
+import { Step1Vat, type VatLookupDetails } from "./step-1-vat";
 import { Step2Info } from "./step-2-info";
 import { Step3Usage } from "./step-3-usage";
 import { Step4Create } from "./step-4-create";
@@ -16,6 +16,9 @@ import { cn } from "@core/lib/utils";
 import { COUNTRIES } from "@peppol/utils/countries";
 import { createRegionNames, regionDisplayName } from "@core/lib/regions";
 import { getCompanyIdentifiers } from "@peppol/components/companies/company-data";
+import { hasRequiredCompanyDetails } from "@peppol/components/company-form-fields";
+import { defaultVatNumberIdentifier, derivedDefaultIdentifiers, enterpriseNumberIdentifierScheme } from "@peppol/utils/identifier-validation";
+import { cleanEnterpriseNumber, cleanVatNumber } from "@peppol/utils/util";
 
 export type CreateCompanyWizardState = {
     /** The step shown, counted from 1. */
@@ -32,6 +35,8 @@ export type CreateCompanyWizardState = {
     isSmpRecipient: boolean;
     /** Whether details have been entered that are lost when leaving, because the company is not created yet. */
     hasUnsavedChanges: boolean;
+    /** The details as they stand, including what is typed in the open step, for a page that mirrors them. */
+    draft: CompanyFormData;
 };
 
 type CreateCompanyWizardProps = {
@@ -39,9 +44,12 @@ type CreateCompanyWizardProps = {
     verificationRequirements: "strict" | "trusted" | "lax" | null;
     /** Whether the team is on the Peppol test network, where French companies follow the team's verification level. */
     useTestNetwork: boolean;
+    /** A playground never asks for verification, as it never reaches the Peppol network. */
+    isPlayground?: boolean;
     initialData?: Partial<CompanyFormData>;
     onComplete: (company: Company) => void;
-    onCancel: () => void;
+    /** Leaving the flow. Without it the first step has no cancel button, for a page that offers its own. */
+    onCancel?: () => void;
     /**
      * Leave out the cancel button on the first step, because the page offers to
      * set the company up later itself, and offer that when a company cannot be
@@ -59,6 +67,28 @@ type CreateCompanyWizardProps = {
     stepParam?: string;
 };
 
+type CompletableStep = "vat" | "info" | "usage";
+
+/**
+ * Whether the company gets a Peppol identifier from its numbers when it is created,
+ * as the server derives them: the enterprise number under its scheme, the VAT number
+ * under the country's VAT scheme, and identifiers the country builds from either. A
+ * Belgian enterprise number is taken from the VAT number when it is left out.
+ */
+function getsDefaultIdentifier(data: CompanyFormData): boolean {
+    const vatNumber = cleanVatNumber(data.vatNumber) || null;
+    let enterpriseNumber = cleanEnterpriseNumber(data.enterpriseNumber) || null;
+    if (!enterpriseNumber && vatNumber && data.country === "BE") {
+        enterpriseNumber = vatNumber.replace(/^BE/, "");
+    }
+    const numbers = { vatNumber, enterpriseNumber };
+    return Boolean(
+        (enterpriseNumber && enterpriseNumberIdentifierScheme(data.country, data.enterpriseNumberScheme)) ||
+            defaultVatNumberIdentifier(data.country, numbers) ||
+            derivedDefaultIdentifiers(data.country, numbers).length > 0
+    );
+}
+
 type DisplayStep = {
     key: "vat" | "info" | "usage" | "identifiers" | "verification";
     title: string;
@@ -70,9 +100,12 @@ type DisplayStep = {
  * Creates a company step by step: country and VAT, company information,
  * sending and receiving (which creates the company), its Peppol identifiers and,
  * when the team requires it, verification. Finished steps stay listed with a
- * summary, and can be opened again until the company is created.
+ * summary, and can be opened again until the company is created. A step opened
+ * again does not undo the steps after it: they stay finished unless the change
+ * makes them invalid, and Next goes on to the first step still to be done.
  */
-export function CreateCompanyWizard({ teamId, verificationRequirements, useTestNetwork, initialData, onComplete, onCancel, offerSetUpLater = false, onStateChange, stepParam }: CreateCompanyWizardProps) {
+export function CreateCompanyWizard({ teamId, verificationRequirements, useTestNetwork,
+    isPlayground = false, initialData, onComplete, onCancel, offerSetUpLater = false, onStateChange, stepParam }: CreateCompanyWizardProps) {
     const { t, language } = useTranslation();
     const [searchParams, setSearchParams] = useSearchParams();
     const regionNames = createRegionNames(language);
@@ -87,9 +120,21 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
     const [verificationLogId, setVerificationLogId] = useState<string | null>(null);
     const [identifierSummary, setIdentifierSummary] = useState<string | null>(null);
     const [isCreating, setIsCreating] = useState(false);
+    // The steps before the company is created that were finished and are still valid.
+    const [completed, setCompleted] = useState<Record<CompletableStep, boolean>>({ vat: false, info: false, usage: false });
+    const [lookedUpVatNumber, setLookedUpVatNumber] = useState<string | null>(null);
+    // What is typed in the open step before it is confirmed, so a page can mirror it.
+    const [stepDraft, setStepDraft] = useState<Partial<CompanyFormData>>({});
+    // Why creating the company failed, shown in the step it was sent back to.
+    const [createError, setCreateError] = useState<string | null>(null);
 
-    const verificationEnforced = isVerificationEnforced({ verificationRequirements, country: createdCompany?.country ?? formData.country, useTestNetwork });
-    const verificationRequired = verificationRequirements === "lax" || verificationEnforced;
+    const goToStep = (next: number) => {
+        setStepDraft({});
+        setStep(next);
+    };
+
+    const verificationEnforced = isVerificationEnforced({ isPlayground, verificationRequirements, country: createdCompany?.country ?? formData.country, useTestNetwork });
+    const verificationRequired = !isPlayground && (verificationRequirements === "lax" || verificationEnforced);
 
     const displaySteps: DisplayStep[] = [
         { key: "vat", title: t`Country and VAT`, internal: [1] },
@@ -101,6 +146,8 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
     const currentIndex = Math.max(0, displaySteps.findIndex((displayStep) => displayStep.internal.includes(step)));
 
     const hasUnsavedChanges = !createdCompany && step > 1;
+    const draft: CompanyFormData = { ...formData, ...stepDraft };
+    const draftKey = JSON.stringify(draft);
     const urlStep = stepParam ? searchParams.get(stepParam) : null;
 
     useEffect(() => {
@@ -126,10 +173,11 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
             verificationRequired,
             verificationEnforced,
             name: createdCompany?.name ?? formData.name,
-            isSmpRecipient: createdCompany?.isSmpRecipient ?? formData.isSmpRecipient,
+            isSmpRecipient: createdCompany?.isSmpRecipient ?? draft.isSmpRecipient,
             hasUnsavedChanges,
+            draft,
         });
-    }, [currentIndex, displaySteps.length, createdCompany, verificationRequired, verificationEnforced, formData.name, formData.isSmpRecipient, hasUnsavedChanges]);
+    }, [currentIndex, displaySteps.length, createdCompany, verificationRequired, verificationEnforced, formData.name, hasUnsavedChanges, draftKey]);
 
     const mergeData = (partial: Partial<CompanyFormData>) => {
         setFormData((prev) => ({ ...prev, ...partial }));
@@ -147,7 +195,7 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
     const afterIdentifiers = () => {
         if (verificationRequired) {
             loadIdentifierSummary(createdCompany!);
-            setStep(6);
+            goToStep(6);
         } else {
             onComplete(createdCompany!);
         }
@@ -167,6 +215,21 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
         verification: null,
     };
 
+    const finishIdentity = (identity: Partial<CompanyFormData>, lookup: { vatNumber: string; details: VatLookupDetails } | null) => {
+        const merged = { ...formData, ...identity, ...lookup?.details };
+        // Details looked up for another VAT number replace the ones entered, so they are checked again.
+        const detailsReplaced =
+            lookup !== null &&
+            (["name", "address", "postalCode", "city"] as const).some((key) => (formData[key] ?? "") !== (lookup.details[key] ?? ""));
+        const infoDone = completed.info && !detailsReplaced && hasRequiredCompanyDetails(merged);
+        if (lookup) setLookedUpVatNumber(lookup.vatNumber);
+        setFormData(merged);
+        setCompleted((previous) => ({ ...previous, vat: true, info: infoDone }));
+        setCreateError(null);
+        // Creating the company always waits for the sending and receiving step to be confirmed.
+        goToStep(infoDone ? 3 : 2);
+    };
+
     const editTarget = (displayStep: DisplayStep): number | null => {
         if (displayStep.key === "identifiers") return step === 6 ? 5 : null;
         // While the company is being created the answer still moves the flow
@@ -182,37 +245,45 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
                     <Step1Vat
                         teamId={teamId}
                         data={formData}
-                        onNext={(data) => {
-                            mergeData(data);
-                            setStep(2);
-                        }}
+                        lookedUpVatNumber={lookedUpVatNumber}
+                        onNext={finishIdentity}
+                        onDraftChange={setStepDraft}
                         onCancel={onCancel}
                         offerSetUpLater={offerSetUpLater}
+                        createError={createError}
                     />
                 );
             case 2:
                 return (
                     <Step2Info
                         data={formData}
+                        createError={createError}
                         onNext={(data) => {
                             mergeData(data);
-                            setStep(3);
+                            setCompleted((previous) => ({ ...previous, info: true }));
+                            setCreateError(null);
+                            goToStep(3);
                         }}
                         onBack={(data) => {
                             mergeData(data);
-                            setStep(1);
+                            setCompleted((previous) => ({ ...previous, info: previous.info && hasRequiredCompanyDetails({ ...formData, ...data }) }));
+                            goToStep(1);
                         }}
+                        onDraftChange={setStepDraft}
                     />
                 );
             case 3:
                 return (
                     <Step3Usage
                         isSmpRecipient={formData.isSmpRecipient}
+                        hasDefaultIdentifier={getsDefaultIdentifier(formData)}
                         onNext={(isSmpRecipient) => {
                             mergeData({ isSmpRecipient });
-                            setStep(4);
+                            setCompleted((previous) => ({ ...previous, usage: true }));
+                            goToStep(4);
                         }}
-                        onBack={() => setStep(2)}
+                        onBack={() => goToStep(2)}
+                        onDraftChange={(isSmpRecipient) => setStepDraft({ isSmpRecipient })}
                     />
                 );
             case 4:
@@ -225,10 +296,13 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
                             setCreatedCompany(company);
                             setVerificationUrl(url);
                             setVerificationLogId(logId);
-                            setStep(5);
+                            goToStep(5);
                         }}
-                        onBack={() => setStep(3)}
-                        onEdit={() => setStep(1)}
+                        onBack={() => goToStep(3)}
+                        onEdit={(target, message) => {
+                            setCreateError(message);
+                            goToStep(target === "details" ? 2 : 1);
+                        }}
                         onSetUpLater={offerSetUpLater ? onCancel : undefined}
                     />
                 );
@@ -239,6 +313,7 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
                         company={createdCompany}
                         verificationRequirements={verificationRequirements}
                         useTestNetwork={useTestNetwork}
+                        isPlayground={isPlayground}
                         onNext={afterIdentifiers}
                     />
                 ) : null;
@@ -260,9 +335,12 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
     return (
         <ol className="flex flex-col rounded-lg border">
             {displaySteps.map((displayStep, index) => {
-                const state = index < currentIndex ? "done" : index === currentIndex ? "current" : "upcoming";
+                // A step after the open one stays done when it was finished and is still valid.
+                const finishedLater = index > currentIndex && !createdCompany && displayStep.key in completed && completed[displayStep.key as CompletableStep];
+                const state = index < currentIndex || finishedLater ? "done" : index === currentIndex ? "current" : "upcoming";
                 const number = String(index + 1).padStart(2, "0");
-                const target = state === "done" ? editTarget(displayStep) : null;
+                // Only earlier steps open from here: a later one is reached with Next, so the open step is checked first.
+                const target = state === "done" && index < currentIndex ? editTarget(displayStep) : null;
                 const summary = state === "done" ? summaries[displayStep.key] : null;
                 return (
                     <li key={displayStep.key} className="border-b last:border-b-0">
@@ -284,7 +362,7 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
                             </span>
                             {summary && <span className="hidden min-w-0 flex-1 truncate text-sm text-foreground/80 sm:block">{summary}</span>}
                             {target !== null && (
-                                <Button type="button" variant="ghost" size="sm" className="-my-1 ml-auto" onClick={() => setStep(target)}>
+                                <Button type="button" variant="ghost" size="sm" className="-my-1 ml-auto" onClick={() => goToStep(target)}>
                                     {t`Edit`}
                                 </Button>
                             )}

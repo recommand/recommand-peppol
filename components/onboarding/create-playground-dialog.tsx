@@ -58,10 +58,12 @@ export function CreatePlaygroundDialog({
       onSubmit={handleSubmit}
     >
       <FormField label={t`Playground name`} htmlFor="playground-name">
+        {/* No autoFocus: the dialog focuses its first field itself once it is open. An input
+            that takes the focus while it mounts makes the dialog skip that, and the team
+            panel the dialog is opened from then hands the focus back to its own button. */}
         <Input
           id="playground-name"
           required
-          autoFocus
           autoComplete="off"
           value={name}
           onChange={(event) => setName(event.target.value)}

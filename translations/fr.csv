@@ -1499,3 +1499,25 @@ Remove label {0},Retirer le libellé {0}
 Mark as read or unread,Marquer comme lu ou non lu
 Choose a value or remove this condition.,Choisissez une valeur ou supprimez cette condition.
 Fill in or remove the empty condition before saving.,Complétez ou supprimez la condition vide avant d'enregistrer.
+{0} is not a valid email address,{0} n'est pas une adresse e-mail valide
+These are not valid email addresses: {0},Ces adresses e-mail ne sont pas valides : {0}
+Add at least one email address,Ajoutez au moins une adresse e-mail
+Enter a valid URL,Saisissez une URL valide
+Enter the URL of your endpoint,Saisissez l'URL de votre point de terminaison
+Rules for every event,Règles pour chaque événement
+Belgian businesses without a VAT number enter their 10 digit enterprise number here. With a VAT number it is taken from that.,Les entreprises belges sans numéro de TVA saisissent ici leur numéro d'entreprise à 10 chiffres. Avec un numéro de TVA il en est déduit.
+No Peppol identifier yet,Pas encore d'identifiant Peppol
+Sending and receiving both need a Peppol identifier. None can be made from the numbers you entered: go back to add a VAT or enterprise number or add an identifier in the next step.,L'envoi et la réception nécessitent tous deux un identifiant Peppol. Aucun ne peut être créé à partir des numéros saisis : revenez en arrière pour ajouter un numéro de TVA ou d'entreprise ou ajoutez un identifiant à l'étape suivante.
+The company is created. You can change its details later on the company page.,L'entreprise est créée. Vous pourrez modifier ses informations plus tard sur la page de l'entreprise.
+The company needs a Peppol identifier to send or receive documents. Add one here or later on the company page.,L'entreprise a besoin d'un identifiant Peppol pour envoyer ou recevoir des documents. Ajoutez-en un ici ou plus tard sur la page de l'entreprise.
+PDF preview,Aperçu PDF
+Incoming: {0},Entrant : {0}
+Outgoing: {0},Sortant : {0}
+1 needs attention,1 nécessite une action
+Add at least one line.,Ajoutez au moins une ligne.
+{0} problems,{0} problèmes
+Show all,Tout afficher
+Show less,Afficher moins
+The document was not sent: the company has to be verified first.,Le document n'a pas été envoyé : l'entreprise doit d'abord être vérifiée.
+Search countries...,Rechercher un pays...
+No country found.,Aucun pays trouvé.

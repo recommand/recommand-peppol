@@ -140,11 +140,13 @@ export function ExportDocumentsDialog({
         toast.success(t`Documents exported successfully`);
     };
 
-    const setRange = (start: Date, end: Date) => {
-        setStartDateTime(formatDateTimeLocal(start));
-        setEndDateTime(formatDateTimeLocal(end));
-        setErrors({});
-    };
+    // The ranges offered in one click; the one the fields hold shows as chosen.
+    const now = new Date();
+    const monthStart = (offset: number) => formatDateTimeLocal(new Date(now.getFullYear(), now.getMonth() + offset, 1, 0, 0, 0));
+    const presets = [
+        { label: t`Last month`, start: monthStart(-1), end: monthStart(0) },
+        { label: t`This month`, start: monthStart(0), end: monthStart(1) },
+    ];
 
     return (
         <FormDialog
@@ -158,34 +160,25 @@ export function ExportDocumentsDialog({
             onSubmit={handleExport}
         >
             <div className="flex items-center gap-1">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                        const now = new Date();
-                        setRange(
-                            new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0),
-                            new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0)
-                        );
-                    }}
-                >
-                    {t`Last month`}
-                </Button>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                        const now = new Date();
-                        setRange(
-                            new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0),
-                            new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 0)
-                        );
-                    }}
-                >
-                    {t`This month`}
-                </Button>
+                {presets.map((preset) => {
+                    const isActive = startDateTime === preset.start && endDateTime === preset.end;
+                    return (
+                        <Button
+                            key={preset.label}
+                            type="button"
+                            variant={isActive ? "secondary" : "ghost"}
+                            size="sm"
+                            aria-pressed={isActive}
+                            onClick={() => {
+                                setStartDateTime(preset.start);
+                                setEndDateTime(preset.end);
+                                setErrors({});
+                            }}
+                        >
+                            {preset.label}
+                        </Button>
+                    );
+                })}
             </div>
             <FormField label={t`From (inclusive)`} htmlFor="export-start" error={errors.startDateTime}>
                 <Input

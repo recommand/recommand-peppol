@@ -101,7 +101,12 @@ export function LabelPanel({
           {t`Label`}
         </span>
       }
-      title={label ? value.name.trim() || label.name : value.name.trim() || t`New label`}
+      title={
+        // On one line, so a long name typed in the form does not move the form
+        <span className="block truncate">
+          {label ? value.name.trim() || label.name : value.name.trim() || t`New label`}
+        </span>
+      }
       subtitle={
         label ? (
           <>
@@ -155,13 +160,14 @@ export function LabelPanel({
       }
     >
       <form id="label-panel-form" onSubmit={handleSubmit} className="flex flex-col gap-6">
-        <LabelForm value={value} onChange={setValue} />
+        <LabelForm value={value} onChange={setValue} focusName={!label} />
       </form>
 
       {label && (
         <>
           <DetailSection title={t`Assign from the API`}>
-            <CodeBlock code={`POST   ${path}\nDELETE ${path}`} copyable />
+            {/* Room at the right for the copy button, so it does not cover the path */}
+            <CodeBlock code={`POST   ${path}\nDELETE ${path}`} copyable className="[&>pre]:pr-10" />
             <p className="text-xs text-muted-foreground">{t`DELETE on the same path removes it again.`}</p>
           </DetailSection>
 

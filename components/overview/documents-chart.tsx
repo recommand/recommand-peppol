@@ -95,8 +95,9 @@ export function DocumentsChart({
           config={config}
           className={cn("aspect-auto h-60 w-full transition-opacity", isStale && "opacity-50")}
         >
-          {/* The left margin leaves room for the first date label, centred under the first bar. */}
-          <BarChart data={data} barCategoryGap="18%" margin={{ left: 16 }} accessibilityLayer>
+          {/* The left margin leaves room for the first date label, centred under the first bar.
+              The bars stop widening at maxBarSize, so a short period does not draw wide blocks. */}
+          <BarChart data={data} barCategoryGap="18%" maxBarSize={24} margin={{ left: 16 }} accessibilityLayer>
             <CartesianGrid vertical={false} />
             <XAxis
               dataKey="date"

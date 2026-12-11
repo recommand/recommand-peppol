@@ -21,7 +21,6 @@ import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam } from "@core/hooks/user";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Loader2 } from "lucide-react";
 import { ColumnHeader } from "@core/components/data-table/column-header";
 import type { Company } from "@peppol/types/company";
 import { DataTableToolbar, type FilterConfig } from "@core/components/data-table/toolbar";
@@ -52,19 +51,32 @@ const client = rc<Companies>("peppol");
 const VIEWS = ["all", "receiving", "attention"] as const;
 type View = (typeof VIEWS)[number];
 
-type CompanyRow = Company & { peppolStatus: CompanyPeppolStatus };
+type CompanyRow = Company & {
+  peppolStatus: CompanyPeppolStatus;
+  /** The search, as typed, that one of the company's Peppol identifiers matched on the server. */
+  identifierMatch: string | null;
+};
+
+/** A non-breaking space, which keeps the description's line while the counts load. */
+const LOADING_DESCRIPTION = "\u00a0";
+
+/** The shortest search that is also looked up among the companies' Peppol identifiers. */
+const MIN_IDENTIFIER_SEARCH = 3;
 
 const normalize = (value: string | null | undefined) => (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /**
  * Finds a company by name, ID, city, VAT or enterprise number, also when the
  * number is written as a Peppol ID with its scheme in front (such as
- * 0208:0123456789).
+ * 0208:0123456789), or by any of its other Peppol identifiers, which the
+ * server looks up.
  */
 const companySearch: FilterFn<CompanyRow> = (row, _columnId, value) => {
-  const query = String(value ?? "").trim().toLowerCase();
+  const typed = String(value ?? "").trim();
+  const query = typed.toLowerCase();
   if (!query) return true;
   const company = row.original;
+  if (company.identifierMatch !== null && company.identifierMatch === typed) return true;
   if ([company.name, company.id, company.city].some((value) => (value ?? "").toLowerCase().includes(query))) {
     return true;
   }
@@ -82,34 +94,40 @@ export default function Page() {
   const modeLabel = useCompanyModeLabel();
   const settings = useTeamVerificationSettings();
 
-  const { columnVisibility, setColumnVisibility, paginationState, onPaginationChange } = useDataTableState({
+  const {
+    columnVisibility,
+    setColumnVisibility,
+    paginationState,
+    onPaginationChange,
+    columnFilters,
+    setColumnFilters,
+    updateSearchParams,
+  } = useDataTableState({
     tableId: "companies",
     defaultLimit: 10,
     defaultColumnVisibility: { country: false },
+    urlFilters: ["country"],
   });
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";
-  const panel = useEntityPanel({ param: "company", fullPageHref: (id) => `/companies/${id}` });
-  const setSearchParam = useCallback(
-    (key: string, value: string | null) => {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (value === null) next.delete(key);
-          else next.set(key, value);
-          return next;
-        },
-        { replace: true }
-      );
+  const setView = useCallback(
+    (next: View) => {
+      updateSearchParams((params) => {
+        if (next === "all") params.delete("view");
+        else params.set("view", next);
+        params.delete("page");
+      });
     },
-    [setSearchParams]
+    [updateSearchParams]
   );
 
   const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
-  const [columnFilters, setColumnFilters] = useState<{ id: string; value: unknown }[]>([]);
+  // The companies with a Peppol identifier that matches the search, as the
+  // server found them for that search.
+  const [identifierMatches, setIdentifierMatches] = useState<{ search: string; ids: Set<string> } | null>(null);
   const activeTeam = useActiveTeam();
 
   const fetchCompanies = useCallback(async () => {
@@ -145,9 +163,41 @@ export default function Page() {
     fetchCompanies();
   }, [fetchCompanies]);
 
+  const search = globalFilter.trim();
+  useEffect(() => {
+    const teamId = activeTeam?.id;
+    if (!teamId || search.length < MIN_IDENTIFIER_SEARCH) {
+      setIdentifierMatches(null);
+      return;
+    }
+    let cancelled = false;
+    const timeout = setTimeout(async () => {
+      try {
+        const response = await client[":teamId"]["companies"].$get({
+          param: { teamId },
+          query: { identifier: search },
+        });
+        const json = await response.json();
+        if (cancelled || !json.success || !Array.isArray(json.companies)) return;
+        setIdentifierMatches({ search, ids: new Set(json.companies.map((company: { id: string }) => company.id)) });
+      } catch (error) {
+        console.error("Error searching companies by Peppol identifier:", error);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [activeTeam?.id, search]);
+
   const rows = useMemo<CompanyRow[]>(
-    () => companies.map((company) => ({ ...company, peppolStatus: getCompanyPeppolStatus(company, settings) })),
-    [companies, settings]
+    () =>
+      companies.map((company) => ({
+        ...company,
+        peppolStatus: getCompanyPeppolStatus(company, settings),
+        identifierMatch: identifierMatches?.ids.has(company.id) ? identifierMatches.search : null,
+      })),
+    [companies, settings, identifierMatches]
   );
   const counts = useMemo(
     () => ({
@@ -241,7 +291,11 @@ export default function Page() {
         if (identifiers === undefined) return <span className="text-muted-foreground">…</span>;
         const schemes = [...new Set(identifiers.map((identifier) => identifier.scheme))];
         return (
-          <span className="font-mono text-sm text-foreground/80">{schemes.length > 0 ? schemes.join(" · ") : "—"}</span>
+          schemes.length > 0 ? (
+            <span className="font-mono text-sm text-foreground/80">{schemes.join(" · ")}</span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )
         );
       },
     },
@@ -257,7 +311,7 @@ export default function Page() {
       header: ({ column }) => <ColumnHeader column={column} title={t`Country`} />,
       meta: { label: t`Country` },
       filterFn: (row, columnId, value: string[]) => value.length === 0 || value.includes(row.getValue(columnId)),
-      cell: ({ row }) => row.original.country,
+      cell: ({ row }) => row.original.country || <span className="text-muted-foreground">—</span>,
     },
     {
       id: "documents",
@@ -288,7 +342,7 @@ export default function Page() {
     globalFilterFn: companySearch,
     onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
-    onColumnFiltersChange: setColumnFilters as never,
+    onColumnFiltersChange: setColumnFilters,
     onPaginationChange,
     state: {
       sorting,
@@ -301,6 +355,11 @@ export default function Page() {
   });
 
   const visibleIds = table.getRowModel().rows.map((row) => row.original.id);
+  const panel = useEntityPanel({
+    param: "company",
+    fullPageHref: (id) => `/companies/${id}`,
+    visibleIds: isLoading ? null : table.getFilteredRowModel().rows.map((row) => row.original.id),
+  });
   const teamId = activeTeam?.id ?? "";
   const { values: identifiersByCompany } = useKeyedLoader(
     (companyId) => getCompanyIdentifiers(teamId, companyId),
@@ -320,10 +379,7 @@ export default function Page() {
       component: (
         <FilterTabs
           value={view}
-          onValueChange={(next) => {
-            setSearchParam("view", next === "all" ? null : next);
-            onPaginationChange({ pageIndex: 0, pageSize: paginationState.pageSize });
-          }}
+          onValueChange={setView}
           options={[
             { value: "all", label: t`All`, count: counts.all },
             { value: "receiving", label: t`Receiving`, count: counts.receiving },
@@ -339,13 +395,14 @@ export default function Page() {
   const summary = [
     companies.length === 1 ? t`1 company` : t`${companies.length} companies`,
     t`${counts.receiving} receiving on Peppol`,
-    ...(counts.attention > 0 ? [t`${counts.attention} need attention`] : []),
+    ...(counts.attention === 1 ? [t`1 needs attention`] : []),
+    ...(counts.attention > 1 ? [t`${counts.attention} need attention`] : []),
   ].join(" · ");
 
   return (
     <PageTemplate
       breadcrumbs={[{ label: t`Companies` }]}
-      description={isLoading ? t`Add all companies for which you want to send or receive Peppol documents.` : summary}
+      description={isLoading ? LOADING_DESCRIPTION : summary}
       controls={<Button onClick={() => navigate("/companies/new")}>{t`Add company`}</Button>}
       aside={
         <EntityPanel panel={panel}>
@@ -360,28 +417,28 @@ export default function Page() {
         </EntityPanel>
       }
     >
-      {isLoading ? (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      ) : (
-        <>
-          <DataTableToolbar
-            table={table}
-            searchPlaceholder={t`Name, city, VAT or Peppol ID`}
-            enableGlobalSearch
-            filterColumns={filterConfigs}
-          />
-          <DataTable
-            columns={columns}
-            table={table}
-            arrangement="edge"
-            rowProps={(row) => panel.rowProps(row.original.id)}
-            keyboardNavigation
-          />
-          <DataTablePagination table={table} variant="compact" />
-        </>
-      )}
+      <DataTableToolbar
+        table={table}
+        searchPlaceholder={t`Name, city, VAT or Peppol ID`}
+        enableGlobalSearch
+        filterColumns={filterConfigs}
+        isFiltered={view !== "all"}
+        // Also clears the filters in the URL, so this last change keeps none of them
+        onReset={() =>
+          updateSearchParams((params) => {
+            for (const id of ["view", "country", "page"]) params.delete(id);
+          })
+        }
+      />
+      <DataTable
+        columns={columns}
+        table={table}
+        arrangement="edge"
+        rowProps={(row) => panel.rowProps(row.original.id)}
+        keyboardNavigation
+        isLoading={isLoading}
+      />
+      {!isLoading && <DataTablePagination table={table} variant="compact" />}
     </PageTemplate>
   );
 }
