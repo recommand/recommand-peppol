@@ -167,7 +167,7 @@ export function LabelPanel({
         <>
           <DetailSection title={t`Assign from the API`}>
             {/* Room at the right for the copy button, so it does not cover the path */}
-            <CodeBlock code={`POST   ${path}\nDELETE ${path}`} copyable className="[&>pre]:pr-10" />
+            <CodeBlock code={`POST   ${path}\nDELETE ${path}`} copyable />
             <p className="text-xs text-muted-foreground">{t`DELETE on the same path removes it again.`}</p>
           </DetailSection>
 
