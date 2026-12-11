@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, mock, spyOn } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, mock, setSystemTime, spyOn } from "bun:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Hono } from "hono";
 import { exportJWK, generateKeyPair } from "jose";
@@ -374,6 +374,27 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     const { deleteApiKey } = await import("@core/data/api-keys");
     await deleteApiKey("usr_member", TEAM_ID, "key_downloads");
     expect((await open(structuredContent.url)).status).toBe(404);
+  });
+
+  it("refuses to open one link too often, in plain text, while the client's other links still open", async () => {
+    // The limits count in fixed windows, so the clock stays in one of them
+    setSystemTime(new Date());
+    try {
+      const often = await callTool("download_document", { documentId: "doc_xml", format: "xml" });
+      const other = await callTool("download_document", { documentId: "doc_xml", format: "json" });
+      const opened = await Promise.all(Array.from({ length: 10 }, async () => (await open(often.structuredContent.url)).status));
+      expect(opened).toEqual(Array(10).fill(200));
+
+      const refused = await open(often.structuredContent.url);
+      expect(refused.status).toBe(429);
+      expect(refused.headers.get("content-type")).toStartWith("text/plain");
+      expect(await refused.text()).toBe("Too many downloads. Try again in a moment.");
+      expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+      expect(refused.headers.get("ratelimit")).toContain('"peppol.mcp_download.link";a=0;');
+      expect((await open(other.structuredContent.url)).status).toBe(200);
+    } finally {
+      setSystemTime();
+    }
   });
 
   it("purges links a day after they expired", async () => {
