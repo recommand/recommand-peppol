@@ -725,14 +725,18 @@ export function DocumentForm({
               </StatusLabel>
             )}
             {outcome?.kind === "failed" && failureSummary.length > 0 && (
+              // The clamp sits on the text: on the label it would replace the
+              // flex layout that spaces the status square from the text
               <StatusLabel
                 tone="attention"
-                className="line-clamp-2 text-xs font-normal"
+                className="items-start text-xs font-normal [&>[data-slot=status-pixel]]:mt-[3.5px]"
                 title={failureSummary.join("\n")}
               >
-                {failureSummary.length === 1
-                  ? failureSummary[0]
-                  : t`${failureSummary.length} problems: ${failureSummary.join("; ")}`}
+                <span className="line-clamp-2">
+                  {failureSummary.length === 1
+                    ? failureSummary[0]
+                    : t`${failureSummary.length} problems: ${failureSummary.join("; ")}`}
+                </span>
               </StatusLabel>
             )}
             {(!outcome || (outcome.kind === "failed" && failureSummary.length === 0)) && (
