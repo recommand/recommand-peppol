@@ -102,3 +102,32 @@ export function ValidationStatusIcon({ validation }: ValidationStatusProps) {
   }
   return null;
 }
+
+/**
+ * The validation result in one line for a details list, such as "Valid" or
+ * "2 errors". When the content was not checked, hovering it says why.
+ */
+export function ValidationDetailText({ validation }: ValidationStatusProps) {
+  const { t } = useTranslation();
+  if (!validation) {
+    return <span className="text-muted-foreground">{t`Not validated`}</span>;
+  }
+  if (validation.result === "valid") {
+    return <span>{t`Valid`}</span>;
+  }
+  const status = getValidationStatus(t, validation);
+  if (!status) return null;
+  if (status.kind === "invalid") {
+    const count = validation.errors.length;
+    return (
+      <span className="text-warning-foreground">
+        {count === 0 ? status.label : count === 1 ? t`1 error` : t`${count} errors`}
+      </span>
+    );
+  }
+  return (
+    <span className="cursor-help underline decoration-muted-foreground/60 decoration-dotted underline-offset-4" title={status.description}>
+      {status.label}
+    </span>
+  );
+}

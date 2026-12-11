@@ -25,7 +25,8 @@ import type {
 } from "@peppol/data/transmitted-documents";
 import type { Label } from "@peppol/types/label";
 import { SyntaxHighlighter } from "@peppol/components/send-document/syntax-highlighter";
-import { ValidationStatusCard } from "@peppol/components/validation-details";
+import { ValidationDetailText, ValidationStatusCard } from "@peppol/components/validation-details";
+import { DeliveryRecipients } from "@peppol/components/documents/delivery-recipients";
 import type { ValidationResponse } from "@peppol/types/validation";
 import { CsvAttachmentTable } from "@peppol/components/csv-attachment-table";
 import type { MessageLevelResponse } from "@peppol/utils/parsing/message-level-response/schemas";
@@ -373,7 +374,7 @@ export default function DocumentDetailPage() {
     .join(" · ");
 
 
-  const evidence: { file: string; description: string; download?: () => void }[] = [
+  const evidence: { file: string; description: string; download?: () => void; copy?: string }[] = [
     {
       file: "document.json",
       description: t`metadata and parsed content`,
@@ -394,6 +395,7 @@ export default function DocumentDetailPage() {
     evidence.push({
       file: "as4-receipt.xml",
       description: t`signed signal message`,
+      copy: doc.receivedPeppolSignalMessage,
       download: () =>
         downloadBlob(new Blob([doc.receivedPeppolSignalMessage ?? ""], { type: "application/xml" }), "as4-receipt.xml"),
     });
@@ -421,11 +423,9 @@ export default function DocumentDetailPage() {
       description={subtitle}
       controls={
         <>
-          {!outgoing && (
-            <AsyncButton variant="outline" onClick={handleToggleMarkAsRead}>
-              {doc.readAt ? t`Mark as unread` : t`Mark as read`}
-            </AsyncButton>
-          )}
+          <AsyncButton variant="outline" onClick={handleToggleMarkAsRead}>
+            {doc.readAt ? t`Mark as unread` : t`Mark as read`}
+          </AsyncButton>
           <ConfirmDialog
             title={t`Delete document`}
             description={t`The document and its delivery history are removed from Recommand. This cannot be undone.`}
@@ -552,8 +552,13 @@ export default function DocumentDetailPage() {
               <DetailItem label={t`Sender`} mono>
                 {doc.senderId}
               </DetailItem>
-              <DetailItem label={t`Recipient`} mono>
-                {doc.receiverId ?? doc.emailRecipients?.join(", ") ?? "—"}
+              {!outgoing && (
+                <DetailItem label={t`Recipient`} mono>
+                  {doc.receiverId ?? "—"}
+                </DetailItem>
+              )}
+              <DetailItem label={t`Validation`}>
+                <ValidationDetailText validation={doc.validation as ValidationResponse | null} />
               </DetailItem>
               <DetailItem label={t`Created`}>
                 <DateTime value={doc.createdAt} format="dateTime" />
@@ -586,6 +591,12 @@ export default function DocumentDetailPage() {
               )}
             </DetailList>
           </DetailSection>
+
+          {outgoing && (
+            <DetailSection title={t`Delivered to`}>
+              <DeliveryRecipients document={doc} />
+            </DetailSection>
+          )}
 
           <Collapsible>
             <CollapsibleTrigger className={cn("group flex w-full items-center gap-1.5 hover:text-foreground", fieldLabelClassName)}>
@@ -633,20 +644,34 @@ export default function DocumentDetailPage() {
           <DetailSection title={t`Transport evidence`}>
             <ul className="flex flex-col rounded-lg border">
               {evidence.map((item) => (
-                <li key={item.file} className="border-b last:border-b-0">
+                <li key={item.file} className="flex items-center border-b last:border-b-0">
                   {item.download ? (
                     <button
                       type="button"
                       onClick={item.download}
-                      className="flex w-full items-center justify-between gap-4 px-4 py-2 text-left hover:bg-accent"
+                      className="flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-2 text-left hover:bg-accent"
                       title={t`Download ${item.file}`}
                     >
                       <EvidenceRow file={item.file} description={item.description} />
                     </button>
                   ) : (
-                    <div className="flex items-center justify-between gap-4 px-4 py-2">
+                    <div className="flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-2">
                       <EvidenceRow file={item.file} description={item.description} />
                     </div>
+                  )}
+                  {item.copy && (
+                    <button
+                      type="button"
+                      className="flex size-9 shrink-0 items-center justify-center border-l text-muted-foreground hover:bg-accent hover:text-foreground"
+                      onClick={() => {
+                        navigator.clipboard.writeText(item.copy ?? "");
+                        toast.success(t`Copied to clipboard`);
+                      }}
+                      title={t`Copy ${item.file}`}
+                    >
+                      <span className="sr-only">{t`Copy ${item.file}`}</span>
+                      <Copy className="size-3.5" />
+                    </button>
                   )}
                 </li>
               ))}

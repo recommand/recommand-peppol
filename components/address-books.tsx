@@ -1,6 +1,8 @@
 import { PageTemplate } from "@core/components/page-template";
 import { DataTable } from "@core/components/data-table";
+import { ColumnHeader } from "@core/components/data-table/column-header";
 import { DataTablePagination } from "@core/components/data-table/pagination";
+import { DataTableViewOptions } from "@core/components/data-table/toolbar/view-options";
 import { AsyncButton } from "@core/components/async-button";
 import { DateTime } from "@core/components/date-time";
 import { EntityPanel, useEntityPanel } from "@core/components/entity-panel";
@@ -23,9 +25,17 @@ import {
 } from "@peppol/components/address-book-panel";
 import type { Customers } from "@peppol/api/customers";
 import type { Suppliers } from "@peppol/api/suppliers";
+import type { CustomerSort } from "@peppol/data/customers";
+import type { SupplierSort } from "@peppol/data/suppliers";
 import type { Labels } from "@peppol/api/labels";
 import type { Label } from "@peppol/types/label";
-import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import {
+  type ColumnDef,
+  getCoreRowModel,
+  type SortingState,
+  type Updater,
+  useReactTable,
+} from "@tanstack/react-table";
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -43,6 +53,19 @@ type Page = { entries: Entry[]; total: number; totalPages: number };
 const EXPORT_PAGE_SIZE = 100;
 const NEW_ENTRY = "new";
 
+/** The columns each list can be sorted on; the server sorts, as the list is paged. */
+const SORTABLE_COLUMNS: Record<AddressBook, string[]> = {
+  customers: ["name", "city", "createdAt"],
+  suppliers: ["name", "createdAt"],
+};
+
+/** The table's sorting as the list endpoint's `sort`, or undefined for its default order. */
+function toSortParam(book: AddressBook, sorting: SortingState) {
+  const first = sorting[0];
+  if (!first || !SORTABLE_COLUMNS[book].includes(first.id)) return undefined;
+  return `${first.desc ? "-" : ""}${first.id}`;
+}
+
 function normalizeEntry(row: Entry): Entry {
   return { ...row, peppolAddresses: Array.isArray(row.peppolAddresses) ? row.peppolAddresses : [] };
 }
@@ -50,12 +73,18 @@ function normalizeEntry(row: Entry): Entry {
 async function fetchPage(
   book: AddressBook,
   teamId: string,
-  query: { page: number; limit: number; search?: string }
+  query: { page: number; limit: number; search?: string; sort?: string }
 ): Promise<Page> {
   const response =
     book === "customers"
-      ? await customersClient[":teamId"]["customers"].$get({ param: { teamId }, query })
-      : await suppliersClient[":teamId"]["suppliers"].$get({ param: { teamId }, query });
+      ? await customersClient[":teamId"]["customers"].$get({
+          param: { teamId },
+          query: { ...query, sort: query.sort as CustomerSort | undefined },
+        })
+      : await suppliersClient[":teamId"]["suppliers"].$get({
+          param: { teamId },
+          query: { ...query, sort: query.sort as SupplierSort | undefined },
+        });
   const json = await response.json();
   if (!json.success) throw new Error("Failed to load the address book");
   const rows = ("customers" in json ? json.customers : "suppliers" in json ? json.suppliers : []) as Entry[];
@@ -149,10 +178,28 @@ export function AddressBooksPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const book: AddressBook = searchParams.get("tab") === "suppliers" ? "suppliers" : "customers";
   const isCustomers = book === "customers";
-  const { page, setPage, limit, paginationState, onPaginationChange } = useDataTableState({
+  const {
+    page,
+    setPage,
+    limit,
+    paginationState,
+    onPaginationChange,
+    sortingState,
+    onSortingChange,
+    columnVisibility,
+    setColumnVisibility,
+  } = useDataTableState({
     tableId: book,
     defaultLimit: 10,
   });
+  const sort = toSortParam(book, sortingState);
+  const handleSortingChange = useCallback(
+    (updater: Updater<SortingState>) => {
+      onSortingChange(updater);
+      setPage(1);
+    },
+    [onSortingChange, setPage]
+  );
 
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -191,7 +238,7 @@ export function AddressBooksPage() {
       return;
     }
     try {
-      const result = await fetchPage(book, teamId, { page, limit, search: query || undefined });
+      const result = await fetchPage(book, teamId, { page, limit, search: query || undefined, sort });
       // Deleting the last entries of the last page leaves that page empty.
       if (result.entries.length === 0 && result.totalPages > 0 && page > result.totalPages) {
         setPage(result.totalPages);
@@ -205,7 +252,7 @@ export function AddressBooksPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [teamId, book, page, limit, query, setPage]);
+  }, [teamId, book, page, limit, query, sort, setPage]);
 
   useEffect(() => {
     setIsLoading(true);
@@ -395,6 +442,7 @@ export function AddressBooksPage() {
       (current) => {
         const params = new URLSearchParams(current);
         params.delete("page");
+        params.delete("sort");
         params.delete("customer");
         params.delete("supplier");
         if (next === "customers") params.delete("tab");
@@ -410,7 +458,7 @@ export function AddressBooksPage() {
     try {
       const entries: Entry[] = [];
       for (let current = 1; ; current++) {
-        const result = await fetchPage(book, teamId, { page: current, limit: EXPORT_PAGE_SIZE });
+        const result = await fetchPage(book, teamId, { page: current, limit: EXPORT_PAGE_SIZE, sort });
         entries.push(...result.entries);
         if (current >= result.totalPages) break;
       }
@@ -424,19 +472,25 @@ export function AddressBooksPage() {
   const columns = useMemo<ColumnDef<Entry>[]>(() => {
     const name: ColumnDef<Entry> = {
       id: "name",
-      header: t`Name`,
+      accessorFn: (entry) => entry.name,
+      header: ({ column }) => <ColumnHeader column={column} title={t`Name`} />,
+      meta: { label: t`Name` },
+      enableHiding: false,
       cell: ({ row }) => (
         <div className="flex flex-col gap-0.5">
           <span className="font-medium">{row.original.name}</span>
           {row.original.vatNumber && (
-            <span className="font-mono text-micro text-muted-foreground">{row.original.vatNumber}</span>
+            <span className="font-mono text-xs text-muted-foreground">{row.original.vatNumber}</span>
           )}
         </div>
       ),
     };
     const peppolId: ColumnDef<Entry> = {
       id: "peppolId",
+      accessorFn: (entry) => entry.peppolAddresses.join(" "),
       header: t`Peppol ID`,
+      meta: { label: t`Peppol ID` },
+      enableSorting: false,
       cell: ({ row }) =>
         row.original.peppolAddresses.length > 0 ? (
           <div className="flex flex-col gap-0.5">
@@ -452,7 +506,9 @@ export function AddressBooksPage() {
     };
     const created: ColumnDef<Entry> = {
       id: "createdAt",
-      header: () => <div className="text-right">{t`Created`}</div>,
+      accessorFn: (entry) => entry.createdAt,
+      header: ({ column }) => <ColumnHeader column={column} title={t`Created`} className="justify-end" />,
+      meta: { label: t`Created` },
       cell: ({ row }) => (
         <div className="text-right text-xs text-foreground/80">
           <DateTime value={row.original.createdAt} format="date" />
@@ -465,7 +521,9 @@ export function AddressBooksPage() {
         peppolId,
         {
           id: "city",
-          header: t`City`,
+          accessorFn: (entry) => entry.city,
+          header: ({ column }) => <ColumnHeader column={column} title={t`City`} />,
+          meta: { label: t`City` },
           cell: ({ row }) => {
             const place = [row.original.city, row.original.country].filter(Boolean).join(" · ");
             return place ? <span className="text-xs text-foreground/80">{place}</span> : <Muted>—</Muted>;
@@ -473,7 +531,10 @@ export function AddressBooksPage() {
         },
         {
           id: "email",
+          accessorFn: (entry) => entry.email,
           header: t`Email`,
+          meta: { label: t`Email` },
+          enableSorting: false,
           cell: ({ row }) =>
             row.original.email ? (
               <span className="text-xs text-foreground/80">{row.original.email}</span>
@@ -489,7 +550,10 @@ export function AddressBooksPage() {
       peppolId,
       {
         id: "labels",
+        accessorFn: (entry) => (entry.labels ?? []).map((label) => label.name).join(" "),
         header: t`Labels`,
+        meta: { label: t`Labels` },
+        enableSorting: false,
         cell: ({ row }) => {
           const labels = row.original.labels ?? [];
           if (labels.length === 0) return <Muted>{t`None`}</Muted>;
@@ -516,9 +580,13 @@ export function AddressBooksPage() {
     data: data.entries,
     columns,
     getCoreRowModel: getCoreRowModel(),
-    state: { pagination: paginationState },
+    state: { pagination: paginationState, sorting: sortingState, columnVisibility },
     onPaginationChange,
+    onSortingChange: handleSortingChange,
+    onColumnVisibilityChange: setColumnVisibility,
     manualPagination: true,
+    manualSorting: true,
+    enableMultiSort: false,
     pageCount: data.totalPages,
     rowCount: data.total,
   });
@@ -594,6 +662,7 @@ export function AddressBooksPage() {
             aria-label={isCustomers ? t`Search customers` : t`Search suppliers`}
             className="w-full sm:w-[250px]"
           />
+          <DataTableViewOptions table={table} />
         </div>
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
