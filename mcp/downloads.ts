@@ -3,9 +3,10 @@ import "zod-openapi/extend";
 import { audit } from "@core/lib/audit";
 import type { McpToolContext } from "@core/lib/mcp/tools";
 import { McpToolError, registerTool } from "@core/lib/mcp/tools";
+import { requestPrincipal } from "@core/lib/permissions/permission-middleware";
 import type { PublicTransmittedDocumentWithLabels } from "@peppol/data/transmitted-documents";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
-import { createDownloadLink, DOWNLOAD_LINK_LIFETIME_MS } from "@peppol/data/document-download-links";
+import { createDownloadLink, DOWNLOAD_LINK_LIFETIME_MS, DOWNLOAD_LINK_PERMISSION } from "@peppol/data/document-download-links";
 import { requireDocumentAccess } from "@peppol/mcp/documents";
 import type { DocumentFileFormat } from "@peppol/utils/document-files";
 import { attachedPdf, documentFileFormats } from "@peppol/utils/document-files";
@@ -45,7 +46,12 @@ const requireRenderable = async (document: PublicTransmittedDocumentWithLabels, 
 
 /** A link that downloads the document in the format until it expires, for the user to open. The audit log records who was handed one. */
 const createLink = async ({ request, team }: McpToolContext, document: PublicTransmittedDocumentWithLabels, format: DocumentFileFormat) => {
-  const { expiresAt, id, url } = await createDownloadLink({ documentId: document.id, format, teamId: team.id });
+  const { expiresAt, id, url } = await createDownloadLink({
+    documentId: document.id,
+    format,
+    principal: requestPrincipal(request, request.var.user, team.id),
+    teamId: team.id,
+  });
   await audit(request, {
     action: "create",
     metadata: { documentId: document.id, expiresAt: expiresAt.toISOString(), format },
@@ -101,6 +107,6 @@ registerTool({
     }),
   }),
   name: "download_document",
-  permissions: ["exchange.documents.read"],
+  permissions: [DOWNLOAD_LINK_PERMISSION],
   title: "Download a document",
 });

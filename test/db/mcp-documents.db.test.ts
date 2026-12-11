@@ -16,6 +16,7 @@ let pool: Pool;
 let app: Hono;
 let authorization: string;
 let readOnlyAuthorization: string;
+let authorize: (permissionIds: string[]) => Promise<string>;
 
 const send = async (method: string, params: Record<string, unknown> = {}, as = authorization) => {
   const response = await app.request("/mcp", {
@@ -102,7 +103,7 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     const { createGrant } = await import("@core/data/oauth-grants");
     const { issueTokens } = await import("@core/data/oauth-tokens");
     const client = (await findClient("dcr_app"))!;
-    const authorize = async (permissionIds: string[]) => {
+    authorize = async (permissionIds: string[]) => {
       const { grant } = await createGrant({ client, permissionIds, teamIds: [TEAM_ID], userId: "usr_member" });
       const { accessToken } = (await issueTokens({
         grantId: grant.id,
@@ -306,6 +307,73 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     const gone = await callTool("download_document", { documentId: "doc_gone", format: "json" });
     await pool.query(`DELETE FROM peppol_transmitted_documents WHERE id = 'doc_gone'`);
     expect((await open(gone.structuredContent.url)).status).toBe(404);
+  });
+
+  it("refuses a link once the OAuth grant that made it is revoked or no longer holds the permission", async () => {
+    // A link made with a grant of its own, and that grant
+    const linkWithGrant = async () => {
+      const { url } = (await callTool("download_document", { documentId: "doc_xml", format: "xml" }, await authorize(["exchange.documents.read"])))
+        .structuredContent;
+      const { rows } = await pool.query(`SELECT grant_id FROM peppol_document_download_links ORDER BY created_at DESC LIMIT 1`);
+
+      return { grantId: rows[0].grant_id as string, url: url as string };
+    };
+
+    const narrowed = await linkWithGrant();
+    expect((await open(narrowed.url)).status).toBe(200);
+    await pool.query(`DELETE FROM principal_permissions WHERE principal_id = $1 AND permission_id = 'exchange.documents.read'`, [narrowed.grantId]);
+    const refused = await open(narrowed.url);
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).toContain("withdrawn");
+
+    const revoked = await linkWithGrant();
+    expect((await open(revoked.url)).status).toBe(200);
+    const { deleteGrant } = await import("@core/data/oauth-grants");
+    expect(await deleteGrant(revoked.grantId)).toBe(true);
+    expect((await open(revoked.url)).status).toBe(404);
+  });
+
+  it("refuses a link once its user loses the permission or leaves the team", async () => {
+    const { structuredContent } = await callTool("download_document", { documentId: "doc_xml", format: "xml" });
+
+    await pool.query(`DELETE FROM user_permissions WHERE user_id = 'usr_member' AND permission_id = 'exchange.documents.read'`);
+    try {
+      expect((await open(structuredContent.url)).status).toBe(403);
+    } finally {
+      await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('usr_member', $1, 'exchange.documents.read')`, [
+        TEAM_ID,
+      ]);
+    }
+
+    expect((await open(structuredContent.url)).status).toBe(200);
+
+    await pool.query(`DELETE FROM team_members WHERE user_id = 'usr_member'`);
+    try {
+      expect((await open(structuredContent.url)).status).toBe(403);
+    } finally {
+      await pool.query(`INSERT INTO team_members (team_id, user_id) VALUES ($1, 'usr_member')`, [TEAM_ID]);
+    }
+  });
+
+  it("refuses a link made with an API key once the key expires or is deleted", async () => {
+    await pool.query(`INSERT INTO api_keys (id, name, team_id, user_id, secret_hash) VALUES ('key_downloads', 'Key', $1, 'usr_member', $2)`, [
+      TEAM_ID,
+      await Bun.password.hash("secret", { algorithm: "bcrypt", cost: 4 }),
+    ]);
+    await pool.query(
+      `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('api_key', 'key_downloads', $1, 'exchange.documents.read')`,
+      [TEAM_ID]
+    );
+    const withKey = `Basic ${Buffer.from("key_downloads:secret").toString("base64")}`;
+    const { structuredContent } = await callTool("download_document", { documentId: "doc_xml", format: "xml" }, withKey);
+    expect((await open(structuredContent.url)).status).toBe(200);
+
+    await pool.query(`UPDATE api_keys SET expires_at = now() - interval '1 second' WHERE id = 'key_downloads'`);
+    expect((await open(structuredContent.url)).status).toBe(403);
+
+    const { deleteApiKey } = await import("@core/data/api-keys");
+    await deleteApiKey("usr_member", TEAM_ID, "key_downloads");
+    expect((await open(structuredContent.url)).status).toBe(404);
   });
 
   it("purges links a day after they expired", async () => {

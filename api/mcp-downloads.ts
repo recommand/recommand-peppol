@@ -1,5 +1,5 @@
 import { audit } from "@core/lib/audit";
-import { DOWNLOAD_LINK_PATH, findDownloadLink } from "@peppol/data/document-download-links";
+import { DOWNLOAD_LINK_PATH, findDownloadLink, holdsDownloadLinkAccess } from "@peppol/data/document-download-links";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
 import { checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlements";
 import { documentFile } from "@peppol/utils/document-files";
@@ -33,7 +33,7 @@ const downloadLinkRouteDescription = describeRoute({
   tags: ["Documents"],
   responses: {
     "200": { description: "The document's file, as an attachment" },
-    "403": plainText("The team can no longer access its documents"),
+    "403": plainText("The access the link was made with was withdrawn, or the team can no longer access its documents"),
     "404": plainText("The link, the document or the file does not exist"),
     "410": plainText("The link has expired"),
     "500": plainText("The file could not be prepared"),
@@ -50,6 +50,10 @@ server.get("/mcp/downloads/:token", downloadLinkRouteDescription, async (c) => {
     return verified.status === "expired"
       ? refuse(c, 410, "This download link has expired. Ask your assistant for a new one.")
       : refuse(c, 404, "This download link doesn't exist.");
+  }
+
+  if (!(await holdsDownloadLinkAccess(verified.link))) {
+    return refuse(c, 403, "The access this download link was made with was withdrawn. Ask your assistant for a new one.");
   }
 
   const { documentId, format, id: linkId, teamId } = verified.link;
