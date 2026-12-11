@@ -78,7 +78,7 @@ export default function Page() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const activeTeam = useActiveTeam();
-  const { eventTypes, conditionOptions, wildcardAvailable } = useRuleContext();
+  const { eventTypes, conditionOptions, wildcardAvailable, loaded: ruleContextLoaded } = useRuleContext();
   const [searchParams, setSearchParams] = useSearchParams();
   const { columnVisibility, setColumnVisibility } = useDataTableState({
     tableId: "rules",
@@ -451,7 +451,8 @@ export default function Page() {
       }
       controls={<Button onClick={() => navigate("/webhooks/new")}>{t`New rule`}</Button>}
     >
-      {isLoading ? (
+      {/* Until the names of companies and other condition values are in, a condition would show raw IDs. */}
+      {isLoading || !ruleContextLoaded ? (
         <div className="flex items-center justify-center py-8">
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>

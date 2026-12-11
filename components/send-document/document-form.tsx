@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { FormField, FormSection } from "@core/components/form-section";
+import { FormField, FormSection, KeepFieldErrorSpace } from "@core/components/form-section";
 import { Button } from "@core/components/ui/button";
 import { Spinner } from "@core/components/ui/spinner";
 import { toast } from "@core/components/ui/sonner";
@@ -720,6 +720,7 @@ export function DocumentForm({
     >
       {/* The form checks its fields itself, to report every empty one at once
           rather than the browser's first. */}
+      <KeepFieldErrorSpace.Provider value={true}>
       <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} noValidate className="flex flex-1 flex-col gap-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label={t`From`} htmlFor="company">
@@ -846,6 +847,7 @@ export function DocumentForm({
           </div>
         </div>
       </form>
+      </KeepFieldErrorSpace.Provider>
     </SendErrorsProvider>
   );
 }
