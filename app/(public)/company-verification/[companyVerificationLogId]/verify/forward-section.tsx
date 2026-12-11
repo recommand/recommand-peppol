@@ -16,8 +16,11 @@ type ForwardSectionProps = (
     | { companyVerificationLogId: string; teamId?: never; companyId?: never; onAction?: () => void }
     | { companyVerificationLogId: null; teamId: string; companyId: string; onAction?: () => void }
 ) & {
-    /** `aside` for the narrow summary beside the verification form. */
-    layout?: "default" | "aside";
+    /**
+     * `aside` for the narrow summary beside the verification form; `inline` for a line of links inside a
+     * wider step, whose form opens below it at full width.
+     */
+    layout?: "default" | "aside" | "inline";
 };
 
 export function ForwardSection({ companyVerificationLogId, teamId, companyId, onAction, layout = "default" }: ForwardSectionProps) {
@@ -167,11 +170,17 @@ export function ForwardSection({ companyVerificationLogId, teamId, companyId, on
         </div>
     );
 
-    if (isAside) {
+    if (isAside || layout === "inline") {
         return (
             <div className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1 text-[13px] leading-[18px]">
-                    <p className="text-foreground/80">{t`Not the right person to complete this?`}</p>
+                <div
+                    className={
+                        isAside
+                            ? "flex flex-col gap-1 text-[13px] leading-[18px]"
+                            : "flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm"
+                    }
+                >
+                    <p className={isAside ? "text-foreground/80" : "text-muted-foreground"}>{t`Not the right person to complete this?`}</p>
                     <div className="flex flex-wrap gap-x-4 gap-y-1">
                         <button
                             type="button"
@@ -191,7 +200,7 @@ export function ForwardSection({ companyVerificationLogId, teamId, companyId, on
                         </button>
                     </div>
                 </div>
-                {open && <div className="[&_input]:bg-background">{form}</div>}
+                {open && <div className={isAside ? "[&_input]:bg-background" : undefined}>{form}</div>}
             </div>
         );
     }
