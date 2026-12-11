@@ -50,6 +50,8 @@ export type OverviewOnboardingState = {
   companyToVerify: OnboardingCompany | null;
   /** The verified company the done step names, if any. */
   verifiedCompany: OnboardingCompany | null;
+  /** The companies that still have to be verified. */
+  unverifiedCompanies: OnboardingCompany[];
   /** The user's API keys in the team, or null when the user may not see them. */
   apiKeys: number | null;
   /** Webhook endpoints in the team's enabled rules, or null when the user may not see the rules. */
@@ -69,6 +71,8 @@ export type OverviewOnboardingState = {
   isComplete: boolean;
   /** The user may not see this team's documents, so the overview has nothing to show. */
   isDocumentAccessDenied: boolean;
+  /** The state could not be loaded: it counts as complete and lists no companies. */
+  hasFailed: boolean;
 };
 
 /**
@@ -131,7 +135,7 @@ export function useOverviewOnboarding(teamId: string): {
           teamId,
           failed: true,
           isDocumentAccessDenied: onboarding === "denied",
-          isPlayground: false,
+          isPlayground: playground?.isPlayground ?? false,
           apiKeys: null,
           hasDocument: false,
           hasSentPlaygroundDocument: false,
@@ -199,6 +203,7 @@ export function useOverviewOnboarding(teamId: string): {
       companies: facts.companies,
       companyToVerify,
       verifiedCompany,
+      unverifiedCompanies,
       apiKeys: facts.apiKeys,
       webhooks,
       failingWebhooks: webhookHealth.health?.failing ?? [],
@@ -212,6 +217,7 @@ export function useOverviewOnboarding(teamId: string): {
         facts.hasDocument ||
         (facts.companies.length > 0 && done.verification && done.apiKey && done.testDocument && done.webhookRule),
       isDocumentAccessDenied: facts.isDocumentAccessDenied,
+      hasFailed: facts.failed,
     };
   }, [facts, teamId, verificationSettings, webhookHealth, completedSteps, signUpRegistry]);
 

@@ -26,16 +26,18 @@ export function RecentDocuments({
   companiesById,
 }: {
   teamId: string;
-  companyIds: string[];
+  /** The companies to show documents of, all when empty; null while the selection is unknown, which loads nothing yet. */
+  companyIds: string[] | null;
   companiesById: Map<string, string>;
 }) {
   const { t, language } = useTranslation();
   const [documents, setDocuments] = useState<RecentDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasFailed, setHasFailed] = useState(false);
-  const companyKey = companyIds.join(",");
+  const companyKey = companyIds?.join(",") ?? null;
 
   useEffect(() => {
+    if (companyIds === null) return;
     let cancelled = false;
     setIsLoading(true);
     (async () => {
@@ -77,7 +79,7 @@ export function RecentDocuments({
           {t`All documents`}
         </Link>
       </div>
-      {isLoading ? (
+      {isLoading || companyIds === null ? (
         <div className="flex flex-col">
           {Array.from({ length: RECENT_DOCUMENTS_LIMIT }, (_, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: placeholders without identity.

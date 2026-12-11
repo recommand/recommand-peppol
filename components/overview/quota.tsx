@@ -12,6 +12,16 @@ export const OVERVIEW_QUOTA_UI_CONFIG = "overview.quota";
 export type OverviewQuotaCardProps = { teamId: string };
 export type OverviewQuotaCard = ComponentType<OverviewQuotaCardProps>;
 
+/**
+ * The quota card while it loads. The overview shows it until it knows which
+ * card the team gets, and the quota card shows the same while it loads, so
+ * the skeleton stays put.
+ */
+export function QuotaCardSkeleton() {
+  const { t } = useTranslation();
+  return <KpiCard label={t`Quota`} value="" isLoading />;
+}
+
 /** A playground sends nothing over the network and has no quota. */
 export function PlaygroundQuotaCard() {
   const { t } = useTranslation();
