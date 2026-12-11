@@ -4,6 +4,7 @@ import {
   type TopbarEnvironmentUIConfig,
 } from '@core/lib/topbar-ui-config';
 import { useUIConfigActions } from '@core/lib/ui-config-store';
+import type { ActiveTeamIsPlayground } from '@core/lib/onboarding-step-filters';
 import { ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG } from '@core/lib/onboarding-store';
 import { useIsNamingNewTeam } from '@core/lib/new-team-store';
 import { usePlayground } from '@peppol/lib/client/playgrounds';
@@ -22,10 +23,17 @@ export default function PlaygroundUI() {
 
   // While a new team is being named, the playground is still the active team,
   // but the steps shown are those of the new team, which is not a playground.
+  // Until the answer for the active team is there, it is unknown, so steps
+  // that a playground skips do not show for one in the meantime.
   const isNamingNewTeam = useIsNamingNewTeam();
+  const activeTeamIsPlayground: ActiveTeamIsPlayground = isNamingNewTeam
+    ? false
+    : playground === undefined
+      ? 'unknown'
+      : isPlayground;
   useEffect(() => {
-    setUIConfig(ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG, isPlayground && !isNamingNewTeam);
-  }, [isPlayground, isNamingNewTeam, setUIConfig]);
+    setUIConfig(ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG, activeTeamIsPlayground);
+  }, [activeTeamIsPlayground, setUIConfig]);
 
   useEffect(() => {
     if (!isPlayground) {
