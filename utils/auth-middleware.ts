@@ -387,8 +387,8 @@ export function requireIntegrationAccess() {
 
 /**
  * Refuses a company that has to be verified and is not: every company of a strict
- * team, and a company on the French production network whatever its team's level.
- * A playground's companies never have to be (see requiresCompanyVerification).
+ * team, and a company on the French production network whatever its team's level
+ * (see requiresCompanyVerification).
  */
 export function requireCompanyVerificationForStrictTeams() {
   return createMiddleware<CompanyAccessContext>(
@@ -402,7 +402,6 @@ export function requireCompanyVerificationForStrictTeams() {
 
       if (
         requiresCompanyVerification({
-          isPlayground: team.isPlayground,
           verificationRequirements: team.verificationRequirements,
           smpProvider: company.smpProvider,
           useTestNetwork: team.useTestNetwork,

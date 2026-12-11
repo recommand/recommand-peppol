@@ -12,11 +12,10 @@ type Step5Props = {
     company: Company;
     verificationRequirements: "strict" | "trusted" | "lax" | null;
     useTestNetwork: boolean;
-    isPlayground?: boolean;
     onNext: () => void;
 };
 
-export function Step5Identifiers({ teamId, company, verificationRequirements, useTestNetwork, isPlayground, onNext }: Step5Props) {
+export function Step5Identifiers({ teamId, company, verificationRequirements, useTestNetwork, onNext }: Step5Props) {
     const { t } = useTranslation();
     // Unknown until the list has loaded, so the warning does not flash.
     const [identifierCount, setIdentifierCount] = useState<number | null>(null);
@@ -40,7 +39,7 @@ export function Step5Identifiers({ teamId, company, verificationRequirements, us
                 teamId={teamId}
                 companyId={company.id}
                 isSmpRecipient={company.isSmpRecipient}
-                publishedOnSmp={company.isSmpRecipient && (!isVerificationEnforced({ isPlayground, verificationRequirements, country: company.country, useTestNetwork }) || company.isVerified)}
+                publishedOnSmp={company.isSmpRecipient && (!isVerificationEnforced({ verificationRequirements, country: company.country, useTestNetwork }) || company.isVerified)}
                 embedded
                 onLoad={(identifiers) => setIdentifierCount(identifiers.length)}
             />
