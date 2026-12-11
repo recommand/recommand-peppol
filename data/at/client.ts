@@ -1,4 +1,4 @@
-import { UserFacingError } from "@peppol/utils/util";
+import { ArratechRequestError } from "@peppol/data/at/request-error";
 
 type ArratechConfig = {
   endpoint: string;
@@ -100,7 +100,7 @@ export async function fetchArratechJson<T>(
 
   if (!response.ok) {
     const message = await untilAborted(getErrorMessage(response), options.signal);
-    throw new UserFacingError(`AT request failed: ${message}`);
+    throw new ArratechRequestError(`AT request failed: ${message}`, response.status);
   }
 
   return await untilAborted(response.json() as Promise<T>, options.signal);

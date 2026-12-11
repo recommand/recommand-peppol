@@ -21,6 +21,7 @@ import { Cron } from 'croner';
 import { UserFacingError } from '@peppol/utils/util';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { fetchArratech, getArratechConfig } from '@peppol/data/at/client';
+import { ArratechRequestError } from '@peppol/data/at/request-error';
 import { buildArratechKycFiling } from '@peppol/data/at/kyc';
 import {
   ensureApprovedKyc,
@@ -379,7 +380,10 @@ export async function processArratechOnboarding(id: string, logger: OnboardingLo
       await diagnostic.step('notify-completion', () => notifyVerificationCompletion(id, company, state));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const retryable = !(error instanceof UserFacingError) && (!(error instanceof KycOnboardingError) || error.retryable);
+      const retryable =
+        error instanceof ArratechRequestError
+          ? error.retryable
+          : !(error instanceof UserFacingError) && (!(error instanceof KycOnboardingError) || error.retryable);
       state.attempts++;
       diagnostic.emit('warn', `attempt-failed phase=${state.phase} attempts=${state.attempts} retryable=${retryable}`);
       const expired = Date.now() - Date.parse(state.resumedAt ?? state.startedAt) > 72 * 60 * 60 * 1000;

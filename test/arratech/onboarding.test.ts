@@ -21,6 +21,7 @@ let networkRegistered: boolean;
 let createdClass: string;
 let externalStatus: string;
 let kycMetaData: Record<string, string>;
+let registrationRefusal: number | null;
 const state = (): ArratechOnboarding => ({
   phase: 'submit',
   attempts: 0,
@@ -93,6 +94,10 @@ mock.module('@peppol/data/at/smp', () => ({
   getParticipantByIdentifier: async () => ({ id: 'participant', status: participantStatus }),
   upsertCompanyRegistrations: async (options: any) => {
     if (options.includeCapabilities === false) {
+      if (registrationRefusal) {
+        const { ArratechRequestError } = await import('../../data/at/request-error');
+        throw new ArratechRequestError('AT request failed: refused', registrationRefusal);
+      }
       expect(options.siret).toBe('30326504500011');
       events.push('register');
     } else {
@@ -197,6 +202,7 @@ beforeEach(() => {
   createdClass = 'EXTERNAL';
   externalStatus = 'ACTIVE';
   kycMetaData = { siren: '303265045', siret: '30326504500011' };
+  registrationRefusal = null;
 });
 
 const sendOnly = () => {
@@ -233,6 +239,25 @@ describe('durable Arratech onboarding', () => {
       if (previous === undefined) delete process.env.RUN_CRON;
       else process.env.RUN_CRON = previous;
     }
+  });
+
+  it('retries when the provider is unavailable or rate limits, and blocks on any other refusal', async () => {
+    for (const status of [503, 429, 408]) {
+      log.arratechOnboarding = state();
+      events.length = 0;
+      registrationRefusal = status;
+      await processArratechOnboarding(log.id);
+      expect(log.arratechOnboarding.phase).toBe('submit');
+      expect(log.arratechOnboarding.attempts).toBe(1);
+      expect(events).not.toContain('support');
+    }
+
+    log.arratechOnboarding = state();
+    events.length = 0;
+    registrationRefusal = 400;
+    await processArratechOnboarding(log.id);
+    expect(log.arratechOnboarding.phase).toBe('blocked');
+    expect(events).toEqual(['support']);
   });
 
   it('blocks a mismatched country before any provider writes', async () => {
