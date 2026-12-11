@@ -37,6 +37,22 @@ const limitDownloads = createMiddleware(async (c, next) => {
 });
 
 /**
+ * Offers the file as a download under its name. An attachment keeps the name its sender gave it, which can
+ * hold characters a header can't carry, so those names also go in `filename*`, percent-encoded as UTF-8,
+ * with an ASCII stand-in in `filename` for clients that don't read it.
+ *
+ * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Disposition
+ * @see https://www.rfc-editor.org/rfc/rfc6266#section-4.3
+ * @see https://www.rfc-editor.org/rfc/rfc8187#section-3.2.1
+ */
+const contentDisposition = (filename: string) => {
+  const ascii = filename.replace(/[^\x20-\x7e]|["\\]/g, "_");
+  const encoded = encodeURIComponent(filename).replace(/['()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+
+  return ascii === filename ? `attachment; filename="${filename}"` : `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+};
+
+/**
  * A download link an MCP tool handed out. The random token in the path is the only credential: the person
  * opening it has no session for the API. The link it was stored for names its document, team and format,
  * and expires.
@@ -64,17 +80,31 @@ const downloadLinkRouteDescription = describeRoute({
   ],
   responses: withRateLimitHeaders(downloadLimits, {
     "200": {
+      // The document's own formats, the types Peppol allows attachments to have, and plain bytes for any other
       content: {
         "application/json": binaryFile,
+        "application/octet-stream": binaryFile,
         "application/pdf": binaryFile,
+        "application/vnd.oasis.opendocument.spreadsheet": binaryFile,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": binaryFile,
         "application/xml": binaryFile,
         "application/zip": binaryFile,
+        "image/jpeg": binaryFile,
+        "image/png": binaryFile,
+        "text/csv": binaryFile,
       },
-      description: "The document's file, as an attachment",
+      description: "The document's file, or one of its attachments, as an attachment",
       headers: {
         "Content-Disposition": {
-          description: "Offers the file as a download named after the document.",
-          schema: { examples: ['attachment; filename="doc_01JQZ8X0M4T7RB6K9V2NDHW3PA.pdf"'], type: "string" as const },
+          description:
+            "Offers the file as a download named after the document, or an attachment under its own name, with `filename*` for a name a header can't carry as it is.",
+          schema: {
+            examples: [
+              'attachment; filename="doc_01JQZ8X0M4T7RB6K9V2NDHW3PA.pdf"',
+              "attachment; filename=\"timesheet _.csv\"; filename*=UTF-8''timesheet%20%C3%BC.csv",
+            ],
+            type: "string" as const,
+          },
         },
       },
     },
@@ -102,7 +132,7 @@ server.get("/mcp/downloads/:token", downloadLinkRouteDescription, limitDownloads
     return refuse(c, 403, "The access this download link was made with was withdrawn. Ask your assistant for a new one.");
   }
 
-  const { documentId, format, id: linkId, teamId } = verified.link;
+  const { attachmentIndex, documentId, format, id: linkId, teamId } = verified.link;
   // As the document routes do: a team that lost access to its documents can't read them through an older link
   const entitlement = await checkPeppolEntitlementForTeamId(teamId, PEPPOL_ENTITLEMENTS.DOCUMENT_ACCESS);
   if (!entitlement.allowed) {
@@ -116,7 +146,7 @@ server.get("/mcp/downloads/:token", downloadLinkRouteDescription, limitDownloads
 
   let file: Awaited<ReturnType<typeof documentFile>>;
   try {
-    file = await documentFile(document, format);
+    file = await documentFile(document, format, attachmentIndex);
   } catch (error) {
     console.error(`Failed to produce the ${format} of document ${documentId} for a download link`, error);
 
@@ -130,7 +160,13 @@ server.get("/mcp/downloads/:token", downloadLinkRouteDescription, limitDownloads
   await audit(c, {
     action: "download",
     // The token still works until the link expires, so the audit log records the route rather than the request's path
-    metadata: { format, linkId, path: `/api${DOWNLOAD_LINK_PATH}/:token`, via: "mcp_download_link" },
+    metadata: {
+      ...(attachmentIndex === null ? {} : { attachmentIndex }),
+      format,
+      linkId,
+      path: `/api${DOWNLOAD_LINK_PATH}/:token`,
+      via: "mcp_download_link",
+    },
     objectId: documentId,
     objectType: "peppol.document",
     subsystem: "peppol.mcp",
@@ -139,7 +175,7 @@ server.get("/mcp/downloads/:token", downloadLinkRouteDescription, limitDownloads
 
   c.header("Cache-Control", "private, no-store");
   c.header("Content-Type", file.contentType);
-  c.header("Content-Disposition", `attachment; filename="${file.filename}"`);
+  c.header("Content-Disposition", contentDisposition(file.filename));
 
   return c.body(file.body);
 });

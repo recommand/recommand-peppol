@@ -7,19 +7,24 @@ import { requestPrincipal } from "@core/lib/permissions/permission-middleware";
 import type { PublicTransmittedDocumentWithLabels } from "@peppol/data/transmitted-documents";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
 import { createDownloadLink, DOWNLOAD_LINK_LIFETIME_MS, DOWNLOAD_LINK_PERMISSION } from "@peppol/data/document-download-links";
+import { resolveDocumentAttachments } from "@peppol/data/offload/storage";
 import { requireDocumentAccess } from "@peppol/mcp/documents";
 import type { DocumentFileFormat } from "@peppol/utils/document-files";
-import { attachedPdf, documentFileFormats } from "@peppol/utils/document-files";
+import { attachmentAt, attachmentFileDetails, documentFileFormats, invoicePdfAttachment } from "@peppol/utils/document-files";
 import { canRenderStoredDocument } from "@peppol/utils/document-renderer";
+import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 
-const MIME_TYPES: Record<DocumentFileFormat, string> = {
+// An attachment's own name and type are used instead
+type DocumentFileFormatOfItsOwn = Exclude<DocumentFileFormat, "attachment">;
+
+const MIME_TYPES: Record<DocumentFileFormatOfItsOwn, string> = {
   json: "application/json",
   package: "application/zip",
   pdf: "application/pdf",
   xml: "application/xml",
 };
 
-const FILE_EXTENSIONS: Record<DocumentFileFormat, string> = {
+const FILE_EXTENSIONS: Record<DocumentFileFormatOfItsOwn, string> = {
   json: "json",
   package: "zip",
   pdf: "pdf",
@@ -45,8 +50,14 @@ const requireRenderable = async (document: PublicTransmittedDocumentWithLabels, 
 };
 
 /** A link that downloads the document in the format until it expires, for the user to open. The audit log records who was handed one. */
-const createLink = async ({ request, team }: McpToolContext, document: PublicTransmittedDocumentWithLabels, format: DocumentFileFormat) => {
+const createLink = async (
+  { request, team }: McpToolContext,
+  document: PublicTransmittedDocumentWithLabels,
+  format: DocumentFileFormat,
+  attachmentIndex?: number
+) => {
   const { expiresAt, id, url } = await createDownloadLink({
+    attachmentIndex,
     documentId: document.id,
     format,
     principal: requestPrincipal(request, request.var.user, team.id),
@@ -54,7 +65,12 @@ const createLink = async ({ request, team }: McpToolContext, document: PublicTra
   });
   await audit(request, {
     action: "create",
-    metadata: { documentId: document.id, expiresAt: expiresAt.toISOString(), format },
+    metadata: {
+      ...(attachmentIndex === undefined ? {} : { attachmentIndex }),
+      documentId: document.id,
+      expiresAt: expiresAt.toISOString(),
+      format,
+    },
     objectId: id,
     objectType: "peppol.document_download_link",
     subsystem: "peppol.mcp",
@@ -62,6 +78,50 @@ const createLink = async ({ request, team }: McpToolContext, document: PublicTra
   });
 
   return { expiresAt, url };
+};
+
+// The sender decides how many attachments there are and how long their names and descriptions are, so the
+// list is bounded to keep the result well within the size a tool hands back
+const LISTED_ATTACHMENTS = 20;
+const LISTED_TEXT_LENGTH = 200;
+
+const shortened = (text: string | null | undefined) => {
+  // Control characters are dropped, since JSON writes each as six characters, which would let the list
+  // outgrow that size however short its texts are
+  const printable = text?.replace(/\p{Cc}/gu, "");
+
+  return printable && printable.length > LISTED_TEXT_LENGTH ? `${printable.slice(0, LISTED_TEXT_LENGTH - 1)}…` : printable;
+};
+
+/**
+ * The attachments that can be downloaded, by the `index` the `attachment` format takes: enough for the
+ * model to tell them apart and offer one, without their contents. Past the first ones, `attachmentCount`
+ * says how many there are.
+ */
+const listAttachments = (attachments: Attachment[]) => {
+  const listed = attachments.flatMap(({ description, embeddedDocument, filename, id, mimeCode }, index) => {
+    const listedDescription = shortened(description);
+
+    return embeddedDocument
+      ? [
+          {
+            ...(listedDescription ? { description: listedDescription } : {}),
+            filename: shortened(filename),
+            id: shortened(id),
+            index,
+            mimeType: shortened(mimeCode),
+          },
+        ]
+      : [];
+  });
+  if (listed.length === 0) {
+    return {};
+  }
+
+  return {
+    ...(listed.length > LISTED_ATTACHMENTS ? { attachmentCount: listed.length } : {}),
+    attachments: listed.slice(0, LISTED_ATTACHMENTS),
+  };
 };
 
 const requireXml = (document: PublicTransmittedDocumentWithLabels) => {
@@ -72,16 +132,36 @@ const requireXml = (document: PublicTransmittedDocumentWithLabels) => {
 
 registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
-  description: `Get a link that downloads a document as a file, for the user to open: \`pdf\` is the PDF attached to it (the first, when there are several), usually the invoice as its sender issued it, or a rendering of the document when none is attached, and the result's \`pdfSource\` says which (\`attachment\` or \`rendered\`); \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; and \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF). Give the user the \`url\`: it works for ${DOWNLOAD_LINK_LIFETIME_MS / 60_000} minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.`,
-  handler: async (context, { documentId, format }) => {
+  description: `Get a link that downloads a document as a file, for the user to open. \`pdf\` is the invoice or credit note as a PDF: the one its sender attached when it can be told apart (named after the document number, described or named as the invoice, or the only PDF attached when nothing describes it as something else), or else a rendering of the document, and the result's \`pdfSource\` says which (\`attachment\` or \`rendered\`). \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF); and \`attachment\` is one of its attachments as its sender attached it, named by \`attachment\`. When the document has attachments, a \`pdf\` or \`attachment\` result lists them by \`index\` (the first ${LISTED_ATTACHMENTS}, with \`attachmentCount\` when there are more), so you can offer the user the sender's own PDF, or another attachment, when the one you got isn't what they wanted. Give the user the \`url\`: it works for ${DOWNLOAD_LINK_LIFETIME_MS / 60_000} minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.`,
+  handler: async (context, { attachment, documentId, format }) => {
+    if ((format === "attachment") !== (attachment !== undefined)) {
+      throw new McpToolError("`attachment` names the attachment to download with the `attachment` format, and goes with no other format.", "invalid_input");
+    }
+
     await requireDocumentAccess(context.team);
     const document = await findDocument(context.team.id, documentId);
-    let pdfSource: "attachment" | "rendered" | undefined;
-    if (format === "pdf") {
-      pdfSource = (await attachedPdf(document)) ? "attachment" : "rendered";
-      if (pdfSource === "rendered") {
-        await requireRenderable(document, "a PDF");
+    // Only these formats choose among the attachments, so the others neither read them nor fail when they can't be read
+    const stored = format === "attachment" || format === "pdf" ? await resolveDocumentAttachments(document) : [];
+    const listed = listAttachments(stored);
+
+    if (format === "attachment") {
+      const chosen = attachmentAt(stored, attachment!);
+      if (!chosen) {
+        throw new McpToolError(
+          `This document has no attachment ${attachment} to download. Call download_document with the \`pdf\` format to list the ones it has.`,
+          "not_found"
+        );
       }
+
+      const { contentType, filename } = attachmentFileDetails(chosen, attachment!);
+      const { expiresAt, url } = await createLink(context, document, format, attachment);
+
+      return { attachment, ...listed, documentId: document.id, expiresAt, filename, format, mimeType: contentType, url };
+    }
+
+    const pdfAttachment = format === "pdf" ? invoicePdfAttachment(document, stored) : null;
+    if (format === "pdf" && !pdfAttachment) {
+      await requireRenderable(document, "a PDF");
     } else if (format === "xml") {
       requireXml(document);
     }
@@ -89,21 +169,26 @@ registerTool({
     const { expiresAt, url } = await createLink(context, document, format);
 
     return {
-      ...(pdfSource && { pdfSource }),
+      ...(pdfAttachment ? { attachment: pdfAttachment.index } : {}),
+      ...listed,
       documentId: document.id,
       expiresAt,
       filename: `${document.id}.${FILE_EXTENSIONS[format]}`,
       format,
       mimeType: MIME_TYPES[format],
+      ...(format === "pdf" ? { pdfSource: pdfAttachment ? "attachment" : "rendered" } : {}),
       url,
     };
   },
   input: z.object({
+    attachment: z.number().int().min(0).optional().openapi({
+      description: "With the `attachment` format: the attachment to download, by its `index` in the `attachments` a download_document result lists.",
+    }),
     documentId: z.string().openapi({
       description: "The document's ID, as search_documents returns it.",
     }),
     format: z.enum(documentFileFormats).openapi({
-      description: "The file to download: `pdf`, `xml`, `json` or `package`.",
+      description: "The file to download: `pdf`, `xml`, `json`, `package` or `attachment`.",
     }),
   }),
   name: "download_document",

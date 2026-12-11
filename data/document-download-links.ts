@@ -27,6 +27,7 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 
 export type DownloadLink = {
   apiKeyId: string | null;
+  attachmentIndex: number | null;
   createdByUserId: string;
   documentId: string;
   expiresAt: Date;
@@ -53,6 +54,7 @@ export const createDownloadLink = async ({
   principal,
   ...link
 }: {
+  attachmentIndex?: number;
   documentId: string;
   format: DocumentFileFormat;
   principal: ActorPrincipal;
@@ -84,6 +86,7 @@ export const findDownloadLink = async (
   const [link] = await db
     .select({
       apiKeyId: documentDownloadLinks.apiKeyId,
+      attachmentIndex: documentDownloadLinks.attachmentIndex,
       createdByUserId: documentDownloadLinks.createdByUserId,
       documentId: documentDownloadLinks.documentId,
       expiresAt: documentDownloadLinks.expiresAt,

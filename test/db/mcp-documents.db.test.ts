@@ -86,7 +86,7 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     await seedDocument(pool, { direction: "incoming", id: "doc_xml" });
     await pool.query(`UPDATE peppol_transmitted_documents SET attachments_location = 'db', parsed = $1, xml = $2, xml_location = 'db' WHERE id = 'doc_xml'`, [
       JSON.stringify({
-        attachments: [{ embeddedDocument: "JVBERi0=", filename: "terms.pdf", mimeCode: "application/pdf" }],
+        attachments: [{ description: "General terms", embeddedDocument: "JVBERi0=", filename: "terms.pdf", mimeCode: "application/pdf" }],
         invoiceNumber: "INV-XML",
       }),
       XML,
@@ -172,6 +172,7 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
 
   it("downloads a document's JSON with its attachments, without where its payloads are stored", async () => {
     const { structuredContent } = await callTool("download_document", { documentId: "doc_xml", format: "json" });
+    expect(structuredContent).not.toHaveProperty("attachments");
     const downloaded = await (await open(structuredContent.url)).json();
     expect(downloaded).toMatchObject({ id: "doc_xml", parsed: { invoiceNumber: "INV-XML" } });
     expect(downloaded.parsed.attachments[0].embeddedDocument).toBe("JVBERi0=");
@@ -216,31 +217,146 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     }
   });
 
-  it("hands over the first attached PDF instead of a rendering", async () => {
-    const render = spyOn(globalThis, "fetch");
+  it("renders the PDF when the only attached one is described as something else, and lists the attachments", async () => {
+    const render = spyOn(globalThis, "fetch").mockImplementation((async () => new Response(new Uint8Array([37, 80, 68, 70]))) as never);
     try {
-      await seedDocument(pool, { id: "doc_attached" });
-      await pool.query(`UPDATE peppol_transmitted_documents SET attachments_location = 'db', parsed = $1, type = 'unknown' WHERE id = 'doc_attached'`, [
-        JSON.stringify({
-          attachments: [
-            { embeddedDocument: "aGk=", filename: "notes.txt", mimeCode: "text/plain" },
-            { url: "https://example.com/linked.pdf", filename: "linked.pdf", mimeCode: "application/pdf" },
-            { embeddedDocument: "JVBERi0xLjc=", filename: "invoice.pdf", mimeCode: "APPLICATION/PDF" },
-            { embeddedDocument: "JVBERi0=", filename: "terms.pdf", mimeCode: "application/pdf" },
-          ],
-        }),
-      ]);
-
-      const { structuredContent } = await callTool("download_document", { documentId: "doc_attached", format: "pdf" });
-      expect(structuredContent).toMatchObject({ filename: "doc_attached.pdf", mimeType: "application/pdf", pdfSource: "attachment" });
+      const { structuredContent } = await callTool("download_document", { documentId: "doc_xml", format: "pdf" });
+      expect(structuredContent).not.toHaveProperty("attachment");
+      expect(structuredContent).toMatchObject({
+        attachments: [{ description: "General terms", filename: "terms.pdf", index: 0, mimeType: "application/pdf" }],
+        filename: "doc_xml.pdf",
+        mimeType: "application/pdf",
+        pdfSource: "rendered",
+      });
+      expect(structuredContent.attachments[0]).not.toHaveProperty("embeddedDocument");
 
       const response = await open(structuredContent.url);
       expect(response.headers.get("content-type")).toBe("application/pdf");
-      expect(Buffer.from(await response.arrayBuffer()).toString()).toBe("%PDF-1.7");
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([37, 80, 68, 70]));
+      expect(render).toHaveBeenCalledTimes(1);
+    } finally {
+      render.mockRestore();
+    }
+  });
+
+  it("hands over the only attached PDF when it has no description", async () => {
+    const render = spyOn(globalThis, "fetch");
+    try {
+      await seedDocument(pool, { id: "doc_lone" });
+      await pool.query(`UPDATE peppol_transmitted_documents SET attachments_location = 'db', parsed = $1 WHERE id = 'doc_lone'`, [
+        JSON.stringify({
+          attachments: [{ embeddedDocument: "JVBERi0=", filename: "scan.pdf", id: "SCAN", mimeCode: "application/pdf" }],
+          invoiceNumber: "INV-LONE",
+        }),
+      ]);
+
+      const { structuredContent } = await callTool("download_document", { documentId: "doc_lone", format: "pdf" });
+      expect(structuredContent).toMatchObject({ attachment: 0, pdfSource: "attachment" });
+      expect(Buffer.from(await (await open(structuredContent.url)).arrayBuffer()).toString()).toBe("%PDF-");
       expect(render).not.toHaveBeenCalled();
     } finally {
       render.mockRestore();
     }
+  });
+
+  it("picks the attached PDF named after the document number among several, and renders when none is", async () => {
+    const render = spyOn(globalThis, "fetch").mockImplementation((async () => new Response(new Uint8Array([37, 80, 68, 70]))) as never);
+    try {
+      const attachments = [
+        { embeddedDocument: "aGk=", filename: "notes.txt", id: "NOTES", mimeCode: "text/plain" },
+        { filename: "linked.pdf", id: "LINKED", mimeCode: "application/pdf", url: "https://example.com/linked.pdf" },
+        { embeddedDocument: "JVBERi0xLjY=", filename: "Timesheet INV-2026-17.pdf", id: "TIMESHEET", mimeCode: "application/pdf" },
+        { description: "General terms", embeddedDocument: "JVBERi0=", filename: "terms.pdf", id: "TERMS", mimeCode: "application/pdf" },
+        { embeddedDocument: "JVBERi0xLjc=", filename: "INV-2026-17.pdf", id: "ATT-2", mimeCode: "APPLICATION/PDF" },
+      ];
+      await seedDocument(pool, { id: "doc_attached" });
+      await pool.query(`UPDATE peppol_transmitted_documents SET attachments_location = 'db', parsed = $1 WHERE id = 'doc_attached'`, [
+        JSON.stringify({ attachments, invoiceNumber: "INV-2026-17" }),
+      ]);
+
+      const named = (await callTool("download_document", { documentId: "doc_attached", format: "pdf" })).structuredContent;
+      expect(named).toMatchObject({ attachment: 4, pdfSource: "attachment" });
+      expect(named.attachments.map(({ index }: { index: number }) => index)).toEqual([0, 2, 3, 4]);
+      expect(Buffer.from(await (await open(named.url)).arrayBuffer()).toString()).toBe("%PDF-1.7");
+
+      // `INV-2026-1` is part of a longer number in both file names, so neither PDF is named after this document
+      await pool.query(`UPDATE peppol_transmitted_documents SET parsed = $1 WHERE id = 'doc_attached'`, [
+        JSON.stringify({ attachments, invoiceNumber: "INV-2026-1" }),
+      ]);
+      const rendered = (await callTool("download_document", { documentId: "doc_attached", format: "pdf" })).structuredContent;
+      expect(rendered).not.toHaveProperty("attachment");
+      expect(rendered).toMatchObject({ attachments: [{ index: 0 }, { index: 2 }, { index: 3 }, { index: 4 }], pdfSource: "rendered" });
+      expect(new Uint8Array(await (await open(rendered.url)).arrayBuffer())).toEqual(new Uint8Array([37, 80, 68, 70]));
+      expect(render).toHaveBeenCalledTimes(1);
+    } finally {
+      render.mockRestore();
+    }
+  });
+
+  it("downloads any attachment by its index, under its own name, and refuses one it doesn't have", async () => {
+    await seedDocument(pool, { id: "doc_csv" });
+    await pool.query(`UPDATE peppol_transmitted_documents SET attachments_location = 'db', parsed = $1 WHERE id = 'doc_csv'`, [
+      JSON.stringify({
+        attachments: [
+          { embeddedDocument: "JVBERi0=", filename: "INV-CSV.pdf", id: "INV-CSV", mimeCode: "application/pdf" },
+          { embeddedDocument: Buffer.from("line,amount\n1,10\n").toString("base64"), filename: "timesheet ü.csv", id: "TS", mimeCode: "text/csv" },
+          { embeddedDocument: "PGgxPmhpPC9oMT4=", filename: "page.html", id: "HTML", mimeCode: "text/html" },
+          { filename: "linked.pdf", id: "LINKED", mimeCode: "application/pdf", url: "https://example.com/linked.pdf" },
+        ],
+        invoiceNumber: "INV-CSV",
+      }),
+    ]);
+
+    const csv = (await callTool("download_document", { attachment: 1, documentId: "doc_csv", format: "attachment" })).structuredContent;
+    expect(csv).toMatchObject({ attachment: 1, filename: "timesheet ü.csv", format: "attachment", mimeType: "text/csv" });
+    const response = await open(csv.url);
+    expect(response.headers.get("content-type")).toBe("text/csv");
+    expect(response.headers.get("content-disposition")).toBe(`attachment; filename="timesheet _.csv"; filename*=UTF-8''timesheet%20%C3%BC.csv`);
+    expect(await response.text()).toBe("line,amount\n1,10\n");
+
+    // A type Peppol doesn't allow for attachments is served as plain bytes, not as the sender labelled it
+    const html = (await callTool("download_document", { attachment: 2, documentId: "doc_csv", format: "attachment" })).structuredContent;
+    expect((await open(html.url)).headers.get("content-type")).toBe("application/octet-stream");
+
+    const unknown = await Promise.all(
+      [3, 4].map((attachment) => callTool("download_document", { attachment, documentId: "doc_csv", format: "attachment" }))
+    );
+    expect(unknown).toMatchObject([
+      { isError: true, structuredContent: { code: "not_found" } },
+      { isError: true, structuredContent: { code: "not_found" } },
+    ]);
+
+    const mismatched = await Promise.all(
+      [{ format: "attachment" }, { attachment: 0, format: "pdf" }].map((input) => callTool("download_document", { documentId: "doc_csv", ...input }))
+    );
+    expect(mismatched).toMatchObject([
+      { isError: true, structuredContent: { code: "invalid_input" } },
+      { isError: true, structuredContent: { code: "invalid_input" } },
+    ]);
+  });
+
+  it("lists the first attachments, shortened and without control characters, when a document has many, so the result keeps its link", async () => {
+    await seedDocument(pool, { id: "doc_many" });
+    await pool.query(`UPDATE peppol_transmitted_documents SET attachments_location = 'db', parsed = $1 WHERE id = 'doc_many'`, [
+      JSON.stringify({
+        attachments: Array.from({ length: 300 }, (_, index) => ({
+          description: `${"\u0007".repeat(1_000)}${"x".repeat(1_000)}`,
+          embeddedDocument: "aGk=",
+          filename: `${"y".repeat(1_000)}-${index}.txt`,
+          id: `ATT-${index}`,
+          mimeCode: "text/plain",
+        })),
+        invoiceNumber: "INV-MANY",
+      }),
+    ]);
+
+    const { structuredContent } = await callTool("download_document", { attachment: 0, documentId: "doc_many", format: "attachment" });
+    expect(structuredContent.url).toStartWith(`${BASE_URL}/api/peppol/mcp/downloads/`);
+    expect(structuredContent.attachmentCount).toBe(300);
+    expect(structuredContent.attachments).toHaveLength(20);
+    expect(structuredContent.attachments[19]).toMatchObject({ id: "ATT-19", index: 19 });
+    expect(structuredContent.attachments[0].description).toBe(`${"x".repeat(199)}…`);
+    expect(structuredContent.attachments[0].filename).toHaveLength(200);
   });
 
   it("records who was handed a link, and when it was opened", async () => {

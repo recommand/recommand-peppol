@@ -257,20 +257,26 @@ exports[`the MCP tools stay as models know them 1`] = `
       "openWorldHint": false,
       "readOnlyHint": true,
     },
-    "description": "Get a link that downloads a document as a file, for the user to open: \`pdf\` is the PDF attached to it (the first, when there are several), usually the invoice as its sender issued it, or a rendering of the document when none is attached, and the result's \`pdfSource\` says which (\`attachment\` or \`rendered\`); \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; and \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF). Give the user the \`url\`: it works for 15 minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.",
+    "description": "Get a link that downloads a document as a file, for the user to open. \`pdf\` is the invoice or credit note as a PDF: the one its sender attached when it can be told apart (named after the document number, described or named as the invoice, or the only PDF attached when nothing describes it as something else), or else a rendering of the document, and the result's \`pdfSource\` says which (\`attachment\` or \`rendered\`). \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF); and \`attachment\` is one of its attachments as its sender attached it, named by \`attachment\`. When the document has attachments, a \`pdf\` or \`attachment\` result lists them by \`index\` (the first 20, with \`attachmentCount\` when there are more), so you can offer the user the sender's own PDF, or another attachment, when the one you got isn't what they wanted. Give the user the \`url\`: it works for 15 minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.",
     "inputSchema": {
       "properties": {
+        "attachment": {
+          "description": "With the \`attachment\` format: the attachment to download, by its \`index\` in the \`attachments\` a download_document result lists.",
+          "minimum": 0,
+          "type": "integer",
+        },
         "documentId": {
           "description": "The document's ID, as search_documents returns it.",
           "type": "string",
         },
         "format": {
-          "description": "The file to download: \`pdf\`, \`xml\`, \`json\` or \`package\`.",
+          "description": "The file to download: \`pdf\`, \`xml\`, \`json\`, \`package\` or \`attachment\`.",
           "enum": [
             "pdf",
             "xml",
             "json",
             "package",
+            "attachment",
           ],
           "type": "string",
         },
