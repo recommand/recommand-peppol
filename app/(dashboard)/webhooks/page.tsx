@@ -329,7 +329,7 @@ export default function Page() {
               className="ml-auto flex w-fit flex-col items-end gap-0.5 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
               title={delivery.lastError ?? t`View deliveries`}
             >
-              <StatusLabel shape={display.shape} tone={display.tone} className={cn(display.mono && "font-mono")}>
+              <StatusLabel shape={display.shape} tone={display.tone} className={cn("text-sm font-normal whitespace-nowrap", display.mono && "font-mono")}>
                 {display.label}
               </StatusLabel>
               <DateTime

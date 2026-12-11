@@ -501,7 +501,7 @@ export default function Page() {
                             )}
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
-                            <StatusLabel shape={display.shape} tone={display.tone} className={cn(display.mono && "font-mono")}>
+                            <StatusLabel shape={display.shape} tone={display.tone} className={cn("text-sm font-normal whitespace-nowrap", display.mono && "font-mono")}>
                               {display.label}
                             </StatusLabel>
                             {canRedeliver(delivery) && (
