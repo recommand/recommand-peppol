@@ -1,5 +1,5 @@
 import { audit } from "@core/lib/audit";
-import { findDownloadLink } from "@peppol/data/document-download-links";
+import { DOWNLOAD_LINK_PATH, findDownloadLink } from "@peppol/data/document-download-links";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
 import { checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlements";
 import { documentFile } from "@peppol/utils/document-files";
@@ -79,7 +79,8 @@ server.get("/mcp/downloads/:token", downloadLinkRouteDescription, async (c) => {
 
   await audit(c, {
     action: "download",
-    metadata: { format, linkId, via: "mcp_download_link" },
+    // The token still works until the link expires, so the audit log records the route rather than the request's path
+    metadata: { format, linkId, path: `/api${DOWNLOAD_LINK_PATH}/:token`, via: "mcp_download_link" },
     objectId: documentId,
     objectType: "peppol.document",
     subsystem: "peppol.mcp",

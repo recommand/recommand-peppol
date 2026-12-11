@@ -271,15 +271,20 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     ]);
   });
 
-  it("keeps only a hash of a link's token", async () => {
+  it("keeps only a hash of a link's token, and leaves the token out of the audit log", async () => {
     const { structuredContent } = await callTool("download_document", { documentId: "doc_xml", format: "xml" });
     const token = structuredContent.url.split("/").at(-1);
     expect(token).toMatch(/^dlt_[\w-]{43}$/);
+    expect((await open(structuredContent.url)).status).toBe(200);
 
     const { rows } = await pool.query(`SELECT token_hash FROM peppol_document_download_links`);
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.map(({ token_hash }) => token_hash)).not.toContain(token);
     expect(rows.some(({ token_hash }) => token_hash.includes(token.slice(4)))).toBe(false);
+
+    const audited = await pool.query(`SELECT metadata FROM audit_events WHERE action = 'download' ORDER BY occurred_at DESC LIMIT 1`);
+    expect(audited.rows[0].metadata.path).toBe("/api/peppol/mcp/downloads/:token");
+    expect((await pool.query(`SELECT count(*)::int AS count FROM audit_events WHERE metadata::text LIKE $1`, [`%${token.slice(4)}%`])).rows[0].count).toBe(0);
   });
 
   it("refuses a link that was made up or altered, has expired, or whose document is gone", async () => {
