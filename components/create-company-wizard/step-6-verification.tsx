@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Button } from "@core/components/ui/button";
-import { ShieldCheck } from "lucide-react";
 import type { Company } from "@peppol/types/company";
 import { ForwardSection } from "@peppol/app/(public)/company-verification/[companyVerificationLogId]/verify/forward-section";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -15,7 +14,7 @@ type Step6Props = {
 
 export function Step6Verification({ company, verificationUrl, verificationLogId, onComplete }: Step6Props) {
     const { t } = useTranslation();
-    const [action, setAction] = useState<"forwarded" | null>(null);
+    const [forwarded, setForwarded] = useState(false);
 
     const handleVerify = () => {
         window.location.href = verificationUrl;
@@ -26,28 +25,32 @@ export function Step6Verification({ company, verificationUrl, verificationLogId,
             <p className="text-sm text-muted-foreground">
                 {t`To send or receive documents on behalf of ${company.name}, you must verify your identity to confirm you are authorized to act for this company.`}
             </p>
-            <div className="space-y-3">
-                <Button onClick={handleVerify} className="w-full">
-                    <ShieldCheck />
-                    {t`Start verification`}
-                </Button>
-                <ForwardSection companyVerificationLogId={verificationLogId} onAction={() => setAction("forwarded")} />
-                {action !== null ? (
-                    <div className="flex justify-end">
+            <ForwardSection
+                companyVerificationLogId={verificationLogId}
+                layout="inline"
+                onAction={() => setForwarded(true)}
+            />
+            {/* Like the other steps: the way out on the left, the way forward on the right. Once someone else
+                has the link, finishing here is the way forward. */}
+            <div className="flex justify-between gap-2 pt-2">
+                {forwarded ? (
+                    <>
+                        <Button type="button" variant="outline" onClick={handleVerify}>
+                            {t`Start verification`}
+                        </Button>
                         <Button type="button" onClick={() => onComplete(company)}>
                             {t`Done`}
                         </Button>
-                    </div>
+                    </>
                 ) : (
-                    <div className="text-center">
-                        <button
-                            type="button"
-                            onClick={() => onComplete(company)}
-                            className="text-sm text-muted-foreground hover:underline"
-                        >
+                    <>
+                        <Button type="button" variant="ghost" onClick={() => onComplete(company)}>
                             {t`Skip for now`}
-                        </button>
-                    </div>
+                        </Button>
+                        <Button type="button" onClick={handleVerify}>
+                            {t`Start verification`}
+                        </Button>
+                    </>
                 )}
             </div>
         </div>
