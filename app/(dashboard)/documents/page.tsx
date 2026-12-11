@@ -1166,9 +1166,9 @@ export default function Page() {
       id: "createdAt",
       accessorKey: "createdAt",
       header: ({ column }) => (
-        <ColumnHeader column={column} title={t`Time`} className="justify-end [&>*]:mr-[-0.75rem] [&>*]:ml-0" />
+        <ColumnHeader column={column} title={t`Date`} className="justify-end [&>*]:mr-[-0.75rem] [&>*]:ml-0" />
       ),
-      meta: { label: t`Time` },
+      meta: { label: t`Date` },
       cell: ({ row }) => (
         <DateTime
           value={row.original.createdAt}
