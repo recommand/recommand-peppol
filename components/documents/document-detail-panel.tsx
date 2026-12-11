@@ -4,6 +4,13 @@ import { DetailItem, DetailList, DetailSection } from "@core/components/detail-l
 import { SidePanel } from "@core/components/side-panel";
 import { AsyncButton } from "@core/components/async-button";
 import { Button, ButtonLink } from "@core/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@core/components/ui/dropdown-menu";
 import { toast } from "@core/components/ui/sonner";
 import { StatusLabel, StatusPixel } from "@core/components/ui/status-pixel";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -24,7 +31,8 @@ import { ValidationDetailText } from "@peppol/components/validation-details";
 import { DocumentLabelPicker } from "@peppol/components/document-label-picker";
 import { LabelBadge } from "@peppol/components/label-badge";
 import type { Label } from "@peppol/types/label";
-import { Copy } from "lucide-react";
+import { Copy, MoreHorizontal } from "lucide-react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 type DocumentDetailPanelProps = {
@@ -58,6 +66,9 @@ export function DocumentDetailPanel({
   onUnassignLabel,
 }: DocumentDetailPanelProps) {
   const { t, language } = useTranslation();
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  // What a menu item opens waits until the menu has closed, so focus returns to the right place
+  const afterMenuCloseRef = useRef<(() => void) | null>(null);
   const status = getDocumentStatus(document);
   const summary = getDocumentSummary(document);
   const typeLabel = getDocumentTypeLabel(t, document.type);
@@ -93,31 +104,63 @@ export function DocumentDetailPanel({
         </>
       }
       onClose={onClose}
+      // Four buttons do not fit the panel's width on one line, so the less
+      // frequent actions sit in a menu after the main two
       footer={
         <>
           <ButtonLink size="sm" render={<Link to={`/documents/${document.id}`} />}>
             {t`Open full page`}
           </ButtonLink>
-          <AsyncButton variant="outline" size="sm" onClick={onDownload}>
-            {t`Download package`}
+          <AsyncButton variant="outline" size="sm" onClick={onDownload} title={t`Download package`}>
+            {t`Download`}
           </AsyncButton>
-          <AsyncButton variant="outline" size="sm" onClick={onToggleRead}>
-            {document.readAt ? t`Mark as unread` : t`Mark as read`}
-          </AsyncButton>
+          <DropdownMenu
+            onOpenChange={(open) => {
+              if (open) afterMenuCloseRef.current = null;
+            }}
+            onOpenChangeComplete={(open) => {
+              if (open) return;
+              const action = afterMenuCloseRef.current;
+              afterMenuCloseRef.current = null;
+              action?.();
+            }}
+          >
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label={t`More actions`}
+                  title={t`More actions`}
+                />
+              }
+            >
+              <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side="top">
+              <DropdownMenuItem onClick={() => void onToggleRead().catch(() => undefined)}>
+                {document.readAt ? t`Mark as unread` : t`Mark as read`}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => {
+                  afterMenuCloseRef.current = () => setIsDeleteOpen(true);
+                }}
+              >
+                {t`Delete document`}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <ConfirmDialog
+            title={t`Delete document`}
+            description={t`The document and its delivery history are removed from Recommand. This cannot be undone.`}
+            confirmButtonText={t`Delete document`}
+            onConfirm={onDelete}
+            open={isDeleteOpen}
+            onOpenChange={setIsDeleteOpen}
+          />
         </>
-      }
-      footerEnd={
-        <ConfirmDialog
-          title={t`Delete document`}
-          description={t`The document and its delivery history are removed from Recommand. This cannot be undone.`}
-          confirmButtonText={t`Delete document`}
-          onConfirm={onDelete}
-          trigger={
-            <Button variant="destructive" size="sm">
-              {t`Delete`}
-            </Button>
-          }
-        />
       }
     >
       <span className="text-3xl font-semibold">

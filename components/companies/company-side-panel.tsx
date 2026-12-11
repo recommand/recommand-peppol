@@ -93,7 +93,7 @@ export function CompanySidePanel({
           <ButtonLink size="sm" render={<Link to={`/companies/${company.id}`} />}>
             {t`Open company`}
           </ButtonLink>
-          <ButtonLink variant="outline" size="sm" render={<Link to="/documents" />}>
+          <ButtonLink variant="outline" size="sm" render={<Link to={`/documents?company=${encodeURIComponent(company.id)}`} />}>
             {t`View documents`}
           </ButtonLink>
         </>
