@@ -90,9 +90,9 @@ registerTool({
     "Find documents the team's companies sent or received: invoices, credit notes and other Peppol documents. Filter by direction, type, company, label, date, delivery status or unread ones (the inbox), or search by number, name or Peppol ID. Returns a summary per document, with an `appUrl` that opens it in the app; use get_document for one document's full contents and delivery details.",
   handler: async ({ team }, { companyId, deliveryStatus, direction, from, labelId, limit, page, search, to, type, unreadOnly }) => {
     await requireDocumentAccess(team);
-    // Only received documents are ever marked as read, so a sent one would always count as unread
+    // The inbox holds received documents only, whether or not sent ones were marked as read
     if (unreadOnly && direction === "outgoing") {
-      throw new McpToolError("Only received documents can be unread: leave `direction` out, or set it to `incoming`.", "invalid_input");
+      throw new McpToolError("Only received documents are in the inbox: leave `direction` out, or set it to `incoming`.", "invalid_input");
     }
 
     const { documents, total } = await getTransmittedDocuments(team.id, {
@@ -199,9 +199,10 @@ registerTool({
 });
 
 registerTool({
-  annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false, readOnlyHint: false },
+  // Not idempotent: marking a document as read again moves the time it was read to now
+  annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: false, readOnlyHint: false },
   description:
-    "Mark received documents as read, which takes them out of the inbox, or as unread with `read: false` to put them back. Reading a document with the other tools doesn't mark it: do it once the user is done with it.",
+    "Mark documents as read, received and sent ones alike, or as unread with `read: false`. A received document marked as read leaves the inbox, and marking it as unread puts it back. Reading a document with the other tools doesn't mark it: do it once the user is done with it.",
   handler: async ({ team }, { documentIds, read }) => {
     await requireDocumentAccess(team);
     try {

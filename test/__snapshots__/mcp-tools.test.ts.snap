@@ -218,11 +218,11 @@ exports[`the MCP tools stay as models know them 1`] = `
   {
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": true,
+      "idempotentHint": false,
       "openWorldHint": false,
       "readOnlyHint": false,
     },
-    "description": "Mark received documents as read, which takes them out of the inbox, or as unread with \`read: false\` to put them back. Reading a document with the other tools doesn't mark it: do it once the user is done with it.",
+    "description": "Mark documents as read, received and sent ones alike, or as unread with \`read: false\`. A received document marked as read leaves the inbox, and marking it as unread puts it back. Reading a document with the other tools doesn't mark it: do it once the user is done with it.",
     "inputSchema": {
       "properties": {
         "documentIds": {
@@ -254,8 +254,10 @@ exports[`the MCP tools stay as models know them 1`] = `
   },
   {
     "annotations": {
-      "openWorldHint": false,
-      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
     },
     "description": "Get a link that downloads a document as a file, for the user to open. \`pdf\` is the invoice or credit note as a PDF: the one its sender attached (the one named or described as the invoice when there are several, else the first), or a rendering of the document when none is attached. The result's \`pdfSource\` says which (\`attachment\` or \`rendered\`), and for an attached one, \`pdfMatch\` says how it was picked: \`named\` (named or described as the invoice), \`only\` (the only PDF attached) or \`first\` (the first of several, none named as the invoice), so you can tell the user and offer the other attachments. \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF); and \`attachment\` is one of its attachments as its sender attached it, named by \`attachment\`. When the document has attachments, a \`pdf\` or \`attachment\` result lists them by \`index\` (the first 20, with \`attachmentCount\` when there are more), so you can offer the user another attachment when the one you got isn't what they wanted. Give the user the \`url\`: it works for 15 minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.",
     "inputSchema": {
