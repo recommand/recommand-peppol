@@ -1,7 +1,7 @@
 import type { ArratechOnboarding } from "@peppol/data/at/kyc-onboarding-state";
 import type { VerificationCountrySpecific } from '@peppol/types/verification-country-specific';
 import type { VerificationPayment } from "@peppol/data/verification-payment";
-import { teams } from "@core/db/schema";
+import { apiKeys, oauthGrants, teams, users } from "@core/db/schema";
 import {
   timestamp,
   pgTable,
@@ -1123,6 +1123,14 @@ export const documentDownloadLinks = pgTable(
     teamId: text("team_id")
       .references(() => teams.id, { onDelete: "cascade" })
       .notNull(),
+
+    // Who made the link, and the API key or OAuth grant they made it with, if any: opening the link checks
+    // they still hold the access, and deleting the key or revoking the grant deletes the link
+    apiKeyId: text("api_key_id").references(() => apiKeys.id, { onDelete: "cascade" }),
+    createdByUserId: text("created_by_user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    grantId: text("grant_id").references(() => oauthGrants.id, { onDelete: "cascade" }),
 
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
