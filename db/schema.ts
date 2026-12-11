@@ -1123,6 +1123,8 @@ export const documentDownloadLinks = pgTable(
       .$defaultFn(() => "dlk_" + ulid()),
     tokenHash: text("token_hash").notNull().unique(),
     format: text("format").$type<DocumentFileFormat>().notNull(),
+    // Which of the document's attachments, by position, for the `attachment` format
+    attachmentIndex: integer("attachment_index"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 
     documentId: text("document_id")
