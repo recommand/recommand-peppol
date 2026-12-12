@@ -58,6 +58,7 @@ import { STORED_DOCUMENT_TYPE_KEYS } from "@peppol/utils/type-repository/documen
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { cn } from "@core/lib/utils";
+import { parseCustomDateRange } from "@core/lib/custom-date-range";
 import {
   DOCUMENT_STATUSES,
   type DocumentStatus,
@@ -169,8 +170,15 @@ function statusQuery(status: DocumentStatus | undefined): DocumentsQuery {
   }
 }
 
-function dateRangeQuery(range: DateRange | undefined): DocumentsQuery {
-  if (!range) return {};
+/** The days a date filter value covers: a preset or a custom range of days. */
+function dateRangeQuery(range: string | undefined): DocumentsQuery {
+  const custom = parseCustomDateRange(range);
+  if (custom) {
+    const to = new Date(custom.to);
+    to.setDate(to.getDate() + 1);
+    return { from: custom.from, to };
+  }
+  if (!DATE_RANGES.includes(range as DateRange)) return {};
   const from = new Date();
   from.setHours(0, 0, 0, 0);
   if (range === "7d") from.setDate(from.getDate() - 6);
@@ -357,7 +365,7 @@ export default function Page() {
     return mergeQueries(
       mergeQueries(
         statusQuery(status && VIEW_STATUSES[forView].includes(status) ? status : undefined),
-        dateRangeQuery(single("createdAt") as DateRange | undefined)
+        dateRangeQuery(single("createdAt"))
       ),
       viewQuery(forView)
     );
@@ -1457,6 +1465,7 @@ export default function Page() {
       id: "createdAt",
       title: t`Date`,
       single: true,
+      customDateRange: true,
       options: [
         { label: t`Today`, value: "today" },
         { label: t`Last 7 days`, value: "7d" },
