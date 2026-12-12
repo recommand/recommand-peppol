@@ -30,7 +30,10 @@ const getCompaniesQuerySchema = companyFilters;
 
 // The dashboard's list also finds companies by part of a Peppol identifier.
 const getTeamCompaniesQuerySchema = companyFilters.extend({
-    identifier: z.string().optional(),
+    identifier: z.string().optional().openapi({
+        description: "Filter companies by part of one of their Peppol identifiers, as `scheme:value` or as the value alone, ignoring case",
+        examples: ["0208:1234567894"],
+    }),
 });
 
 const getCompaniesParamSchemaWithTeamId = z.object({
