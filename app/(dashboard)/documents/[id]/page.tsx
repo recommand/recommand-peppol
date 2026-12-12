@@ -36,6 +36,7 @@ import type { FrenchReportingStatusSummary } from "@peppol/data/fr-reporting-sub
 import type { DeliveryStatus, DeliverySummary } from "@peppol/data/deliveries/model";
 import { useTranslation } from "@core/hooks/use-translation";
 import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
+import { shortenId } from "@core/lib/shorten-id";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 import { formatAmount } from "@core/lib/number-format";
 import { buildDocumentTimeline } from "@peppol/components/documents/document-timeline";
@@ -687,12 +688,16 @@ export default function DocumentDetailPage() {
             <DetailSection title={t`Related documents`}>
               <ul className="flex flex-col">
                 {relatedDocuments.map((related) => {
-                  const relatedNumber = getDocumentSummary(related).number ?? (related.parsed as any)?.id ?? related.id;
+                  const relatedNumber = getDocumentSummary(related).number ?? (related.parsed as any)?.id ?? null;
                   return (
                     <li key={related.id} className="flex items-center justify-between gap-4 py-1.5">
                       <div className="flex min-w-0 flex-col">
-                        <Link to={`/documents/${related.id}`} className="truncate font-mono text-xs hover:underline">
-                          {relatedNumber}
+                        <Link
+                          to={`/documents/${related.id}`}
+                          className="truncate font-mono text-xs hover:underline"
+                          title={relatedNumber ? undefined : related.id}
+                        >
+                          {relatedNumber ?? shortenId(related.id)}
                         </Link>
                         <span className="text-xs text-muted-foreground">
                           {getDocumentTypeLabel(t, related.type)} · {related.direction === "incoming" ? t`incoming` : t`outgoing`}

@@ -67,6 +67,7 @@ import {
   getDocumentStatusPixel,
 } from "@peppol/lib/client/document-status";
 import { type CounterpartyDetails, getDocumentSummary } from "@peppol/lib/client/document-summary";
+import { shortenId } from "@core/lib/shorten-id";
 import { getValidationListText } from "@peppol/lib/client/validation-status";
 import { getDocumentChannelLabel } from "@peppol/components/documents/delivery-recipients";
 import type { TransmittedDocumentOutcome, TransmittedDocumentSort } from "@peppol/data/transmitted-documents";
@@ -202,7 +203,6 @@ export default function Page() {
       labelId: false,
       validation: false,
       amountExcludingVat: false,
-      documentId: false,
       readAt: false,
       direction: false,
     },
@@ -1158,8 +1158,9 @@ export default function Page() {
             <Link
               to={`/documents/${row.original.id}`}
               className="rounded-sm font-mono text-sm outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
+              title={summary.number ? undefined : row.original.id}
             >
-              {summary.number ?? row.original.id.slice(0, 12)}
+              {summary.number ?? shortenId(row.original.id)}
             </Link>
             <span className="text-xs whitespace-nowrap text-muted-foreground">
               <span aria-hidden="true">{outgoing ? "↗" : "↙"}</span>
@@ -1257,7 +1258,6 @@ export default function Page() {
           value={row.original.id}
           label={t`Copy document ID`}
           message={t`Document ID copied to clipboard`}
-          className="max-w-40"
         />
       ),
     },
