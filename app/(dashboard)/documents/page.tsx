@@ -1,6 +1,6 @@
 import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
-import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef, type MouseEvent } from "react";
 import { DataTable } from "@core/components/data-table";
 import {
   type ColumnDef,
@@ -13,7 +13,7 @@ import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam } from "@core/hooks/user";
-import { Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown } from "lucide-react";
+import { Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown, Copy, Trash2, X } from "lucide-react";
 import { useIsPlayground } from "@peppol/lib/client/playgrounds";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { TransmittedDocumentWithoutBody } from "@peppol/data/transmitted-documents";
@@ -32,9 +32,17 @@ import { DocumentLabelPicker } from "@peppol/components/document-label-picker";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@core/components/ui/dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@core/components/ui/context-menu";
+import { isDialogOpen, isInteractiveTarget, isTypingTarget } from "@core/lib/dom";
 import type { Label } from "@peppol/types/label";
 import { Link, useSearchParams } from "react-router-dom";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
@@ -267,10 +275,14 @@ export default function Page() {
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const lastSelectedDocumentIdRef = useRef<string | null>(null);
+  // Whether the open document stands in for a plain click in a file manager,
+  // which the next Cmd/Ctrl-click adds to the selection along with its own row
+  const isOpenDocumentClickedRef = useRef(false);
   const isShiftClickRef = useRef(false);
   const [isBulkMarkingAsRead, setIsBulkMarkingAsRead] = useState(false);
   const [isBulkExporting, setIsBulkExporting] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const [isBulkDeleteDialogOpen, setIsBulkDeleteDialogOpen] = useState(false);
   const [bulkAssigningLabelId, setBulkAssigningLabelId] = useState<string | null>(null);
 
   const fetchCompanies = useCallback(async () => {
@@ -513,12 +525,21 @@ export default function Page() {
     });
   }, [documents]);
 
+  // Opening a document, by a click or with the keyboard, makes it where a
+  // Shift-click range starts, as a click does in a file manager. Opening it
+  // does not select it, so the bulk actions stay out of the way.
+  useEffect(() => {
+    if (!openDocumentId) return;
+    lastSelectedDocumentIdRef.current = openDocumentId;
+    isOpenDocumentClickedRef.current = true;
+  }, [openDocumentId]);
+
   const handleRowSelectionChange = useCallback((
     documentId: string,
     visibleDocumentIds: string[],
     isSelected: boolean
   ) => {
-    const lastSelectedDocumentId = lastSelectedDocumentIdRef.current;
+    const lastSelectedDocumentId = lastSelectedDocumentIdRef.current ?? openDocumentId;
     const startIndex = lastSelectedDocumentId
       ? visibleDocumentIds.indexOf(lastSelectedDocumentId)
       : -1;
@@ -547,8 +568,9 @@ export default function Page() {
     });
 
     lastSelectedDocumentIdRef.current = documentId;
+    isOpenDocumentClickedRef.current = false;
     isShiftClickRef.current = false;
-  }, []);
+  }, [openDocumentId]);
 
   const selectedDocumentIds = useMemo(
     () =>
@@ -557,6 +579,71 @@ export default function Page() {
         .map(([documentId]) => documentId),
     [rowSelection]
   );
+
+  // A row clicked with Cmd or Ctrl is added to or taken out of the selection,
+  // and one clicked with Shift adds the rows between it and the row chosen
+  // last, as in a file manager. A plain click still opens the document, and
+  // counts as the first click: the first Cmd/Ctrl-click after it selects the
+  // open document too.
+  const handleRowSelectionClick = useCallback((documentId: string, event: MouseEvent) => {
+    const isSelected = event.shiftKey || !rowSelection[documentId];
+    if (
+      !event.shiftKey &&
+      isSelected &&
+      isOpenDocumentClickedRef.current &&
+      openDocumentId &&
+      openDocumentId !== documentId
+    ) {
+      setRowSelection((prev) => ({ ...prev, [openDocumentId]: true }));
+    }
+    isShiftClickRef.current = event.shiftKey;
+    handleRowSelectionChange(documentId, documents.map((document) => document.id), isSelected);
+  }, [documents, rowSelection, openDocumentId, handleRowSelectionChange]);
+
+  // Escape clears the selection. It goes first, ahead of the side panel, so a
+  // second Escape then closes the panel. A field, dialog or open menu keeps
+  // its own Escape.
+  const clearSelection = useCallback(() => {
+    setRowSelection({});
+    lastSelectedDocumentIdRef.current = null;
+    // The open document is then where the next Shift- or Cmd/Ctrl-click starts
+    isOpenDocumentClickedRef.current = true;
+  }, []);
+  const hasSelection = selectedDocumentIds.length > 0;
+  useEffect(() => {
+    if (!hasSelection) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (isTypingTarget(event.target) || isDialogOpen()) return;
+      if (document.querySelector('[role="menu"], [role="listbox"]')) return;
+      event.preventDefault();
+      clearSelection();
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
+  }, [hasSelection, clearSelection]);
+
+  // The menu acts on the selection, so a right click on a row outside it
+  // selects that row alone first, as in a file manager. Anywhere else in the
+  // table, such as the header, opens no menu.
+  const [isContextMenuOpen, setIsContextMenuOpen] = useState(false);
+  const handleContextMenuOpenChange = useCallback((open: boolean, details: { event?: Event }) => {
+    if (!open) {
+      setIsContextMenuOpen(false);
+      return;
+    }
+    const target = details.event?.target;
+    const documentId = target instanceof Element
+      ? target.closest<HTMLElement>("[data-document-id]")?.dataset.documentId
+      : undefined;
+    if (!documentId) return;
+    if (!rowSelection[documentId]) {
+      setRowSelection({ [documentId]: true });
+      lastSelectedDocumentIdRef.current = documentId;
+      isOpenDocumentClickedRef.current = false;
+    }
+    setIsContextMenuOpen(true);
+  }, [rowSelection]);
 
   const companiesById = useMemo(
     () => new Map(companies.map((company) => [company.id, company.name])),
@@ -789,7 +876,7 @@ export default function Page() {
     }
   }, [activeTeam?.id, documents, labels, t]);
 
-  const handleBulkMarkAsRead = useCallback(async () => {
+  const handleBulkMarkAsRead = useCallback(async (read: boolean) => {
     if (!activeTeam?.id || selectedDocumentIds.length === 0) return;
 
     const previousReadAtById = new Map(
@@ -804,7 +891,7 @@ export default function Page() {
         selectedDocumentIds.includes(document.id)
           ? {
               ...document,
-              readAt: document.readAt ?? new Date(),
+              readAt: read ? document.readAt ?? new Date() : null,
             }
           : document
       )
@@ -815,7 +902,7 @@ export default function Page() {
         param: { teamId: activeTeam.id },
         json: {
           documentIds: selectedDocumentIds,
-          read: true,
+          read,
         },
       });
       const json = await response.json();
@@ -824,11 +911,19 @@ export default function Page() {
         throw new Error(stringifyActionFailure(json.errors));
       }
 
-      toast.success(
-        selectedDocumentIds.length === 1
-          ? t`1 document marked as read`
-          : t`${selectedDocumentIds.length} documents marked as read`,
-      );
+      if (read) {
+        toast.success(
+          selectedDocumentIds.length === 1
+            ? t`1 document marked as read`
+            : t`${selectedDocumentIds.length} documents marked as read`,
+        );
+      } else {
+        toast.success(
+          selectedDocumentIds.length === 1
+            ? t`1 document marked as unread`
+            : t`${selectedDocumentIds.length} documents marked as unread`,
+        );
+      }
       refresh();
     } catch (error) {
       setDocuments((prev) =>
@@ -841,7 +936,13 @@ export default function Page() {
             : document
         )
       );
-      toast.error(error instanceof Error ? error.message : t`Failed to mark documents as read`);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : read
+            ? t`Failed to mark documents as read`
+            : t`Failed to mark documents as unread`,
+      );
     } finally {
       setIsBulkMarkingAsRead(false);
     }
@@ -945,6 +1046,22 @@ export default function Page() {
       setIsBulkExporting(false);
     }
   }, [activeTeam?.id, selectedDocumentIds, downloadResponseBlob, t]);
+
+  const handleCopyDocumentIds = useCallback(async () => {
+    const ids = documents.filter((document) => rowSelection[document.id]).map((document) => document.id);
+    if (ids.length === 0) return;
+
+    try {
+      await navigator.clipboard.writeText(ids.join("\n"));
+      toast.success(
+        ids.length === 1
+          ? t`Document ID copied to clipboard`
+          : t`${ids.length} document IDs copied to clipboard`,
+      );
+    } catch {
+      toast.error(t`Failed to copy document IDs`);
+    }
+  }, [documents, rowSelection, t]);
 
   const handleBulkDelete = useCallback(async () => {
     if (!activeTeam?.id || selectedDocumentIds.length === 0) return;
@@ -1481,102 +1598,199 @@ export default function Page() {
             throttleGlobalSearch
             filterColumns={filterConfigs}
           />
-            {selectedDocumentIds.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-3">
-              <span className="text-sm text-muted-foreground">
-                {t`${selectedDocumentIds.length} selected`}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleBulkMarkAsRead}
+          {/* Outside the bar and the menu, which both open it and may be gone by the time it confirms */}
+          <ConfirmDialog
+            open={isBulkDeleteDialogOpen}
+            onOpenChange={setIsBulkDeleteDialogOpen}
+            title={t`Delete selected documents`}
+            description={
+              selectedDocumentIds.length === 1
+                ? t`The selected document and its delivery history are removed from Recommand. This cannot be undone.`
+                : t`${selectedDocumentIds.length} documents and their delivery history are removed from Recommand. This cannot be undone.`
+            }
+            confirmButtonText={t`Delete documents`}
+            onConfirm={handleBulkDelete}
+          />
+          <ContextMenu open={isContextMenuOpen} onOpenChange={handleContextMenuOpenChange}>
+            <ContextMenuTrigger
+              onContextMenu={(event) => {
+                // Only a row opens the menu. In a hover card portalled out of
+                // a row, the browser's own menu stays.
+                if (!(event.target instanceof Element) || !event.target.closest("[data-document-id]")) {
+                  event.preventBaseUIHandler();
+                }
+              }}
+            >
+              <DataTable
+                columns={columns}
+                table={table}
+                arrangement="edge"
+                rowProps={(row) => {
+                  const documentId = row.original.id;
+                  const props = panel.rowProps(documentId);
+                  return {
+                    ...props,
+                    "data-document-id": documentId,
+                    onMouseDown: (event: MouseEvent<HTMLElement>) => {
+                      // Shift would otherwise select the text between the clicks
+                      if (event.shiftKey && !isInteractiveTarget(event.target, event.currentTarget)) {
+                        event.preventDefault();
+                      }
+                    },
+                    onClick: (event: MouseEvent<HTMLElement>) => {
+                      const isSelecting = event.metaKey || event.ctrlKey || event.shiftKey;
+                      if (isSelecting && !isInteractiveTarget(event.target, event.currentTarget)) {
+                        handleRowSelectionClick(documentId, event);
+                        return;
+                      }
+                      props.onClick?.(event);
+                    },
+                  };
+                }}
+                keyboardNavigation={{
+                  shortcuts: [
+                    {
+                      key: "u",
+                      label: t`Mark as read or unread`,
+                      run: (row) => void handleToggleMarkAsRead(row.original.id, row.original.readAt),
+                    },
+                  ],
+                }}
+                isLoading={isLoading}
+              />
+            </ContextMenuTrigger>
+            <ContextMenuContent className="min-w-48">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t`${selectedDocumentIds.length} selected`}</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => handleBulkMarkAsRead(true)} disabled={isBulkBusy}>
+                  <MailOpen />
+                  {t`Mark as read`}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleBulkMarkAsRead(false)} disabled={isBulkBusy}>
+                  <Mail />
+                  {t`Mark as unread`}
+                </DropdownMenuItem>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger disabled={isBulkBusy}>
+                    <Tag />
+                    {t`Add label`}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {labels.length === 0 ? (
+                      <DropdownMenuItem disabled>{t`No labels available`}</DropdownMenuItem>
+                    ) : (
+                      labels.map((label) => (
+                        <DropdownMenuItem key={label.id} onClick={() => handleBulkAssignLabel(label.id)}>
+                          <span aria-hidden className="size-2 shrink-0" style={{ backgroundColor: label.colorHex }} />
+                          <span className="truncate">{label.name}</span>
+                        </DropdownMenuItem>
+                      ))
+                    )}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger disabled={isBulkBusy}>
+                    <Download />
+                    {t`Download ZIP`}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuItem onClick={() => handleBulkExport("flat")}>
+                      <FolderArchive />
+                      {t`Flat UBL ZIP`}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleBulkExport("nested")}>
+                      <FolderArchive />
+                      {t`Nested ZIP`}
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleCopyDocumentIds}>
+                <Copy />
+                {selectedDocumentIds.length === 1 ? t`Copy document ID` : t`Copy document IDs`}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setIsBulkDeleteDialogOpen(true)}
                 disabled={isBulkBusy}
               >
-                {isBulkMarkingAsRead ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <CheckCheck className="mr-2 h-4 w-4" />
-                )}
-                {t`Mark as read`}
-              </Button>
-              <DocumentLabelPicker
-                labels={labels}
-                assignedLabels={[]}
-                onAssign={(label) => handleBulkAssignLabel(label.id)}
-                title={t`Add label`}
-                emptyText={t`No labels available`}
-                trigger={
-                  <Button variant="outline" size="sm" disabled={isBulkBusy}>
-                    {bulkAssigningLabelId ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Tag className="mr-2 h-4 w-4" />
-                    )}
-                    {t`Add label`}
-                  </Button>
-                }
-              />
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={<Button variant="outline" size="sm" disabled={isBulkBusy} />}
+                <Trash2 />
+                {t`Delete`}
+              </DropdownMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
+          {!isLoading && <DataTablePagination table={table} variant="compact" />}
+          {/* Floats over the list at the bottom of the screen, so a selection, made
+              with a right click among other ways, never moves the rows */}
+          {selectedDocumentIds.length > 0 && (
+            <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center">
+              <div
+                role="toolbar"
+                aria-label={t`Bulk actions`}
+                className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border bg-popover p-1.5 pl-3 text-popover-foreground shadow-lg"
+              >
+                <span className="mr-1 text-sm whitespace-nowrap tabular-nums text-muted-foreground">
+                  {t`${selectedDocumentIds.length} selected`}
+                </span>
+                <Button variant="ghost" size="sm" onClick={() => handleBulkMarkAsRead(true)} disabled={isBulkBusy}>
+                  {isBulkMarkingAsRead ? <Loader2 className="animate-spin" /> : <CheckCheck />}
+                  {t`Mark as read`}
+                </Button>
+                <DocumentLabelPicker
+                  labels={labels}
+                  assignedLabels={[]}
+                  onAssign={(label) => handleBulkAssignLabel(label.id)}
+                  title={t`Add label`}
+                  emptyText={t`No labels available`}
+                  align="center"
+                  trigger={
+                    <Button variant="ghost" size="sm" disabled={isBulkBusy}>
+                      {bulkAssigningLabelId ? <Loader2 className="animate-spin" /> : <Tag />}
+                      {t`Add label`}
+                    </Button>
+                  }
+                />
+                <DropdownMenu>
+                  <DropdownMenuTrigger render={<Button variant="ghost" size="sm" disabled={isBulkBusy} />}>
+                    {isBulkExporting ? <Loader2 className="animate-spin" /> : <Download />}
+                    {t`Download ZIP`}
+                    <ChevronDown className="text-muted-foreground" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="top" align="center">
+                    <DropdownMenuItem onClick={() => handleBulkExport("flat")}>
+                      <FolderArchive />
+                      {t`Flat UBL ZIP`}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleBulkExport("nested")}>
+                      <FolderArchive />
+                      {t`Nested ZIP`}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                  variant="ghost-destructive"
+                  size="sm"
+                  disabled={isBulkBusy}
+                  onClick={() => setIsBulkDeleteDialogOpen(true)}
                 >
-                  {isBulkExporting ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Download className="mr-2 h-4 w-4" />
-                  )}
-                  {t`Download ZIP`}
-                  <ChevronDown className="ml-1 h-4 w-4 text-muted-foreground" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem onClick={() => handleBulkExport("flat")}>
-                    <FolderArchive />
-                    {t`Flat UBL ZIP`}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleBulkExport("nested")}>
-                    <FolderArchive />
-                    {t`Nested ZIP`}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <ConfirmDialog
-                title={t`Delete selected documents`}
-                description={
-                  selectedDocumentIds.length === 1
-                    ? t`The selected document and its delivery history are removed from Recommand. This cannot be undone.`
-                    : t`${selectedDocumentIds.length} documents and their delivery history are removed from Recommand. This cannot be undone.`
-                }
-                confirmButtonText={t`Delete documents`}
-                onConfirm={handleBulkDelete}
-                trigger={
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    disabled={isBulkBusy}
-                  >
-                    {t`Delete`}
-                  </Button>
-                }
-              />
+                  <Trash2 />
+                  {t`Delete`}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={clearSelection}
+                  title={t`Clear selection (Esc)`}
+                  aria-label={t`Clear selection`}
+                  aria-keyshortcuts="Escape"
+                >
+                  <X />
+                </Button>
+              </div>
             </div>
           )}
-          <DataTable
-            columns={columns}
-            table={table}
-            arrangement="edge"
-            rowProps={(row) => panel.rowProps(row.original.id)}
-            keyboardNavigation={{
-              shortcuts: [
-                {
-                  key: "u",
-                  label: t`Mark as read or unread`,
-                  run: (row) => void handleToggleMarkAsRead(row.original.id, row.original.readAt),
-                },
-              ],
-            }}
-            isLoading={isLoading}
-          />
-          {!isLoading && <DataTablePagination table={table} variant="compact" />}
       </>
       <ExportDocumentsDialog
         open={isExportDialogOpen}

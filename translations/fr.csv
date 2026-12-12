@@ -676,6 +676,12 @@ Condition,Condition
 Conversation ID,ID de conversation
 Copied to clipboard,Copié dans le presse-papiers
 Copy document ID,Copier l'ID du document
+Copy document IDs,Copier les ID des documents
+Bulk actions,Actions groupées
+Clear selection,Effacer la sélection
+Clear selection (Esc),Effacer la sélection (Échap)
+Failed to copy document IDs,Échec de la copie des ID des documents
+{0} document IDs copied to clipboard,{0} ID de documents copiés dans le presse-papiers
 Copy label ID,Copier l'ID du libellé
 Copy link,Copier le lien
 Copy rule ID,Copier l'ID de la règle
@@ -1260,6 +1266,9 @@ updated {0},mis à jour le {0}
 1 document deleted successfully,1 document supprimé avec succès
 {0} documents deleted successfully,{0} documents supprimés avec succès
 1 document marked as read,1 document marqué comme lu
+1 document marked as unread,1 document marqué comme non lu
+{0} documents marked as unread,{0} documents marqués comme non lus
+Failed to mark documents as unread,Échec du marquage des documents comme non lus
 Label added to 1 document,Libellé ajouté à 1 document
 Add Peppol ID,Ajouter un ID Peppol
 Document validation issues,Problèmes de validation du document
