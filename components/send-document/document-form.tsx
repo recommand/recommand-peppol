@@ -435,10 +435,30 @@ export function DocumentForm({
   const startVerification = async () => {
     if (!activeTeam?.id || !selectedCompanyId) return;
     const tab = window.open("", "_blank");
+    // The pages the tab goes on to, such as the verification provider's, get
+    // no hold on this one. `noopener` would also hide the tab from this page,
+    // which still has to send it to the session.
+    if (tab) {
+      tab.opener = null;
+    }
+
     try {
       const { verificationUrl } = await createVerificationSession(activeTeam.id, selectedCompanyId);
-      if (tab) tab.location.href = verificationUrl;
-      else window.location.href = verificationUrl;
+      if (tab) {
+        tab.location.href = verificationUrl;
+        return;
+      }
+
+      // Leaving this page for the verification would lose the document.
+      toast.info(t`Your browser blocked the tab for the verification.`, {
+        action: {
+          label: t`Open verification`,
+          onClick: () => {
+            window.open(verificationUrl, "_blank", "noopener");
+          },
+        },
+        duration: Infinity,
+      });
     } catch (error) {
       tab?.close();
       toast.error(
