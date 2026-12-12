@@ -78,23 +78,32 @@ export function useIsPlayground() {
   return isPlayground;
 }
 
+/**
+ * The active team's playground, null when the team is none, or undefined
+ * while that is not known yet.
+ */
 export function usePlayground() {
-  const { activeTeam } = useUserStore(x => x);
-  const [playground, setPlayground] = useState<PlaygroundType | null>(null);
+  // By ID, so the same team loaded again is not unknown again.
+  const activeTeamId = useUserStore((state) => state.activeTeam?.id);
+  const [playground, setPlayground] = useState<PlaygroundType | null | undefined>(undefined);
 
   useEffect(() => {
     // Forget the previous team's answer at once, so a team just switched to is
-    // never taken for a playground while its own answer is on its way.
-    setPlayground(null);
-    if (!activeTeam) return;
+    // never taken for the previous one while its own answer is on its way.
+    if (!activeTeamId) {
+      setPlayground(null);
+      return;
+    }
+
+    setPlayground(undefined);
     let isCurrent = true;
-    getPlayground(activeTeam.id).then((result) => {
+    getPlayground(activeTeamId).then((result) => {
       if (isCurrent) setPlayground(result);
     });
     return () => {
       isCurrent = false;
     };
-  }, [activeTeam]);
+  }, [activeTeamId]);
 
   return playground;
 }
