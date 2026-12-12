@@ -676,6 +676,12 @@ Condition,Voorwaarde
 Conversation ID,Gespreks-ID
 Copied to clipboard,Gekopieerd naar klembord
 Copy document ID,Document-ID kopiëren
+Copy document IDs,Document-ID's kopiëren
+Bulk actions,Bulkacties
+Clear selection,Selectie wissen
+Clear selection (Esc),Selectie wissen (Esc)
+Failed to copy document IDs,Document-ID's kopiëren mislukt
+{0} document IDs copied to clipboard,{0} document-ID's gekopieerd naar klembord
 Copy label ID,Label-ID kopiëren
 Copy link,Link kopiëren
 Copy rule ID,Regel-ID kopiëren
@@ -1260,6 +1266,9 @@ updated {0},bijgewerkt op {0}
 1 document deleted successfully,1 document is verwijderd
 {0} documents deleted successfully,{0} documenten zijn verwijderd
 1 document marked as read,1 document gemarkeerd als gelezen
+1 document marked as unread,1 document gemarkeerd als ongelezen
+{0} documents marked as unread,{0} documenten gemarkeerd als ongelezen
+Failed to mark documents as unread,Documenten als ongelezen markeren mislukt
 Label added to 1 document,Label toegevoegd aan 1 document
 Add Peppol ID,Peppol-ID toevoegen
 Document validation issues,Problemen met documentvalidatie
