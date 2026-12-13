@@ -3,6 +3,7 @@ import { z } from "zod";
 import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { actionFailure } from "@recommand/lib/utils";
+import type { UnofficialStatusCode } from "hono/utils/http-status";
 import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { describeRoute } from "hono-openapi";
 import { pdfGenerationModeSchema } from "./shared";
@@ -85,8 +86,14 @@ const _downloadPackage = server.get(
     _downloadPackageImplementation,
 );
 
+// Answers a request whose client has gone, as the proxy in front logs it. Nobody receives it.
+const CLIENT_CLOSED_REQUEST = 499 as UnofficialStatusCode;
+
 async function _downloadPackageImplementation(c: DownloadPackageContext) {
+    // Aborts when the client disconnects, so a package nobody waits for anymore isn't built
+    const signal = c.req.raw.signal;
     try {
+        signal.throwIfAborted();
         const { documentId } = c.req.valid("param");
         const { generatePdf } = c.req.valid("query");
         const document = await getTransmittedDocument(c.var.team.id, documentId);
@@ -95,7 +102,7 @@ async function _downloadPackageImplementation(c: DownloadPackageContext) {
             return c.json(actionFailure("Document not found"), 404);
         }
 
-        const zipBuffer = await buildDocumentPackage(document, { generatePdf });
+        const zipBuffer = await buildDocumentPackage(document, { generatePdf, signal });
 
         // Set headers for file download
         c.header("Content-Type", "application/zip");
@@ -103,6 +110,9 @@ async function _downloadPackageImplementation(c: DownloadPackageContext) {
 
         return c.body(zipBuffer);
     } catch (error) {
+        if (signal.aborted) {
+            return c.body(null, CLIENT_CLOSED_REQUEST);
+        }
         return c.json(actionFailure("Failed to download document"), 500);
     }
 }
