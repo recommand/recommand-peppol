@@ -3,6 +3,8 @@ import { getSendingCompanyIdentifier } from "@peppol/data/company-identifiers";
 import { getRecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import type { SendDocumentRecordingRouting } from "@peppol/data/send-document-recording";
 import type { ExtendedTeam } from "@peppol/data/teams";
+import { isPdfOutput, supportsZugferd } from "@peppol/utils/parsing/send-document";
+import { prepareEmailAttachments } from "@peppol/utils/pipelines/sending/email-attachments";
 import { normalizePeppolAddress } from "@peppol/utils/parsing/peppol-address";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { ulid } from "ulid";
@@ -18,6 +20,7 @@ import {
 import { prepareJsonDocument } from "./prepare-json-document";
 import { prepareXmlDocument } from "./prepare-xml-document";
 import type { SendingInput } from "./types";
+import { zugferdSource } from "@peppol/utils/pipelines/sending/zugferd";
 import { validateDocument } from "./validate-document";
 
 /**
@@ -45,6 +48,21 @@ export const prepareSend = async ({
   const useTestNetwork = team.useTestNetwork ?? false;
   const documentId = `doc_${ulid()}`;
   const recipientAddress = normalizePeppolAddress(input.recipient);
+
+  const emailFormat = input.email?.format ?? "auto";
+  if (emailFormat === "zugferd" && !supportsZugferd(input.documentType)) {
+    throw new SendingFailure("ZUGFeRD requires an invoice or credit note in JSON.", 400);
+  }
+  if (emailFormat !== "auto" && !input.email?.to.length) {
+    throw new SendingFailure("An explicit email format requires an email recipient.", 400);
+  }
+  if (isPdfOutput(emailFormat) && recipientAddress === null && (input.doctypeId || input.processId)) {
+    throw new SendingFailure("Omit doctypeId and processId for PDF-only email delivery.", 400);
+  }
+  const pdfType = emailFormat === "pdf" ? getDocumentType(input.documentType) : undefined;
+  if (emailFormat === "pdf" && (!pdfType?.pdfGeneration || !pdfType.email?.isEmailDeliverySupported)) {
+    throw new SendingFailure("PDF email requires a supported JSON billing document.", 400);
+  }
 
   // Raw XML only says what it is once it is read, so its type is checked below.
   if (recipientAddress === null && input.documentType !== "xml") {
@@ -109,7 +127,7 @@ export const prepareSend = async ({
   // a structured document. Raw XML already is one, and is emailed as it was given.
   const isStructuredEmail =
     recipientAddress === null &&
-    (input.documentType === "xml" || !!input.doctypeId);
+    (input.documentType === "xml" || !!input.doctypeId || emailFormat === "xml" || emailFormat === "zugferd");
   if (isStructuredEmail) {
     assertNotFranceRegulatedByEmailOnly({
       docTypeId: input.doctypeId,
@@ -117,7 +135,18 @@ export const prepareSend = async ({
     });
   }
 
-  const prepared =
+  const emailOptions = {
+    format: emailFormat,
+    filename: isPdfOutput(emailFormat) ? input.pdfGeneration?.filename?.trim() : undefined,
+  };
+  const emailContext = {
+    senderAddress, recipientAddress, documentId, type: input.documentType, emailAddress: input.email?.to[0],
+  };
+  const emailOnly = recipientAddress === null && emailFormat === "zugferd"
+    ? await prepareEmailAttachments({ ...emailContext, parsed: zugferdSource(input, company) }, emailOptions)
+    : undefined;
+  const emailOnlyZugferd = emailOnly?.hybrid;
+  const prepared = emailOnlyZugferd?.prepared ?? (
     input.documentType === "xml"
       ? prepareXmlDocument(input)
       : await prepareJsonDocument({
@@ -129,7 +158,8 @@ export const prepareSend = async ({
           recipientCapabilities,
           senderAddress,
           structuredEmailTo: isStructuredEmail ? input.email?.to : undefined,
-        });
+        })
+  );
 
   // Recorded as soon as it is known, before the guard below can refuse the send: how a
   // document was going to be routed is what a replay needs in order to send the same
@@ -172,14 +202,25 @@ export const prepareSend = async ({
     });
   }
 
-  const validation = xmlDocument
-    ? await validateDocument(xmlDocument, prepared.docTypeId)
-    : undefined;
+  const validation = emailOnlyZugferd?.validation ?? (
+    xmlDocument ? await validateDocument(xmlDocument, prepared.docTypeId) : undefined
+  );
 
   // After validation, so XML in a known format that could not be read is refused with
   // the rules it breaks rather than only for its unknown type.
   if (recipientAddress === null && input.documentType === "xml") {
     assertEmailOnlyDocumentType(prepared.type, RAW_XML_BILLING_ONLY_WITHOUT_RECIPIENT);
+  }
+
+  const prepareEmail = () => prepareEmailAttachments({
+    ...emailContext,
+    parsed: prepared.emailSource ?? prepared.parsed,
+  }, emailOptions);
+  const immediateEmail = emailOnly ?? (input.email && (!recipientAddress || input.email.when === "always")
+    ? await prepareEmail()
+    : undefined);
+  if (!recipientAddress && emailFormat === "pdf" && immediateEmail?.attachmentOverride) {
+    prepared.parsed = { ...prepared.parsed, attachments: immediateEmail.attachmentOverride };
   }
 
   return {
@@ -191,6 +232,9 @@ export const prepareSend = async ({
     senderAddress,
     useTestNetwork,
     validation,
+    immediateEmail,
+    prepareEmail,
+    emailOptions,
     xmlDocument,
   };
 };

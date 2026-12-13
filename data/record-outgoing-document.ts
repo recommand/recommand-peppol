@@ -1,3 +1,4 @@
+import { offloadMissingAttachments } from "@peppol/data/deliveries/email-source";
 import { audit, writeAuditEvent, type AuditEventInput } from "@core/lib/audit";
 import { publishEvent } from "@core/data/rules/events";
 import type { Company } from "@peppol/data/companies";
@@ -79,6 +80,10 @@ export async function recordOutgoingDocument(options: {
     originalPayloadLocation: "none",
     originalPayloadContainerFormat: "none",
   };
+
+  if (facts.emailFallback?.source) {
+    await offloadMissingAttachments({ teamId, companyId: company.id, id, createdAt: storage.createdAt }, facts.emailFallback.source);
+  }
 
   if (options.originalPayload) {
     try {

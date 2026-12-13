@@ -31,6 +31,8 @@ mock.module("@core/data/rules/events", () => ({
   },
 }));
 mock.module("@peppol/data/offload/storage", () => ({
+  S3_OPERATION_TIMEOUT_MS: 60000,
+  documentS3KeyPrefix: () => "prefix",
   uploadDocumentOriginalPayload: async () => "prefix",
   parsedHasAttachments: () => false,
 }));

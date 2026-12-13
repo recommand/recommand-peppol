@@ -1,3 +1,5 @@
+import { enqueueS3PrefixDeletions } from "@peppol/data/s3-deletion";
+import { emailSourceKey } from "@peppol/data/offload/storage";
 import { writeAuditEvent } from "@core/lib/audit";
 import { publishEvent } from "@core/data/rules/events";
 import type { Tx } from "@core/data/rules/db";
@@ -9,7 +11,7 @@ import {
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
 import { db } from "@recommand/db";
 import type { Logger } from "@recommand/lib/logger";
-import { and, eq, exists, inArray, lt, notExists, type SQL } from "drizzle-orm";
+import { and, eq, exists, inArray, lt, notExists, sql, type SQL } from "drizzle-orm";
 import { runEmailFallbackForDocument } from "./email-fallback-db";
 import {
   attachDeliveries,
@@ -37,6 +39,8 @@ export type ProviderReportOutcome =
 
 /** The document a delivery belongs to, as much of it as a status change needs. */
 type DeliveryDocument = {
+  hasEmailFallback: boolean;
+  emailSourceKey: string | null;
   id: string;
   type: string;
   senderId: string;
@@ -114,6 +118,8 @@ async function findDelivery(where: SQL): Promise<FoundDelivery | undefined> {
     .select({
       delivery: documentDeliveries,
       document: {
+        emailSourceKey,
+        hasEmailFallback: sql<boolean>`${transmittedDocuments.emailFallback} IS NOT NULL`,
         id: transmittedDocuments.id,
         type: transmittedDocuments.type,
         senderId: transmittedDocuments.senderId,
@@ -210,6 +216,12 @@ async function applyReportToDelivery(
     if (!updated) {
       return null;
     }
+    if (document.hasEmailFallback && delivery.channel === "peppol" && report.status === "delivered") {
+      await tx.update(transmittedDocuments)
+        .set({ emailFallback: null })
+        .where(eq(transmittedDocuments.id, document.id));
+      if (document.emailSourceKey) await enqueueS3PrefixDeletions(tx, [document.emailSourceKey]);
+    }
     await publishEvent("peppol.document.delivery_status.v1", {
       teamId: delivery.teamId,
       aggregateType: "peppol.document",
@@ -235,7 +247,6 @@ async function applyReportToDelivery(
   if (!moved) {
     return false;
   }
-
   await writeAuditEvent({
     action: "update",
     subsystem: "peppol.documents",

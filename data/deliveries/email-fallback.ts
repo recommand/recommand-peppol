@@ -10,6 +10,11 @@ import {
 import { playgroundEmailSender } from "@peppol/data/playground/email";
 import type { documentDeliveries, transferEvents } from "@peppol/db/schema";
 import { EMAIL_DELIVERY_PROVIDER } from "./model";
+import { fallbackSource, restoreEmailSource, type FallbackSource } from "@peppol/data/deliveries/email-source";
+import { prepareEmailAttachments, type EmailAttachmentOptions } from "@peppol/utils/pipelines/sending/email-attachments";
+import type { PreparedDocument } from "@peppol/utils/pipelines/sending/types";
+import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
+import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import type { ParsedDocument } from "@peppol/utils/document-filename";
 import type { StoredDocumentType } from "@peppol/utils/type-repository/document-types/types";
 
@@ -36,7 +41,8 @@ export type EmailFallbackAttempt = {
   deliveryId: string;
 };
 
-export type EmailFallbackRequest = {
+export type EmailFallbackRequest = EmailAttachmentOptions & {
+  source?: FallbackSource;
   to: string[];
   subject?: string;
   htmlBody?: string;
@@ -64,13 +70,18 @@ export function emailFallbackRequest(
     | { when: "always" | "on_peppol_failure"; to: string[]; subject?: string; htmlBody?: string; replyTo?: string }
     | null
     | undefined,
-  sentPeppol: boolean
+  sentPeppol: boolean,
+  options?: EmailAttachmentOptions,
+  prepared?: PreparedDocument,
 ): EmailFallbackRequest | null {
   if (!email || email.when !== "on_peppol_failure" || !sentPeppol || email.to.length === 0) {
     return null;
   }
   return {
     to: [...new Set(email.to)],
+    ...(options?.format && options.format !== "auto" && { format: options.format }),
+    ...(options?.filename && { filename: options.filename }),
+    ...(prepared?.emailSource && { source: fallbackSource(prepared) }),
     ...(email.subject !== undefined ? { subject: email.subject } : {}),
     ...(email.htmlBody !== undefined ? { htmlBody: email.htmlBody } : {}),
     ...(email.replyTo !== undefined ? { replyTo: email.replyTo } : {}),
@@ -124,6 +135,7 @@ export type EmailFallbackDependencies = {
     subject?: string;
     htmlBody?: string;
     replyTo?: string;
+    attachmentOverride?: Attachment[];
     xmlDocument: string | null;
     type: StoredDocumentType;
     parsedDocument: ParsedDocument | null;
@@ -200,12 +212,33 @@ export async function runEmailFallback(
 
   try {
     const payload = await deps.loadPayload(document.id);
+    let attachmentOverride: Attachment[] | undefined;
+    let preparationFailure: string | undefined;
+    if (document.request.to.some((address) => !document.request.attempts?.[address])) {
+      const { request } = document;
+      try {
+        const parsed = request.source ? await restoreEmailSource(request.source, payload.parsed) : payload.parsed;
+        ({ attachmentOverride } = await prepareEmailAttachments({
+          documentId: document.id,
+          type: document.type,
+          parsed,
+          senderAddress: document.senderId,
+          recipientAddress: document.receiverId,
+          emailAddress: request.to[0],
+        }, request));
+      } catch (error) {
+        preparationFailure = error instanceof SendingFailure
+          ? error.message
+          : "Failed to prepare the email attachments.";
+      }
+    }
     const mail: DocumentEmailSender = ({ to, metadata }) =>
       deps.sendEmail({
         to,
         subject: document.request.subject,
         htmlBody: document.request.htmlBody,
         replyTo: document.request.replyTo,
+        ...(attachmentOverride && { attachmentOverride }),
         xmlDocument: payload.xml,
         type: document.type,
         parsedDocument: payload.parsed,
@@ -254,6 +287,18 @@ export async function runEmailFallback(
       // that this address may already have been mailed.
       const deliveryId = newDeliveryId();
       await deps.noteAttempt(document.id, address, deliveryId);
+      if (preparationFailure) {
+        deliveries.push(await deps.recordDelivery({
+          ...base,
+          id: deliveryId,
+          address,
+          status: "failed",
+          failureCategory: "other",
+          failureMessage: preparationFailure,
+          provider: EMAIL_DELIVERY_PROVIDER,
+        }));
+        continue;
+      }
       // Mailed through the sender both paths use, which gives the message the
       // metadata that lets the mail service's reports find this delivery.
       const attempted = await sendDocumentEmails({

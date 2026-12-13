@@ -50,7 +50,7 @@ export function claimEmailFallbackStatement(
     .with(taken)
     .update(transmittedDocuments)
     .set({
-      emailFallback: sql`${taken.request} || jsonb_build_object('startedAt', ${options.now.toISOString()}::text)`,
+      emailFallback: sql`'{"attempts":{}}'::jsonb || ${taken.request} || jsonb_build_object('startedAt', ${options.now.toISOString()}::text)`,
     })
     .from(taken)
     .where(eq(transmittedDocuments.id, taken.id))
@@ -78,7 +78,7 @@ export function noteEmailFallbackAttemptStatement(
   return database
     .update(transmittedDocuments)
     .set({
-      emailFallback: sql`jsonb_set(${request} || jsonb_build_object('attempts', coalesce(${request}->'attempts', '{}'::jsonb)), array['attempts', ${address}], ${JSON.stringify({ deliveryId })}::jsonb, true)`,
+      emailFallback: sql`jsonb_set(${request}, array['attempts', ${address}], ${JSON.stringify({ deliveryId })}::jsonb, true)`,
     })
     .where(and(eq(transmittedDocuments.id, documentId), isNotNull(request)));
 }

@@ -182,7 +182,7 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     // The request stays with the document, held by the run that took it, so a run
     // that stops halfway leaves everything a later run needs to finish the job.
     expect(rows.map((row) => [row.id, row.email_fallback])).toEqual([
-      ["doc_fallback", { to: ["a@example.com"], subject: "Invoice 1", startedAt: now.toISOString() }],
+      ["doc_fallback", { to: ["a@example.com"], subject: "Invoice 1", attempts: {}, startedAt: now.toISOString() }],
       ["doc_no_fallback", null],
     ]);
 
@@ -195,6 +195,22 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     const none = await claimEmailFallbackStatement(database, "doc_no_fallback", { now, staleBefore });
     expect(none).toEqual([]);
     expect(await version()).toBe(before);
+  });
+
+  it("releases the ZUGFeRD fallback source when Peppol confirms delivery", async () => {
+    await record("doc_zugferd", "tx-verified");
+    const attachmentKey = "peppol-documents/team/company/doc_zugferd.email-source.json";
+    await pool.query(
+      "UPDATE peppol_transmitted_documents SET email_fallback = $1 WHERE id = 'doc_zugferd'",
+      [JSON.stringify({ to: ["buyer@example.com"], format: "zugferd", source: { fields: {}, attachments: [], attachmentKey } })]
+    );
+    await deliveries.applyProviderDeliveryReport(
+      peppolReport({ providerTransactionId: "tx-verified", status: "delivered", failure: null })
+    );
+    const result = await pool.query("SELECT email_fallback FROM peppol_transmitted_documents WHERE id = 'doc_zugferd'");
+    expect(result.rows[0].email_fallback).toBeNull();
+    const queued = await pool.query("SELECT prefix FROM pending_s3_deletions WHERE prefix = $1", [attachmentKey]);
+    expect(queued.rows).toEqual([{ prefix: attachmentKey }]);
   });
 
   it("applies a report that arrived before its document when the document is recorded, once", async () => {

@@ -19,7 +19,8 @@ import { rc } from "@recommand/lib/client";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
 import type { SendDocument as SendDocumentAPI } from "@peppol/api/send-document";
 import type { GenerateDocument } from "@peppol/api/generate-document";
-import { DocumentType } from "@peppol/utils/parsing/send-document";
+import { DocumentType, supportsZugferd } from "@peppol/utils/parsing/send-document";
+import { downloadFilename } from "@peppol/utils/attachment-filenames";
 import { InvoiceForm } from "./invoice-form";
 import { CreditNoteForm } from "./credit-note-form";
 import { XmlForm } from "./xml-form";
@@ -75,7 +76,7 @@ export type ApiResponse = {
 };
 
 type Outcome =
-  | { kind: "validated" }
+  | { kind: "validated"; zugferd?: boolean; peppol?: boolean }
   | {
       kind: "failed";
       errors: SendErrors;
@@ -330,8 +331,8 @@ export function DocumentForm({
     onFormChange((prev) => ({ ...prev, recipient }));
   };
 
-  const handleEmailOptionsChange = (emailOptions: any) => {
-    onFormChange((prev) => ({ ...prev, email: emailOptions }));
+  const handleEmailOptionsChange = (email: SendDocument["email"]) => {
+    onFormChange((prev) => ({ ...prev, email }));
   };
 
   const handlePdfGenerationToggle = (enabled: boolean) => {
@@ -574,6 +575,52 @@ export function DocumentForm({
     !!selectedCompanyId &&
     companyDetailsStatus(companyDetailsLoad, selectedCompanyId) === "loading";
 
+  const canGenerateZugferd = supportsZugferd(payload.documentType);
+  const generateZugferd = async (download: boolean) => {
+    if (!selectedCompanyId) {
+      toast.error(t`Please select a company`);
+      return;
+    }
+    if (!canGenerateZugferd || isLoadingCompanyDetails) return;
+    setIsValidating(true);
+    try {
+      const response = await generateClient[":companyId"].generate.$post({
+        param: { companyId: selectedCompanyId },
+        json: {
+          format: "zugferd",
+          documentType: payload.documentType,
+          document: payload.document,
+          recipient: payload.recipient,
+          pdfGeneration: payload.pdfGeneration,
+        } as Extract<SendDocument, { documentType: "invoice" | "creditNote" }> & { format: "zugferd" },
+      }, { headers: { Accept: "application/pdf" } });
+      if (!response.ok) {
+        const body = await response.json() as { errors: Record<string, string[]> };
+        fail(body.errors, payload, response.status);
+        return;
+      }
+      if (!response.headers.get("content-type")?.startsWith("application/pdf")) throw new Error();
+      const pdf = await response.blob();
+      setOutcome({ kind: "validated", zugferd: true, peppol: !download && !!payload.recipient });
+      if (download) {
+        const url = URL.createObjectURL(pdf);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = downloadFilename(response.headers.get("Content-Disposition")) ?? "zugferd.pdf";
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+      if (response.headers.get("X-Recommand-Warning")) {
+        toast.warning(t`The supplied PDF could not be used. The generated layout was used instead.`);
+      }
+    } catch {
+      if (download) toast.error(t`Could not download ZUGFeRD PDF`);
+      else fail({ root: [t`The document could not be validated`] }, payload);
+    } finally {
+      setIsValidating(false);
+    }
+  };
+
   const handleValidate = async () => {
     if (!selectedCompanyId) {
       toast.error(t`Please select a company`);
@@ -584,6 +631,10 @@ export function DocumentForm({
       return;
     }
 
+    const validateHybrid = canGenerateZugferd && payload.email?.format === "zugferd";
+    if (validateHybrid && !payload.recipient) {
+      return generateZugferd(false);
+    }
     // Validating writes the document for a Peppol recipient, so it needs one.
     if (failOnMissingFields(true)) return;
     setIsValidating(true);
@@ -598,6 +649,7 @@ export function DocumentForm({
         }) as any
       );
       if (json.success) {
+        if (validateHybrid) return await generateZugferd(false);
         setOutcome({ kind: "validated" });
       } else {
         fail(json.errors, request, status);
@@ -687,6 +739,9 @@ export function DocumentForm({
             )}
           </div>
         );
+        if (json.warnings?.length) {
+          toast.warning(t`The supplied PDF could not be used. The generated layout was used instead.`);
+        }
         onSent(json.id ?? null);
       }
     } catch (error) {
@@ -735,6 +790,7 @@ export function DocumentForm({
 
   const deliverySection = (
     <DeliverySection
+      showEmailFormats={canGenerateZugferd}
       email={formData.email}
       hasRecipient={!!formData.recipient?.trim()}
       onChange={handleEmailOptionsChange}
@@ -851,7 +907,9 @@ export function DocumentForm({
 
             {outcome?.kind === "validated" && (
               <StatusLabel tone="positive" className="text-xs font-normal">
-                {t`Validated against the Peppol rules · no issues`}
+                {outcome.peppol ? t`Peppol and ZUGFeRD validated` : outcome.zugferd
+                  ? t`ZUGFeRD PDF and XML validated`
+                  : t`Validated against the Peppol rules · no issues`}
               </StatusLabel>
             )}
             {outcome?.kind === "failed" && failureSummary.length > 0 && (
@@ -879,7 +937,12 @@ export function DocumentForm({
               </span>
             )}
           </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {canGenerateZugferd && (
+              <Button type="button" variant="outline" onClick={() => void generateZugferd(true)} disabled={isValidating || isSubmitting || isLoadingCompanyDetails}>
+                {t`Download ZUGFeRD`}
+              </Button>
+            )}
             {type !== "xml" && (
               <Button
                 type="button"
@@ -1019,14 +1082,16 @@ function AttachmentsSection({
 }
 
 function DeliverySection({
+  showEmailFormats,
   email,
   hasRecipient,
   onChange,
   suggestedEmail,
 }: {
+  showEmailFormats: boolean;
   email: Partial<SendDocument>["email"];
   hasRecipient: boolean;
-  onChange: (email: any) => void;
+  onChange: (email: SendDocument["email"]) => void;
   suggestedEmail: string | null | undefined;
 }) {
   const { t } = useTranslation();
@@ -1041,7 +1106,12 @@ function DeliverySection({
 
   return (
     <FormSection collapsible title={t`Delivery options`} {...section}>
-      <EmailOptions value={email ?? undefined} onChange={onChange} suggestedEmail={suggestedEmail} />
+      <EmailOptions
+        value={email ?? undefined}
+        onChange={onChange}
+        suggestedEmail={suggestedEmail}
+        showFormats={showEmailFormats}
+      />
     </FormSection>
   );
 }

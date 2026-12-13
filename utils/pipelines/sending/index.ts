@@ -21,6 +21,7 @@ import {
 import type { DeliveryFailureCategory } from "@peppol/data/deliveries/model";
 import { sendDocumentResponseBody } from "./response";
 import { emailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
+import { accessPointConfirmsDeliveryOnSend } from "@peppol/data/peppol-providers";
 import { recordOutgoingDocument } from "@peppol/data/record-outgoing-document";
 import { isParticipantUnregistered } from "@peppol/data/recipient";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
@@ -54,6 +55,9 @@ export async function sendingPipeline(c: SendingContext) {
       senderAddress,
       useTestNetwork,
       validation,
+      immediateEmail,
+      prepareEmail,
+      emailOptions,
       xmlDocument,
     } = await prepareSend({
       company,
@@ -145,7 +149,9 @@ export async function sendingPipeline(c: SendingContext) {
         }
       }
 
-      if (!sentPeppol && !input.email) {
+      const uncertainFallback = outcomeUnknown && input.email?.when === "on_peppol_failure"
+        && (input.email.format ?? "auto") !== "auto";
+      if (!sentPeppol && (!input.email || uncertainFallback)) {
         throw new SendingFailure(
           `Failed to send document over Peppol network. ${peppolFailure}`,
           422,
@@ -160,14 +166,18 @@ export async function sendingPipeline(c: SendingContext) {
     let emailMessages: SentDocumentEmail[] = [];
     let emailFailures: FailedDocumentEmail[] = [];
     let emailFailure = "";
+    let warnings: string[] | undefined;
     if (input.email && (input.email.when === "always" || !sentPeppol)) {
       const email = input.email;
+      const { attachmentOverride, hybrid } = immediateEmail ?? await prepareEmail();
+      warnings = hybrid?.warnings;
       const mail: DocumentEmailSender = ({ to, metadata }) =>
         sendDocumentEmail({
           to,
           subject: email.subject,
           htmlBody: email.htmlBody,
           replyTo: email.replyTo,
+          attachmentOverride,
           xmlDocument,
           type: prepared.type as any,
           parsedDocument: prepared.parsed,
@@ -236,7 +246,9 @@ export async function sendingPipeline(c: SendingContext) {
         // An email asked for only on failure has not gone out when the transmission
         // was accepted; it is kept with the document in case the access point
         // reports the transmission failed later.
-        emailFallback: emailFallbackRequest(input.email, sentPeppol),
+        emailFallback: as4Response && !accessPointConfirmsDeliveryOnSend(company.accessPointProvider)
+          ? emailFallbackRequest(input.email, sentPeppol, emailOptions, prepared)
+          : null,
       },
       originalPayload: prepared.originalPayload,
     });
@@ -252,6 +264,7 @@ export async function sendingPipeline(c: SendingContext) {
     return c.json(
       actionSuccess(
         sendDocumentResponseBody({
+          warnings,
           teamId: team.id,
           companyId: company.id,
           documentId: transmittedDocument.id,

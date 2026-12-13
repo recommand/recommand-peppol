@@ -19,6 +19,8 @@ import {
 // of what is committed and when, so it is asserted against a real PostgreSQL.
 
 const mailed: string[] = [];
+const embedded: string[] = [];
+const files: string[][] = [];
 let pool: Pool;
 let runEmailFallbackForDocument: typeof import("../../data/deliveries/email-fallback-db").runEmailFallbackForDocument;
 let resumeStalledEmailFallbacks: typeof import("../../data/deliveries/email-fallback-db").resumeStalledEmailFallbacks;
@@ -67,8 +69,26 @@ describe.skipIf(!testDatabaseUrl)("recovering an email fallback against PostgreS
     pool = await connectTestDatabase();
     mock.module("@recommand/db", () => ({ db: drizzle(pool) }));
     mock.module("@peppol/utils/system-notifications/telegram", () => ({ sendSystemAlert: () => {} }));
+    const facturx = await import("../../data/factur-x/client");
+    mock.module("@peppol/data/factur-x/client", () => ({
+      ...facturx,
+      embedZugferd: async (xml: string, layout: Buffer) => {
+        embedded.push(layout.toString());
+        if (!xml.includes("CrossIndustryInvoice")) throw new Error("Missing CII");
+        return Buffer.from("%PDF-hybrid");
+      },
+    }));
+    mock.module("@peppol/data/validation/client", () => ({
+      validateXmlDocument: async () => ({ result: "valid", errors: [] }),
+      groupValidationErrors: () => ({}),
+    }));
     mock.module("@peppol/data/email/send-email", () => ({
-      sendDocumentEmail: async ({ to, metadata }: { to: string; metadata: Record<string, string> }) => {
+      sendDocumentEmail: async ({ to, metadata, attachmentOverride }: {
+        to: string;
+        metadata: Record<string, string>;
+        attachmentOverride?: { embeddedDocument: string }[];
+      }) => {
+        if (attachmentOverride) files.push(attachmentOverride.map((a) => Buffer.from(a.embeddedDocument, "base64").toString()));
         mailed.push(to);
         return { messageId: `msg-${metadata.deliveryId}` };
       },
@@ -89,7 +109,36 @@ describe.skipIf(!testDatabaseUrl)("recovering an email fallback against PostgreS
 
   beforeEach(async () => {
     mailed.length = 0;
+    embedded.length = 0;
+    files.length = 0;
     await truncateDocumentData(pool);
+  });
+
+  it("generates one hybrid from stored attachments and bills each recipient once", async () => {
+    const { invoiceDocument } = await import("../e2e/documents");
+    const { invoiceSchema } = await import("../../utils/parsing/invoice/schemas");
+    const layout = { id: "original", filename: "layout.pdf", mimeCode: "application/pdf" };
+    const extra = { id: "data", filename: "details.csv", mimeCode: "text/csv" };
+    const parsed = invoiceSchema.parse(invoiceDocument({
+      attachments: [
+        { ...layout, embeddedDocument: Buffer.from("original").toString("base64") },
+        { ...extra, embeddedDocument: Buffer.from("csv").toString("base64") },
+      ],
+    }));
+    const id = "doc_delayed_hybrid";
+    const to = ["a@example.com", "b@example.com"];
+    await seedDocument(pool, { id, emailFallback: {
+      to, format: "zugferd",
+      source: { fields: {}, attachments: [{ ...layout, storedIndex: 0 }, { ...extra, storedIndex: 1 }] },
+    } });
+    await pool.query("UPDATE peppol_transmitted_documents SET parsed = $1, attachments_location = 'db' WHERE id = $2",
+      [JSON.stringify(parsed), id]);
+    await runEmailFallbackForDocument(id);
+    expect(await runEmailFallbackForDocument(id)).toEqual({ kind: "none" });
+    expect(embedded).toEqual(["original"]);
+    expect(mailed).toEqual(to);
+    expect(files).toEqual([["%PDF-hybrid", "csv"], ["%PDF-hybrid", "csv"]]);
+    expect(await billedEmails(pool, id)).toHaveLength(2);
   });
 
   it("records and bills a message the mail service accepted exactly once when the first run could not write the event", async () => {

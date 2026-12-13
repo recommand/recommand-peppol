@@ -175,6 +175,7 @@ export async function prepareJsonDocument(options: {
     }
   };
 
+  const emailSource = input.email?.format === "zugferd" ? document : undefined;
   let xml = initialXml;
   let parsed = parseEncodedDocument(
     documentType,
@@ -222,6 +223,7 @@ export async function prepareJsonDocument(options: {
 
   return {
     type: documentType.key,
+    emailSource,
     parsed,
     xml,
     docTypeId: format.docTypeId,

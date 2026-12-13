@@ -1,6 +1,5 @@
 import {
   describeErrorResponse,
-  describeSuccessResponse,
   describeValidationErrorResponse,
 } from "@core/lib/api-docs";
 import type {
@@ -21,14 +20,23 @@ import {
   documentRequestSchema,
   documentTypeSchema,
   sendDocumentBaseShape,
+  outputFormatSchema,
+  isPdfOutput,
 } from "@peppol/utils/parsing/send-document";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
 import { assertFranceRegulatedSendingSupported } from "@peppol/utils/pipelines/sending/france-regulated-guard";
 import { prepareJsonDocument } from "@peppol/utils/pipelines/sending/prepare-json-document";
+import { buildZugferd, zugferdSource } from "@peppol/utils/pipelines/sending/zugferd";
+import type { SendingInput } from "@peppol/utils/pipelines/sending/types";
+import type { Company } from "@peppol/data/companies";
+import { getDocumentType } from "@peppol/utils/type-repository/document-types";
+import { contentDisposition } from "@peppol/utils/attachment-filenames";
+import { pdfFilename, renderPdfBytes } from "@peppol/utils/pdf-attachment-helper";
 import { validateDocument } from "@peppol/utils/pipelines/sending/validate-document";
 import { Server, type Context } from "@recommand/lib/api";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
-import { zodValidator } from "@recommand/lib/zod-validator";
+import { zodResolver, zodValidator } from "@recommand/lib/zod-validator";
+import { accepts } from "hono/accepts";
 import { describeRoute } from "hono-openapi";
 import { ulid } from "ulid";
 import { z } from "zod";
@@ -43,15 +51,13 @@ const generateDocumentTypes = documentTypeSchema.options.filter(
     type !== DocumentType.XML,
 );
 
-// Nothing is delivered here, so the delivery options of the send endpoint have
-// no meaning, and a null recipient means email-only delivery there, which only
-// keeps the generated XML when the request names its format: there is no
-// document to generate for one here.
 const { email: _email, ...generateBaseShape } = {
   ...sendDocumentBaseShape,
-  recipient: z.string().openapi({
-    description:
-      "The Peppol address of the recipient the document is generated for.",
+  format: outputFormatSchema.optional().openapi({
+    description: "auto preserves the current JSON response and XML selection. xml downloads the selected XML, pdf renders a visual PDF, and zugferd creates a verified PDF/A-3 with embedded EN 16931 CII for a JSON invoice or credit note. Use Accept: application/json for JSON instead of file bytes.",
+  }),
+  recipient: z.string().nullable().optional().openapi({
+    description: "Required for auto and xml. Optional for pdf and zugferd, which skip Peppol discovery.",
     examples: ["0208:987654321"],
   }),
 };
@@ -85,6 +91,7 @@ type GenerateContext = Context<
 >;
 
 const generateResponse = z.object({
+  success: z.literal(true),
   xml: z.string().openapi({
     description: "The generated XML document.",
   }),
@@ -106,17 +113,38 @@ const generateResponse = z.object({
   description: "The generated XML, with the document type and process it was generated for.",
 });
 
+const pdfResponse = z.object({
+  success: z.literal(true),
+  file: z.object({
+    filename: z.string(),
+    mimeType: z.literal("application/pdf"),
+    content: z.string().openapi({ description: "Base64-encoded PDF." }),
+  }).openapi({ ref: "GeneratedFile" }),
+  xml: z.string().optional().openapi({ description: "Embedded CII for ZUGFeRD." }),
+  warnings: z.array(z.string()).optional(),
+});
+
 const routeDescription = describeRoute({
   operationId: "generate",
   description:
-    "Generate the XML document that would be written for the given payload, without sending or storing it. Accepts the same body as the send document endpoint, minus the email delivery options and the raw XML document type. The document type identifier and process are resolved against the recipient exactly as they are when sending, so leaving them out returns the document written as the format the recipient is registered to receive; naming both yourself skips that lookup, again exactly as sending does. This endpoint does not check that the recipient can receive the document. The generated document is validated exactly as it is when sending. Documents generated through this endpoint do not count towards your Recommand subscription usage.",
+    "Generate a document without delivery, storage or subscription usage. By default the recipient determines the XML format just as for send. Naming both doctypeId and processId skips discovery. This does not verify reachability. For pdf and zugferd omit those identifiers. ZUGFeRD uses the first embedded PDF as the layout or renders one. If the supplied layout is replaced, check X-Recommand-Warning or the JSON warnings. Explicit formats return file bytes by default. Accept: application/json requests JSON, and Accept: application/xml continues to return XML in auto mode.",
   summary: "Generate Document",
   tags: ["Sending"],
   responses: {
-    ...describeSuccessResponse(
-      "Successfully generated document",
-      generateResponse,
-    ),
+    200: {
+      description: "Generated document",
+      headers: {
+        "X-Recommand-Warning": { schema: { type: "string" }, description: "A supplied layout was replaced." },
+      },
+      content: {
+        "application/json": { schema: zodResolver(z.union([generateResponse, pdfResponse])) },
+        "application/xml": { schema: { type: "string" } },
+        "application/pdf": { schema: { type: "string", format: "binary" } },
+      },
+    },
+    ...describeErrorResponse(406, "Requested response media type is unavailable for this format"),
+    ...describeErrorResponse(422, "Unable to verify the generated PDF"),
+    ...describeErrorResponse(503, "Document validation or PDF generation temporarily unavailable"),
     ...describeErrorResponse(401, "Unauthorized"),
     ...describeValidationErrorResponse(
       "Invalid document data provided, or the generated document failed validation",
@@ -124,15 +152,101 @@ const routeDescription = describeRoute({
   },
 });
 
+async function generatePdf(options: {
+  format: "pdf" | "zugferd";
+  input: SendingInput;
+  company: Company;
+  senderAddress: string;
+  recipientAddress: string | null;
+  documentId: string;
+  isPlayground: boolean;
+}) {
+  const { input, documentId } = options;
+  if (options.format === "zugferd") {
+    const { pdf, filename, prepared, warnings } = await buildZugferd({
+      ...options,
+      type: input.documentType,
+      parsed: zugferdSource(input, options.company),
+      filename: input.pdfGeneration?.filename,
+    });
+    return { bytes: pdf, filename, xml: prepared.xml, warnings };
+  }
+
+  const type = getDocumentType(input.documentType);
+  if (!type?.pdfGeneration) {
+    throw new SendingFailure("PDF output is unavailable for this document type.", 400);
+  }
+  const prepared = await prepareJsonDocument({
+    ...options,
+    input: { ...input, pdfGeneration: undefined },
+    recipientAddress: null,
+    wrapContainer: false,
+  });
+  const bytes = await renderPdfBytes(documentId, type, prepared.parsed);
+  const filename = pdfFilename(input.pdfGeneration?.filename || type.generateFilename(prepared.parsed));
+  return { bytes, filename, xml: undefined, warnings: [] };
+}
+
 async function generateImplementation(c: GenerateContext) {
   try {
-    const input = c.req.valid("json");
+    const { format = "auto", ...request } = c.req.valid("json");
+    const wantsPdf = isPdfOutput(format);
+    if (!wantsPdf && request.recipient == null) {
+      return c.json(actionFailure({ recipient: ["A Peppol recipient is required for auto and xml."] }), 400);
+    }
+    if (wantsPdf && (request.doctypeId || request.processId)) {
+      return c.json(actionFailure("Omit doctypeId and processId when generating a PDF."), 400);
+    }
+
+    const mediaType = wantsPdf ? "application/pdf" : "application/xml";
+    const responseType = format === "auto"
+      ? (c.req.header("accept")?.toLowerCase().startsWith("application/xml") ? "application/xml" : "application/json")
+      : accepts(c, {
+          header: "Accept",
+          supports: [mediaType, "application/json"],
+          default: mediaType,
+          match(ranges, { supports }) {
+            const candidates = supports.map((type) => {
+              const matches = [type, "application/*", "*/*"];
+              const best = matches.map((pattern) => ranges.find((r) => r.type.toLowerCase() === pattern))
+                .find((range) => range !== undefined);
+              return { type, q: best?.q ?? 0, specificity: best ? matches.indexOf(best.type.toLowerCase()) : 3 };
+            });
+            return candidates.filter(({ q }) => q > 0)
+              .sort((a, b) => b.q - a.q || a.specificity - b.specificity)[0]?.type ?? "";
+          },
+        });
+    if (!responseType) {
+      return c.json(actionFailure("Request " + mediaType + " or application/json for this format."), 406);
+    }
+    c.header("Vary", "Accept", { append: true });
+    const input = { ...request, recipient: request.recipient ?? null };
     const company = c.var.company;
     const team = c.var.team;
     const isPlayground = team.isPlayground ?? false;
     const useTestNetwork = team.useTestNetwork ?? false;
     const recipientAddress = normalizePeppolAddress(input.recipient);
     const senderIdentifier = await getSendingCompanyIdentifier(company, recipientAddress);
+    const senderAddress = `${senderIdentifier.scheme}:${senderIdentifier.identifier}`;
+    const documentId = `draft_${ulid()}`;
+
+    if (wantsPdf) {
+      const { bytes, filename, xml, warnings } = await generatePdf({
+        format, input, company, senderAddress, recipientAddress, documentId, isPlayground,
+      });
+      c.header("Cache-Control", "no-store");
+      if (warnings.length) c.header("X-Recommand-Warning", warnings.join(" "));
+      if (responseType === "application/json") {
+        return c.json(actionSuccess({
+          file: { filename, mimeType: "application/pdf", content: bytes.toString("base64") },
+          ...(xml && { xml }),
+          ...(warnings.length && { warnings }),
+        }));
+      }
+      c.header("Content-Type", "application/pdf");
+      c.header("Content-Disposition", contentDisposition(filename));
+      return c.body(new Uint8Array(bytes));
+    }
 
     // The same lookup the send endpoint does, under the same condition, so the
     // document comes back written as the format the recipient would have received it
@@ -153,9 +267,9 @@ async function generateImplementation(c: GenerateContext) {
     const prepared = await prepareJsonDocument({
       input,
       company,
-      senderAddress: `${senderIdentifier.scheme}:${senderIdentifier.identifier}`,
+      senderAddress,
       recipientAddress,
-      documentId: `draft_${ulid()}`,
+      documentId,
       wrapContainer: false,
       isPlayground,
       recipientCapabilities,
@@ -181,8 +295,7 @@ async function generateImplementation(c: GenerateContext) {
     // the network would accept, whoever it is eventually addressed to.
     await validateDocument(prepared.xml, prepared.docTypeId);
 
-    // Currently not mentioned in the API docs yet, so we can still roll this back if needed
-    if (c.req.header("accept")?.toLowerCase().startsWith("application/xml")) {
+    if (responseType !== "application/json") {
       c.header("Content-Type", "application/xml; charset=utf-8");
       return c.body(prepared.xml);
     }

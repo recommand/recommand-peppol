@@ -1,3 +1,4 @@
+import { enqueueS3PrefixDeletions } from "@peppol/data/s3-deletion";
 import { writeAuditEvent } from "@core/lib/audit";
 import { publishEvent } from "@core/data/rules/events";
 import { sendDocumentEmail } from "@peppol/data/email/send-email";
@@ -143,6 +144,8 @@ const databaseDependencies: EmailFallbackDependencies = {
       if (!closed) {
         return false;
       }
+      const key = document.request.source?.attachmentKey;
+      if (key) await enqueueS3PrefixDeletions(tx, [key]);
       await recordUsageEvents(billing, tx);
       for (const delivery of deliveries) {
         await publishDeliveryEvent(tx, document, delivery);

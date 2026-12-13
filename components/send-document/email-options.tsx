@@ -13,16 +13,13 @@ import { Button } from "@core/components/ui/button";
 import { Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "@core/hooks/use-translation";
 import { SectionError, useFieldError, useFieldErrors, useSectionError } from "./send-errors";
+import type { OutputFormat, SendDocument } from "@peppol/utils/parsing/send-document";
 import { ToggleRow } from "./toggle-row";
 
 interface EmailOptionsProps {
-  value?: {
-    when: "always" | "on_peppol_failure";
-    to: string[];
-    subject?: string;
-    htmlBody?: string;
-  };
-  onChange: (value: any) => void;
+  value?: SendDocument["email"];
+  onChange: (value: SendDocument["email"]) => void;
+  showFormats: boolean;
   suggestedEmail?: string | null;
 }
 
@@ -40,6 +37,7 @@ export function EmailOptions({
   value,
   onChange,
   suggestedEmail,
+  showFormats,
 }: EmailOptionsProps) {
   const { t } = useTranslation();
   const [enabled, setEnabled] = useState(!!value);
@@ -72,86 +70,64 @@ export function EmailOptions({
     }
   }, [suggestedEmail]);
 
+  const updateEmailOptions = (changes: Partial<NonNullable<SendDocument["email"]>>) => {
+    onChange({
+      ...value,
+      when,
+      to: emails.filter(Boolean),
+      subject: subject || undefined,
+      htmlBody: htmlBody || undefined,
+      ...changes,
+    });
+  };
+
   const handleToggle = (checked: boolean) => {
     setEnabled(checked);
-    if (checked) {
-      onChange({
-        when,
-        to: emails.filter((e) => e),
-        ...(subject && { subject }),
-        ...(htmlBody && { htmlBody }),
-      });
-    } else {
-      onChange(undefined);
-    }
+    if (checked) updateEmailOptions({});
+    else onChange(undefined);
   };
 
   const addEmail = () => {
     const newEmails = [...emails, ""];
     setEmails(newEmails);
-    updateEmailOptions(newEmails);
+    updateEmailOptions({ to: newEmails.filter(Boolean) });
   };
 
   const updateEmail = (index: number, value: string) => {
     const newEmails = [...emails];
     newEmails[index] = value;
     setEmails(newEmails);
-    updateEmailOptions(newEmails);
+    updateEmailOptions({ to: newEmails.filter(Boolean) });
   };
 
   const removeEmail = (index: number) => {
     const newEmails = emails.filter((_, i) => i !== index);
     setEmails(newEmails);
-    updateEmailOptions(newEmails);
+    updateEmailOptions({ to: newEmails.filter(Boolean) });
   };
 
-  const updateEmailOptions = (emailList?: string[]) => {
-    if (enabled) {
-      onChange({
-        when,
-        to: (emailList || emails).filter((e) => e),
-        ...(subject && { subject }),
-        ...(htmlBody && { htmlBody }),
-      });
-    }
+  const handleWhenChange = (when: "always" | "on_peppol_failure") => {
+    setWhen(when);
+    updateEmailOptions({ when });
   };
 
-  const handleWhenChange = (value: string) => {
-    const newWhen = value as "always" | "on_peppol_failure";
-    setWhen(newWhen);
-    if (enabled) {
-      onChange({
-        when: newWhen,
-        to: emails.filter((e) => e),
-        ...(subject && { subject }),
-        ...(htmlBody && { htmlBody }),
-      });
-    }
+  const handleSubjectChange = (subject: string) => {
+    setSubject(subject);
+    updateEmailOptions({ subject: subject || undefined });
   };
 
-  const handleSubjectChange = (newSubject: string) => {
-    setSubject(newSubject);
-    if (enabled) {
-      onChange({
-        when,
-        to: emails.filter((e) => e),
-        ...(newSubject && { subject: newSubject }),
-        ...(htmlBody && { htmlBody }),
-      });
-    }
+  const handleBodyChange = (htmlBody: string) => {
+    setHtmlBody(htmlBody);
+    updateEmailOptions({ htmlBody: htmlBody || undefined });
   };
 
-  const handleBodyChange = (newBody: string) => {
-    setHtmlBody(newBody);
-    if (enabled) {
-      onChange({
-        when,
-        to: emails.filter((e) => e),
-        ...(subject && { subject }),
-        ...(newBody && { htmlBody: newBody }),
-      });
-    }
+  const formatLabels: Record<OutputFormat, string> = {
+    auto: t`Automatic`,
+    xml: "XML",
+    pdf: "PDF",
+    zugferd: "ZUGFeRD",
   };
+  const format = value?.format ?? "auto";
 
   return (
     <div className="flex flex-col gap-4">
@@ -172,7 +148,7 @@ export function EmailOptions({
             help={t`If no Peppol recipient is provided, email will be the primary delivery method regardless of this setting.`}
             error={whenError}
           >
-            <Select value={when} onValueChange={(value) => handleWhenChange(value as string)}>
+            <Select value={when} onValueChange={(value) => handleWhenChange(value as typeof when)}>
               <SelectTrigger id="email-when" className="w-full" aria-describedby="email-when-help">
                 <SelectValue>
                   {when === "always" ? t`Always (in addition to Peppol)` : t`Only if Peppol fails`}
@@ -188,6 +164,27 @@ export function EmailOptions({
               </SelectContent>
             </Select>
           </FormField>
+
+          {showFormats && (
+            <FormField
+              label={t`Email attachment format`}
+              htmlFor="email-format"
+              help={format === "zugferd"
+                ? t`Embed the invoice XML in the first attached PDF or a generated layout. Peppol delivery stays unchanged.`
+                : t`This choice applies to email copies and fallback. Peppol delivery stays unchanged.`}
+            >
+              <Select value={format} onValueChange={(next) => updateEmailOptions({ format: next as OutputFormat })}>
+                <SelectTrigger id="email-format" className="w-full" aria-describedby="email-format-help">
+                  <SelectValue>{formatLabels[format]}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(formatLabels).map(([key, label]) => (
+                    <SelectItem key={key} value={key}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+          )}
 
           <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
             <FormLabel htmlFor="email-to-0">{t`Email recipients`}</FormLabel>
@@ -258,7 +255,7 @@ export function EmailOptions({
             label={t`Email body (HTML)`}
             htmlFor="email-body"
             optional
-            help={t`Leave empty for the default message. You can use HTML tags for formatting. The document will be attached as XML, plus any embedded attachments (optionally including a generated PDF).`}
+            help={t`Leave empty for the default message. You can use HTML tags for formatting.`}
             error={bodyError}
             className="sm:col-span-2"
           >

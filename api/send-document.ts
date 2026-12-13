@@ -34,6 +34,9 @@ import {
 const server = new Server();
 
 const sendDocumentResponse = z.object({
+  warnings: z.array(z.string()).optional().openapi({
+    description: "Preparation warnings, including replacement of an unusable ZUGFeRD layout.",
+  }),
   sentOverPeppol: z.boolean().openapi({
     description:
       "Whether the document was handed over to the Peppol network. False when the document could not be routed or the sending access point refused it, in which case it was delivered by email instead. Handing over is not arrival: see `deliveryStatus` and `deliveries` for whether the recipient's access point acknowledged it.",
@@ -120,6 +123,7 @@ const routeDescription = describeRoute({
     200: { ...sendDocumentSuccess[200], headers: idempotencyResponseHeaders },
     ...describeIdempotentValidationErrorResponse("Invalid document data provided, or an invalid `Idempotency-Key` (code `invalid_idempotency_key`)"),
     ...describeErrorResponse(401, "Unauthorized"),
+    ...describeErrorResponse(503, "Email attachment generation temporarily unavailable. No document was delivered."),
     ...describeIdempotencyConflictResponse(),
     ...describeIdempotentUnprocessableResponse(
       "Recipient could not be reached and no email fallback was configured or possible, or the send failed after a channel was tried. The body carries `deliveryFailure` with the channel and the failure category, the same category a later `document.delivery_status_changed` event would carry, and `outcomeUnknown`, which says whether the document may have been delivered all the same. Also answered, with code `idempotency_conflict`, when the `Idempotency-Key` was already used for a different request.",

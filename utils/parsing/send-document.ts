@@ -116,14 +116,31 @@ export function documentRequestSchema<
   return z.discriminatedUnion("documentType", variants);
 }
 
+export const outputFormatSchema = z.enum(["auto", "xml", "pdf", "zugferd"]).openapi({
+  ref: "OutputFormat",
+  description: "auto preserves the existing defaults. xml selects structured XML, pdf a visual PDF and zugferd a verified PDF/A-3 with embedded EN 16931 CII.",
+});
+export type OutputFormat = z.infer<typeof outputFormatSchema>;
+
+export function isPdfOutput(format: OutputFormat): format is "pdf" | "zugferd" {
+  return format === "pdf" || format === "zugferd";
+}
+
+export function supportsZugferd(type: string | undefined) {
+  return type === "invoice" || type === "creditNote";
+}
+
 export const sendDocumentBaseShape = {
   recipient: z.string().nullable().openapi({
     description:
-      "The Peppol address of the recipient. If null, the document will be sent via email only (requires `email.to`): as a PDF, or, when `doctypeId` is set, as a structured document in that format, validated as it would be for a Peppol recipient and attached as XML. In a document written this way, the receiving party's electronic address is its enterprise number under `enterpriseNumberScheme`, else its VAT number, else the first address in `email.to`; Peppol BIS does not accept an email address there and needs one of the numbers. A raw XML document is never rewritten: it is validated and attached exactly as given, with the electronic addresses it states, and must be an invoice, credit note, self-billing invoice or self-billing credit note. French regulated documents cannot be delivered by email only. A recipient the Peppol network says is not registered is not attempted: the Peppol delivery fails with `recipient_not_found` and email delivery, if configured, applies.",
+      "The Peppol address of the recipient. If null, the document will be sent via email only (requires `email.to`). With JSON input, auto sends the attachments alone unless `doctypeId` is set. In that case the email also includes the validated XML. In a document written this way, the receiving party's electronic address is its enterprise number under `enterpriseNumberScheme`, else its VAT number, else the first address in `email.to`; Peppol BIS does not accept an email address there and needs one of the numbers. A raw XML document is never rewritten: it is validated and attached exactly as given, with the electronic addresses it states, and must be an invoice, credit note, self-billing invoice or self-billing credit note. French regulated documents cannot be delivered by email only. A recipient the Peppol network says is not registered is not attempted: the Peppol delivery fails with `recipient_not_found` and email delivery, if configured, applies.",
     examples: ["0208:987654321"],
   }),
   email: z
     .object({
+      format: outputFormatSchema.optional().openapi({
+        description: "Email attachment format. Omit or choose auto to keep the default attachments. xml includes the structured document even for email-only delivery. pdf uses an embedded PDF or renders one. zugferd delivers one verified hybrid PDF using the first embedded PDF as the layout when available. PDF options require supported JSON billing documents. Copies are prepared before sending. Fallback attachments are prepared only after a definitive Peppol failure. An uncertain handover alone does not trigger an explicit format fallback.",
+      }),
       when: z
         .enum(["always", "on_peppol_failure"])
         .default("on_peppol_failure")
@@ -154,7 +171,7 @@ export const sendDocumentBaseShape = {
     .openapi({
       ref: "Email",
       description:
-        "Email delivery options. When a Peppol recipient is provided, email is optional and you can choose to always send the email, or only when Peppol delivery fails, whether that is refused at send time or reported later by the access point. When the Peppol recipient is null, email becomes the primary delivery method and `email.to` is required. Every email carries the document's attachments, and the document as XML whenever one was written or given: always for a Peppol recipient, and for a null recipient when `doctypeId` is set or the document is raw XML. Each email counts towards your document quota at the moment it is sent.",
+        "Email delivery options. When a Peppol recipient is provided, email is optional and you can choose to always send the email, or only when Peppol delivery fails, whether that is refused at send time or reported later by the access point. When the Peppol recipient is null, email becomes the primary delivery method and `email.to` is required. In auto mode every email carries the document's attachments, and the document as XML whenever one was written or given: always for a Peppol recipient, and for a null recipient when `doctypeId` is set or the document is raw XML. Each email counts towards your document quota at the moment it is sent.",
     }),
   pdfGeneration: z
     .object({
