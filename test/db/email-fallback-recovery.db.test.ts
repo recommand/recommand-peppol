@@ -72,7 +72,7 @@ describe.skipIf(!testDatabaseUrl)("recovering an email fallback against PostgreS
     const facturx = await import("../../data/factur-x/client");
     mock.module("@peppol/data/factur-x/client", () => ({
       ...facturx,
-      embedZugferd: async (xml: string, layout: Buffer) => {
+      embedFacturX: async (xml: string, layout: Buffer) => {
         embedded.push(layout.toString());
         if (!xml.includes("CrossIndustryInvoice")) throw new Error("Missing CII");
         return Buffer.from("%PDF-hybrid");

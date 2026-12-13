@@ -35,7 +35,7 @@ const server = new Server();
 
 const sendDocumentResponse = z.object({
   warnings: z.array(z.string()).optional().openapi({
-    description: "Preparation warnings, including replacement of an unusable ZUGFeRD layout.",
+    description: "Preparation warnings, including replacement of an unusable Factur-X or ZUGFeRD layout.",
   }),
   sentOverPeppol: z.boolean().openapi({
     description:

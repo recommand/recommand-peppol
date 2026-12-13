@@ -1,13 +1,13 @@
 import type { Company } from "@peppol/data/companies";
-import { embedZugferd } from "@peppol/data/factur-x/client";
+import { buildHybridPdf, splitHybridLayout } from "@peppol/utils/hybrid-pdf";
 import { groupValidationErrors, validateXmlDocument } from "@peppol/data/validation/client";
 import { partyElectronicAddress } from "@peppol/utils/identifiers/electronic-address";
 import { supportsZugferd } from "@peppol/utils/parsing/send-document";
-import { findFirstEmbeddedPdfAttachment, pdfFilename, renderPdfBytes } from "@peppol/utils/pdf-attachment-helper";
+import { pdfFilename, renderPdfBytes } from "@peppol/utils/pdf-attachment-helper";
 import { ciiD22bEn16931Format as cii } from "@peppol/utils/type-repository/document-formats/cii-d22b-en16931";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
-import type { Attachment, Invoice } from "@peppol/utils/parsing/invoice/schemas";
+import type { Invoice } from "@peppol/utils/parsing/invoice/schemas";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
 import type { PreparedDocument, SendingInput } from "@peppol/utils/pipelines/sending/types";
 
@@ -37,8 +37,7 @@ export async function buildZugferd(options: {
   if (!type || !supportsZugferd(type.key)) {
     throw new SendingFailure("ZUGFeRD requires an invoice or credit note in JSON.", 400);
   }
-  const base = findFirstEmbeddedPdfAttachment(document.attachments);
-  const attachments: Attachment[] = (document.attachments ?? []).filter((item: Attachment) => item !== base);
+  const { layout, attachments } = splitHybridLayout(document.attachments);
   const billing = { ...document, attachments };
   const processId = cii.supportedProcessIds[0];
   const email = billing.buyer.email?.trim() || options.emailAddress?.trim();
@@ -60,22 +59,13 @@ export async function buildZugferd(options: {
   }
 
   const parsed = type.documentSchema.parse(cii.decode(xml, processId));
-  let pdf = base?.embeddedDocument
-    ? await embedZugferd(xml, Buffer.from(base.embeddedDocument, "base64"))
-    : null;
-  const warnings: string[] = [];
-  if (!pdf) {
-    if (base) warnings.push("The supplied PDF could not be used. The generated layout was used instead.");
-    const layout = await renderPdfBytes(documentId, type, parsed, true);
-    pdf = await embedZugferd(xml, layout);
-    if (!pdf) {
-      throw new SendingFailure("The generated PDF failed PDF/A-3 verification.", 422, {
-        outcomeUnknown: false,
-      });
-    }
-  }
+  const { pdf, warnings } = await buildHybridPdf({
+    xmlDocument: xml,
+    layout,
+    render: () => renderPdfBytes(documentId, type, parsed, true),
+  });
 
-  const filename = pdfFilename(options.filename || base?.filename || type.generateFilename(parsed));
+  const filename = pdfFilename(options.filename || layout?.filename || type.generateFilename(parsed));
   const prepared: PreparedDocument = {
     type: type.key,
     parsed,

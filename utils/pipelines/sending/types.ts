@@ -28,6 +28,7 @@ export type PreparedDocument = {
   type: string;
   parsed: any;
   emailSource?: Invoice | CreditNote;
+  warnings?: string[];
   xml: string;
   docTypeId: string;
   processId: string;

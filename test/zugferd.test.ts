@@ -217,7 +217,7 @@ describe("ZUGFeRD email", () => {
 
   it("downloads a replacement layout without a send, recording or lookup", async () => {
     const lookup = stub(capabilities, "getRecipientCapabilities");
-    stub(fx, "embedZugferd").mockResolvedValueOnce(null).mockResolvedValueOnce(hybrid);
+    stub(fx, "embedFacturX").mockResolvedValueOnce(null).mockResolvedValueOnce(hybrid);
     stub(invoiceDocumentType, "render").mockResolvedValue(Buffer.from("render"));
     const response = await download({ documentType: "invoice", document: request.document });
     expect(response.status).toBe(200);
@@ -231,7 +231,7 @@ describe("ZUGFeRD email", () => {
   });
 
   it("returns JSON with the verified PDF, CII and replacement warning on request", async () => {
-    stub(fx, "embedZugferd").mockResolvedValueOnce(null).mockResolvedValueOnce(hybrid);
+    stub(fx, "embedFacturX").mockResolvedValueOnce(null).mockResolvedValueOnce(hybrid);
     stub(invoiceDocumentType, "render").mockResolvedValue(Buffer.from("render"));
     const response = await generateRequest({ ...request, format: "zugferd" }, "application/json");
     const json = (await response.json()) as { file: { content: string }; xml: string; warnings: string[] };
@@ -246,7 +246,7 @@ describe("ZUGFeRD email", () => {
 
   it("renders a document with no layout or buyer endpoint", async () => {
     const render = stub(invoiceDocumentType, "render").mockResolvedValue(Buffer.from("render"));
-    const embed = stub(fx, "embedZugferd").mockResolvedValue(hybrid);
+    const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
     const buyer = { ...request.document.buyer, vatNumber: null, enterpriseNumber: null, email: null };
     const response = await download({
       documentType: "invoice",
@@ -260,7 +260,7 @@ describe("ZUGFeRD email", () => {
   });
 
   it("refuses an unverifiable replacement before either channel delivers", async () => {
-    stub(fx, "embedZugferd").mockResolvedValue(null);
+    stub(fx, "embedFacturX").mockResolvedValue(null);
     stub(invoiceDocumentType, "render").mockResolvedValue(Buffer.from("render"));
     expect((await send({ ...peppol, email: { ...email, when: "always" } })).status).toBe(422);
     expect(sentEmails).toHaveLength(0);
@@ -268,7 +268,7 @@ describe("ZUGFeRD email", () => {
   });
 
   it("sends a single hybrid and supporting files alongside a successful Peppol send", async () => {
-    stub(fx, "embedZugferd").mockResolvedValue(hybrid);
+    stub(fx, "embedFacturX").mockResolvedValue(hybrid);
     expect((await send({ ...peppol, email: { ...email, when: "always" } })).status).toBe(200);
     expect(sentEmails).toHaveLength(1);
     const files = buildDocumentEmailAttachments("invoice", {
@@ -282,7 +282,7 @@ describe("ZUGFeRD email", () => {
   });
 
   it("uses the supplied layout once and keeps supporting files", async () => {
-    const embed = stub(fx, "embedZugferd").mockResolvedValue(hybrid);
+    const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
     const response = await send(request);
     expect(response.status).toBe(200);
     expect(embed.mock.calls[0][1]).toEqual(Buffer.from("abc"));
@@ -295,7 +295,7 @@ describe("ZUGFeRD email", () => {
   });
 
   it("warns when a layout is replaced", async () => {
-    stub(fx, "embedZugferd").mockResolvedValueOnce(null).mockResolvedValueOnce(hybrid);
+    stub(fx, "embedFacturX").mockResolvedValueOnce(null).mockResolvedValueOnce(hybrid);
     const render = stub(invoiceDocumentType, "render").mockResolvedValue(Buffer.from("render"));
     const response = await send(request);
     expect(response.body.warnings).toHaveLength(1);
@@ -304,7 +304,7 @@ describe("ZUGFeRD email", () => {
 
   it("keeps Peppol independent and prepares one hybrid only after a definitive report", async () => {
     stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
-    const embed = stub(fx, "embedZugferd").mockResolvedValue(hybrid);
+    const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
     expect((await send(peppol)).status).toBe(200);
     expect(sendAs4.mock.calls[0][0].body).toContain("urn:oasis:names:specification:ubl");
     expect(sentEmails).toHaveLength(0);
@@ -333,7 +333,7 @@ describe("ZUGFeRD email", () => {
     const { offloadMissingAttachments, restoreEmailSource } = await import("../data/deliveries/email-source");
     stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
     stub(invoiceDocumentType, "render").mockResolvedValue(Buffer.from("%PDF-Peppol"));
-    const embed = stub(fx, "embedZugferd").mockResolvedValue(hybrid);
+    const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
     const response = await send({ ...peppol, pdfGeneration: { enabled: true, filename: layout.filename } });
     expect(response.status).toBe(200);
     expect(embed).not.toHaveBeenCalled();
@@ -354,14 +354,14 @@ describe("ZUGFeRD email", () => {
 
   it("emails the hybrid when discovery confirms the buyer is not registered", async () => {
     stub(recipient, "isParticipantUnregistered").mockResolvedValue(true);
-    stub(fx, "embedZugferd").mockResolvedValue(hybrid);
+    stub(fx, "embedFacturX").mockResolvedValue(hybrid);
     expect((await send(peppol)).status).toBe(200);
     expect(sendAs4).not.toHaveBeenCalled();
     expect(sentEmails[0].attachmentOverride).toHaveLength(2);
   });
 
   it("never builds or stores a fallback on confirmed synchronous delivery", async () => {
-    const embed = stub(fx, "embedZugferd").mockRejectedValue(new Error("Service offline"));
+    const embed = stub(fx, "embedFacturX").mockRejectedValue(new Error("Service offline"));
     expect((await send(peppol)).status).toBe(200);
     expect(recorded[0].delivery.emailFallback).toBeNull();
     expect(embed).not.toHaveBeenCalled();
@@ -369,7 +369,7 @@ describe("ZUGFeRD email", () => {
   });
 
   it("uses the hybrid immediately for a definitive refusal", async () => {
-    stub(fx, "embedZugferd").mockResolvedValue(hybrid);
+    stub(fx, "embedFacturX").mockResolvedValue(hybrid);
     sendAs4.mockResolvedValueOnce({ ok: false });
     expect((await send(peppol)).status).toBe(200);
     expect(sentEmails).toHaveLength(1);
@@ -377,7 +377,7 @@ describe("ZUGFeRD email", () => {
   });
 
   it("does not trigger fallback on uncertain handover", async () => {
-    const embed = stub(fx, "embedZugferd").mockResolvedValue(hybrid);
+    const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
     sendAs4.mockResolvedValueOnce({ ok: false, outcomeUnknown: true });
     expect((await send(peppol)).status).toBe(422);
     expect(embed).not.toHaveBeenCalled();

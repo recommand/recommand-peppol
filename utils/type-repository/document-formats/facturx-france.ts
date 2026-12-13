@@ -1,9 +1,5 @@
-import {
-  extractFacturXDocument,
-  generateFacturXDocument,
-} from "@peppol/data/factur-x/client";
-import { findFirstEmbeddedPdfAttachment } from "@peppol/utils/pdf-attachment-helper";
-import { UserFacingError } from "@peppol/utils/util";
+import { extractFacturXDocument } from "@peppol/data/factur-x/client";
+import { buildHybridPdf } from "@peppol/utils/hybrid-pdf";
 import { frenchRegulatedInvoiceToCII } from "@peppol/utils/parsing/invoice/cii-d22b-france-regulated/to-xml";
 import { parseFrenchRegulatedInvoiceFromCII } from "@peppol/utils/parsing/invoice/cii-d22b-france-regulated/from-xml";
 import { frenchRegulatedCreditNoteToCII } from "@peppol/utils/parsing/creditnote/cii-d22b-france-regulated/to-xml";
@@ -85,25 +81,7 @@ export const facturxFranceFormat: DocumentFormat<
     contentType: "application/pdf",
     containerFormat: "pdf",
     requiresPdfA: true,
-
-    wrap: async ({ xmlDocument, document }) => {
-      const basePdfAttachment = findFirstEmbeddedPdfAttachment(document.attachments);
-      if (!basePdfAttachment) {
-        const label = "creditNoteNumber" in document ? "credit note" : "invoice";
-        throw new UserFacingError(
-          `Factur-X ${label} sending requires an embedded PDF attachment or enabled PDF generation.`
-        );
-      }
-
-      return generateFacturXDocument({
-        xmlDocument,
-        pdf: {
-          filename: basePdfAttachment.filename,
-          mimeCode: basePdfAttachment.mimeCode,
-          content: Buffer.from(basePdfAttachment.embeddedDocument!, "base64"),
-        },
-      });
-    },
+    wrap: buildHybridPdf,
 
     unwrap: async (payload) => {
       const { xmlDocument } = await extractFacturXDocument({

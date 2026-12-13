@@ -166,11 +166,11 @@ export async function sendingPipeline(c: SendingContext) {
     let emailMessages: SentDocumentEmail[] = [];
     let emailFailures: FailedDocumentEmail[] = [];
     let emailFailure = "";
-    let warnings: string[] | undefined;
+    const warnings = new Set(prepared.warnings);
     if (input.email && (input.email.when === "always" || !sentPeppol)) {
       const email = input.email;
       const { attachmentOverride, hybrid } = immediateEmail ?? await prepareEmail();
-      warnings = hybrid?.warnings;
+      for (const warning of hybrid?.warnings ?? []) warnings.add(warning);
       const mail: DocumentEmailSender = ({ to, metadata }) =>
         sendDocumentEmail({
           to,
@@ -264,7 +264,7 @@ export async function sendingPipeline(c: SendingContext) {
     return c.json(
       actionSuccess(
         sendDocumentResponseBody({
-          warnings,
+          warnings: [...warnings],
           teamId: team.id,
           companyId: company.id,
           documentId: transmittedDocument.id,

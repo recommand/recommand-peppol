@@ -1,3 +1,4 @@
+import type { buildHybridPdf } from "@peppol/utils/hybrid-pdf";
 import type { ValidationProfile } from "@peppol/types/validation";
 import type {
   AnyDocumentType,
@@ -18,14 +19,11 @@ type EncodeContext = {
  * archived as the original payload; the XML stays what is validated, parsed and stored.
  * A format without a container is an XML format, end to end.
  */
-export type DocumentContainer<Document> = {
+export type DocumentContainer = {
   contentType: string;
   containerFormat: "pdf";
   requiresPdfA: boolean;
-  wrap: (options: {
-    xmlDocument: string;
-    document: Document;
-  }) => Promise<Buffer>;
+  wrap: typeof buildHybridPdf;
   unwrap: (payload: Buffer) => Promise<string>;
 };
 
@@ -85,7 +83,7 @@ export type DocumentFormat<DocumentTypes extends readonly AnyDocumentType[]> = {
   acceptsEmailEndpoint?: true;
 
   /** Absent for the XML formats, which are transmitted as the bytes `encode` returns. */
-  container?: DocumentContainer<ParsedDocumentOf<DocumentTypes[number]>>;
+  container?: DocumentContainer;
 }
 
 export type AnyDocumentFormat = DocumentFormat<readonly AnyDocumentType[]>;
