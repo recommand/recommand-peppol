@@ -35,17 +35,22 @@ const documentMetadata = (document: PublicTransmittedDocumentWithLabels, parsed:
  * Everything stored for a document as a zip: `document.json`, `document.xml` as it went over the network,
  * the original payload when there is one, each binary attachment, and a rendered `auto-generated.pdf` as
  * `generatePdf` asks.
+ *
+ * When `signal` aborts, for example because the client that asked for the package has gone, the build stops
+ * at its next step and rejects with the signal's reason, rather than finishing a zip nobody receives.
  */
 export async function buildDocumentPackage(
   document: PublicTransmittedDocumentWithLabels,
-  { generatePdf }: { generatePdf: PdfGenerationMode }
+  { generatePdf, signal }: { generatePdf: PdfGenerationMode; signal?: AbortSignal }
 ): Promise<Uint8Array<ArrayBuffer>> {
+  signal?.throwIfAborted();
   const zip = new JSZip();
 
   const [{ xml, attachments }, originalPayload] = await Promise.all([
-    resolveDocumentXmlAndAttachments(document),
-    resolveDocumentOriginalPayload(document),
+    resolveDocumentXmlAndAttachments(document, { signal }),
+    resolveDocumentOriginalPayload(document, { signal }),
   ]);
+  signal?.throwIfAborted();
 
   zip.file("document.json", JSON.stringify(documentMetadata(document, hydrateDocumentParsedAttachments(document.parsed, attachments)), null, 2));
 
@@ -87,6 +92,7 @@ export async function buildDocumentPackage(
     }
   }
 
+  signal?.throwIfAborted();
   return new Uint8Array(await zip.generateAsync({ type: "nodebuffer" }));
 }
 
