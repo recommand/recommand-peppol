@@ -203,7 +203,7 @@ export function NeedsAttention({
         }
         detail={namesWithMore(unverifiedCompanies, unverifiedCompanies.length)}
         action={t`Open`}
-        to="/companies"
+        to="/companies?view=attention"
       />
     );
   }
