@@ -144,50 +144,47 @@ export async function stopReconcilingExpiredDeliveries(
   now: Date = new Date()
 ): Promise<number> {
   const expiredBefore = new Date(now.getTime() - MAX_PENDING_AGE_MS);
-  const expired = await db
-    .select({
-      id: documentDeliveries.id,
-      providerTransactionId: documentDeliveries.providerTransactionId,
-    })
+  const missingReferenceBefore = new Date(now.getTime() - PENDING_GRACE_MS);
+  const expired = await db.select({ id: documentDeliveries.id })
     .from(documentDeliveries)
-    .where(
-      and(
-        eq(documentDeliveries.channel, "peppol"),
-        eq(documentDeliveries.status, "pending"),
-        eq(documentDeliveries.provider, ARRATECH_ACCESS_POINT_PROVIDER),
-        isNotNull(documentDeliveries.providerTransactionId),
-        isNull(documentDeliveries.reconciliationEndedAt),
-        lt(documentDeliveries.statusChangedAt, expiredBefore)
-      )
-    )
+    .where(and(
+      eq(documentDeliveries.channel, "peppol"),
+      eq(documentDeliveries.status, "pending"),
+      eq(documentDeliveries.provider, ARRATECH_ACCESS_POINT_PROVIDER),
+      isNull(documentDeliveries.reconciliationEndedAt),
+      or(
+        lt(documentDeliveries.statusChangedAt, expiredBefore),
+        and(isNull(documentDeliveries.providerTransactionId), lt(documentDeliveries.statusChangedAt, missingReferenceBefore)),
+      ),
+    ))
     .limit(BATCH_SIZE);
-  if (expired.length === 0) {
-    return 0;
-  }
+  if (!expired.length) return 0;
 
-  await db
-    .update(documentDeliveries)
+  const stopped = await db.update(documentDeliveries)
     .set({ reconciliationEndedAt: now })
-    .where(
-      inArray(
-        documentDeliveries.id,
-        expired.map((delivery) => delivery.id)
-      )
-    );
+    .where(and(
+      inArray(documentDeliveries.id, expired.map(({ id }) => id)),
+      eq(documentDeliveries.status, "pending"),
+      isNull(documentDeliveries.reconciliationEndedAt),
+    ))
+    .returning({
+      id: documentDeliveries.id,
+      documentId: documentDeliveries.transmittedDocumentId,
+      providerTransactionId: documentDeliveries.providerTransactionId,
+    });
+  if (!stopped.length) return 0;
 
-  const summary = expired
-    .map((delivery) => `${delivery.id} (transaction ${delivery.providerTransactionId})`)
-    .join("\n");
-  logger.warn(
-    `Stopped asking about ${expired.length} deliveries pending for over ${MAX_PENDING_AGE_MS / 86_400_000} days:\n${summary}`
-  );
+  const summary = stopped.map(({ id, documentId, providerTransactionId }) => providerTransactionId
+    ? `${id} (transaction ${providerTransactionId})`
+    : `${id} (document ${documentId}, no transaction reference after one hour)`
+  ).join("\n");
+  logger.warn(`Stopped reconciling ${stopped.length} pending deliveries:\n${summary}`);
   sendSystemAlert(
     "Delivery Reconciliation Stopped",
-    `${expired.length} Peppol deliveries have been pending for more than ${MAX_PENDING_AGE_MS / 86_400_000} days without the access point settling them. ` +
-      `They stay pending and are no longer asked about; take them up with the provider.\n${summary}`,
+    `${stopped.length} Peppol deliveries need investigation. Check with the provider before resending. A later report can still settle delivery.\n${summary}`,
     "warning"
   );
-  return expired.length;
+  return stopped.length;
 }
 
 /**

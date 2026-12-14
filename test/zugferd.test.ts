@@ -166,6 +166,13 @@ describe("v1 document formats", () => {
     expect((await generateRequest({ ...invoice, documentProfile: "en16931-cii" }, "text/xml")).status).toBe(406);
   });
 
+  it("respects the first requested representation when quality and specificity tie", async () => {
+    const xml = await generateRequest(invoice, "application/xml, application/json");
+    expect(xml.headers.get("content-type")).toContain("application/xml");
+    const json = await generateRequest(invoice, "application/json, application/xml");
+    expect(json.headers.get("content-type")).toContain("application/json");
+  });
+
   it("honours explicit media exclusions even with less specific wildcards", async () => {
     const body = invoice;
     const json = await generateRequest(body, "application/xml;q=0, */*;q=1");

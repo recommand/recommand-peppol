@@ -250,6 +250,40 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     }));
   });
 
+  it("alerts once for a lost transaction reference without guessing the outcome", async () => {
+    const { stopReconcilingExpiredDeliveries } = await import("../../data/deliveries/reconcile");
+    const logger = { warn: () => {} } as never;
+    const { id } = await record("doc_lost_reference", null);
+    expect(await stopReconcilingExpiredDeliveries(logger)).toBe(0);
+    const later = new Date(Date.now() + 61 * 60_000);
+    const counts = await Promise.all([
+      stopReconcilingExpiredDeliveries(logger, later),
+      stopReconcilingExpiredDeliveries(logger, later),
+    ]);
+    expect(counts.sort()).toEqual([0, 1]);
+    expect(alerts.filter(a => a.title === "Delivery Reconciliation Stopped")).toHaveLength(1);
+    expect(alerts.some(a => a.message.includes(id))).toBe(true);
+    expect((await deliveries.listDocumentDeliveries(id))[0]?.status).toBe("pending");
+    expect(mailed).toEqual([]);
+    const report = peppolReport({ payload: { docInstanceId: "env-1" }, status: "delivered", failure: null });
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("applied");
+    expect(notified).toEqual([id]);
+    expect(mailed).toEqual([]);
+  });
+
+  it("does not repeat sent notifications when a previously accepted transfer fails", async () => {
+    const { id } = await record("doc_accepted", "tx-accepted");
+    expect(notified).toEqual([id]);
+    await pool.query("UPDATE peppol_transmitted_documents SET email_fallback = $1 WHERE id = $2",
+      [JSON.stringify({ to: ["buyer@example.com"] }), id]);
+    const report = peppolReport({ providerTransactionId: "tx-accepted" });
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("applied");
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("unchanged");
+    expect(mailed).toEqual(["buyer@example.com"]);
+    expect(notified).toEqual([id]);
+    expect(await sentEvents()).toHaveLength(1);
+  });
+
   it("recovers an early confirmation by envelope and accounts for it only once", async () => {
     const report = peppolReport({ payload: { docInstanceId: "env-1" }, status: "delivered", failure: null });
     expect(await deliveries.applyProviderDeliveryReport(report)).toBe("staged");
