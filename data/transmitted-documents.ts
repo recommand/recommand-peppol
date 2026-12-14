@@ -18,6 +18,20 @@ import {
   mapWithConcurrency,
   S3_REQUEST_CONCURRENCY,
 } from "@peppol/utils/concurrency";
+import {
+  type DocumentListCursor,
+  InvalidDocumentCursorError,
+  TRANSMITTED_DOCUMENT_SORTS,
+  type TransmittedDocumentSort,
+  decodeDocumentCursor,
+  encodeDocumentCursor,
+  sortNeedsCursorKey,
+} from "./transmitted-documents-cursor";
+export {
+  InvalidDocumentCursorError,
+  TRANSMITTED_DOCUMENT_SORTS,
+  type TransmittedDocumentSort,
+};
 
 export type TransmittedDocument = typeof transmittedDocuments.$inferSelect;
 export type InsertTransmittedDocument = typeof transmittedDocuments.$inferInsert;
@@ -136,19 +150,6 @@ async function getLabelsForDocuments(documentIds: string[]): Promise<Map<string,
   return documentLabelsMap;
 }
 
-/** The orders the documents list can be sorted in; a leading `-` sorts descending. */
-export const TRANSMITTED_DOCUMENT_SORTS = [
-  "createdAt",
-  "-createdAt",
-  "number",
-  "-number",
-  "counterparty",
-  "-counterparty",
-  "amount",
-  "-amount",
-] as const;
-export type TransmittedDocumentSort = (typeof TRANSMITTED_DOCUMENT_SORTS)[number];
-
 /**
  * Where an outgoing document stands, the way the documents view shows it,
  * which `getDocumentStatus` computes for a single document:
@@ -170,6 +171,14 @@ const parsedAmount = (field: "payableAmount" | "taxInclusiveAmount") => {
   return sql`case when ${value} ~ '^-?[0-9]+(\.[0-9]+)?$' then ${value}::numeric end`;
 };
 
+const numberSortExpression = () => sql<string | null>`lower(${transmittedDocuments.documentNumber})`;
+const counterpartySortExpression = () =>
+  sql<string | null>`lower(case when ${transmittedDocuments.direction} = 'outgoing' then ${transmittedDocuments.receiverName} else ${transmittedDocuments.senderName} end)`;
+const amountSortExpression = () =>
+  sql<string | null>`coalesce(${parsedAmount("payableAmount")}, ${parsedAmount("taxInclusiveAmount")})`;
+const cursorCreatedAtExpression = () =>
+  sql<string>`to_char(${transmittedDocuments.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
 function sortOrder(sort: TransmittedDocumentSort): SQL[] {
   const descending = sort.startsWith("-");
   const direction = (expression: SQL | typeof transmittedDocuments.createdAt) =>
@@ -177,19 +186,11 @@ function sortOrder(sort: TransmittedDocumentSort): SQL[] {
   const tieBreak = [desc(transmittedDocuments.createdAt), desc(transmittedDocuments.id)];
   switch (sort.replace(/^-/, "")) {
     case "number":
-      return [direction(sql`lower(${transmittedDocuments.documentNumber})`), ...tieBreak];
+      return [direction(numberSortExpression()), ...tieBreak];
     case "counterparty":
-      return [
-        direction(
-          sql`lower(case when ${transmittedDocuments.direction} = 'outgoing' then ${transmittedDocuments.receiverName} else ${transmittedDocuments.senderName} end)`
-        ),
-        ...tieBreak,
-      ];
+      return [direction(counterpartySortExpression()), ...tieBreak];
     case "amount":
-      return [
-        direction(sql`coalesce(${parsedAmount("payableAmount")}, ${parsedAmount("taxInclusiveAmount")})`),
-        ...tieBreak,
-      ];
+      return [direction(amountSortExpression()), ...tieBreak];
     default:
       return descending
         ? tieBreak
@@ -197,37 +198,122 @@ function sortOrder(sort: TransmittedDocumentSort): SQL[] {
   }
 }
 
-export async function getTransmittedDocuments(
+function cursorKeySelectExpression(sort: TransmittedDocumentSort): SQL<string | null> {
+  switch (sort.replace(/^-/, "")) {
+    case "number":
+      return numberSortExpression();
+    case "counterparty":
+      return counterpartySortExpression();
+    case "amount":
+      return sql<string | null>`(${amountSortExpression()})::text`;
+    default:
+      return sql<string | null>`null`;
+  }
+}
+
+function cursorWhereCondition(cursor: DocumentListCursor): SQL {
+  const cursorTimestamp = sql`${cursor.createdAt}::timestamptz`;
+  const tieBreakDesc = sql`(${transmittedDocuments.createdAt}, ${transmittedDocuments.id}) < (${cursorTimestamp}, ${cursor.id})`;
+  const field = cursor.sort.replace(/^-/, "");
+
+  if (field === "createdAt") {
+    return cursor.sort === "-createdAt"
+      ? tieBreakDesc
+      : sql`(${transmittedDocuments.createdAt}, ${transmittedDocuments.id}) > (${cursorTimestamp}, ${cursor.id})`;
+  }
+
+  const descending = cursor.sort.startsWith("-");
+  const expression =
+    field === "number"
+      ? numberSortExpression()
+      : field === "counterparty"
+        ? counterpartySortExpression()
+        : amountSortExpression();
+
+  if (cursor.key === null || cursor.key === undefined) {
+    return sql`(${expression} is null and ${tieBreakDesc})`;
+  }
+
+  const cursorValue = field === "amount" ? sql`${cursor.key}::numeric` : sql`${cursor.key}`;
+  const comparison = descending
+    ? sql`${expression} < ${cursorValue}`
+    : sql`${expression} > ${cursorValue}`;
+
+  return sql`(${expression} is null or ${comparison} or (${expression} = ${cursorValue} and ${tieBreakDesc}))`;
+}
+
+export interface TransmittedDocumentListFilters {
+  companyId?: string[];
+  labelId?: string[];
+  direction?: "incoming" | "outgoing";
+  search?: string;
+  type?: (typeof supportedDocumentTypeEnum.enumValues)[number];
+  from?: Date;
+  to?: Date;
+  isUnread?: boolean;
+  envelopeId?: string | null;
+  peppolMessageId?: string | null;
+  peppolConversationId?: string | null;
+  deliveryStatus?: DeliveryStatus;
+  deliveryFailed?: boolean;
+  outcome?: TransmittedDocumentOutcome;
+  validation?: "invalid" | "not_supported" | "error";
+}
+
+const listTransmittedDocumentSelect = {
+  id: transmittedDocuments.id,
+  teamId: transmittedDocuments.teamId,
+  companyId: transmittedDocuments.companyId,
+  direction: transmittedDocuments.direction,
+  senderId: transmittedDocuments.senderId,
+  receiverId: transmittedDocuments.receiverId,
+  docTypeId: transmittedDocuments.docTypeId,
+  processId: transmittedDocuments.processId,
+  countryC1: transmittedDocuments.countryC1,
+  readAt: transmittedDocuments.readAt,
+  createdAt: transmittedDocuments.createdAt,
+  updatedAt: transmittedDocuments.updatedAt,
+  type: transmittedDocuments.type,
+  sentOverPeppol: transmittedDocuments.sentOverPeppol,
+  sentOverEmail: transmittedDocuments.sentOverEmail,
+  emailRecipients: transmittedDocuments.emailRecipients,
+  parsed: transmittedDocuments.parsed,
+  attachmentsLocation: transmittedDocuments.attachmentsLocation,
+  originalPayloadLocation: transmittedDocuments.originalPayloadLocation,
+  originalPayloadContainerFormat: transmittedDocuments.originalPayloadContainerFormat,
+  s3KeyPrefix: transmittedDocuments.s3KeyPrefix,
+  validation: transmittedDocuments.validation,
+  peppolMessageId: transmittedDocuments.peppolMessageId,
+  peppolConversationId: transmittedDocuments.peppolConversationId,
+  receivedPeppolSignalMessage: transmittedDocuments.receivedPeppolSignalMessage,
+  envelopeId: transmittedDocuments.envelopeId,
+};
+
+async function buildTransmittedDocumentWhereClause(
   teamId: string,
-  options: {
-    page?: number;
-    limit?: number;
-    companyId?: string[];
-    labelId?: string[];
-    direction?: "incoming" | "outgoing";
-    search?: string;
-    type?: (typeof supportedDocumentTypeEnum.enumValues)[number];
-    from?: Date;
-    to?: Date;
-    isUnread?: boolean;
-    envelopeId?: string | null;
-    peppolMessageId?: string | null;
-    peppolConversationId?: string | null;
-    deliveryStatus?: DeliveryStatus;
-    deliveryFailed?: boolean;
-    outcome?: TransmittedDocumentOutcome;
-    validation?: "invalid" | "not_supported" | "error";
-    excludeAttachments?: boolean;
-    sort?: TransmittedDocumentSort;
-  } = {}
-): Promise<{ documents: TransmittedDocumentWithoutBody[]; total: number }> {
-  const { page = 1, limit = 10, companyId, labelId, direction, search, type, from, to, isUnread, envelopeId, peppolMessageId, peppolConversationId, deliveryStatus, deliveryFailed, outcome, validation, excludeAttachments = false, sort = "-createdAt" } = options;
-  const offset = (page - 1) * limit;
+  filters: TransmittedDocumentListFilters
+): Promise<SQL[] | null> {
+  const {
+    companyId,
+    labelId,
+    direction,
+    search,
+    type,
+    from,
+    to,
+    isUnread,
+    envelopeId,
+    peppolMessageId,
+    peppolConversationId,
+    deliveryStatus,
+    deliveryFailed,
+    outcome,
+    validation,
+  } = filters;
   const trimmedSearch = search?.trim();
   const normalizedLabelIds = labelId ? [...new Set(labelId)] : undefined;
 
-  // Build the where clause
-  const whereClause = [eq(transmittedDocuments.teamId, teamId)];
+  const whereClause: SQL[] = [eq(transmittedDocuments.teamId, teamId)];
   if (companyId) {
     whereClause.push(inArray(transmittedDocuments.companyId, companyId));
   }
@@ -239,7 +325,7 @@ export async function getTransmittedDocuments(
       .then((rows) => rows.map((row) => row.id));
 
     if (validLabelIds.length === 0) {
-      return { documents: [], total: 0 };
+      return null;
     }
 
     whereClause.push(
@@ -260,9 +346,7 @@ export async function getTransmittedDocuments(
     whereClause.push(eq(transmittedDocuments.type, type));
   }
   if (trimmedSearch) {
-    whereClause.push(
-      ilike(transmittedDocuments.searchText, `%${trimmedSearch}%`)
-    );
+    whereClause.push(ilike(transmittedDocuments.searchText, `%${trimmedSearch}%`));
   }
   if (from) {
     whereClause.push(gte(transmittedDocuments.createdAt, from));
@@ -279,17 +363,17 @@ export async function getTransmittedDocuments(
   }
   if (envelopeId !== undefined && envelopeId !== null) {
     whereClause.push(eq(transmittedDocuments.envelopeId, envelopeId));
-  }else if (envelopeId === null) {
+  } else if (envelopeId === null) {
     whereClause.push(isNull(transmittedDocuments.envelopeId));
   }
   if (peppolMessageId !== undefined && peppolMessageId !== null) {
     whereClause.push(eq(transmittedDocuments.peppolMessageId, peppolMessageId));
-  }else if (peppolMessageId === null) {
+  } else if (peppolMessageId === null) {
     whereClause.push(isNull(transmittedDocuments.peppolMessageId));
   }
   if (peppolConversationId !== undefined && peppolConversationId !== null) {
     whereClause.push(eq(transmittedDocuments.peppolConversationId, peppolConversationId));
-  }else if (peppolConversationId === null) {
+  } else if (peppolConversationId === null) {
     whereClause.push(isNull(transmittedDocuments.peppolConversationId));
   }
   // The same summary rule as summarizeDeliveryStatus, expressed over the deliveries
@@ -315,7 +399,10 @@ export async function getTransmittedDocuments(
   }
   if (outcome) {
     const hasNoDeliveries = sql`not exists (select 1 from ${documentDeliveries} where ${documentDeliveries.transmittedDocumentId} = ${transmittedDocuments.id})`;
-    const wasHandedToChannel = or(eq(transmittedDocuments.sentOverPeppol, true), eq(transmittedDocuments.sentOverEmail, true))!;
+    const wasHandedToChannel = or(
+      eq(transmittedDocuments.sentOverPeppol, true),
+      eq(transmittedDocuments.sentOverEmail, true)
+    )!;
     whereClause.push(eq(transmittedDocuments.direction, "outgoing"));
     if (outcome === "notSent") {
       whereClause.push(hasNoDeliveries, sql`not (${wasHandedToChannel})`);
@@ -336,57 +423,56 @@ export async function getTransmittedDocuments(
     }
   }
 
-  // Get total count
-  const total = await db
-    .select({ count: count() })
-    .from(transmittedDocuments)
-    .where(and(...whereClause))
-    .then((rows) => rows[0].count);
+  return whereClause;
+}
 
-  // Get paginated results
-  const documents = await db
-    .select({
-      id: transmittedDocuments.id,
-      teamId: transmittedDocuments.teamId,
-      companyId: transmittedDocuments.companyId,
-      direction: transmittedDocuments.direction,
-      senderId: transmittedDocuments.senderId,
-      receiverId: transmittedDocuments.receiverId,
-      docTypeId: transmittedDocuments.docTypeId,
-      processId: transmittedDocuments.processId,
-      countryC1: transmittedDocuments.countryC1,
-      readAt: transmittedDocuments.readAt,
-      createdAt: transmittedDocuments.createdAt,
-      updatedAt: transmittedDocuments.updatedAt,
-      type: transmittedDocuments.type,
-      sentOverPeppol: transmittedDocuments.sentOverPeppol,
-      sentOverEmail: transmittedDocuments.sentOverEmail,
-      emailRecipients: transmittedDocuments.emailRecipients,
-      parsed: transmittedDocuments.parsed,
-      attachmentsLocation: transmittedDocuments.attachmentsLocation,
-      originalPayloadLocation: transmittedDocuments.originalPayloadLocation,
-      originalPayloadContainerFormat: transmittedDocuments.originalPayloadContainerFormat,
-      s3KeyPrefix: transmittedDocuments.s3KeyPrefix,
-      validation: transmittedDocuments.validation,
-      peppolMessageId: transmittedDocuments.peppolMessageId,
-      peppolConversationId: transmittedDocuments.peppolConversationId,
-      receivedPeppolSignalMessage: transmittedDocuments.receivedPeppolSignalMessage,
-      envelopeId: transmittedDocuments.envelopeId,
-    })
-    .from(transmittedDocuments)
-    .where(and(...whereClause))
-    .orderBy(...sortOrder(sort))
-    .limit(limit)
-    .offset(offset);
+type ListedDocumentRow = {
+  id: string;
+  teamId: string;
+  companyId: string;
+  direction: TransmittedDocument["direction"];
+  senderId: string;
+  receiverId: string | null;
+  docTypeId: string;
+  processId: string;
+  countryC1: string;
+  readAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  type: TransmittedDocument["type"];
+  sentOverPeppol: TransmittedDocument["sentOverPeppol"];
+  sentOverEmail: TransmittedDocument["sentOverEmail"];
+  emailRecipients: TransmittedDocument["emailRecipients"];
+  parsed: TransmittedDocument["parsed"];
+  attachmentsLocation: TransmittedDocument["attachmentsLocation"];
+  originalPayloadLocation: TransmittedDocument["originalPayloadLocation"];
+  originalPayloadContainerFormat: TransmittedDocument["originalPayloadContainerFormat"];
+  s3KeyPrefix: string | null;
+  validation: TransmittedDocument["validation"];
+  peppolMessageId: string | null;
+  peppolConversationId: string | null;
+  receivedPeppolSignalMessage: string | null;
+  envelopeId: string | null;
+};
 
+async function hydrateTransmittedDocuments(
+  documents: ListedDocumentRow[],
+  excludeAttachments: boolean
+): Promise<TransmittedDocumentWithoutBody[]> {
   const documentIds = documents.map((doc) => doc.id);
   const documentLabelsMap = await getLabelsForDocuments(documentIds);
 
-  const documentsWithLabels = await mapWithConcurrency(
+  return mapWithConcurrency(
     documents,
     S3_REQUEST_CONCURRENCY,
     async (doc) => {
-      const { attachmentsLocation, originalPayloadLocation, originalPayloadContainerFormat, s3KeyPrefix, ...publicDoc } = doc;
+      const {
+        attachmentsLocation,
+        originalPayloadLocation,
+        originalPayloadContainerFormat,
+        s3KeyPrefix,
+        ...publicDoc
+      } = doc;
       return {
         ...publicDoc,
         labels: documentLabelsMap.get(doc.id) || [],
@@ -400,8 +486,114 @@ export async function getTransmittedDocuments(
       };
     }
   );
+}
 
-  return { documents: documentsWithLabels, total };
+export async function getTransmittedDocuments(
+  teamId: string,
+  options: TransmittedDocumentListFilters & {
+    page?: number;
+    limit?: number;
+    excludeAttachments?: boolean;
+    sort?: TransmittedDocumentSort;
+  } = {}
+): Promise<{ documents: TransmittedDocumentWithoutBody[]; total: number }> {
+  const { page = 1, limit = 10, excludeAttachments = false, sort = "-createdAt", ...filters } = options;
+  const offset = (page - 1) * limit;
+
+  const whereClause = await buildTransmittedDocumentWhereClause(teamId, filters);
+  if (!whereClause) {
+    return { documents: [], total: 0 };
+  }
+
+  const total = await db
+    .select({ count: count() })
+    .from(transmittedDocuments)
+    .where(and(...whereClause))
+    .then((rows) => rows[0].count);
+
+  const documents = await db
+    .select(listTransmittedDocumentSelect)
+    .from(transmittedDocuments)
+    .where(and(...whereClause))
+    .orderBy(...sortOrder(sort))
+    .limit(limit)
+    .offset(offset);
+
+  return {
+    documents: await hydrateTransmittedDocuments(documents, excludeAttachments),
+    total,
+  };
+}
+
+export async function getTransmittedDocumentsFeed(
+  teamId: string,
+  options: TransmittedDocumentListFilters & {
+    limit?: number;
+    cursor?: string;
+    excludeAttachments?: boolean;
+    sort?: TransmittedDocumentSort;
+  } = {}
+): Promise<{
+  documents: TransmittedDocumentWithoutBody[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  total: number | null;
+}> {
+  const { limit = 50, cursor, excludeAttachments = false, sort = "-createdAt", ...filters } = options;
+  const decodedCursor = cursor ? decodeDocumentCursor(cursor, sort) : null;
+
+  const whereClause = await buildTransmittedDocumentWhereClause(teamId, filters);
+  if (!whereClause) {
+    return { documents: [], nextCursor: null, hasMore: false, total: decodedCursor ? null : 0 };
+  }
+
+  const total = decodedCursor
+    ? null
+    : await db
+        .select({ count: count() })
+        .from(transmittedDocuments)
+        .where(and(...whereClause))
+        .then((rows) => rows[0].count);
+
+  const queryWhere = decodedCursor
+    ? [...whereClause, cursorWhereCondition(decodedCursor)]
+    : whereClause;
+
+  const rows = await db
+    .select({
+      ...listTransmittedDocumentSelect,
+      _cursorCreatedAt: cursorCreatedAtExpression(),
+      _cursorKey: cursorKeySelectExpression(sort),
+    })
+    .from(transmittedDocuments)
+    .where(and(...queryWhere))
+    .orderBy(...sortOrder(sort))
+    .limit(limit + 1);
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const lastRow = pageRows.at(-1);
+  const nextCursor =
+    hasMore && lastRow
+      ? encodeDocumentCursor({
+          sort,
+          createdAt: lastRow._cursorCreatedAt,
+          id: lastRow.id,
+          ...(sortNeedsCursorKey(sort) ? { key: lastRow._cursorKey } : {}),
+        })
+      : null;
+
+  const documents = await hydrateTransmittedDocuments(
+    pageRows.map(({ _cursorCreatedAt: _, _cursorKey: __, ...doc }) => doc),
+    excludeAttachments
+  );
+
+  return {
+    documents,
+    nextCursor,
+    hasMore,
+    total,
+  };
 }
 
 export async function getTransmittedDocumentsByIds(

@@ -33,7 +33,7 @@ import { LabelBadge } from "@peppol/components/label-badge";
 import type { Label } from "@peppol/types/label";
 import { Copy, MoreHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 type DocumentDetailPanelProps = {
   document: TransmittedDocumentWithoutBody;
@@ -66,6 +66,7 @@ export function DocumentDetailPanel({
   onUnassignLabel,
 }: DocumentDetailPanelProps) {
   const { t, language } = useTranslation();
+  const location = useLocation();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   // What a menu item opens waits until the menu has closed, so focus returns to the right place
   const afterMenuCloseRef = useRef<(() => void) | null>(null);
@@ -108,7 +109,15 @@ export function DocumentDetailPanel({
       // frequent actions sit in a menu after the main two
       footer={
         <>
-          <ButtonLink size="sm" render={<Link to={`/documents/${document.id}`} />}>
+          <ButtonLink
+            size="sm"
+            render={
+              <Link
+                to={`/documents/${document.id}`}
+                state={{ from: `${location.pathname}${location.search}` }}
+              />
+            }
+          >
             {t`Open full page`}
           </ButtonLink>
           <AsyncButton variant="outline" size="sm" onClick={onDownload} title={t`Download package`}>
