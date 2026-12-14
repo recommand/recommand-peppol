@@ -168,6 +168,8 @@ export type PublicBranding = {
   primaryTextColor: string | null;
   secondaryColor: string | null;
   secondaryTextColor: string | null;
+  backgroundColor: string | null;
+  backgroundTextColor: string | null;
   /** In pixels. */
   cornerRadius: number | null;
   fontFamily: BrandingFontId | null;
@@ -222,6 +224,11 @@ export type BrandingColors = {
    * own surface and text colours.
    */
   secondary: { background: string; foreground: string; mutedForeground: string } | null;
+  /**
+   * The page's own surfaces in both themes (the form, cards, the top bar and the
+   * footer), with the text colours on them, when the team set a background colour.
+   */
+  background: { background: string; foreground: string; mutedForeground: string } | null;
 };
 
 /**
@@ -265,11 +272,15 @@ export function brandingColors({
   primaryTextColor,
   secondaryColor,
   secondaryTextColor = null,
+  backgroundColor = null,
+  backgroundTextColor = null,
 }: {
   primaryColor: string | null;
   primaryTextColor: string | null;
   secondaryColor: string | null;
   secondaryTextColor?: string | null;
+  backgroundColor?: string | null;
+  backgroundTextColor?: string | null;
 }): BrandingColors {
   return {
     primary: primaryColor,
@@ -277,13 +288,16 @@ export function brandingColors({
     secondary: secondaryColor
       ? { background: secondaryColor, ...secondaryTextColors(secondaryColor, secondaryTextColor) }
       : null,
+    background: backgroundColor
+      ? { background: backgroundColor, ...secondaryTextColors(backgroundColor, backgroundTextColor) }
+      : null,
   };
 }
 
 /**
- * The text colours on the secondary colour: the team's own text colour when it set
- * one, with a softer shade of it for secondary text, otherwise ones picked for
- * contrast.
+ * The text colours on the secondary or background colour: the team's own text
+ * colour when it set one, with a softer shade of it for secondary text, otherwise
+ * ones picked for contrast.
  */
 function secondaryTextColors(
   background: string,
@@ -304,14 +318,18 @@ function secondaryTextColors(
 }
 
 /**
- * How far the primary colour stands out from what it is shown on: the theme's
- * surface in both themes, where the buttons are, and the secondary colour when set,
- * where links are. The worst of these.
+ * How far the primary colour stands out from what it is shown on: the background
+ * colour when set, otherwise the theme's surface in both themes, where the buttons
+ * are; and the secondary colour when set, where links are. The worst of these.
  */
-export function primaryOnPageContrast(primaryColor: string, secondaryColor: string | null): number {
+export function primaryOnPageContrast(
+  primaryColor: string,
+  secondaryColor: string | null,
+  backgroundColor: string | null = null
+): number {
+  const surfaces = backgroundColor ? [backgroundColor] : [LIGHT_PAGE_BACKGROUND, DARK_PAGE_BACKGROUND];
   return Math.min(
-    contrastRatio(primaryColor, LIGHT_PAGE_BACKGROUND),
-    contrastRatio(primaryColor, DARK_PAGE_BACKGROUND),
+    ...surfaces.map((surface) => contrastRatio(primaryColor, surface)),
     ...(secondaryColor ? [contrastRatio(primaryColor, secondaryColor)] : [])
   );
 }

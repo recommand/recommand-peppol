@@ -20,6 +20,10 @@ export type BrandingSettings = {
   secondaryColor: string | null;
   /** The text colour on the secondary colour; null picks one for contrast. */
   secondaryTextColor: string | null;
+  /** The page's own surfaces, such as the form, cards, the top bar and the footer. */
+  backgroundColor: string | null;
+  /** The text colour on the background colour; null picks one for contrast. */
+  backgroundTextColor: string | null;
   /** How rounded buttons, inputs and cards are, in pixels; null for the theme's own. */
   cornerRadius: number | null;
   /** One of the fonts in `BRANDING_FONTS`; null for the theme's own. */
@@ -59,6 +63,8 @@ function toBranding(row: typeof teamBranding.$inferSelect | undefined): TeamBran
     primaryTextColor,
     secondaryColor: row?.secondaryColor ?? null,
     secondaryTextColor: row?.secondaryColor ? row.secondaryTextColor ?? null : null,
+    backgroundColor: row?.backgroundColor ?? null,
+    backgroundTextColor: row?.backgroundColor ? row.backgroundTextColor ?? null : null,
     cornerRadius: isBrandingCornerRadius(row?.cornerRadius) ? row.cornerRadius : null,
     fontFamily: isBrandingFontId(row?.fontFamily) ? row.fontFamily : null,
     supportEmail: row?.supportEmail ?? null,
@@ -97,6 +103,8 @@ export async function saveTeamBranding(
     secondaryColor: settings.secondaryColor,
     // Likewise, on a secondary colour.
     secondaryTextColor: settings.secondaryColor ? settings.secondaryTextColor : null,
+    backgroundColor: settings.backgroundColor,
+    backgroundTextColor: settings.backgroundColor ? settings.backgroundTextColor : null,
     cornerRadius: settings.cornerRadius,
     fontFamily: settings.fontFamily,
     supportEmail: settings.supportEmail,
@@ -195,6 +203,7 @@ async function lookUpPublicBranding(teamId: string): Promise<PublicBranding | nu
     !branding.logoUrl &&
     !branding.primaryColor &&
     !branding.secondaryColor &&
+    !branding.backgroundColor &&
     branding.cornerRadius === null &&
     !branding.fontFamily &&
     !branding.supportEmail
@@ -208,6 +217,8 @@ async function lookUpPublicBranding(teamId: string): Promise<PublicBranding | nu
     primaryTextColor: branding.primaryTextColor,
     secondaryColor: branding.secondaryColor,
     secondaryTextColor: branding.secondaryTextColor,
+    backgroundColor: branding.backgroundColor,
+    backgroundTextColor: branding.backgroundTextColor,
     cornerRadius: branding.cornerRadius,
     fontFamily: branding.fontFamily,
     supportEmail: branding.supportEmail,

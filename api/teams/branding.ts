@@ -71,6 +71,16 @@ const brandingResponse = z
         "The text colour you chose for text on the secondary colour, as `#rrggbb`. Null when a colour is picked automatically.",
       examples: ["#3b2f00"],
     }),
+    backgroundColor: z.string().nullable().openapi({
+      description:
+        "The background colour of the pages' own surfaces, such as the form, cards, the top bar and the footer, as `#rrggbb`. Null when the pages keep their own.",
+      examples: ["#fffdf7"],
+    }),
+    backgroundTextColor: z.string().nullable().openapi({
+      description:
+        "The text colour you chose for text on the background colour, as `#rrggbb`. Null when a colour is picked automatically.",
+      examples: ["#1f2937"],
+    }),
     cornerRadius: z.number().int().nullable().openapi({
       description:
         "How rounded buttons, inputs and cards are, as a corner size in pixels: 0 for square corners, up to 24. Null keeps the default rounding (8).",
@@ -191,6 +201,16 @@ const updateBodySchema = z.object({
       "The colour of text on the secondary colour, as `#rrggbb` or `#rgb`. Leave it out or pass null to have a dark or light colour picked for contrast. Ignored without a secondary colour.",
     examples: ["#3b2f00"],
   }),
+  backgroundColor: hexColorSchema.nullable().optional().openapi({
+    description:
+      "The background colour of the pages' own surfaces, such as the form, cards, the top bar and the footer, in both light and dark mode, as `#rrggbb` or `#rgb`. Leave it out or pass null to keep the pages' own.",
+    examples: ["#fffdf7"],
+  }),
+  backgroundTextColor: hexColorSchema.nullable().optional().openapi({
+    description:
+      "The colour of text on the background colour, as `#rrggbb` or `#rgb`. Leave it out or pass null to have a dark or light colour picked for contrast. Ignored without a background colour.",
+    examples: ["#1f2937"],
+  }),
   cornerRadius: z
     .number()
     .int()
@@ -253,6 +273,8 @@ async function updateImplementation(c: UpdateContext) {
       primaryTextColor: body.primaryTextColor ?? null,
       secondaryColor: body.secondaryColor ?? null,
       secondaryTextColor: body.secondaryTextColor ?? null,
+      backgroundColor: body.backgroundColor ?? null,
+      backgroundTextColor: body.backgroundTextColor ?? null,
       cornerRadius: body.cornerRadius ?? null,
       fontFamily: body.fontFamily ?? null,
       supportEmail: body.supportEmail ?? null,

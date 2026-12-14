@@ -911,6 +911,13 @@
       "when": 1797242693557,
       "tag": "20261214100453_team_branding",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1797244580515,
+      "tag": "20261214102947_team_branding_background",
+      "breakpoints": true
     }
   ]
 }

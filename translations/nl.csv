@@ -1526,28 +1526,22 @@ The sending company's details could not be loaded: they are added when the docum
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Het volgende nummer en IBAN voor dit bedrijf konden niet worden geladen: vul ze zelf in.
 Read the mandate you are about to sign on behalf of {0}. It authorises Recommand to send\, receive and register electronic invoices for the company.,Lees het mandaat dat je op het punt staat te ondertekenen namens {0}. Het machtigt Recommand om elektronische facturen voor het bedrijf te verzenden\, te ontvangen en te registreren.
 Powered by Recommand,Mogelijk gemaakt door Recommand
-The text colour has too little contrast with the primary colour (contrast {0}:1)\, so text on buttons is hard to read. Aim for at least 4.5:1.,De tekstkleur heeft te weinig contrast met de primaire kleur (contrast {0}:1)\, waardoor tekst op knoppen moeilijk leesbaar is. Streef naar minstens 4.5:1.
 Corners,Hoeken
 How rounded buttons\, input fields and cards are. Round elements\, such as radio buttons\, stay round.,Hoe afgerond knoppen\, invoervelden en kaarten zijn. Ronde elementen\, zoals keuzerondjes\, blijven rond.
 Corner rounding,Afronding van hoeken
 Default rounding,Standaardafronding
 Square at 0\, most rounded at {0} px.,Vierkant bij 0\, het meest afgerond bij {0} px.
 Reset to default,Standaard herstellen
-Font,Lettertype
 Font of the pages,Lettertype van de pagina's
 Default font,Standaardlettertype
 Sans-serif,Schreefloos
 Serif,Schreef
 Used for all text on the pages\, including buttons and input fields. All fonts are openly licensed and served by us.,Wordt gebruikt voor alle tekst op de pagina's\, ook op knoppen en in invoervelden. Alle lettertypes hebben een open licentie en worden door ons aangeboden.
-A dark or light text colour is picked automatically for contrast.,Er wordt automatisch een donkere of lichte tekstkleur gekozen voor voldoende contrast.
 Branding is not included in your plan,Branding zit niet in je abonnement
 Branding saved,Branding opgeslagen
 Branding,Branding
-Buttons and links stand out little from the white or dark surfaces\, or from the secondary colour (contrast {0}:1). Aim for at least 3:1.,Knoppen en links springen weinig uit tegen de witte of donkere vlakken of tegen de secundaire kleur (contrast {0}:1). Streef naar minstens 3:1.
 Change logo,Logo wijzigen
 Choose the name\, logo and colours your customers see instead of Recommand's\, for example while they verify a company for you.,Kies de naam\, het logo en de kleuren die je klanten zien in plaats van die van Recommand\, bijvoorbeeld wanneer ze een bedrijf voor je verifiëren.
-Choose the text colour on the primary colour,Tekstkleur op de primaire kleur zelf kiezen
-Choose the text colour on the secondary colour,Tekstkleur op de secundaire kleur zelf kiezen
 Colours,Kleuren
 Could not load branding,Branding kon niet worden geladen
 Could not remove the logo,Het logo kon niet worden verwijderd
@@ -1572,18 +1566,24 @@ Secondary colour,Secundaire kleur
 Shown at the top of the page when there is no logo\, and as the logo's alternative text.,Wordt bovenaan de pagina getoond als er geen logo is\, en als alternatieve tekst van het logo.
 Support email address,E-mailadres voor ondersteuning
 Support,Ondersteuning
-Text colour on the primary colour,Tekstkleur op de primaire kleur
-Text colour on the secondary colour,Tekstkleur op de secundaire kleur
 The logo is larger than 2 MB.,Het logo is groter dan 2 MB.
-The text colour has too little contrast with the secondary colour (contrast {0}:1)\, so the summary is hard to read. Aim for at least 4.5:1.,De tekstkleur heeft te weinig contrast met de secundaire kleur (contrast {0}:1)\, waardoor de samenvatting moeilijk leesbaar is. Streef naar minstens 4.5:1.
 This payment goes to Recommand\, which runs this verification\, and only serves to verify the company. It is not a subscription or a charge for any services.,Deze betaling gaat naar Recommand\, dat deze verificatie uitvoert\, en dient alleen om het bedrijf te verifiëren. Het is geen abonnement en geen vergoeding voor diensten.
 Upgrade your subscription to show your customers your own name\, logo and colours.,Upgrade je abonnement om je klanten je eigen naam\, logo en kleuren te tonen.
 Upload logo,Logo uploaden
 Use a PNG\, JPEG\, WebP or SVG file.,Gebruik een PNG-\, JPEG-\, WebP- of SVG-bestand.
-Use your own primary colour,Eigen primaire kleur gebruiken
-Use your own secondary colour,Eigen secundaire kleur gebruiken
-Used exactly as chosen for buttons\, links\, focus rings and the progress of the steps.,Wordt exact zoals gekozen gebruikt voor knoppen\, links\, focusranden en de voortgang van de stappen.
-Used in light and dark mode for the summary beside the form\, the background of the status page and notes. The form\, cards\, header and footer keep their own background.,Wordt in lichte en donkere modus gebruikt voor de samenvatting naast het formulier\, de achtergrond van de statuspagina en notities. Het formulier\, kaarten\, de kop- en voettekst behouden hun eigen achtergrond.
 User Settings,Gebruikersinstellingen
 View plans,Abonnementen bekijken
 Where your customers can ask questions about the flow\, shown in the footer and wherever the pages point to support. Leave it empty to point them to Recommand's support.,Waar je klanten terechtkunnen met vragen over het proces. Wordt getoond in de voettekst en overal waar de pagina's naar ondersteuning verwijzen. Laat leeg om naar de ondersteuning van Recommand te verwijzen.
+Text colour,Tekstkleur
+Pick the text colour automatically,Tekstkleur automatisch kiezen
+Sample text,Voorbeeldtekst
+Recommand's colour is used.,De kleur van Recommand wordt gebruikt.
+Used exactly as chosen\, in light and dark mode.,Worden exact zoals gekozen gebruikt\, in lichte en donkere modus.
+Buttons\, links\, focus rings and the progress of the steps.,Knoppen\, links\, focusranden en de voortgang van de stappen.
+The summary beside the form\, the status page background and notes.,De samenvatting naast het formulier\, de achtergrond van de statuspagina en notities.
+The text colour contrasts too little with this colour ({0}:1). Aim for at least 4.5:1.,De tekstkleur heeft te weinig contrast met deze kleur ({0}:1). Streef naar minstens 4.5:1.
+Name and logo,Naam en logo
+Font and corners,Lettertype en hoeken
+Background colour,Achtergrondkleur
+The form\, cards\, the top bar and the footer.,Het formulier\, kaarten\, de bovenbalk en de voettekst.
+Buttons and links stand out little from the background or the secondary colour (contrast {0}:1). Aim for at least 3:1.,Knoppen en links springen weinig uit tegen de achtergrond of de secundaire kleur (contrast {0}:1). Streef naar minstens 3:1.

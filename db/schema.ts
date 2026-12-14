@@ -940,6 +940,11 @@ export const teamBranding = pgTable("peppol_team_branding", {
   secondaryColor: text("secondary_color"),
   // `#rrggbb` in lower case. Null picks a dark or light text colour automatically.
   secondaryTextColor: text("secondary_text_color"),
+  // `#rrggbb` in lower case: the page's own surfaces, such as the form, cards, the
+  // top bar and the footer. Null keeps the theme's own.
+  backgroundColor: text("background_color"),
+  // `#rrggbb` in lower case. Null picks a dark or light text colour automatically.
+  backgroundTextColor: text("background_text_color"),
   // How rounded buttons, inputs and cards are, in pixels (0 to 24). Null keeps the
   // theme's own rounding.
   cornerRadius: integer("corner_radius"),

@@ -13,6 +13,8 @@ export type BrandingPreviewProps = {
   primaryTextColor: string | null;
   secondaryColor: string | null;
   secondaryTextColor: string | null;
+  backgroundColor: string | null;
+  backgroundTextColor: string | null;
   /** In pixels. */
   cornerRadius: number | null;
   fontFamily: BrandingFontId | null;
@@ -33,6 +35,8 @@ export function BrandingPreview({
   primaryTextColor,
   secondaryColor,
   secondaryTextColor,
+  backgroundColor,
+  backgroundTextColor,
   cornerRadius,
   fontFamily,
   supportEmail,
@@ -47,9 +51,11 @@ export function BrandingPreview({
       primaryTextColor={primaryTextColor}
       secondaryColor={secondaryColor}
       secondaryTextColor={secondaryTextColor}
+      backgroundColor={backgroundColor}
+      backgroundTextColor={backgroundTextColor}
       cornerRadius={cornerRadius}
       fontFamily={fontFamily}
-      className="overflow-hidden rounded-lg border bg-background"
+      className="@container overflow-hidden rounded-lg border bg-background"
     >
       <div aria-label={t`Preview of the branding`} className="pointer-events-none select-none">
         <div className="flex h-12 items-center gap-3 border-b bg-background px-4">
@@ -64,7 +70,7 @@ export function BrandingPreview({
           <span className="truncate text-xs text-foreground/80">{t`Company verification`}</span>
         </div>
 
-        <div className="flex flex-col gap-4 p-4 sm:flex-row">
+        <div className="flex flex-col gap-4 p-4 @md:flex-row">
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             <div className="flex flex-col gap-1">
               <p className="text-table-head text-muted-foreground uppercase">{exampleCompany}</p>
@@ -100,7 +106,7 @@ export function BrandingPreview({
             </div>
           </div>
 
-          <div className="flex w-full flex-col gap-2 rounded-lg bg-muted p-4 sm:w-48 sm:shrink-0">
+          <div className="flex w-full flex-col gap-2 rounded-lg bg-muted p-4 @md:w-48 @md:shrink-0">
             <p className="text-table-head text-muted-foreground uppercase">{t`What you confirm`}</p>
             <div className="flex justify-between gap-2 text-xs">
               <span className="text-muted-foreground">{t`Company`}</span>

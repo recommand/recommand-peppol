@@ -117,7 +117,7 @@ describe("brandingColors", () => {
   });
 
   it("has no primary colours without a primary colour", () => {
-    expect(colors(null)).toEqual({ primary: null, primaryForeground: null, secondary: null });
+    expect(colors(null)).toEqual({ primary: null, primaryForeground: null, secondary: null, background: null });
   });
 });
 
@@ -234,5 +234,27 @@ describe("brandingColors with a text colour on the secondary colour", () => {
       secondaryTextColor: "#cccccc",
     });
     expect(secondary).toMatchObject({ foreground: "#cccccc", mutedForeground: "#cccccc" });
+  });
+});
+
+describe("brandingColors with a background colour", () => {
+  it("picks readable text on it, or uses the team's own", () => {
+    expect(brandingColors({ primaryColor: null, primaryTextColor: null, secondaryColor: null, backgroundColor: "#111827" }).background)
+      .toMatchObject({ background: "#111827", foreground: LIGHT_TEXT_COLOR });
+    expect(
+      brandingColors({
+        primaryColor: null,
+        primaryTextColor: null,
+        secondaryColor: null,
+        backgroundColor: "#111827",
+        backgroundTextColor: "#fde68a",
+      }).background
+    ).toMatchObject({ foreground: "#fde68a" });
+  });
+});
+
+describe("primaryOnPageContrast with a background colour", () => {
+  it("compares with the background colour instead of the theme's surfaces", () => {
+    expect(primaryOnPageContrast("#1e3a8a", null, "#fffdf7")).toBeCloseTo(contrastRatio("#1e3a8a", "#fffdf7"), 5);
   });
 });

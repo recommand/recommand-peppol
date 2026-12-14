@@ -24,6 +24,9 @@ import { useEffect, useId, type ReactNode } from "react";
  *   form, the ground of the status pages, notes), in both themes, with text on them
  *   in the team's text colour, or else one that reads well. Cards inside them keep the theme's own surface,
  *   so they also get the theme's own text colours back.
+ * - Background colour: the page's own surfaces (`bg-background` and `bg-card`: the
+ *   form, cards, the top bar and the footer), in both themes, with text on them in
+ *   the team's text colour, or else one that reads well.
  * - Corners: every corner size the page uses, scaled from the team's corner size,
  *   so 0 is square everywhere. Round elements stay round.
  * - Font: one of the fixed fonts, loaded when needed, for all text inside,
@@ -37,6 +40,8 @@ export function BrandingScope({
   primaryTextColor,
   secondaryColor,
   secondaryTextColor = null,
+  backgroundColor = null,
+  backgroundTextColor = null,
   cornerRadius,
   fontFamily,
   className,
@@ -47,6 +52,9 @@ export function BrandingScope({
   secondaryColor: string | null;
   /** Null picks a dark or light text colour for contrast. */
   secondaryTextColor?: string | null;
+  backgroundColor?: string | null;
+  /** Null picks a dark or light text colour for contrast. */
+  backgroundTextColor?: string | null;
   /** In pixels. */
   cornerRadius: number | null;
   fontFamily: BrandingFontId | null;
@@ -60,6 +68,8 @@ export function BrandingScope({
     primaryTextColor: normalize(primaryTextColor),
     secondaryColor: normalize(secondaryColor),
     secondaryTextColor: normalize(secondaryTextColor),
+    backgroundColor: normalize(backgroundColor),
+    backgroundTextColor: normalize(backgroundTextColor),
   });
   const corners = isBrandingCornerRadius(cornerRadius) ? cornerRadiusValues(cornerRadius) : null;
   const font = isBrandingFontId(fontFamily) ? fontFamily : null;
@@ -69,8 +79,11 @@ export function BrandingScope({
   }, [font]);
 
   const selector = `[data-branding-scope="${scope}"]`;
-  const secondary = `${selector} .bg-muted`;
-  const surfacesOnSecondary = `${secondary} .bg-card,${secondary} .bg-background`;
+  // The frame itself is a secondary surface on pages with a muted ground.
+  const secondaryParts = [`${selector}.bg-muted`, `${selector} .bg-muted`];
+  const secondary = secondaryParts.join(",");
+  const surfacesOnSecondary = secondaryParts.flatMap((part) => [`${part} .bg-card`, `${part} .bg-background`]).join(",");
+  const background = colors.background;
   const dark = (rule: string) => rule.split(",").map((part) => `:where(.dark,[data-theme="dark"]) ${part}`).join(",");
   const themeText = (mode: "light" | "dark") =>
     `--foreground:${THEME_TEXT_COLORS[mode].foreground};--muted-foreground:${THEME_TEXT_COLORS[mode].mutedForeground};color:var(--foreground);`;
@@ -87,11 +100,21 @@ export function BrandingScope({
         `${selector} .rounded-\\[4px\\]{border-radius:${corners.rounded}px;}`,
     colors.primary &&
       `${selector}{--primary:${colors.primary};--primary-foreground:${colors.primaryForeground};--ring:${colors.primary};--link:${colors.primary};--status-normal:${colors.primary};}`,
+    // Text on the surfaces follows the background colour everywhere inside, so it
+    // is set on the scope itself; secondary surfaces then set their own.
+    background &&
+      `${selector}{--background:${background.background};--card:${background.background};--popover:${background.background};--foreground:${background.foreground};--card-foreground:${background.foreground};--popover-foreground:${background.foreground};--muted-foreground:${background.mutedForeground};color:var(--foreground);}`,
     colors.secondary &&
       `${selector}{--muted:${colors.secondary.background};}` +
-        `${secondary}{--foreground:${colors.secondary.foreground};--muted-foreground:${colors.secondary.mutedForeground};color:var(--foreground);}` +
-        `${surfacesOnSecondary}{${themeText("light")}}` +
-        `${dark(surfacesOnSecondary)}{${themeText("dark")}}`,
+        `${secondary}{--foreground:${colors.secondary.foreground};--muted-foreground:${colors.secondary.mutedForeground};color:var(--foreground);}`,
+    // A secondary surface without a secondary colour keeps the theme's muted
+    // colour, so it gets the theme's text back from under the background's.
+    background && !colors.secondary && `${secondary}{${themeText("light")}}${dark(secondary)}{${themeText("dark")}}`,
+    // Surfaces on a secondary surface get the background's text, or the theme's.
+    (colors.secondary || background) &&
+      (background
+        ? `${surfacesOnSecondary}{--foreground:${background.foreground};--muted-foreground:${background.mutedForeground};color:var(--foreground);}`
+        : `${surfacesOnSecondary}{${themeText("light")}}${dark(surfacesOnSecondary)}{${themeText("dark")}}`),
   ]
     .filter(Boolean)
     .join("");

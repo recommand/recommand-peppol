@@ -3,6 +3,7 @@ import { SectionCard } from "@core/components/section-card";
 import { AsyncButton } from "@core/components/async-button";
 import { Alert, AlertDescription, AlertTitle } from "@core/components/ui/alert";
 import { Button, ButtonLink } from "@core/components/ui/button";
+import { Checkbox } from "@core/components/ui/checkbox";
 import { Input } from "@core/components/ui/input";
 import { Label } from "@core/components/ui/label";
 import {
@@ -50,6 +51,7 @@ const entitlementsClient = rc<GetTeamEntitlements>("v1");
 
 const DEFAULT_PRIMARY_COLOR = "#1d4ed8";
 const DEFAULT_SECONDARY_COLOR = "#f1f5f9";
+const DEFAULT_BACKGROUND_COLOR = "#ffffff";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Branding = {
@@ -59,6 +61,8 @@ type Branding = {
   primaryTextColor: string | null;
   secondaryColor: string | null;
   secondaryTextColor: string | null;
+  backgroundColor: string | null;
+  backgroundTextColor: string | null;
   cornerRadius: number | null;
   fontFamily: BrandingFontId | null;
   supportEmail: string | null;
@@ -76,6 +80,10 @@ type Form = {
   secondaryColor: string;
   customSecondaryTextColor: boolean;
   secondaryTextColor: string;
+  useBackgroundColor: boolean;
+  backgroundColor: string;
+  customBackgroundTextColor: boolean;
+  backgroundTextColor: string;
   /** In pixels; null keeps the theme's own rounding. */
   cornerRadius: number | null;
   fontFamily: BrandingFontId | null;
@@ -95,6 +103,11 @@ function toForm(branding: Branding): Form {
     customSecondaryTextColor: branding.secondaryTextColor !== null,
     secondaryTextColor:
       branding.secondaryTextColor ?? pickTextColor(branding.secondaryColor ?? DEFAULT_SECONDARY_COLOR),
+    useBackgroundColor: branding.backgroundColor !== null,
+    backgroundColor: branding.backgroundColor ?? DEFAULT_BACKGROUND_COLOR,
+    customBackgroundTextColor: branding.backgroundTextColor !== null,
+    backgroundTextColor:
+      branding.backgroundTextColor ?? pickTextColor(branding.backgroundColor ?? DEFAULT_BACKGROUND_COLOR),
     cornerRadius: branding.cornerRadius,
     fontFamily: branding.fontFamily,
     supportEmail: branding.supportEmail ?? "",
@@ -117,15 +130,17 @@ function ColorField({
   const { t } = useTranslation();
   const normalized = normalizeHexColor(value);
   return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-xs text-muted-foreground">
+        {label}
+      </Label>
       <div className="flex items-center gap-2">
         <Input
           type="color"
           aria-label={label}
           value={normalized ?? "#000000"}
           onChange={(event) => onChange(event.target.value)}
-          className="h-10 w-16 p-1"
+          className="h-9 w-11 shrink-0 p-1"
           disabled={disabled}
         />
         <Input
@@ -133,12 +148,100 @@ function ColorField({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder="#1d4ed8"
-          className="w-32 font-mono"
+          className="w-full min-w-0 font-mono"
           aria-invalid={!normalized}
           disabled={disabled}
         />
       </div>
       {!normalized && <p className="text-xs text-destructive">{t`Enter a hex colour, such as #1d4ed8.`}</p>}
+    </div>
+  );
+}
+
+/**
+ * One of the two colours with the text colour on it, shown side by side with the
+ * other: a switch to use it, the colour, the text colour or an automatic one, and
+ * a sample of text on it.
+ */
+function ColorPair({
+  id,
+  title,
+  description,
+  enabled,
+  onEnabledChange,
+  color,
+  onColorChange,
+  automaticText,
+  onAutomaticTextChange,
+  textColor,
+  onTextColorChange,
+  sample,
+  warnings,
+  disabled,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  enabled: boolean;
+  onEnabledChange: (enabled: boolean) => void;
+  color: string;
+  onColorChange: (value: string) => void;
+  automaticText: boolean;
+  onAutomaticTextChange: (automatic: boolean) => void;
+  /** The text colour as typed, or the picked one when automatic. */
+  textColor: string;
+  onTextColorChange: (value: string) => void;
+  /** The colours to show the sample in, or null while the colour is invalid. */
+  sample: { background: string; text: string } | null;
+  warnings: React.ReactNode;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <Label htmlFor={`${id}-use`}>{title}</Label>
+          <p className="text-xs text-muted-foreground">{description}</p>
+        </div>
+        <Switch id={`${id}-use`} checked={enabled} onCheckedChange={onEnabledChange} disabled={disabled} />
+      </div>
+      {enabled ? (
+        <>
+          <div className="grid gap-3 @sm:grid-cols-2">
+            <ColorField id={`${id}-color`} label={t`Colour`} value={color} onChange={onColorChange} disabled={disabled} />
+            <div className="space-y-2">
+              <ColorField
+                id={`${id}-text`}
+                label={t`Text colour`}
+                value={textColor}
+                onChange={onTextColorChange}
+                disabled={disabled || automaticText}
+              />
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                <Checkbox
+                  checked={automaticText}
+                  onCheckedChange={(checked) => onAutomaticTextChange(checked === true)}
+                  disabled={disabled}
+                />
+                {t`Pick the text colour automatically`}
+              </label>
+            </div>
+          </div>
+          {sample && (
+            <div
+              aria-hidden
+              className="flex h-9 items-center rounded-md border px-3 text-sm font-medium"
+              style={{ backgroundColor: sample.background, color: sample.text }}
+            >
+              {t`Sample text`}
+            </div>
+          )}
+          {warnings}
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">{t`Recommand's colour is used.`}</p>
+      )}
     </div>
   );
 }
@@ -200,6 +303,9 @@ export default function BrandingPage() {
   const secondaryColor = form?.useSecondaryColor ? normalizeHexColor(form.secondaryColor) : null;
   const secondaryTextColor =
     secondaryColor && form?.customSecondaryTextColor ? normalizeHexColor(form.secondaryTextColor) : null;
+  const backgroundColor = form?.useBackgroundColor ? normalizeHexColor(form.backgroundColor) : null;
+  const backgroundTextColor =
+    backgroundColor && form?.customBackgroundTextColor ? normalizeHexColor(form.backgroundTextColor) : null;
   const supportEmail = form?.supportEmail.trim() || null;
   const supportEmailValid = supportEmail === null || EMAIL.test(supportEmail);
   const colorsValid =
@@ -207,7 +313,9 @@ export default function BrandingPage() {
     ((!form.usePrimaryColor || primaryColor !== null) &&
       (!form.usePrimaryColor || !form.customTextColor || primaryTextColor !== null) &&
       (!form.useSecondaryColor || secondaryColor !== null) &&
-      (!form.useSecondaryColor || !form.customSecondaryTextColor || secondaryTextColor !== null));
+      (!form.useSecondaryColor || !form.customSecondaryTextColor || secondaryTextColor !== null) &&
+      (!form.useBackgroundColor || backgroundColor !== null) &&
+      (!form.useBackgroundColor || !form.customBackgroundTextColor || backgroundTextColor !== null));
   const formValid = colorsValid && supportEmailValid;
   // Colours are used exactly as chosen, so the page warns where they contrast too
   // little instead of adjusting them. Text on buttons needs AA; an automatically
@@ -215,9 +323,11 @@ export default function BrandingPage() {
   const textOnPrimary = primaryColor && primaryTextColor ? contrastRatio(primaryColor, primaryTextColor) : null;
   const textOnSecondary =
     secondaryColor && secondaryTextColor ? contrastRatio(secondaryColor, secondaryTextColor) : null;
+  const textOnBackground =
+    backgroundColor && backgroundTextColor ? contrastRatio(backgroundColor, backgroundTextColor) : null;
   // Buttons, icons and links in the primary colour should stand out from what they
   // sit on: the theme's surfaces, and the secondary colour.
-  const primaryOnPage = primaryColor ? primaryOnPageContrast(primaryColor, secondaryColor) : null;
+  const primaryOnPage = primaryColor ? primaryOnPageContrast(primaryColor, secondaryColor, backgroundColor) : null;
 
   const handleSave = async () => {
     if (!activeTeam?.id || !form || !formValid) return;
@@ -229,6 +339,8 @@ export default function BrandingPage() {
         primaryTextColor,
         secondaryColor,
         secondaryTextColor,
+        backgroundColor,
+        backgroundTextColor,
         cornerRadius: form.cornerRadius,
         fontFamily: form.fontFamily,
         supportEmail,
@@ -338,273 +450,268 @@ export default function BrandingPage() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-6">
-              <SectionCard title={t`Name`} contentClassName="space-y-2 p-4">
-                <Label htmlFor="branding-display-name">{t`Display name`}</Label>
-                <Input
-                  id="branding-display-name"
-                  value={form.displayName}
-                  maxLength={BRANDING_DISPLAY_NAME_MAX_LENGTH}
-                  placeholder={activeTeam?.name ?? ""}
-                  onChange={(event) => setForm({ ...form, displayName: event.target.value })}
-                  disabled={!canEdit}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t`Shown at the top of the page when there is no logo, and as the logo's alternative text.`}
-                </p>
-              </SectionCard>
-
-              <SectionCard title={t`Logo`} contentClassName="space-y-3 p-4">
-                <div className="flex h-16 items-center rounded-md border bg-background px-3">
-                  {branding.logoUrl ? (
-                    <img src={branding.logoUrl} alt={t`Logo`} className="h-12 max-w-full object-contain" />
-                  ) : (
-                    <span className="text-sm text-muted-foreground">{t`No logo`}</span>
-                  )}
+              <SectionCard title={t`Name and logo`} contentClassName="space-y-5 p-4">
+                <div className="space-y-2">
+                  <Label htmlFor="branding-display-name">{t`Display name`}</Label>
+                  <Input
+                    id="branding-display-name"
+                    value={form.displayName}
+                    maxLength={BRANDING_DISPLAY_NAME_MAX_LENGTH}
+                    placeholder={activeTeam?.name ?? ""}
+                    onChange={(event) => setForm({ ...form, displayName: event.target.value })}
+                    disabled={!canEdit}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t`Shown at the top of the page when there is no logo, and as the logo's alternative text.`}
+                  </p>
                 </div>
-                {logoUploadAvailable ? (
-                  <>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={!canEdit || isUploadingLogo}
-                        onClick={() => fileInput.current?.click()}
-                      >
-                        {isUploadingLogo ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <Upload className="mr-2 h-4 w-4" />
-                        )}
-                        {branding.logoUrl ? t`Change logo` : t`Upload logo`}
-                      </Button>
-                      {branding.logoUrl && (
+
+                <div className="space-y-3 border-t pt-5">
+                  <Label>{t`Logo`}</Label>
+                  <div className="flex h-16 items-center rounded-md border bg-background px-3">
+                    {branding.logoUrl ? (
+                      <img src={branding.logoUrl} alt={t`Logo`} className="h-12 max-w-full object-contain" />
+                    ) : (
+                      <span className="text-sm text-muted-foreground">{t`No logo`}</span>
+                    )}
+                  </div>
+                  {logoUploadAvailable ? (
+                    <>
+                      <div className="flex gap-2">
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={!canManageTeam || isRemovingLogo}
-                          onClick={handleRemoveLogo}
+                          disabled={!canEdit || isUploadingLogo}
+                          onClick={() => fileInput.current?.click()}
                         >
-                          {isRemovingLogo ? (
+                          {isUploadingLogo ? (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                           ) : (
-                            <X className="mr-2 h-4 w-4" />
+                            <Upload className="mr-2 h-4 w-4" />
                           )}
-                          {t`Remove`}
+                          {branding.logoUrl ? t`Change logo` : t`Upload logo`}
                         </Button>
-                      )}
-                    </div>
-                    <input
-                      ref={fileInput}
-                      type="file"
-                      accept={BRANDING_LOGO_TYPES.join(",")}
-                      className="hidden"
-                      onChange={handleUploadLogo}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t`PNG, JPEG, WebP or SVG, up to 2 MB. A wide logo, such as a wordmark, works best.`}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t`Logo upload is not available on this installation.`}</p>
-                )}
-              </SectionCard>
-
-              <SectionCard title={t`Colours`} contentClassName="space-y-4 p-4">
-                <div className="flex items-center justify-between gap-4">
-                  <Label htmlFor="branding-use-primary">{t`Use your own primary colour`}</Label>
-                  <Switch
-                    id="branding-use-primary"
-                    checked={form.usePrimaryColor}
-                    onCheckedChange={(checked) => setForm({ ...form, usePrimaryColor: checked })}
-                    disabled={!canEdit}
-                  />
-                </div>
-                {form.usePrimaryColor && (
-                  <>
-                    <ColorField
-                      id="branding-primary-color"
-                      label={t`Primary colour`}
-                      value={form.primaryColor}
-                      onChange={(value) => setForm({ ...form, primaryColor: value })}
-                      disabled={!canEdit}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t`Used exactly as chosen for buttons, links, focus rings and the progress of the steps.`}
-                    </p>
-                    {primaryOnPage !== null && primaryOnPage < MIN_NON_TEXT_CONTRAST && (
-                      <p className="text-xs text-destructive">
-                        {t`Buttons and links stand out little from the white or dark surfaces, or from the secondary colour (contrast ${primaryOnPage.toFixed(1)}:1). Aim for at least 3:1.`}
-                      </p>
-                    )}
-                  </>
-                )}
-
-                {form.usePrimaryColor && (
-                  <>
-                    <div className="flex items-center justify-between gap-4 border-t pt-4">
-                      <Label htmlFor="branding-custom-text">{t`Choose the text colour on the primary colour`}</Label>
-                      <Switch
-                        id="branding-custom-text"
-                        checked={form.customTextColor}
-                        onCheckedChange={(checked) =>
-                          setForm({
-                            ...form,
-                            customTextColor: checked,
-                            primaryTextColor:
-                              checked && primaryColor ? pickTextColor(primaryColor) : form.primaryTextColor,
-                          })
-                        }
-                        disabled={!canEdit}
+                        {branding.logoUrl && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={!canManageTeam || isRemovingLogo}
+                            onClick={handleRemoveLogo}
+                          >
+                            {isRemovingLogo ? (
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            ) : (
+                              <X className="mr-2 h-4 w-4" />
+                            )}
+                            {t`Remove`}
+                          </Button>
+                        )}
+                      </div>
+                      <input
+                        ref={fileInput}
+                        type="file"
+                        accept={BRANDING_LOGO_TYPES.join(",")}
+                        className="hidden"
+                        onChange={handleUploadLogo}
                       />
-                    </div>
-                    {form.customTextColor ? (
-                      <ColorField
-                        id="branding-text-color"
-                        label={t`Text colour on the primary colour`}
-                        value={form.primaryTextColor}
-                        onChange={(value) => setForm({ ...form, primaryTextColor: value })}
-                        disabled={!canEdit}
-                      />
-                    ) : (
                       <p className="text-xs text-muted-foreground">
-                        {t`A dark or light text colour is picked automatically for contrast.`}
+                        {t`PNG, JPEG, WebP or SVG, up to 2 MB. A wide logo, such as a wordmark, works best.`}
                       </p>
-                    )}
-                    {textOnPrimary !== null && textOnPrimary < MIN_TEXT_CONTRAST && (
-                      <p className="text-xs text-destructive">
-                        {t`The text colour has too little contrast with the primary colour (contrast ${textOnPrimary.toFixed(1)}:1), so text on buttons is hard to read. Aim for at least 4.5:1.`}
-                      </p>
-                    )}
-                  </>
-                )}
-
-                <div className="flex items-center justify-between gap-4 border-t pt-4">
-                  <Label htmlFor="branding-use-secondary">{t`Use your own secondary colour`}</Label>
-                  <Switch
-                    id="branding-use-secondary"
-                    checked={form.useSecondaryColor}
-                    onCheckedChange={(checked) => setForm({ ...form, useSecondaryColor: checked })}
-                    disabled={!canEdit}
-                  />
-                </div>
-                {form.useSecondaryColor && (
-                  <>
-                    <ColorField
-                      id="branding-secondary-color"
-                      label={t`Secondary colour`}
-                      value={form.secondaryColor}
-                      onChange={(value) => setForm({ ...form, secondaryColor: value })}
-                      disabled={!canEdit}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t`Used in light and dark mode for the summary beside the form, the background of the status page and notes. The form, cards, header and footer keep their own background.`}
-                    </p>
-
-                    <div className="flex items-center justify-between gap-4 border-t pt-4">
-                      <Label htmlFor="branding-custom-secondary-text">{t`Choose the text colour on the secondary colour`}</Label>
-                      <Switch
-                        id="branding-custom-secondary-text"
-                        checked={form.customSecondaryTextColor}
-                        onCheckedChange={(checked) =>
-                          setForm({
-                            ...form,
-                            customSecondaryTextColor: checked,
-                            secondaryTextColor:
-                              checked && secondaryColor ? pickTextColor(secondaryColor) : form.secondaryTextColor,
-                          })
-                        }
-                        disabled={!canEdit}
-                      />
-                    </div>
-                    {form.customSecondaryTextColor ? (
-                      <ColorField
-                        id="branding-secondary-text-color"
-                        label={t`Text colour on the secondary colour`}
-                        value={form.secondaryTextColor}
-                        onChange={(value) => setForm({ ...form, secondaryTextColor: value })}
-                        disabled={!canEdit}
-                      />
-                    ) : (
-                      <p className="text-xs text-muted-foreground">
-                        {t`A dark or light text colour is picked automatically for contrast.`}
-                      </p>
-                    )}
-                    {textOnSecondary !== null && textOnSecondary < MIN_TEXT_CONTRAST && (
-                      <p className="text-xs text-destructive">
-                        {t`The text colour has too little contrast with the secondary colour (contrast ${textOnSecondary.toFixed(1)}:1), so the summary is hard to read. Aim for at least 4.5:1.`}
-                      </p>
-                    )}
-                  </>
-                )}
-              </SectionCard>
-
-              <SectionCard title={t`Font`} contentClassName="space-y-2 p-4">
-                <Label htmlFor="branding-font">{t`Font of the pages`}</Label>
-                <Select
-                  value={form.fontFamily ?? "default"}
-                  onValueChange={(value) => setForm({ ...form, fontFamily: isBrandingFontId(value) ? value : null })}
-                  disabled={!canEdit}
-                >
-                  <SelectTrigger id="branding-font" className="w-full sm:w-72">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="default">{t`Default font`}</SelectItem>
-                    <SelectGroup>
-                      <SelectLabel>{t`Sans-serif`}</SelectLabel>
-                      {BRANDING_FONTS.filter((font) => font.category === "sans-serif").map((font) => (
-                        <SelectItem key={font.id} value={font.id}>
-                          {font.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                    <SelectGroup>
-                      <SelectLabel>{t`Serif`}</SelectLabel>
-                      {BRANDING_FONTS.filter((font) => font.category === "serif").map((font) => (
-                        <SelectItem key={font.id} value={font.id}>
-                          {font.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  {t`Used for all text on the pages, including buttons and input fields. All fonts are openly licensed and served by us.`}
-                </p>
-              </SectionCard>
-
-              <SectionCard title={t`Corners`} contentClassName="space-y-3 p-4">
-                <p className="text-xs text-muted-foreground">
-                  {t`How rounded buttons, input fields and cards are. Round elements, such as radio buttons, stay round.`}
-                </p>
-                <div className="flex items-center gap-4">
-                  <span
-                    aria-hidden
-                    className="h-9 w-16 shrink-0 border-2 border-foreground/40 bg-muted"
-                    style={{ borderRadius: `${form.cornerRadius ?? DEFAULT_CORNER_RADIUS}px` }}
-                  />
-                  <input
-                    type="range"
-                    aria-label={t`Corner rounding`}
-                    min={BRANDING_CORNER_RADIUS_MIN}
-                    max={BRANDING_CORNER_RADIUS_MAX}
-                    step={1}
-                    value={form.cornerRadius ?? DEFAULT_CORNER_RADIUS}
-                    onChange={(event) => setForm({ ...form, cornerRadius: Number(event.target.value) })}
-                    disabled={!canEdit}
-                    className="flex-1 accent-primary disabled:opacity-50"
-                  />
-                  <span className="w-14 shrink-0 text-right text-sm tabular-nums">
-                    {form.cornerRadius ?? DEFAULT_CORNER_RADIUS} px
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
-                  <span>{form.cornerRadius === null ? t`Default rounding` : t`Square at 0, most rounded at ${BRANDING_CORNER_RADIUS_MAX} px.`}</span>
-                  {form.cornerRadius !== null && canEdit && (
-                    <Button variant="ghost" size="sm" onClick={() => setForm({ ...form, cornerRadius: null })}>
-                      {t`Reset to default`}
-                    </Button>
+                    </>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">{t`Logo upload is not available on this installation.`}</p>
                   )}
+                </div>
+              </SectionCard>
+
+              <SectionCard
+                title={t`Colours`}
+                description={t`Used exactly as chosen, in light and dark mode.`}
+                contentClassName="@container p-4"
+              >
+                <div className="flex flex-col divide-y [&>*]:py-5 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+                  <ColorPair
+                    id="branding-primary"
+                    title={t`Primary colour`}
+                    description={t`Buttons, links, focus rings and the progress of the steps.`}
+                    enabled={form.usePrimaryColor}
+                    onEnabledChange={(checked) => setForm({ ...form, usePrimaryColor: checked })}
+                    color={form.primaryColor}
+                    onColorChange={(value) => setForm({ ...form, primaryColor: value })}
+                    automaticText={!form.customTextColor}
+                    onAutomaticTextChange={(automatic) =>
+                      setForm({
+                        ...form,
+                        customTextColor: !automatic,
+                        primaryTextColor: !automatic && primaryColor ? pickTextColor(primaryColor) : form.primaryTextColor,
+                      })
+                    }
+                    textColor={!form.customTextColor && primaryColor ? pickTextColor(primaryColor) : form.primaryTextColor}
+                    onTextColorChange={(value) => setForm({ ...form, primaryTextColor: value })}
+                    sample={primaryColor ? { background: primaryColor, text: primaryTextColor ?? pickTextColor(primaryColor) } : null}
+                    warnings={
+                      <>
+                        {textOnPrimary !== null && textOnPrimary < MIN_TEXT_CONTRAST && (
+                          <p className="text-xs text-destructive">
+                            {t`The text colour contrasts too little with this colour (${textOnPrimary.toFixed(1)}:1). Aim for at least 4.5:1.`}
+                          </p>
+                        )}
+                        {primaryOnPage !== null && primaryOnPage < MIN_NON_TEXT_CONTRAST && (
+                          <p className="text-xs text-destructive">
+                            {t`Buttons and links stand out little from the background or the secondary colour (contrast ${primaryOnPage.toFixed(1)}:1). Aim for at least 3:1.`}
+                          </p>
+                        )}
+                      </>
+                    }
+                    disabled={!canEdit}
+                  />
+                  <ColorPair
+                    id="branding-secondary"
+                    title={t`Secondary colour`}
+                    description={t`The summary beside the form, the status page background and notes.`}
+                    enabled={form.useSecondaryColor}
+                    onEnabledChange={(checked) => setForm({ ...form, useSecondaryColor: checked })}
+                    color={form.secondaryColor}
+                    onColorChange={(value) => setForm({ ...form, secondaryColor: value })}
+                    automaticText={!form.customSecondaryTextColor}
+                    onAutomaticTextChange={(automatic) =>
+                      setForm({
+                        ...form,
+                        customSecondaryTextColor: !automatic,
+                        secondaryTextColor:
+                          !automatic && secondaryColor ? pickTextColor(secondaryColor) : form.secondaryTextColor,
+                      })
+                    }
+                    textColor={
+                      !form.customSecondaryTextColor && secondaryColor ? pickTextColor(secondaryColor) : form.secondaryTextColor
+                    }
+                    onTextColorChange={(value) => setForm({ ...form, secondaryTextColor: value })}
+                    sample={
+                      secondaryColor
+                        ? { background: secondaryColor, text: secondaryTextColor ?? pickTextColor(secondaryColor) }
+                        : null
+                    }
+                    warnings={
+                      textOnSecondary !== null &&
+                      textOnSecondary < MIN_TEXT_CONTRAST && (
+                        <p className="text-xs text-destructive">
+                          {t`The text colour contrasts too little with this colour (${textOnSecondary.toFixed(1)}:1). Aim for at least 4.5:1.`}
+                        </p>
+                      )
+                    }
+                    disabled={!canEdit}
+                  />
+                  <ColorPair
+                    id="branding-background"
+                    title={t`Background colour`}
+                    description={t`The form, cards, the top bar and the footer.`}
+                    enabled={form.useBackgroundColor}
+                    onEnabledChange={(checked) => setForm({ ...form, useBackgroundColor: checked })}
+                    color={form.backgroundColor}
+                    onColorChange={(value) => setForm({ ...form, backgroundColor: value })}
+                    automaticText={!form.customBackgroundTextColor}
+                    onAutomaticTextChange={(automatic) =>
+                      setForm({
+                        ...form,
+                        customBackgroundTextColor: !automatic,
+                        backgroundTextColor:
+                          !automatic && backgroundColor ? pickTextColor(backgroundColor) : form.backgroundTextColor,
+                      })
+                    }
+                    textColor={
+                      !form.customBackgroundTextColor && backgroundColor
+                        ? pickTextColor(backgroundColor)
+                        : form.backgroundTextColor
+                    }
+                    onTextColorChange={(value) => setForm({ ...form, backgroundTextColor: value })}
+                    sample={
+                      backgroundColor
+                        ? { background: backgroundColor, text: backgroundTextColor ?? pickTextColor(backgroundColor) }
+                        : null
+                    }
+                    warnings={
+                      textOnBackground !== null &&
+                      textOnBackground < MIN_TEXT_CONTRAST && (
+                        <p className="text-xs text-destructive">
+                          {t`The text colour contrasts too little with this colour (${textOnBackground.toFixed(1)}:1). Aim for at least 4.5:1.`}
+                        </p>
+                      )
+                    }
+                    disabled={!canEdit}
+                  />
+                </div>
+              </SectionCard>
+
+              <SectionCard title={t`Font and corners`} contentClassName="space-y-5 p-4">
+                <div className="space-y-2">
+                  <Label htmlFor="branding-font">{t`Font of the pages`}</Label>
+                  <Select
+                    value={form.fontFamily ?? "default"}
+                    onValueChange={(value) => setForm({ ...form, fontFamily: isBrandingFontId(value) ? value : null })}
+                    disabled={!canEdit}
+                  >
+                    <SelectTrigger id="branding-font" className="w-full sm:w-72">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">{t`Default font`}</SelectItem>
+                      <SelectGroup>
+                        <SelectLabel>{t`Sans-serif`}</SelectLabel>
+                        {BRANDING_FONTS.filter((font) => font.category === "sans-serif").map((font) => (
+                          <SelectItem key={font.id} value={font.id}>
+                            {font.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                      <SelectGroup>
+                        <SelectLabel>{t`Serif`}</SelectLabel>
+                        {BRANDING_FONTS.filter((font) => font.category === "serif").map((font) => (
+                          <SelectItem key={font.id} value={font.id}>
+                            {font.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    {t`Used for all text on the pages, including buttons and input fields. All fonts are openly licensed and served by us.`}
+                  </p>
+                </div>
+
+                <div className="space-y-3 border-t pt-5">
+                  <Label>{t`Corners`}</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {t`How rounded buttons, input fields and cards are. Round elements, such as radio buttons, stay round.`}
+                  </p>
+                  <div className="flex items-center gap-4">
+                    <span
+                      aria-hidden
+                      className="h-9 w-16 shrink-0 border-2 border-foreground/40 bg-muted"
+                      style={{ borderRadius: `${form.cornerRadius ?? DEFAULT_CORNER_RADIUS}px` }}
+                    />
+                    <input
+                      type="range"
+                      aria-label={t`Corner rounding`}
+                      min={BRANDING_CORNER_RADIUS_MIN}
+                      max={BRANDING_CORNER_RADIUS_MAX}
+                      step={1}
+                      value={form.cornerRadius ?? DEFAULT_CORNER_RADIUS}
+                      onChange={(event) => setForm({ ...form, cornerRadius: Number(event.target.value) })}
+                      disabled={!canEdit}
+                      className="flex-1 accent-primary disabled:opacity-50"
+                    />
+                    <span className="w-14 shrink-0 text-right text-sm tabular-nums">
+                      {form.cornerRadius ?? DEFAULT_CORNER_RADIUS} px
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
+                    <span>{form.cornerRadius === null ? t`Default rounding` : t`Square at 0, most rounded at ${BRANDING_CORNER_RADIUS_MAX} px.`}</span>
+                    {form.cornerRadius !== null && canEdit && (
+                      <Button variant="ghost" size="sm" onClick={() => setForm({ ...form, cornerRadius: null })}>
+                        {t`Reset to default`}
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </SectionCard>
 
@@ -634,7 +741,7 @@ export default function BrandingPage() {
 
             {/* Beside the settings, the preview stays in view while they scroll, and
                 scrolls on its own if it is taller than the window. */}
-            <div className="lg:sticky lg:top-4 lg:max-h-[calc(100svh-2rem)] lg:self-start lg:overflow-y-auto">
+            <div className="lg:sticky lg:top-[calc(var(--spacing-topbar)+1rem)] lg:max-h-[calc(100svh-var(--spacing-topbar)-2rem)] lg:self-start lg:overflow-y-auto">
               <SectionCard
                 title={t`Preview`}
                 description={t`How the company verification page looks with these settings.`}
@@ -647,6 +754,8 @@ export default function BrandingPage() {
                   primaryTextColor={primaryTextColor}
                   secondaryColor={secondaryColor}
                   secondaryTextColor={secondaryTextColor}
+                  backgroundColor={backgroundColor}
+                  backgroundTextColor={backgroundTextColor}
                   cornerRadius={form.cornerRadius}
                   fontFamily={form.fontFamily}
                   supportEmail={supportEmail}

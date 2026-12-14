@@ -95,6 +95,8 @@ export function VerificationLayout({
                     primaryTextColor={branding.primaryTextColor}
                     secondaryColor={branding.secondaryColor}
                     secondaryTextColor={branding.secondaryTextColor}
+                    backgroundColor={branding.backgroundColor}
+                    backgroundTextColor={branding.backgroundTextColor}
                     cornerRadius={branding.cornerRadius}
                     fontFamily={branding.fontFamily}
                     className={frameClassName}
