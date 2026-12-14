@@ -60,8 +60,8 @@ export type DeliveryLogEntry = {
   ruleName: string;
   actionIndex: number;
   eventType: string;
-  aggregateType: string;
-  aggregateId: string;
+  aggregateType: string | null;
+  aggregateId: string | null;
   httpStatus: number | null;
   durationMs: number | null;
   attempts: number;

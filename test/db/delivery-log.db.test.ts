@@ -155,6 +155,25 @@ describe.skipIf(!testDatabaseUrl)("delivery log against PostgreSQL", () => {
     expect(withoutDocuments.map((entry) => entry.document)).toEqual([null, null]);
   });
 
+  it("lists a delivery whose event named no aggregate, without a document", async () => {
+    // Deliveries made before the aggregate was recorded keep null where their event did not say.
+    await pool.query(
+      `INSERT INTO rule_action_deliveries
+         (id, rule_id, action_index, action_type, action_version, event_id, event_type, team_id,
+          idempotency_key, payload, status, attempts, created_at)
+       VALUES ('rad_old', 'rule_other', 0, 'webhook', 1, 'ev_old', 'peppol.document.delivery_status.v1', $1,
+               'idem_old', '{}', 'succeeded', 1, $2)`,
+      [TEAM_ID, minutes(0)]
+    );
+    try {
+      const { entries } = await listDeliveryLog(TEAM_ID, { ruleId: "rule_other" }, { limit: 10, withDocuments: true });
+      const old = entries.find((entry) => entry.id === "rad_old");
+      expect(old).toMatchObject({ aggregateType: null, aggregateId: null, documentId: null, document: null, target: null });
+    } finally {
+      await pool.query(`DELETE FROM rule_action_deliveries WHERE id = 'rad_old'`);
+    }
+  });
+
   it("filters on type, rule and outcome", async () => {
     const ids = async (filter: Parameters<typeof listDeliveryLog>[1]) =>
       (await listDeliveryLog(TEAM_ID, filter, { limit: 50, withDocuments: false })).entries.map((entry) => entry.id);
