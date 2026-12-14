@@ -1587,3 +1587,7 @@ Font and corners,Police et coins
 Background colour,Couleur de fond
 The form\, cards\, the top bar and the footer.,Le formulaire\, les cartes\, la barre supérieure et le pied de page.
 Buttons and links stand out little from the background or the secondary colour (contrast {0}:1). Aim for at least 3:1.,Les boutons et les liens se distinguent peu du fond ou de la couleur secondaire (contraste {0}:1). Visez au moins 3:1.
+Return to {0},Retourner sur {0}
+You will be returned to {0} in a few seconds.,Vous serez redirigé vers {0} dans quelques secondes.
+Return now,Retourner maintenant
+Identity verification completed successfully.,La vérification d'identité a été effectuée avec succès.

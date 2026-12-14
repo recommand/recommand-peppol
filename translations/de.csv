@@ -1587,3 +1587,7 @@ Font and corners,Schriftart und Ecken
 Background colour,Hintergrundfarbe
 The form\, cards\, the top bar and the footer.,Das Formular\, Karten\, die obere Leiste und die Fußzeile.
 Buttons and links stand out little from the background or the secondary colour (contrast {0}:1). Aim for at least 3:1.,Schaltflächen und Links heben sich kaum vom Hintergrund oder der Sekundärfarbe ab (Kontrast {0}:1). Streben Sie mindestens 3:1 an.
+Return to {0},Zurück zu {0}
+You will be returned to {0} in a few seconds.,Sie werden in wenigen Sekunden zu {0} weitergeleitet.
+Return now,Jetzt zurückkehren
+Identity verification completed successfully.,Identitätsprüfung erfolgreich abgeschlossen.

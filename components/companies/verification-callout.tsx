@@ -12,6 +12,7 @@ const client = rc<Companies>("peppol");
 export async function createVerificationSession(teamId: string, companyId: string) {
   const response = await client[":teamId"]["companies"][":companyId"]["verify"].$post({
     param: { teamId, companyId },
+    json: {},
   });
   const json = await response.json();
   if (!json.success) throw new Error(stringifyActionFailure(json.errors));

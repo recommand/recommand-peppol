@@ -178,6 +178,9 @@ export const companyVerificationLog = pgTable(
     // The €0.01 iDEAL payment by which a Dutch company shows that the representative
     // can pay from its bank account; see data/verification-payment.ts.
     verificationPayment: jsonb("verification_payment").$type<VerificationPayment>(),
+    // Where the representative is sent once the verification is done, as the partner
+    // asked when starting it (lib/return-url.ts). Null keeps them on our status page.
+    returnUrl: text("return_url"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
