@@ -50,6 +50,7 @@ const _bulkAssignLabel = server.post(
 
       return c.json(actionSuccess({}));
     } catch (error) {
+      console.error(error);
       if (error instanceof UserFacingError) {
         return c.json(actionFailure(error), 404);
       }

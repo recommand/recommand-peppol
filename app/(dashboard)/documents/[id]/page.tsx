@@ -4,7 +4,7 @@ import type { TransmittedDocuments } from "@peppol/api/documents";
 import type { Labels } from "@peppol/api/labels";
 import { useActiveTeam } from "@core/hooks/user";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { ChevronRight, Copy, ExternalLink, Loader2 } from "lucide-react";
@@ -36,10 +36,13 @@ import type { FrenchReportingStatusSummary } from "@peppol/data/fr-reporting-sub
 import type { DeliveryStatus, DeliverySummary } from "@peppol/data/deliveries/model";
 import { useTranslation } from "@core/hooks/use-translation";
 import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
+import { shortenId } from "@core/lib/shorten-id";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 import { formatAmount } from "@core/lib/number-format";
 import { buildDocumentTimeline } from "@peppol/components/documents/document-timeline";
 import { DeliveryFailureCallout } from "@peppol/components/documents/delivery-failure-callout";
+import { DOCUMENTS_LIST_ID } from "@peppol/lib/client/documents-feed";
+import { useInfiniteListStore } from "@core/lib/infinite-list-store";
 
 const client = rc<TransmittedDocuments>("peppol");
 const labelsClient = rc<Labels>("v1");
@@ -79,7 +82,14 @@ export default function DocumentDetailPage() {
   const { t, language } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const activeTeam = useActiveTeam();
+  const rawReturnHref = (location.state as { from?: unknown } | null)?.from;
+  const hasReturnHref =
+    typeof rawReturnHref === "string" &&
+    (rawReturnHref === "/documents" || rawReturnHref.startsWith("/documents?"));
+  const returnHref = hasReturnHref ? rawReturnHref : "/documents";
+  const returnState = hasReturnHref ? { restoreInfiniteList: true } : undefined;
 
   const [doc, setDoc] = useState<DocumentWithLabels | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -243,19 +253,21 @@ export default function DocumentDetailPage() {
       throw new Error(stringifyActionFailure(json.errors));
     }
     toast.success(t`Document deleted successfully`);
-    navigate("/documents");
+    useInfiniteListStore.getState().removeItem(DOCUMENTS_LIST_ID, doc.id);
+    navigate(returnHref, { state: returnState });
   };
 
   const handleUpdateLabel = async (label: Label, isAssigned: boolean) => {
     if (!activeTeam?.id || !doc) return;
 
     const previousLabels = doc.labels || [];
+    const nextLabels = isAssigned
+      ? previousLabels.filter((assignedLabel) => assignedLabel.id !== label.id)
+      : [...previousLabels, label];
 
     setDoc({
       ...doc,
-      labels: isAssigned
-        ? previousLabels.filter((assignedLabel) => assignedLabel.id !== label.id)
-        : [...previousLabels, label],
+      labels: nextLabels,
     });
 
     try {
@@ -269,6 +281,11 @@ export default function DocumentDetailPage() {
       if (!json.success) {
         throw new Error(stringifyActionFailure(json.errors));
       }
+      useInfiniteListStore.getState().patchItem<TransmittedDocumentWithoutBody>(
+        DOCUMENTS_LIST_ID,
+        doc.id,
+        (entry) => ({ ...entry, labels: nextLabels })
+      );
     } catch (error) {
       console.error("Failed to update document label:", error);
       setDoc((currentDoc) => (currentDoc ? { ...currentDoc, labels: previousLabels } : currentDoc));
@@ -281,8 +298,9 @@ export default function DocumentDetailPage() {
 
     const previousReadAt = doc.readAt;
     const read = previousReadAt === null;
+    const nextReadAt = read ? new Date() : null;
 
-    setDoc({ ...doc, readAt: read ? new Date() : null });
+    setDoc({ ...doc, readAt: nextReadAt });
 
     try {
       const response = await client[":teamId"]["documents"][":documentId"]["markAsRead"].$post({
@@ -295,6 +313,11 @@ export default function DocumentDetailPage() {
         throw new Error(stringifyActionFailure(json.errors));
       }
 
+      useInfiniteListStore.getState().patchItem<TransmittedDocumentWithoutBody>(
+        DOCUMENTS_LIST_ID,
+        doc.id,
+        (entry) => ({ ...entry, readAt: nextReadAt })
+      );
       toast.success(read ? t`Document marked as read` : t`Document marked as unread`);
     } catch (error) {
       console.error("Failed to update document read status:", error);
@@ -337,7 +360,10 @@ export default function DocumentDetailPage() {
   if (isLoading || !doc) {
     return (
       <PageTemplate
-        breadcrumbs={[{ label: t`Documents`, href: "/documents" }, { label: isLoading ? t`Loading...` : t`Not found` }]}
+        breadcrumbs={[
+          { label: t`Documents`, href: returnHref, state: returnState },
+          { label: isLoading ? t`Loading...` : t`Not found` },
+        ]}
       >
         <div className="flex h-96 items-center justify-center">
           {isLoading ? (
@@ -419,7 +445,10 @@ export default function DocumentDetailPage() {
 
   return (
     <PageTemplate
-      breadcrumbs={[{ label: t`Documents`, href: "/documents" }, { label: number ?? doc.id }]}
+      breadcrumbs={[
+        { label: t`Documents`, href: returnHref, state: returnState },
+        { label: number ?? doc.id },
+      ]}
       description={subtitle}
       controls={
         <>
@@ -687,12 +716,16 @@ export default function DocumentDetailPage() {
             <DetailSection title={t`Related documents`}>
               <ul className="flex flex-col">
                 {relatedDocuments.map((related) => {
-                  const relatedNumber = getDocumentSummary(related).number ?? (related.parsed as any)?.id ?? related.id;
+                  const relatedNumber = getDocumentSummary(related).number ?? (related.parsed as any)?.id ?? null;
                   return (
                     <li key={related.id} className="flex items-center justify-between gap-4 py-1.5">
                       <div className="flex min-w-0 flex-col">
-                        <Link to={`/documents/${related.id}`} className="truncate font-mono text-xs hover:underline">
-                          {relatedNumber}
+                        <Link
+                          to={`/documents/${related.id}`}
+                          className="truncate font-mono text-xs hover:underline"
+                          title={relatedNumber ? undefined : related.id}
+                        >
+                          {relatedNumber ?? shortenId(related.id)}
                         </Link>
                         <span className="text-xs text-muted-foreground">
                           {getDocumentTypeLabel(t, related.type)} · {related.direction === "incoming" ? t`incoming` : t`outgoing`}

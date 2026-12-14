@@ -249,7 +249,7 @@ export default function Page() {
         accessorFn: (rule) => rule.id,
         header: t`Rule ID`,
         meta: { label: t`Rule ID` },
-        size: 140,
+        size: 180,
         cell: ({ row }) => (
           <CopyIdCell value={row.original.id} label={t`Copy rule ID`} message={t`Rule ID copied to clipboard`} />
         ),

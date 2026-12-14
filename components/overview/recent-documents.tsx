@@ -5,6 +5,7 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { formatAmount } from "@core/lib/number-format";
 import type { TransmittedDocuments } from "@peppol/api/documents";
 import { getDocumentStatus, getDocumentStatusLabel, getDocumentStatusPixel } from "@peppol/lib/client/document-status";
+import { shortenId } from "@core/lib/shorten-id";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 import { rc } from "@recommand/lib/client";
 import { useEffect, useState } from "react";
@@ -102,15 +103,15 @@ export function RecentDocuments({
               <li key={document.id} className="border-t">
                 <Link
                   to={`/documents/${document.id}`}
-                  className="grid h-10 grid-cols-[7.5rem_minmax(0,9.5rem)_minmax(0,1fr)_auto] items-center gap-4 outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[7.5rem_minmax(0,9.5rem)_minmax(0,1fr)_minmax(0,10rem)_6rem] xl:grid-cols-[7.5rem_minmax(0,11rem)_minmax(0,1fr)_minmax(0,14rem)_8rem_7rem]"
+                  className="grid h-10 grid-cols-[7.5rem_minmax(0,10.5rem)_minmax(0,1fr)_auto] items-center gap-4 outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[7.5rem_minmax(0,10.5rem)_minmax(0,1fr)_minmax(0,10rem)_6rem] xl:grid-cols-[7.5rem_minmax(0,11rem)_minmax(0,1fr)_minmax(0,14rem)_8rem_7rem]"
                 >
                   <StatusLabel {...getDocumentStatusPixel(status)} className="text-sm font-normal whitespace-nowrap">
                     {getDocumentStatusLabel(t, status)}
                   </StatusLabel>
-                  <span className="truncate font-mono text-sm">
+                  <span className="truncate font-mono text-sm" title={summary.number ? undefined : document.id}>
                     <span aria-hidden="true">{outgoing ? "↗" : "↙"}</span>
                     <span className="sr-only">{outgoing ? t`Sent` : t`Received`}</span>{" "}
-                    {summary.number ?? document.id.slice(0, 12)}
+                    {summary.number ?? shortenId(document.id)}
                   </span>
                   <span className="truncate text-sm">
                     {summary.counterpartyName ?? summary.counterpartyAddress ?? "—"}
