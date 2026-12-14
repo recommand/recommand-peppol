@@ -126,7 +126,7 @@ registerTool({
       description: "Only received (`incoming`) or sent (`outgoing`) documents.",
     }),
     from: transmittedDocumentFilters.shape.from.openapi({
-      description: "Only documents sent or received from this moment on, in ISO 8601.",
+      description: "Only documents sent or received from this moment on.",
     }),
     labelId: z.string().optional().openapi({
       description: "Only documents with this label, as list_labels lists it.",
@@ -141,7 +141,7 @@ registerTool({
       description: "Words to look for in the document number, the sender's or receiver's name or Peppol ID.",
     }),
     to: transmittedDocumentFilters.shape.to.openapi({
-      description: "Only documents sent or received before this moment, in ISO 8601.",
+      description: "Only documents sent or received before this moment.",
     }),
     type: transmittedDocumentFilters.shape.type.openapi({
       description: "Only documents of this type.",
