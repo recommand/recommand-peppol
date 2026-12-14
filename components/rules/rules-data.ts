@@ -2,7 +2,7 @@ import type { ConditionPickerOptions } from "@core/components/rules/condition-fi
 import { wildcardEventType } from "@core/components/rules/rule-constants";
 import { flattenCondition, sortConditionRows } from "@core/components/rules/rule-helpers";
 import { requestJson } from "@core/components/rules/rules-api";
-import type { EventTypeDto, RuleDeliveryDto, RuleDto } from "@core/components/rules/types";
+import type { EventTypeDto, RuleDeliverySummaryDto, RuleDto } from "@core/components/rules/types";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -131,6 +131,31 @@ export function useRuleContext() {
   return { eventTypes, conditionOptions, wildcardAvailable, loaded };
 }
 
+/**
+ * The event types alone, for pages that only name events, such as the delivery
+ * log. Quietly empty for a caller that may not read rules.
+ */
+export function useEventTypes() {
+  const { t } = useTranslation();
+  const activeTeam = useActiveTeam();
+  const [rawEventTypes, setRawEventTypes] = useState<EventTypeDto[]>([]);
+
+  useEffect(() => {
+    if (!activeTeam?.id) return;
+    let cancelled = false;
+    requestJson(`/${activeTeam.id}/event-types`)
+      .then((json) => {
+        if (!cancelled && json.success) setRawEventTypes(json.eventTypes as EventTypeDto[]);
+      })
+      .catch((error) => console.error(error));
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTeam?.id]);
+
+  return useMemo(() => localizeEventTypes(rawEventTypes, t), [rawEventTypes, t]);
+}
+
 /** The event's name as integrators know it: the webhook event name, or its type. */
 export function getEventName(eventType: string, eventTypes: EventTypeDto[]) {
   const definition = eventTypes.find((entry) => entry.type === eventType);
@@ -216,7 +241,10 @@ export type DeliveryDisplay = {
 };
 
 /** How a delivery shows: the HTTP status of a webhook, or what became of an email. */
-export function getDeliveryDisplay(delivery: RuleDeliveryDto, t: TranslationFunction): DeliveryDisplay {
+export function getDeliveryDisplay(
+  delivery: Pick<RuleDeliverySummaryDto, "status" | "lastResponseStatus" | "actionType">,
+  t: TranslationFunction
+): DeliveryDisplay {
   const code = delivery.lastResponseStatus;
   switch (delivery.status) {
     case "succeeded":
@@ -236,6 +264,18 @@ export function getDeliveryDisplay(delivery: RuleDeliveryDto, t: TranslationFunc
 }
 
 /** A delivery is failing when its last attempt failed, whether or not it is retried. */
-export function isFailingDelivery(delivery: RuleDeliveryDto | undefined) {
+export function isFailingDelivery(delivery: Pick<RuleDeliverySummaryDto, "status"> | undefined) {
   return delivery?.status === "failed" || delivery?.status === "giving_up";
+}
+
+/** A response time as people read it: "214 ms", or "2.4 s" from a second on. */
+export function formatDuration(durationMs: number | null | undefined) {
+  if (durationMs === null || durationMs === undefined) return null;
+  if (durationMs < 1000) return `${durationMs} ms`;
+  return `${(durationMs / 1000).toFixed(durationMs < 10_000 ? 1 : 0)} s`;
+}
+
+/** Whether a delivery can be sent again: once it has an outcome. */
+export function canRedeliver(delivery: Pick<RuleDeliverySummaryDto, "status">) {
+  return delivery.status === "succeeded" || delivery.status === "failed" || delivery.status === "giving_up";
 }

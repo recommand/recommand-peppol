@@ -7,6 +7,18 @@ import { verificationRequirementsSchema } from "@peppol/api/companies/verificati
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_PERIOD_DAYS = 30;
 
+const failedRuleDeliverySchema = z
+  .object({ ruleName: z.string(), target: z.string().nullable() })
+  .openapi({ ref: "FailedRuleDelivery", description: "A recent failed delivery: its rule and where it went." });
+
+const failedRuleDeliveriesSchema = z
+  .object({
+    total: z.number().int().openapi({ description: "Failed deliveries of the team's rules in the last 30 days, tests left out." }),
+    first: z.array(failedRuleDeliverySchema).openapi({ description: "The newest of them." }),
+    since: z.string().datetime().openapi({ description: "Where the count starts." }),
+  })
+  .openapi({ ref: "FailedRuleDeliveries" });
+
 export const getOverviewStatsQuerySchema = z
   .object({
     companyId: z.union([z.string(), z.array(z.string())]).optional(),
@@ -106,6 +118,9 @@ export const overviewOnboardingResponse = z
     webhookHealth: webhookHealthResponse
       .nullable()
       .openapi({ description: "Whether the team's webhooks reach their endpoints, or null when the caller may not read its rules." }),
+    failedRuleDeliveries: failedRuleDeliveriesSchema
+      .nullable()
+      .openapi({ description: "The team's failed rule deliveries, or null when the caller may not read its rules." }),
     hasDocument: z.boolean().openapi({ description: "Whether the team sent or received at least one document." }),
     playgroundTeamId: z
       .string()

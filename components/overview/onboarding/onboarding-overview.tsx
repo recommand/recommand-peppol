@@ -251,7 +251,7 @@ export function OnboardingOverview({ teamId, teamName, state }: { teamId: string
             teamId={teamId}
             companyIds={[]}
             unverifiedCompanies={[]}
-            failingWebhooks={state.failingWebhooks}
+            failedRuleDeliveries={state.failedRuleDeliveries}
             emptyText={t`Nothing has failed yet. Delivery problems and unknown outcomes show up here.`}
           />
           {!state.isPlayground && <PlaygroundCard playgroundTeamId={state.playgroundTeamId} />}

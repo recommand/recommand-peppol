@@ -171,6 +171,17 @@ const documentEmailAttachments = [
   { key: "documentJson", label: "document.json" },
 ];
 
+// Made-up identifiers for the sample events of "Send test event": they name no
+// real document or company, and look like the real ones.
+const SAMPLE_DOCUMENT_ID = "doc_01JA2K6Z9M";
+const SAMPLE_COMPANY_ID = "c_01H8PQ3VXA";
+const SAMPLE_SENDER_ID = "0208:0123456789";
+const SAMPLE_RECEIVER_ID = "0208:0987654321";
+
+function documentSample(payload: Record<string, unknown>) {
+  return () => ({ aggregateId: SAMPLE_DOCUMENT_ID, payload: { companyId: SAMPLE_COMPANY_ID, ...payload } });
+}
+
 let registered = false;
 
 export function registerPeppolEventTypes() {
@@ -205,6 +216,12 @@ export function registerPeppolEventTypes() {
       buildProps: buildIncomingDocumentNotificationProps,
       buildAttachments: buildPeppolDocumentEmailAttachments,
     },
+    sample: documentSample({
+      docType: "invoice",
+      senderId: SAMPLE_SENDER_ID,
+      receiverId: SAMPLE_RECEIVER_ID,
+      countryC1: "BE",
+    }),
     ui: {
       label: "Document received",
       description: "A document was received for a company",
@@ -242,6 +259,13 @@ export function registerPeppolEventTypes() {
       buildProps: buildOutgoingDocumentNotificationProps,
       buildAttachments: buildPeppolDocumentEmailAttachments,
     },
+    sample: documentSample({
+      docType: "invoice",
+      senderId: SAMPLE_RECEIVER_ID,
+      receiverId: SAMPLE_SENDER_ID,
+      countryC1: "BE",
+      deliveryStatus: "pending",
+    }),
     ui: {
       label: "Document sent",
       description: "A document was handed to the network or mailed; its delivery status says whether the recipient has confirmed it yet",
@@ -280,6 +304,13 @@ export function registerPeppolEventTypes() {
       attachments: documentEmailAttachments,
       buildAttachments: buildPeppolDocumentEmailAttachments,
     },
+    sample: documentSample({
+      labelId: "lbl_01J7TZ3W8R",
+      labelExternalId: null,
+      docType: "invoice",
+      senderId: SAMPLE_SENDER_ID,
+      receiverId: SAMPLE_RECEIVER_ID,
+    }),
     ui: {
       label: "Document label assigned",
       group: "Documents",
@@ -317,6 +348,13 @@ export function registerPeppolEventTypes() {
       attachments: documentEmailAttachments,
       buildAttachments: buildPeppolDocumentEmailAttachments,
     },
+    sample: documentSample({
+      labelId: "lbl_01J7TZ3W8R",
+      labelExternalId: null,
+      docType: "invoice",
+      senderId: SAMPLE_SENDER_ID,
+      receiverId: SAMPLE_RECEIVER_ID,
+    }),
     ui: {
       label: "Document label unassigned",
       group: "Documents",
@@ -354,6 +392,21 @@ export function registerPeppolEventTypes() {
         };
       },
     },
+    sample: documentSample({
+      docType: "invoice",
+      senderId: SAMPLE_RECEIVER_ID,
+      receiverId: SAMPLE_SENDER_ID,
+      deliveryId: "dlv_01JA2K7B4C",
+      channel: "peppol",
+      address: SAMPLE_SENDER_ID,
+      status: "failed",
+      previousStatus: "pending",
+      failure: {
+        category: "recipient_not_found",
+        message: "The recipient is not registered on the Peppol network",
+        providerCode: null,
+      },
+    }),
     ui: {
       label: "Delivery status changed",
       description: "A delivery of a sent document was confirmed, or failed after the channel had accepted it: the recipient's access point acknowledged or refused a Peppol transmission, or an email was accepted by the recipient's mail server or bounced",
@@ -390,6 +443,16 @@ export function registerPeppolEventTypes() {
         };
       },
     },
+    sample: documentSample({
+      docType: "invoice",
+      reportingStatus: "filed",
+      previousReportingStatus: "accepted",
+      periodEnd: "2026-11-30",
+      submissionId: "sub_01JA2K8D5E",
+      outcomeCode: "300",
+      previousOutcomeCode: null,
+      final: true,
+    }),
     ui: {
       label: "Report status changed",
       description: "A French e-reporting report was filed, superseded or rejected, or the tax administration's outcome code for its filing changed; the report is final once it is filed with outcome code 300 or rejected",
@@ -425,6 +488,10 @@ export function registerPeppolEventTypes() {
       template: "company-verification-notification",
       buildProps: buildCompanyVerificationNotificationProps,
     },
+    sample: () => ({
+      aggregateId: SAMPLE_COMPANY_ID,
+      payload: { companyId: SAMPLE_COMPANY_ID, status: "verified" },
+    }),
     ui: {
       label: "Company verification",
       description: "A company verification finished",

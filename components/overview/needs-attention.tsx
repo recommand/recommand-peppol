@@ -1,11 +1,11 @@
 import { Skeleton } from "@core/components/ui/skeleton";
 import { StatusPixel } from "@core/components/ui/status-pixel";
 import { useTranslation } from "@core/hooks/use-translation";
-import { formatDate } from "@core/lib/date-format";
 import { formatNumber } from "@core/lib/number-format";
 import type { Overview } from "@peppol/api/overview";
 import { UNKNOWN_OUTCOME_AFTER_MS } from "@peppol/lib/client/document-status";
-import type { FailingWebhook } from "@peppol/components/overview/use-overview-health";
+import type { FailedRuleDeliveries } from "@peppol/components/overview/use-overview-health";
+import { deliveryLogHref } from "@peppol/components/delivery-log/types";
 import { rc } from "@recommand/lib/client";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -26,32 +26,18 @@ function namesWithMore(names: (string | null)[], total: number): string {
   return [known.join(", "), more > 0 ? `+${more}` : ""].filter(Boolean).join(", ");
 }
 
-/** A webhook endpoint as a short line: its host and path. */
-function endpointLabel(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.host}${parsed.pathname === "/" ? "" : parsed.pathname}`;
-  } catch {
-    return url;
-  }
-}
-
-/** Why a webhook's last delivery failed: the endpoint's HTTP status, or the error when it did not answer. */
-function webhookFailure(webhook: FailingWebhook): string | null {
-  if (webhook.lastResponseStatus !== null) return `HTTP ${webhook.lastResponseStatus}`;
-  return webhook.lastError;
-}
 
 /**
  * What the team should look at: sends of the last 30 days that failed or whose
  * outcome is still unknown, companies that still have to be verified and
- * webhooks that fail. These do not follow the overview's period.
+ * deliveries of the team's rules of the last 30 days that failed. These do not
+ * follow the overview's period.
  */
 export function NeedsAttention({
   teamId,
   companyIds,
   unverifiedCompanies,
-  failingWebhooks,
+  failedRuleDeliveries,
   emptyText,
 }: {
   teamId: string;
@@ -59,8 +45,8 @@ export function NeedsAttention({
   companyIds: string[] | null;
   /** Names of the companies the team still has to verify, or null while unknown. */
   unverifiedCompanies: string[] | null;
-  /** The team's webhooks whose last delivery failed, or null while unknown. */
-  failingWebhooks: FailingWebhook[] | null;
+  /** The team's failed webhook and rule email deliveries, or null while unknown. */
+  failedRuleDeliveries: FailedRuleDeliveries | null;
   /** What shows when nothing needs attention. */
   emptyText?: string;
 }) {
@@ -105,7 +91,7 @@ export function NeedsAttention({
   }, [teamId, companyKey]);
 
   // Every part has to be known first, or the all-clear would show before an item comes in.
-  const isPending = isLoading || companyIds === null || unverifiedCompanies === null || failingWebhooks === null;
+  const isPending = isLoading || companyIds === null || unverifiedCompanies === null || failedRuleDeliveries === null;
   const items: ReactNode[] = [];
   let count = 0;
 
@@ -169,29 +155,26 @@ export function NeedsAttention({
     );
   }
 
-  if (failingWebhooks && failingWebhooks.length > 0) {
-    count += failingWebhooks.length;
-    const [first] = failingWebhooks;
-    const sinceText = formatDate(first.failingSince, "eventTime", language);
+  // One line for every failed delivery of a rule, as many as the delivery log
+  // shows behind its link, which filters on the same period and leaves tests out.
+  if (failedRuleDeliveries && failedRuleDeliveries.total > 0) {
+    const total = failedRuleDeliveries.total;
+    count += total;
     items.push(
       <AttentionItem
-        key="webhooks"
+        key="rule-deliveries"
         pixel={{ shape: "filled", tone: "attention" }}
         title={
-          failingWebhooks.length === 1
-            ? t`Webhook failing since ${sinceText}`
-            : t`${formatNumber(failingWebhooks.length, language)} webhooks failing`
+          total === 1
+            ? t`1 automation rule delivery failed`
+            : t`${formatNumber(total, language)} automation rule deliveries failed`
         }
-        detail={
-          failingWebhooks.length === 1
-            ? [endpointLabel(first.url), webhookFailure(first)].filter(Boolean).join(" · ")
-            : namesWithMore(
-                failingWebhooks.map((webhook) => endpointLabel(webhook.url)),
-                failingWebhooks.length
-              )
-        }
+        detail={namesWithMore(
+          failedRuleDeliveries.first.map((delivery) => delivery.ruleName),
+          total
+        )}
         action={t`Log`}
-        to={failingWebhooks.length === 1 ? `/webhooks/${first.ruleId}` : "/webhooks"}
+        to={deliveryLogHref({ outcome: "failed", since: failedRuleDeliveries.since, test: false })}
       />
     );
   }

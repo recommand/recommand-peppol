@@ -35,13 +35,11 @@ import {
 import { toast } from "@core/components/ui/sonner";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { Switch } from "@core/components/ui/switch";
-import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { useActiveTeam } from "@core/hooks/user";
 import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
 import { cn } from "@core/lib/utils";
-import { canRedeliver, RuleDeliveries } from "@peppol/components/rules/rule-deliveries";
 import {
   ActionsStep,
   ConditionsStep,
@@ -51,20 +49,22 @@ import {
   validateRuleDraft,
 } from "@peppol/components/rules/rule-editor";
 import {
+  canRedeliver,
   describeActionTarget,
   getDeliveryDisplay,
+  getEventLabel,
   getEventName,
   useRuleContext,
 } from "@peppol/components/rules/rules-data";
+import { RuleTestEvent } from "@peppol/components/rules/rule-test-event";
+import { deliveryLogHref } from "@peppol/components/delivery-log/types";
 import { formatSampleWebhookBody, getSampleWebhookBody } from "@peppol/lib/client/webhook-samples";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { type Location, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { type Location, Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 const RECENT_DELIVERIES = 10;
-const TABS = ["rule", "deliveries"] as const;
-type Tab = (typeof TABS)[number];
 
 const EMPTY_DRAFT: RuleEditorDraft = {
   name: "",
@@ -85,7 +85,7 @@ function draftSnapshot(draft: RuleEditorDraft) {
   });
 }
 
-// Switching between the rule and its deliveries keeps the draft; only leaving the page loses it.
+// Only leaving the page loses the draft.
 const leavesPage = (current: Location, next: Location) => current.pathname !== next.pathname;
 
 /**
@@ -127,9 +127,9 @@ export default function Page() {
   const activeTeam = useActiveTeam();
   const nameId = useId();
   const { eventTypes, conditionOptions, wildcardAvailable, loaded } = useRuleContext();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tabParam = searchParams.get("tab") as Tab | null;
-  const tab: Tab = !isNew && tabParam && TABS.includes(tabParam) ? tabParam : "rule";
+  const [searchParams] = useSearchParams();
+  // A rule's deliveries are on the Delivery log; links to the tab they had go there.
+  const showsDeliveries = !isNew && searchParams.get("tab") === "deliveries";
 
   const [rule, setRule] = useState<RuleDto | null>(null);
   // The rule as fetched, until the event types are known to order its conditions.
@@ -161,19 +161,6 @@ export default function Page() {
       setSavedDraft(start);
     }
   }, [isNew, draft.eventType, eventTypes]);
-
-  const setTab = (next: Tab) => {
-    setSearchParams(
-      (previous) => {
-        const params = new URLSearchParams(previous);
-        if (next === "rule") params.delete("tab");
-        else params.set("tab", next);
-        params.delete("page");
-        return params;
-      },
-      { replace: true }
-    );
-  };
 
   const fetchRule = useCallback(async () => {
     if (isNew || !activeTeam?.id) return;
@@ -224,19 +211,6 @@ export default function Page() {
     fetchRule();
     fetchRecent();
   }, [fetchRule, fetchRecent]);
-
-  const fetchDeliveriesPage = useCallback(
-    async (page: number, limit: number) => {
-      try {
-        return await fetchDeliveries(page, limit);
-      } catch (error) {
-        console.error(error);
-        toast.error(t`Failed to load deliveries`);
-        return null;
-      }
-    },
-    [fetchDeliveries, t]
-  );
 
   const retryDelivery = useCallback(
     async (deliveryId: string) => {
@@ -381,6 +355,10 @@ export default function Page() {
 
   const crumbs = [{ label: t`Automation` }, { label: t`Rules and webhooks`, href: "/webhooks" }];
 
+  if (showsDeliveries) {
+    return <Navigate to={deliveryLogHref({ rule: id })} replace />;
+  }
+
   if (!isNew && (isLoading || !rule)) {
     return (
       <PageTemplate breadcrumbs={[...crumbs, { label: isLoading ? t`Loading...` : t`Not found` }]}>
@@ -420,32 +398,14 @@ export default function Page() {
               trigger={<Button variant="destructive">{t`Delete`}</Button>}
             />
           )}
-          {tab === "rule" && (
-            <Button onClick={save} disabled={isSaving || !loaded}>
-              {isSaving && <Loader2 className="animate-spin" />}
-              {t`Save rule`}
-            </Button>
-          )}
+          <Button onClick={save} disabled={isSaving || !loaded}>
+            {isSaving && <Loader2 className="animate-spin" />}
+            {t`Save rule`}
+          </Button>
         </>
       }
       mainClassName="pt-6"
     >
-      {!isNew && rule && (
-        <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-          <TabsList variant="line" className="-mx-gutter w-auto justify-start overflow-x-auto px-gutter">
-            <TabsTrigger value="rule" className="font-normal">
-              {t`Rule`}
-            </TabsTrigger>
-            <TabsTrigger value="deliveries" className="font-normal">
-              {t`Deliveries`}
-              {recentTotal > 0 && <span className="text-xs text-muted-foreground tabular-nums">{recentTotal}</span>}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      )}
-      {tab === "deliveries" && rule ? (
-        <RuleDeliveries rule={rule} eventTypes={eventTypes} fetchPage={fetchDeliveriesPage} onRetry={retryDelivery} />
-      ) : (
         <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
           <div ref={formRef} className="flex min-w-0 flex-col gap-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -530,14 +490,25 @@ export default function Page() {
           </div>
 
           <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-[calc(var(--spacing-topbar)+1.5rem)] xl:self-start">
+            {!isNew && rule && (
+              <RuleTestEvent
+                rule={rule}
+                eventLabel={getEventLabel(rule.eventType, eventTypes, t)}
+                hasUnsavedChanges={isDirty}
+                onSent={fetchRecent}
+              />
+            )}
             {!isNew && (
               <DetailSection
                 title={t`Recent deliveries`}
                 action={
                   recentTotal > 0 && (
-                    <Button variant="link" className="text-xs" onClick={() => setTab("deliveries")}>
-                      {recentTotal === 1 ? t`View delivery` : t`All ${recentTotal} deliveries`}
-                    </Button>
+                    <Link
+                      to={deliveryLogHref({ rule: id })}
+                      className="text-xs underline-offset-4 hover:underline"
+                    >
+                      {recentTotal === 1 ? t`View in the delivery log` : t`All ${recentTotal} in the delivery log`}
+                    </Link>
                   )
                 }
               >
@@ -558,6 +529,7 @@ export default function Page() {
                           <div className="flex min-w-0 flex-col gap-1">
                             <div className="flex min-w-0 items-center gap-2">
                               <Badge variant="tag">{delivery.actionType === "webhook" ? t`Webhook` : t`Email`}</Badge>
+                              {delivery.isTest && <Badge variant="outline">{t`Test`}</Badge>}
                               <span
                                 className="truncate font-mono text-xs"
                                 title={action ? describeActionTarget(action) : undefined}
@@ -602,7 +574,6 @@ export default function Page() {
             )}
           </aside>
         </div>
-      )}
       {prompt}
     </PageTemplate>
   );
