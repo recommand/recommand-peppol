@@ -52,7 +52,7 @@ export const prepareSend = async ({
 
   const emailFormat = input.email?.format;
   const emailProfile = input.email?.documentProfile;
-  if (!recipientAddress && input.documentType !== "xml" && isRegulatedFrenchBilling(input.document)) {
+  if (!recipientAddress && (emailProfile || emailFormat) && input.documentType !== "xml" && isRegulatedFrenchBilling(input.document)) {
     invalidSelection("recipient", "French regulated documents cannot be delivered by email only. Send them to a Peppol recipient.");
   }
   if (input.documentProfile && !recipientAddress) {

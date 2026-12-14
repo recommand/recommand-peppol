@@ -1,3 +1,4 @@
+import { notifyRecoveredSend, publishDocumentSent, sentDocumentFields } from "@peppol/data/outgoing-document-sent";
 import { enqueueS3PrefixDeletions } from "@peppol/data/s3-deletion";
 import { emailSourceKey } from "@peppol/data/offload/storage";
 import { writeAuditEvent } from "@core/lib/audit";
@@ -238,15 +239,18 @@ async function applyReportToDelivery(
     if (!updated) {
       return null;
     }
+    let recovered;
     if (recover) {
       const [confirmed] = await tx.update(transmittedDocuments)
         .set({ apTransactionId: report.providerTransactionId, sentOverPeppol: report.status === "delivered" })
         .where(eq(transmittedDocuments.id, document.id))
-        .returning({ type: transmittedDocuments.type, parsed: transmittedDocuments.parsed });
+        .returning({ ...sentDocumentFields, parsed: transmittedDocuments.parsed });
       if (confirmed && report.status === "delivered") {
         const [team] = await tx.select({ isPlayground: teamExtensions.isPlayground })
           .from(teamExtensions).where(eq(teamExtensions.id, delivery.teamId));
-        if (!team?.isPlayground) {
+        await publishDocumentSent(confirmed, "delivered", tx);
+        recovered = { document: confirmed, isPlayground: team?.isPlayground ?? false };
+        if (!recovered.isPlayground) {
           await recordUsageEvents(buildOutgoingTransferEvents({
             teamId: delivery.teamId, companyId: delivery.companyId,
             transmittedDocumentId: document.id, document: confirmed,
@@ -281,10 +285,13 @@ async function applyReportToDelivery(
       },
       tx,
     });
-    return updated;
+    return { updated, recovered };
   });
   if (!moved) {
     return false;
+  }
+  if (moved.recovered) {
+    await notifyRecoveredSend(moved.recovered.document, moved.recovered.isPlayground);
   }
   await writeAuditEvent({
     action: "update",
@@ -297,7 +304,7 @@ async function applyReportToDelivery(
       deliveryId: delivery.id,
       channel: delivery.channel,
       provider: delivery.provider,
-      providerTransactionId: moved.providerTransactionId,
+      providerTransactionId: moved.updated.providerTransactionId,
       status: report.status,
       previousStatus: delivery.status,
       failureCategory: report.failure?.category ?? null,
@@ -307,7 +314,7 @@ async function applyReportToDelivery(
   if (report.status === "failed") {
     sendSystemAlert(
       "Document Delivery Failed",
-      `The ${delivery.channel} delivery of document ${document.id} (transaction ${moved.providerTransactionId}) failed after the provider had accepted it.\n` +
+      `The ${delivery.channel} delivery of document ${document.id} (transaction ${moved.updated.providerTransactionId}) failed after the provider had accepted it.\n` +
         `${report.failure?.providerCode ?? "no code"} ${report.failure?.category ?? "other"}: ${report.failure?.message ?? "no error details"}`,
       "warning"
     );

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import {
   emailFallbackRequest,
   runEmailFallback,
@@ -161,6 +161,29 @@ function fakeDependencies(options: {
 }
 
 describe("sending the email fallback after a later failure", () => {
+  it("releases a temporary preparation failure before recording any email attempt", async () => {
+    const attachments = await import("../utils/pipelines/sending/email-attachments");
+    const { SendingFailure } = await import("../utils/pipelines/sending/errors");
+    const prepare = spyOn(attachments, "prepareEmailAttachments")
+      .mockRejectedValueOnce(new SendingFailure("Unavailable", 503))
+      .mockResolvedValue({});
+    try {
+      const { deps, sent, request, finished, deliveries } = fakeDependencies({ document });
+      await expect(runEmailFallback(document.id, deps)).rejects.toThrow("Unavailable");
+      expect(request()?.startedAt).toBeUndefined();
+      expect(Object.keys(request()?.attempts ?? {})).toHaveLength(0);
+      expect(deliveries.size).toBe(0);
+      expect(finished).toHaveLength(0);
+      expect(sent).toHaveLength(0);
+      await runEmailFallback(document.id, deps);
+      await runEmailFallback(document.id, deps);
+      expect(sent).toEqual(document.request.to);
+      expect(finished).toHaveLength(1);
+    } finally {
+      prepare.mockRestore();
+    }
+  });
+
   it("records attachment failures once without mailing or billing any address", async () => {
     const request = { ...document.request, documentProfile: "factur-x-en16931" as const };
     const { deps, sent, finished } = fakeDependencies({ document: { ...document, request } });

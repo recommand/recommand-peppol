@@ -230,6 +230,7 @@ export async function runEmailFallback(
           emailAddress: request.to[0],
         }, request));
       } catch (error) {
+        if (error instanceof SendingFailure && error.status === 503) throw error;
         preparationFailure = error instanceof SendingFailure
           ? error.message
           : "Failed to prepare the email attachments.";

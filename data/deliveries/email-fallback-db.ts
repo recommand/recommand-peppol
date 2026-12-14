@@ -3,10 +3,8 @@ import { writeAuditEvent } from "@core/lib/audit";
 import { publishEvent } from "@core/data/rules/events";
 import { sendDocumentEmail } from "@peppol/data/email/send-email";
 import { getPlaygroundMemberAddresses } from "@peppol/data/playground/email-db";
-import {
-  resolveDocumentParsedWithAttachments,
-  resolveDocumentXml,
-} from "@peppol/data/offload/storage";
+import { loadOutgoingPayload, notifyRecoveredSend, publishDocumentSent, sentDocumentFields } from "@peppol/data/outgoing-document-sent";
+import { summarizeDeliveryStatus } from "./model";
 import {
   documentDeliveries,
   teamExtensions,
@@ -77,27 +75,7 @@ const databaseDependencies: EmailFallbackDependencies = {
     return row ?? null;
   },
 
-  async loadPayload(documentId) {
-    const [document] = await db
-      .select({
-        xml: transmittedDocuments.xml,
-        xmlLocation: transmittedDocuments.xmlLocation,
-        parsed: transmittedDocuments.parsed,
-        attachmentsLocation: transmittedDocuments.attachmentsLocation,
-        s3KeyPrefix: transmittedDocuments.s3KeyPrefix,
-      })
-      .from(transmittedDocuments)
-      .where(eq(transmittedDocuments.id, documentId))
-      .limit(1);
-    if (!document) {
-      return { xml: null, parsed: null };
-    }
-    const [xml, parsed] = await Promise.all([
-      resolveDocumentXml(document),
-      resolveDocumentParsedWithAttachments(document),
-    ]);
-    return { xml, parsed: parsed ?? null };
-  },
+  loadPayload: loadOutgoingPayload,
 
   async sendEmail(options) {
     return await sendDocumentEmail(options);
@@ -119,7 +97,7 @@ const databaseDependencies: EmailFallbackDependencies = {
   },
 
   async finish({ document, deliveries, transferEvents: billing, sent }) {
-    return await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       // The request is cleared first, and only if it is still there: the run that
       // finds it gone was beaten to it, and writes nothing. The document's own email
       // fields keep telling the truth: it was mailed, to these addresses on top of
@@ -140,18 +118,25 @@ const databaseDependencies: EmailFallbackDependencies = {
         .where(
           and(eq(transmittedDocuments.id, document.id), isNotNull(transmittedDocuments.emailFallback))
         )
-        .returning({ id: transmittedDocuments.id });
+        .returning({ ...sentDocumentFields, sentOverPeppol: transmittedDocuments.sentOverPeppol });
       if (!closed) {
         return false;
       }
       const key = document.request.source?.attachmentKey;
       if (key) await enqueueS3PrefixDeletions(tx, [key]);
       await recordUsageEvents(billing, tx);
+      const recovered = !closed.sentOverPeppol && sent.length > 0;
+      if (recovered) {
+        await publishDocumentSent(closed, summarizeDeliveryStatus(deliveries.map((row) => row.status)), tx);
+      }
       for (const delivery of deliveries) {
         await publishDeliveryEvent(tx, document, delivery);
       }
-      return true;
+      return { recovered, closed };
     });
+    if (!result) return false;
+    if (result.recovered) await notifyRecoveredSend(result.closed, document.isPlayground);
+    return true;
   },
 
   async release(documentId) {

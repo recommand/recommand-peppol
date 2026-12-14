@@ -23,6 +23,15 @@ import {
 // change with it.
 
 const mailed: string[] = [];
+const notified: string[] = [];
+
+async function sentEvents() {
+  const { rows } = await pool.query(
+    "SELECT payload->'payload' AS event FROM rule_action_deliveries WHERE event_type = 'peppol.document.sent.v1'"
+  );
+  return rows.map(({ event }) => event);
+}
+
 const alerts: { title: string; message: string }[] = [];
 let pool: Pool;
 let deliveries: typeof import("../../data/deliveries");
@@ -126,7 +135,9 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
       },
     }));
     mock.module("@peppol/data/send-document-notifications", () => ({
-      sendOutgoingDocumentNotifications: async () => {},
+      sendOutgoingDocumentNotifications: async ({ transmittedDocumentId }: { transmittedDocumentId: string }) => {
+        notified.push(transmittedDocumentId);
+      },
     }));
     // The rules engine only writes for an event type it knows, so the real
     // registration runs: the payload these tests produce is validated by the schema
@@ -140,6 +151,9 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     ).claimEmailFallbackStatement;
     await seedTeamAndCompany(pool);
     await seedDeliveryStatusRule(pool);
+    await pool.query(`INSERT INTO rules (id, team_id, name, enabled, event_type, condition, actions, schema_version)
+      SELECT 'rule_sent', team_id, 'Sent', true, 'peppol.document.sent.v1', condition, actions, schema_version
+      FROM rules WHERE id = 'rule_delivery_status' ON CONFLICT (id) DO NOTHING`);
   }, 60_000);
 
   afterAll(async () => {
@@ -149,6 +163,7 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
   beforeEach(async () => {
     alerts.length = 0;
     mailed.length = 0;
+    notified.length = 0;
     await truncateDocumentData(pool);
   });
 
@@ -216,6 +231,8 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     const rows = () => deliveries.listDocumentDeliveries(id);
     expect((await rows())[0]?.status).toBe("pending");
     expect(await events()).toEqual([]);
+    expect(await sentEvents()).toEqual([]);
+    expect(notified).toEqual([]);
     const report = peppolReport({ payload: { docInstanceId: "env-1" } });
     expect(await deliveries.applyProviderDeliveryReport({ ...report,
       useTestNetwork: true, providerTransactionId: "tx-wrong-network" })).toBe("staged");
@@ -226,6 +243,8 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     expect(await deliveries.applyProviderDeliveryReport(report)).toBe("unchanged");
     expect(mailed).toEqual(["buyer@example.com"]);
     expect(await events()).toEqual([{ type: "email" }]);
+    expect(notified).toEqual([id]);
+    expect(await sentEvents()).toEqual([expect.objectContaining({ envelopeId: "env-1", deliveryStatus: "pending" })]);
     expect(await rows()).toContainEqual(expect.objectContaining({
       channel: "peppol", status: "failed", providerTransactionId: "tx-1",
     }));
@@ -237,6 +256,8 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     const { id } = await record("doc_confirmed", null);
     expect(await deliveries.applyProviderDeliveryReport(report)).toBe("unchanged");
     expect((await deliveries.listDocumentDeliveries(id))[0]?.status).toBe("delivered");
+    expect(notified).toEqual([id]);
+    expect(await sentEvents()).toEqual([expect.objectContaining({ envelopeId: "env-1", deliveryStatus: "delivered" })]);
     expect(mailed).toEqual([]);
     expect((await pool.query(
       "SELECT sent_over_peppol, email_fallback, ap_transaction_id FROM peppol_transmitted_documents WHERE id = $1", [id]
@@ -400,7 +421,7 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
       BEGIN RAISE EXCEPTION 'event storage unavailable'; END;
       $$ LANGUAGE plpgsql;
       CREATE TRIGGER refuse_staged_event BEFORE INSERT ON rule_action_deliveries
-        FOR EACH ROW EXECUTE FUNCTION refuse_staged_event();
+        FOR EACH ROW WHEN (NEW.event_type = 'peppol.document.delivery_status.v1') EXECUTE FUNCTION refuse_staged_event();
     `);
     try {
       await record("doc_recover", "tx-recover");

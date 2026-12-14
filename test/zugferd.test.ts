@@ -159,6 +159,13 @@ describe("v1 document formats", () => {
     expect(result.headers.get("content-disposition")).toContain("M%C3%BCnchen-1.pdf");
   });
 
+  it("keeps the legacy JSON response for unrecognised Accept values without output selectors", async () => {
+    const response = await generateRequest(invoice, "text/xml");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ xml: expect.any(String) });
+    expect((await generateRequest({ ...invoice, documentProfile: "en16931-cii" }, "text/xml")).status).toBe(406);
+  });
+
   it("honours explicit media exclusions even with less specific wildcards", async () => {
     const body = invoice;
     const json = await generateRequest(body, "application/xml;q=0, */*;q=1");
@@ -219,8 +226,28 @@ describe("v1 document formats", () => {
     expect(result.structured?.xml).toContain("CrossIndustryInvoice");
   });
 
-  it("does not fall back on uncertain handover of a named Peppol profile", async () => {
+  it("falls back immediately when the access point cannot report a later outcome", async () => {
+    sendAs4.mockResolvedValueOnce({ ok: false, outcomeUnknown: true, sendingException: { category: "transport" } });
+    const result = await send({ ...invoice, email: { to: email.to } });
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ sentOverPeppol: false, sentOverEmail: true });
+    expect(sentEmails).toHaveLength(1);
+    expect(recorded[0].delivery.emailFallback).toBeNull();
+    expect(recorded[0].delivery.peppolFailure.category).toBe("transport");
+  });
+
+  it("does not queue an unmatchable fallback without a transaction or envelope", async () => {
+    stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
     sendAs4.mockResolvedValueOnce({ ok: false, outcomeUnknown: true });
+    const result = await send({ ...invoice, email: { to: email.to } });
+    expect(result.status).toBe(200);
+    expect(sentEmails).toHaveLength(1);
+    expect(recorded[0].delivery.emailFallback).toBeNull();
+  });
+
+  it("does not fall back on uncertain handover of a named Peppol profile", async () => {
+    stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
+    sendAs4.mockResolvedValueOnce({ ok: false, outcomeUnknown: true, sbdhInstanceIdentifier: "env-lost" });
     const response = await send({ ...invoice, documentProfile: "peppol-bis-billing-3-ubl", email: { to: email.to } });
     expect(response.status).toBe(422);
     expect(response.body).toMatchObject({ outcomeUnknown: true, id: recorded[0].id });
@@ -229,6 +256,7 @@ describe("v1 document formats", () => {
   });
 
   it("waits for confirmation on a timeout even when both selectors are omitted", async () => {
+    stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
     sendAs4.mockResolvedValueOnce({ ok: false, outcomeUnknown: true, sbdhInstanceIdentifier: "env-lost" });
     const result = await send({ ...invoice, email: { to: email.to } });
     expect(result.status).toBe(422);
@@ -295,6 +323,13 @@ describe("v1 document formats", () => {
     expect(files[0].Content).toBe(visual.toString("base64"));
     expect(files[1].Content).toBe(layout.embeddedDocument);
     expect(sendAs4.mock.calls[0][0].body).toContain("urn:oasis:names:specification:ubl");
+  });
+
+  it("keeps attachment-only French email requests working without output selectors", async () => {
+    const result = await send({ ...request, document: { ...frenchInvoiceDocument(), attachments: [layout] }, email: { to: email.to } });
+    expect(result.status).toBe(200);
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0].xmlDocument).toBeNull();
   });
 
   it("refuses regulated French email-only documents before rendering any output", async () => {
@@ -535,8 +570,9 @@ describe("ZUGFeRD email", () => {
   });
 
   it("does not trigger fallback on uncertain handover", async () => {
+    stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
     const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
-    sendAs4.mockResolvedValueOnce({ ok: false, outcomeUnknown: true });
+    sendAs4.mockResolvedValueOnce({ ok: false, outcomeUnknown: true, sbdhInstanceIdentifier: "env-lost" });
     expect((await send(peppol)).status).toBe(422);
     expect(recorded[0].delivery.emailFallback.documentProfile).toBe("factur-x-en16931");
     expect(embed).not.toHaveBeenCalled();
