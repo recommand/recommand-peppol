@@ -20,6 +20,7 @@ import {
 import { useTranslation } from "@core/hooks/use-translation";
 import { WithdrawnNotice } from "../verify/withdrawn-notice";
 import { ContinueVerificationButton } from "./continue-verification-button";
+import type { PublicBranding } from "@peppol/lib/branding";
 
 const client = rc<Companies>("v1");
 
@@ -66,6 +67,9 @@ export default function Page() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [isRestarting, setIsRestarting] = useState(false);
     const [restartError, setRestartError] = useState<string | null>(null);
+    // Kept from the first answer: every poll signs the logo URL anew, which would
+    // otherwise reload the logo each time.
+    const [branding, setBranding] = useState<PublicBranding | null | undefined>(undefined);
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const fetchStatus = useCallback(async () => {
@@ -94,6 +98,7 @@ export default function Page() {
                 supportReviewPending?: boolean;
                 peppolIdentifiers?: { scheme: string; identifier: string }[];
                 mandateSigned?: boolean;
+                branding?: PublicBranding | null;
             };
 
             const status = data.status;
@@ -103,6 +108,7 @@ export default function Page() {
                 return;
             }
 
+            setBranding((current) => (current === undefined ? data.branding ?? null : current));
             setStatusData({ ...data, status });
             setIsLoading(false);
 
@@ -178,7 +184,7 @@ export default function Page() {
     }
 
     if (statusData.withdrawn) {
-        return <WithdrawnNotice companyName={statusData.companyName} />;
+        return <WithdrawnNotice companyName={statusData.companyName} branding={branding ?? null} />;
     }
 
     const followUp = statusData.followUp ?? null;
@@ -186,7 +192,7 @@ export default function Page() {
 
     if (followUp === "companyVerified") {
         return (
-            <VerificationStatusPage eyebrow={companyName}>
+            <VerificationStatusPage eyebrow={companyName} branding={branding ?? null}>
                 <VerificationStatusCard
                     state="success"
                     title={t`Company already verified`}
@@ -202,7 +208,7 @@ export default function Page() {
     // the visitor needs is the way on to the company's verification as it stands.
     if (companyVerificationLogId && (followUp === "continue" || followUp === "startNew")) {
         return (
-            <VerificationStatusPage eyebrow={companyName}>
+            <VerificationStatusPage eyebrow={companyName} branding={branding ?? null}>
                 <VerificationStatusCard
                     state="info"
                     title={t`This link is no longer active`}
@@ -226,7 +232,7 @@ export default function Page() {
 
     if (statusData.status === "idVerificationRequested") {
         return (
-            <VerificationStatusPage eyebrow={companyName}>
+            <VerificationStatusPage eyebrow={companyName} branding={branding ?? null}>
                 <VerificationStatusCard
                     state="progress"
                     title={t`Verification in progress`}
@@ -250,7 +256,7 @@ export default function Page() {
     if (statusData.status === "inReview") {
         if (statusData.activationPending) {
             return (
-                <VerificationStatusPage eyebrow={companyName}>
+                <VerificationStatusPage eyebrow={companyName} branding={branding ?? null}>
                     <VerificationStatusCard
                         state="progress"
                         title={t`Company activation in progress`}
@@ -271,7 +277,7 @@ export default function Page() {
         }
 
         return (
-            <VerificationStatusPage eyebrow={companyName}>
+            <VerificationStatusPage eyebrow={companyName} branding={branding ?? null}>
                 <VerificationStatusCard
                     state="progress"
                     title={t`Verification under review`}
@@ -291,7 +297,7 @@ export default function Page() {
     if (statusData.status === "verified") {
         const identifiers = statusData.peppolIdentifiers ?? [];
         return (
-            <VerificationStatusPage eyebrow={companyName}>
+            <VerificationStatusPage eyebrow={companyName} branding={branding ?? null}>
                 <VerificationStatusCard
                     state="success"
                     title={t`Verification successful`}
@@ -317,14 +323,18 @@ export default function Page() {
 
     if (statusData.status === "error") {
         return (
-            <VerificationStatusPage eyebrow={companyName}>
+            <VerificationStatusPage eyebrow={companyName} branding={branding ?? null}>
                 <VerificationStatusCard
                     state="attention"
                     title={t`Verification could not be completed`}
                     description={t`We could not complete the verification flow for ${companyName}.`}
                 >
                     <StatusNote>
-                        {statusData.errorMessage || t`Identity verification may have succeeded, but we could not activate this company on the Peppol network. Please contact support@recommand.eu for assistance.`}
+                        {statusData.errorMessage || (
+                            <>
+                                {t`Identity verification may have succeeded, but we could not activate this company on the Peppol network. Please contact`} <SupportLink companyId={companyId} /> {t`for assistance.`}
+                            </>
+                        )}
                     </StatusNote>
                     <DashboardLink />
                 </VerificationStatusCard>
@@ -333,7 +343,7 @@ export default function Page() {
     }
 
     return (
-        <VerificationStatusPage eyebrow={companyName}>
+        <VerificationStatusPage eyebrow={companyName} branding={branding ?? null}>
             <VerificationStatusCard
                 state="attention"
                 title={t`Verification rejected`}

@@ -1524,3 +1524,66 @@ No country found.,Kein Land gefunden.
 Loading the sending company's details…,Die Daten des sendenden Unternehmens werden geladen…
 The sending company's details could not be loaded: they are added when the document is sent.,Die Daten des sendenden Unternehmens konnten nicht geladen werden: Sie werden beim Senden ergänzt.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Die nächste Nummer und IBAN für dieses Unternehmen konnten nicht geladen werden: Füllen Sie sie selbst aus.
+Read the mandate you are about to sign on behalf of {0}. It authorises Recommand to send\, receive and register electronic invoices for the company.,Lesen Sie das Mandat\, das Sie im Namen von {0} unterzeichnen werden. Es ermächtigt Recommand\, elektronische Rechnungen für das Unternehmen zu senden\, zu empfangen und zu registrieren.
+Powered by Recommand,Bereitgestellt von Recommand
+The text colour has too little contrast with the primary colour (contrast {0}:1)\, so text on buttons is hard to read. Aim for at least 4.5:1.,Die Textfarbe hat zu wenig Kontrast zur Primärfarbe (Kontrast {0}:1)\, daher ist Text auf Schaltflächen schwer lesbar. Streben Sie mindestens 4.5:1 an.
+Corners,Ecken
+How rounded buttons\, input fields and cards are. Round elements\, such as radio buttons\, stay round.,Wie abgerundet Schaltflächen\, Eingabefelder und Karten sind. Runde Elemente wie Optionsfelder bleiben rund.
+Corner rounding,Eckenrundung
+Default rounding,Standardrundung
+Square at 0\, most rounded at {0} px.,Eckig bei 0\, am stärksten abgerundet bei {0} px.
+Reset to default,Auf Standard zurücksetzen
+Font,Schriftart
+Font of the pages,Schriftart der Seiten
+Default font,Standardschriftart
+Sans-serif,Serifenlos
+Serif,Serifen
+Used for all text on the pages\, including buttons and input fields. All fonts are openly licensed and served by us.,Wird für den gesamten Text der Seiten verwendet\, auch für Schaltflächen und Eingabefelder. Alle Schriftarten sind frei lizenziert und werden von uns bereitgestellt.
+A dark or light text colour is picked automatically for contrast.,Für ausreichenden Kontrast wird automatisch eine dunkle oder helle Textfarbe gewählt.
+Branding is not included in your plan,Branding ist in Ihrem Tarif nicht enthalten
+Branding saved,Branding gespeichert
+Branding,Branding
+Buttons and links stand out little from the white or dark surfaces\, or from the secondary colour (contrast {0}:1). Aim for at least 3:1.,Schaltflächen und Links heben sich kaum von den weißen oder dunklen Flächen oder von der Sekundärfarbe ab (Kontrast {0}:1). Streben Sie mindestens 3:1 an.
+Change logo,Logo ändern
+Choose the name\, logo and colours your customers see instead of Recommand's\, for example while they verify a company for you.,Wählen Sie den Namen\, das Logo und die Farben\, die Ihre Kunden anstelle derer von Recommand sehen\, zum Beispiel wenn sie ein Unternehmen für Sie verifizieren.
+Choose the text colour on the primary colour,Textfarbe auf der Primärfarbe selbst wählen
+Choose the text colour on the secondary colour,Textfarbe auf der Sekundärfarbe selbst wählen
+Colours,Farben
+Could not load branding,Branding konnte nicht geladen werden
+Could not remove the logo,Das Logo konnte nicht entfernt werden
+Could not upload the logo,Das Logo konnte nicht hochgeladen werden
+Display name,Anzeigename
+Enter a hex colour\, such as #1d4ed8.,Geben Sie eine Hex-Farbe ein\, zum Beispiel #1d4ed8.
+Enter an email address.,Geben Sie eine E-Mail-Adresse ein.
+Forward this request,Diese Anfrage weiterleiten
+How the company verification page looks with these settings.,So sieht die Seite zur Unternehmensverifizierung mit diesen Einstellungen aus.
+Identity verification may have succeeded\, but we could not activate this company on the Peppol network. Please contact,Die Identitätsprüfung war möglicherweise erfolgreich\, aber wir konnten dieses Unternehmen nicht im Peppol-Netzwerk aktivieren. Wenden Sie sich an
+Logo removed,Logo entfernt
+Logo upload is not available on this installation.,Das Hochladen eines Logos ist in dieser Installation nicht verfügbar.
+Logo uploaded,Logo hochgeladen
+Logo,Logo
+No logo,Kein Logo
+Only team managers can change the branding.,Nur Teamverwalter können das Branding ändern.
+PNG\, JPEG\, WebP or SVG\, up to 2 MB. A wide logo\, such as a wordmark\, works best.,PNG\, JPEG\, WebP oder SVG\, bis zu 2 MB. Ein breites Logo\, etwa eine Wortmarke\, eignet sich am besten.
+Preview of the branding,Vorschau des Brandings
+Primary colour,Primärfarbe
+Remove,Entfernen
+Secondary colour,Sekundärfarbe
+Shown at the top of the page when there is no logo\, and as the logo's alternative text.,Wird oben auf der Seite angezeigt\, wenn kein Logo vorhanden ist\, und als Alternativtext des Logos.
+Support email address,E-Mail-Adresse für Support
+Support,Support
+Text colour on the primary colour,Textfarbe auf der Primärfarbe
+Text colour on the secondary colour,Textfarbe auf der Sekundärfarbe
+The logo is larger than 2 MB.,Das Logo ist größer als 2 MB.
+The text colour has too little contrast with the secondary colour (contrast {0}:1)\, so the summary is hard to read. Aim for at least 4.5:1.,Die Textfarbe hat zu wenig Kontrast zur Sekundärfarbe (Kontrast {0}:1)\, sodass die Zusammenfassung schwer lesbar ist. Streben Sie mindestens 4.5:1 an.
+This payment goes to Recommand\, which runs this verification\, and only serves to verify the company. It is not a subscription or a charge for any services.,Diese Zahlung geht an Recommand\, das diese Verifizierung durchführt\, und dient nur der Verifizierung des Unternehmens. Sie ist weder ein Abonnement noch eine Gebühr für Leistungen.
+Upgrade your subscription to show your customers your own name\, logo and colours.,Erweitern Sie Ihr Abonnement\, um Ihren Kunden Ihren eigenen Namen\, Ihr Logo und Ihre Farben zu zeigen.
+Upload logo,Logo hochladen
+Use a PNG\, JPEG\, WebP or SVG file.,Verwenden Sie eine PNG-\, JPEG-\, WebP- oder SVG-Datei.
+Use your own primary colour,Eigene Primärfarbe verwenden
+Use your own secondary colour,Eigene Sekundärfarbe verwenden
+Used exactly as chosen for buttons\, links\, focus rings and the progress of the steps.,Wird genau wie gewählt für Schaltflächen\, Links\, Fokusrahmen und den Fortschritt der Schritte verwendet.
+Used in light and dark mode for the summary beside the form\, the background of the status page and notes. The form\, cards\, header and footer keep their own background.,Wird im hellen und dunklen Modus für die Zusammenfassung neben dem Formular\, den Hintergrund der Statusseite und Hinweise verwendet. Formular\, Karten\, Kopf- und Fußzeile behalten ihren eigenen Hintergrund.
+User Settings,Benutzereinstellungen
+View plans,Tarife ansehen
+Where your customers can ask questions about the flow\, shown in the footer and wherever the pages point to support. Leave it empty to point them to Recommand's support.,Wohin sich Ihre Kunden mit Fragen zum Ablauf wenden können; angezeigt in der Fußzeile und überall\, wo die Seiten auf den Support verweisen. Leer lassen\, um auf den Support von Recommand zu verweisen.

@@ -242,9 +242,12 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
     }));
     // Routes without team data: they serve no team, or only what the team may use
     expect([...new Set(open.filter((route) => route !== null))].toSorted()).toEqual([
+      // The branding is what the team shows to anyone it sends a verification link
+      "GET /:teamId/branding",
       "GET /:teamId/entitlements",
       "GET /:teamId/playground",
       "GET /:teamId/team-extension",
+      "GET /branding",
       "GET /companies/verification/:companyVerificationLogId/context",
       "GET /companies/verification/:companyVerificationLogId/status",
       "GET /integrations/jwks",

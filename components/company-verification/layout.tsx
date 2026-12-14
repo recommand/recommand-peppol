@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { AppLogo } from "@core/components/app-logo";
 import { StatusPixel } from "@core/components/ui/status-pixel";
 import { setPreferredLanguage, useTranslation } from "@core/hooks/use-translation";
@@ -6,10 +6,20 @@ import { useUser } from "@core/hooks/user";
 import { cn } from "@core/lib/utils";
 import type { Languages } from "@core/api/languages";
 import { rc } from "@recommand/lib/client";
+import { BrandingScope } from "@peppol/components/branding-scope";
+import type { PublicBranding } from "@peppol/lib/branding";
 
 const languagesClient = rc<Languages>("core");
 
 export const SUPPORT_EMAIL = "support@recommand.eu";
+
+/** The branding of the team the verification is for, or null for Recommand's own look. */
+const BrandingContext = createContext<PublicBranding | null>(null);
+
+/** The branding the surrounding verification page shows, or null without one. */
+export function useVerificationBranding() {
+    return useContext(BrandingContext);
+}
 
 // On wide screens the header, page and footer share one centred column, so the
 // page does not stick to the left edge with an empty band on the right.
@@ -19,24 +29,32 @@ const FRAME_WIDTH = "mx-auto w-full max-w-[1440px]";
  * The frame of the public verification pages: a top bar with the logo and a
  * language switch, the page on the `ground`, and a footer with support and the
  * legal links.
+ *
+ * With a team's branding, the top bar shows the team's logo or name instead of
+ * ours, the team's colours, corners and font apply throughout, and the footer
+ * names Recommand, since the flow and the terms accepted in it remain Recommand's.
  */
 export function VerificationLayout({
     children,
     ground = "background",
+    branding = null,
 }: {
     children: ReactNode;
     /** `muted` for pages that show their content on cards. */
     ground?: "background" | "muted";
+    branding?: PublicBranding | null;
 }) {
     const { t } = useTranslation();
-    return (
-        // The frame is exactly the viewport: the header and footer stay put and only
-        // the page between them scrolls, and only when it does not fit.
-        <div className={cn("flex h-svh flex-col overflow-hidden", ground === "muted" ? "bg-muted" : "bg-background")}>
+    const supportEmail = branding?.supportEmail ?? SUPPORT_EMAIL;
+    // The frame is exactly the viewport: the header and footer stay put and only
+    // the page between them scrolls, and only when it does not fit.
+    const frameClassName = cn("flex h-svh flex-col overflow-hidden", ground === "muted" ? "bg-muted" : "bg-background");
+    const frame = (
+        <>
             <header className="shrink-0 border-b bg-background px-4 md:px-16">
                 <div className={cn(FRAME_WIDTH, "flex h-16 items-center justify-between gap-4 [@media(max-height:720px)]:h-14")}>
                 <div className="flex min-w-0 items-center gap-4">
-                    <AppLogo className="h-[22px] w-auto shrink-0" />
+                    <HeaderLogo branding={branding} />
                     <span className="hidden h-5 w-px shrink-0 bg-border sm:block" aria-hidden />
                     <span className="hidden truncate text-sm text-foreground/80 sm:block">{t`Company verification`}</span>
                 </div>
@@ -52,11 +70,12 @@ export function VerificationLayout({
                 <div className={cn(FRAME_WIDTH, "flex flex-wrap items-center justify-between gap-x-4 gap-y-2")}>
                 <div className="flex items-baseline gap-1 text-table-head uppercase">
                     <span className="hidden text-muted-foreground sm:inline">{t`Questions?`}</span>
-                    <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary underline decoration-1 [text-underline-position:from-font]">
-                        {SUPPORT_EMAIL}
+                    <a href={`mailto:${supportEmail}`} className="text-primary underline decoration-1 [text-underline-position:from-font]">
+                        {supportEmail}
                     </a>
                 </div>
-                <nav className="flex gap-5 text-table-head uppercase">
+                <nav className="flex items-baseline gap-5 text-table-head uppercase">
+                    {branding && <span className="text-muted-foreground">{t`Powered by Recommand`}</span>}
                     <a href="https://recommand.eu/en/legal/privacy" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground">
                         {t`Privacy`}
                     </a>
@@ -66,8 +85,38 @@ export function VerificationLayout({
                 </nav>
                 </div>
             </footer>
-        </div>
+        </>
     );
+    return (
+        <BrandingContext.Provider value={branding}>
+            {branding ? (
+                <BrandingScope
+                    primaryColor={branding.primaryColor}
+                    primaryTextColor={branding.primaryTextColor}
+                    secondaryColor={branding.secondaryColor}
+                    secondaryTextColor={branding.secondaryTextColor}
+                    cornerRadius={branding.cornerRadius}
+                    fontFamily={branding.fontFamily}
+                    className={frameClassName}
+                >
+                    {frame}
+                </BrandingScope>
+            ) : (
+                <div className={frameClassName}>{frame}</div>
+            )}
+        </BrandingContext.Provider>
+    );
+}
+
+/** The team's logo, else its name, else ours. */
+function HeaderLogo({ branding }: { branding: PublicBranding | null }) {
+    if (branding?.logoUrl) {
+        return <img src={branding.logoUrl} alt={branding.displayName ?? ""} className="h-7 w-auto max-w-40 shrink-0 object-contain object-left" />;
+    }
+    if (branding?.displayName) {
+        return <span className="max-w-60 shrink-0 truncate text-base font-semibold tracking-tight text-foreground">{branding.displayName}</span>;
+    }
+    return <AppLogo className="h-[22px] w-auto shrink-0" />;
 }
 
 /** The eyebrow, title and introduction of a verification page. */
@@ -168,10 +217,18 @@ export function VerificationStatusCard({
 }
 
 /** The page of a verification's state: its heading and one status card. */
-export function VerificationStatusPage({ eyebrow, children }: { eyebrow?: ReactNode; children: ReactNode }) {
+export function VerificationStatusPage({
+    eyebrow,
+    branding = null,
+    children,
+}: {
+    eyebrow?: ReactNode;
+    branding?: PublicBranding | null;
+    children: ReactNode;
+}) {
     const { t } = useTranslation();
     return (
-        <VerificationLayout ground="muted">
+        <VerificationLayout ground="muted" branding={branding}>
             <div className="flex flex-col gap-8 [@media(max-height:820px)]:gap-6">
                 <VerificationHeading eyebrow={eyebrow} title={t`Verification status`} />
                 {children}
@@ -201,14 +258,18 @@ export function StatusNote({ children }: { children: ReactNode }) {
     return <div className="rounded-md bg-muted px-4 py-3 text-[13px] leading-[18px] text-pretty text-foreground/80">{children}</div>;
 }
 
-/** A mail link to support that names the company in the subject. */
+/**
+ * A mail link to support that names the company in the subject: the team's own
+ * support address on a branded page that has one, otherwise ours.
+ */
 export function SupportLink({ companyId }: { companyId: string }) {
+    const supportEmail = useVerificationBranding()?.supportEmail ?? SUPPORT_EMAIL;
     return (
         <a
-            href={`mailto:${SUPPORT_EMAIL}?subject=Company Verification Assistance for ${companyId}`}
+            href={`mailto:${supportEmail}?subject=${encodeURIComponent(`Company Verification Assistance for ${companyId}`)}`}
             className="text-primary underline decoration-1 [text-underline-position:from-font] hover:text-primary/80"
         >
-            {SUPPORT_EMAIL}
+            {supportEmail}
         </a>
     );
 }

@@ -1,4 +1,5 @@
 import { getCompanyById } from "@peppol/data/companies";
+import { getPublicBranding } from "@peppol/data/branding";
 import { getCompanyVerificationLog } from "@peppol/data/company-verification";
 import { listRepresentatives, representativeCheckNeedsEnterpriseNumber } from "@peppol/data/representative-checks";
 import { requiresArratechKycReview } from "@peppol/data/at/kyc";
@@ -102,6 +103,8 @@ async function _getVerificationContextImplementation(c: GetVerificationContextCo
             isPlayground: teamIsPlayground,
             isPaymentRequired,
             paymentStatus: isPaymentRequired ? payment?.status ?? null : null,
+            // The team's own name, logo and colours, or null to show the page unbranded.
+            branding: await getPublicBranding(company.teamId),
             isMandateRequired,
             countryRequirements: getVerificationCountryRequirements(company.country, isMandateRequired, company.isSmpRecipient),
             // The signatory reads the mandate under the name the document
