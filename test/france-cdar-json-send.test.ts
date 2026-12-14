@@ -3,9 +3,9 @@ import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
   getFranceCdarProcessId,
-} from "../utils/type-repository/document-formats/france-process";
-import { franceCdarCodec } from "../utils/type-repository/document-formats/france-cdar";
-import { detectPeppolCodec } from "../utils/type-repository/document-formats";
+} from "@peppol/utils/type-repository/peppol/france-process";
+import { franceCdarCodec } from "@peppol/utils/type-repository/document-codecs/cdar/france";
+import { detectPeppolCodec } from "@peppol/utils/type-repository/peppol";
 import { franceCdarToXML } from "../utils/parsing/france-cdar/to-xml";
 import { parseFranceCdarFromXML } from "../utils/parsing/france-cdar/from-xml";
 import {

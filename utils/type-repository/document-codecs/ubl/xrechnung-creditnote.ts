@@ -1,10 +1,10 @@
 import { creditNoteToUBL } from "@peppol/utils/parsing/creditnote/peppol-ubl-bis3/to-xml";
 import { parseCreditNoteFromXML } from "@peppol/utils/parsing/creditnote/peppol-ubl-bis3/from-xml";
 import { assertXRechnungRequirements } from "@peppol/utils/parsing/xrechnung/requirements";
-import { creditNoteDocumentType } from "../document-types/creditNote";
-import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
-import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "./xrechnung";
+import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
+import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "@peppol/utils/type-repository/document-codecs/xrechnung";
 
 export const xrechnungUblCreditnoteCodec: PeppolCodec<
   [typeof creditNoteDocumentType]

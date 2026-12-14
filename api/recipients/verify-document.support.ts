@@ -20,8 +20,7 @@ import {
 } from "@peppol/data/playground/recipients";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { peppolProfileSchema } from "@peppol/utils/parsing/send-document";
-import { getPeppolProfilePairs } from "@peppol/utils/type-repository/document-profiles";
-import { resolveDocTypeId } from "@peppol/utils/type-repository/receiving-capabilities";
+import { getPeppolProfilePairs, resolveDocTypeId } from "@peppol/utils/type-repository/peppol";
 
 const server = new Server();
 

@@ -5,8 +5,8 @@ import { creditNoteToUBL } from "../utils/parsing/creditnote/peppol-ubl-bis3/to-
 import { parseCreditNoteFromXML } from "../utils/parsing/creditnote/peppol-ubl-bis3/from-xml";
 import { parseCreditNoteFromCII } from "../utils/parsing/creditnote/cii-d22b/from-xml";
 import { parseFrenchRegulatedCreditNoteFromCII } from "../utils/parsing/creditnote/cii-d22b-france-regulated/from-xml";
-import { ciiD22bFranceCiusCodec } from "../utils/type-repository/document-formats/cii-d22b-france-cius";
-import { facturXFranceCodec } from "../utils/type-repository/document-formats/facturx-france";
+import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
 import { creditNoteDocumentType } from "../utils/type-repository/document-types/creditNote";
 import { validateXmlDocument } from "../data/validation/client";
 

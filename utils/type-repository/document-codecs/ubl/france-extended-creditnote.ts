@@ -1,13 +1,13 @@
 import { frenchRegulatedCreditNoteToUBL } from "@peppol/utils/parsing/creditnote/ubl-france-regulated/to-xml";
 import { parseFrenchRegulatedCreditNoteFromUBL } from "@peppol/utils/parsing/creditnote/ubl-france-regulated/from-xml";
-import { creditNoteDocumentType } from "../document-types/creditNote";
-import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
+import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import {
   resolveFranceBillingProcessId,
   FRANCE_EXTENDED_CUSTOMIZATION_ID,
   isFranceExtendedCustomizationId,
-} from "./france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 
 const docTypeId =
   "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##urn:cen.eu:en16931:2017#conformant#urn:peppol:france:billing:extended:1.0::2.1";

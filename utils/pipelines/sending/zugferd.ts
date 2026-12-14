@@ -3,8 +3,8 @@ import { groupValidationErrors, validateXmlDocument } from "@peppol/data/validat
 import { partyElectronicAddress } from "@peppol/utils/identifiers/electronic-address";
 import { supportsZugferd } from "@peppol/utils/parsing/send-document";
 import { pdfFilename } from "@peppol/utils/pdf-attachment-helper";
-import { ciiD22bEn16931Codec as cii } from "@peppol/utils/type-repository/document-formats/cii-d22b-en16931";
-import { facturXEn16931Codec } from "@peppol/utils/type-repository/document-formats/facturx-en16931";
+import { ciiD22bEn16931Codec as cii } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
+import { facturXEn16931Codec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-en16931";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
 import type { Invoice } from "@peppol/utils/parsing/invoice/schemas";

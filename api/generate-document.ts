@@ -1,7 +1,7 @@
 import { selectOutput, invalidSelection } from "@peppol/utils/pipelines/sending/profile-selection";
-import { getDocumentProfileId } from "@peppol/utils/type-repository/document-profiles/registry";
+import { getDocumentProfileId } from "@peppol/utils/type-repository/document-profiles";
 import { getDocumentProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
-import { getPeppolCodecByDocTypeId } from "@peppol/utils/type-repository/document-formats";
+import { getPeppolCodecByDocTypeId } from "@peppol/utils/type-repository/peppol";
 import {
   describeErrorResponse,
   describeValidationErrorResponse,

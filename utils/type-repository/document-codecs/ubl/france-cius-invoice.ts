@@ -1,13 +1,13 @@
 import { frenchRegulatedInvoiceToUBL } from "@peppol/utils/parsing/invoice/ubl-france-regulated/to-xml";
 import { parseFrenchRegulatedInvoiceFromUBL } from "@peppol/utils/parsing/invoice/ubl-france-regulated/from-xml";
-import { invoiceDocumentType } from "../document-types/invoice";
-import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import {
   resolveFranceBillingProcessId,
   FRANCE_CIUS_CUSTOMIZATION_ID,
   isFranceCiusCustomizationId,
-} from "./france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";

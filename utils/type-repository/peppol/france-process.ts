@@ -1,6 +1,6 @@
 import type { FranceCdarBusinessProcess } from "@peppol/utils/parsing/france-cdar/schemas";
 import { UserFacingError } from "@peppol/utils/util";
-import type { DetectionContext } from "./xml-detection";
+import type { DetectionContext } from "@peppol/utils/type-repository/document-codecs/xml-detection";
 
 export const FRANCE_REGULATED_PROCESS_ID =
   "urn:peppol:france:billing:regulated";

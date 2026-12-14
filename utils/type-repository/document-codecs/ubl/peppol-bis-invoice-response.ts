@@ -1,8 +1,8 @@
 import { parseInvoiceResponseFromXML } from "@peppol/utils/parsing/invoice-response/from-xml";
 import { invoiceResponseToXML } from "@peppol/utils/parsing/invoice-response/to-xml";
-import { invoiceResponseDocumentType } from "../document-types/invoiceResponse";
-import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import { invoiceResponseDocumentType } from "@peppol/utils/type-repository/document-types/invoiceResponse";
+import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
 
 const customizationId = "urn:fdc:peppol.eu:poacc:trns:invoice_response:3";
 const defaultProcessId = "urn:fdc:peppol.eu:poacc:bis:invoice_response:3";

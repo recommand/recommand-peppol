@@ -1,12 +1,11 @@
-import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
+import { peppolCodecs, detectPeppolCodec } from "@peppol/utils/type-repository/peppol";
 import { XMLParser } from "fast-xml-parser";
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import { getTextContent } from "@peppol/utils/parsing/xml-helpers";
-import { detectPeppolCodec } from "@peppol/utils/type-repository/document-formats";
 import {
   parseXmlForDetection,
   selfDeclaredDocTypeId,
-} from "@peppol/utils/type-repository/document-formats/xml-detection";
+} from "@peppol/utils/type-repository/document-codecs/xml-detection";
 import { SendingFailure } from "./errors";
 
 /**

@@ -2,7 +2,7 @@ import { UserFacingError } from "@peppol/utils/util";
 import {
   detectPeppolCodec,
   getPeppolCodecByDocTypeId,
-} from "@peppol/utils/type-repository/document-formats";
+} from "@peppol/utils/type-repository/peppol";
 import type {
   PreparedIncomingPayload,
   IncomingDocumentInput,

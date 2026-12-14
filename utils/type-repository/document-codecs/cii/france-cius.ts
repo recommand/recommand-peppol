@@ -2,16 +2,16 @@ import { frenchRegulatedInvoiceToCII } from "@peppol/utils/parsing/invoice/cii-d
 import { parseFrenchRegulatedInvoiceFromCII } from "@peppol/utils/parsing/invoice/cii-d22b-france-regulated/from-xml";
 import { frenchRegulatedCreditNoteToCII } from "@peppol/utils/parsing/creditnote/cii-d22b-france-regulated/to-xml";
 import { parseFrenchRegulatedCreditNoteFromCII } from "@peppol/utils/parsing/creditnote/cii-d22b-france-regulated/from-xml";
-import { invoiceDocumentType } from "../document-types/invoice";
-import { creditNoteDocumentType } from "../document-types/creditNote";
-import { ciiDocumentType } from "./cii-document-type";
-import { ciiGuidelineId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
+import { ciiDocumentType } from "@peppol/utils/type-repository/document-codecs/cii/document-type";
+import { ciiGuidelineId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import {
   resolveFranceBillingProcessId,
   FRANCE_CIUS_CUSTOMIZATION_ID,
   isFranceCiusCustomizationId,
-} from "./france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";

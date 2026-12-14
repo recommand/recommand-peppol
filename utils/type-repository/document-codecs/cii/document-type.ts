@@ -1,6 +1,6 @@
 import { getCiiTypeCode } from "@peppol/utils/parsing/cii-d22b/type-code";
-import { invoiceDocumentType } from "../document-types/invoice";
-import { creditNoteDocumentType } from "../document-types/creditNote";
+import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 
 /**
  * Every CII format writes an invoice and a credit note under one document type

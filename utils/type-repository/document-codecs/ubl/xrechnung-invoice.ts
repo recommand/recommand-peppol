@@ -1,10 +1,10 @@
 import { invoiceToUBL } from "@peppol/utils/parsing/invoice/peppol-ubl-bis3/to-xml";
 import { parseInvoiceFromXML } from "@peppol/utils/parsing/invoice/peppol-ubl-bis3/from-xml";
 import { assertXRechnungRequirements } from "@peppol/utils/parsing/xrechnung/requirements";
-import { invoiceDocumentType } from "../document-types/invoice";
-import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
-import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "./xrechnung";
+import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "@peppol/utils/type-repository/document-codecs/xrechnung";
 
 export const xrechnungUblInvoiceCodec: PeppolCodec<
   [typeof invoiceDocumentType]

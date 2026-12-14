@@ -1,9 +1,9 @@
-import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
+import { peppolCodecs } from "@peppol/utils/type-repository/peppol";
 import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
   isFranceBillingProcessId,
-} from "@peppol/utils/type-repository/document-formats/france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 import type { AccessPointProviderId } from "@peppol/data/peppol-providers";
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import { SendingFailure } from "./errors";

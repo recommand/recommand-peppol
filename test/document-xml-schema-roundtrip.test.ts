@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { peppolCodecs } from "../utils/type-repository/document-profiles/registry";
-import type { AnyPeppolCodec } from "../utils/type-repository/document-formats/types";
+import { peppolCodecs } from "@peppol/utils/type-repository/peppol";
+import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import type {
   ParsedOrUnknownDocumentType,
   ReportingDocumentTypeKey,

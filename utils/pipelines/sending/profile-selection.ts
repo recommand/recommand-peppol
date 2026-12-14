@@ -1,10 +1,10 @@
 import type { Company } from "@peppol/data/companies";
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import type { DocumentType } from "@peppol/utils/parsing/send-document";
-import { hasPeppolBinding, resolveDocumentCodec } from "@peppol/utils/type-repository/document-profiles/registry";
+import { resolveDocumentCodec } from "@peppol/utils/type-repository/document-profiles";
 import type { ProfileOperation } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import { isBillingDocumentTypeKey } from "@peppol/utils/type-repository/document-types/keys";
-import { resolvePeppolProcessIdCandidates } from "@peppol/utils/type-repository/document-formats";
+import { hasPeppolBinding, resolvePeppolProcessIdCandidates } from "@peppol/utils/type-repository/peppol";
 import { SendingFailure } from "./errors";
 import { isFranceRegulatedSendingSupported } from "./france-regulated-guard";
 

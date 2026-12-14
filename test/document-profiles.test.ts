@@ -2,29 +2,29 @@ import * as facturX from "@peppol/data/factur-x/client";
 import { describe, expect, it, spyOn } from "bun:test";
 import {
   documentCodecs,
-  peppolCodecs,
   registeredProfiles,
   getDocumentCodecForProfile,
   getDocumentProfileId,
   resolveDocumentCodec,
-} from "@peppol/utils/type-repository/document-profiles/registry";
+} from "@peppol/utils/type-repository/document-profiles";
 import {
-  detectDocumentCodec,
+  peppolCodecs,
+  getPeppolProfilePairs,
+  receivingCapabilities,
   getPeppolCodecsForType,
   detectPeppolCodec,
-} from "@peppol/utils/type-repository/document-formats";
+} from "@peppol/utils/type-repository/peppol";
 import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
-} from "@peppol/utils/type-repository/document-formats/france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 import {
   documentProfiles,
   getDocumentProfile,
   getDocumentProfilesFor,
   resolveDocumentProfile,
 } from "@peppol/utils/type-repository/document-profiles/catalogue";
-import { getPeppolProfilePairs } from "@peppol/utils/type-repository/document-profiles";
-import { receivingCapabilities } from "@peppol/utils/type-repository/receiving-capabilities";
+import { detectDocumentCodec } from "@peppol/utils/type-repository/document-codecs/detection";
 import { documentTypes } from "@peppol/utils/type-repository/document-types";
 import { invoiceDocument, creditNoteDocument } from "./e2e/documents";
 

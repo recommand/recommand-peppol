@@ -1,19 +1,19 @@
 import { describe, expect, it } from "bun:test";
 import type { Invoice } from "../utils/parsing/invoice/schemas";
-import { ciiD22bEn16931Codec } from "../utils/type-repository/document-formats/cii-d22b-en16931";
-import { ciiD22bFranceCiusCodec } from "../utils/type-repository/document-formats/cii-d22b-france-cius";
-import { ciiD22bFranceExtendedCodec } from "../utils/type-repository/document-formats/cii-d22b-france-extended";
-import { facturXFranceCodec } from "../utils/type-repository/document-formats/facturx-france";
-import { peppolUblBis3InvoiceCodec } from "../utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
-import { ublFranceCiusInvoiceCodec } from "../utils/type-repository/document-formats/ubl-france-cius-invoice";
-import { ublFranceExtendedCreditnoteCodec } from "../utils/type-repository/document-formats/ubl-france-extended-creditnote";
-import { ublFranceExtendedInvoiceCodec } from "../utils/type-repository/document-formats/ubl-france-extended-invoice";
-import type { AnyPeppolCodec } from "../utils/type-repository/document-formats/types";
-import { detectPeppolCodec } from "../utils/type-repository/document-formats";
+import { ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
+import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
+import { ciiD22bFranceExtendedCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-extended";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
+import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
+import { ublFranceCiusInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-invoice";
+import { ublFranceExtendedCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-creditnote";
+import { ublFranceExtendedInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-invoice";
+import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import { detectPeppolCodec } from "@peppol/utils/type-repository/peppol";
 import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
-} from "../utils/type-repository/document-formats/france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 
 const invoice: Invoice = {
   invoiceNumber: "INV-FR-001",

@@ -1,4 +1,4 @@
-import { getDocumentProfileId } from "@peppol/utils/type-repository/document-profiles/registry";
+import { getDocumentProfileId } from "@peppol/utils/type-repository/document-profiles";
 import type { AccessPointProviderId } from "@peppol/data/peppol-providers";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
@@ -7,8 +7,8 @@ import {
   getPeppolCodecsForType,
   resolvePeppolProcessId,
   resolvePeppolProcessIdCandidates,
-} from "@peppol/utils/type-repository/document-formats";
-import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-formats/types";
+} from "@peppol/utils/type-repository/peppol";
+import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { buyerLeitwegId } from "@peppol/utils/parsing/buyer-reference";
 import { SendingFailure } from "./errors";

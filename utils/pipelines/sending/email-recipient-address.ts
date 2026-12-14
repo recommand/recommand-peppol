@@ -1,6 +1,6 @@
 import { partyElectronicAddress, type AddressableParty } from "@peppol/utils/identifiers/electronic-address";
-import { getPeppolCodecsForType } from "@peppol/utils/type-repository/document-formats";
-import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-formats/types";
+import { getPeppolCodecsForType } from "@peppol/utils/type-repository/peppol";
+import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { SendingFailure } from "./errors";
 

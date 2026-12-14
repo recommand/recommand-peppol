@@ -7,8 +7,8 @@ import { parseInvoiceFromCII } from "@peppol/utils/parsing/invoice/cii-d22b/from
 import { sendDocumentViaAPI, validateXml } from "./utils/utils";
 import { XMLParser } from "fast-xml-parser";
 import Decimal from "decimal.js";
-import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-formats/cii-d22b-france-cius";
-import { facturXFranceCodec } from "@peppol/utils/type-repository/document-formats/facturx-france";
+import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
 
 const peppolBillingProfile = {
   customizationId:
