@@ -1,4 +1,4 @@
-import { documentProfiles, type DocumentProfileId, type ProfileOperation } from "@peppol/utils/type-repository/document-profiles/catalogue";
+import { profileSchema } from "@peppol/utils/type-repository/document-profiles/schema";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
@@ -115,13 +115,6 @@ export function documentRequestSchema<
   ];
 
   return z.discriminatedUnion("documentType", variants);
-}
-
-function profileSchema(operation: ProfileOperation) {
-  const ids = documentProfiles
-    .filter(({ capabilities }) => Object.values(capabilities).some((ops) => ops.includes(operation)))
-    .map(({ id }) => id);
-  return z.enum(ids as [DocumentProfileId, ...DocumentProfileId[]]);
 }
 
 export const peppolProfileSchema = profileSchema("peppolSend").openapi({ ref: "PeppolDocumentProfile" });

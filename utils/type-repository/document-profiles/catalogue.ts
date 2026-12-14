@@ -24,7 +24,7 @@ type ProfileDefinition = {
 
 const peppol = ["peppolSend", "peppolReceive", "verify"] as const;
 const standalone = ["generate", "emailOnly", "emailCopy", "emailFallback"] as const;
-const billing = [...standalone, ...peppol] as const;
+const billing = [...standalone, ...peppol, "parse"] as const;
 const networkDocument = ["generate", ...peppol] as const;
 
 function invoices(...operations: ProfileOperation[]): Capabilities {
@@ -36,7 +36,7 @@ const profiles = [
     id: "peppol-bis-billing-3-ubl",
     title: "Peppol BIS Billing 3.0 UBL",
     format: "ubl",
-    capabilities: invoices(...billing, "parse"),
+    capabilities: invoices(...billing),
   },
   {
     id: "peppol-bis-self-billing-3",
@@ -72,13 +72,13 @@ const profiles = [
     id: "de-xrechnung-3-ubl",
     title: "XRechnung 3.0 UBL",
     format: "ubl",
-    capabilities: invoices(...billing, "parse"),
+    capabilities: invoices(...billing),
   },
   {
     id: "de-xrechnung-3-cii",
     title: "XRechnung 3.0 CII",
     format: "cii",
-    capabilities: invoices(...billing, "parse"),
+    capabilities: invoices(...billing),
   },
   {
     id: "nl-si-ubl-2",
