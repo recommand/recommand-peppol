@@ -12,7 +12,8 @@ import { SendingFailure } from "../utils/pipelines/sending/errors";
 import { assertNotFranceRegulatedByEmailOnly } from "../utils/pipelines/sending/france-regulated-guard";
 import { prepareJsonDocument } from "../utils/pipelines/sending/prepare-json-document";
 import { validateDocument } from "../utils/pipelines/sending/validate-document";
-import { documentFormats, getDocumentFormat } from "../utils/type-repository/document-formats";
+import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
+import { getPeppolCodec } from "../utils/type-repository/document-formats";
 import { getReceivingCapability } from "../utils/type-repository/receiving-capabilities";
 
 const BIS3_INVOICE =
@@ -243,7 +244,7 @@ describe("the receiving party's electronic address on a document emailed in a na
 
   describe.skipIf(!VALIDATE)("against the validation rules", () => {
     it("writes valid documents, with an email address in every format that accepts one", async () => {
-      const docTypeId = (key: string) => getDocumentFormat(key)!.docTypeId;
+      const docTypeId = (key: string) => getPeppolCodec(key)!.peppol.docTypeId;
       const creditNote = (doctypeId: string) => ({
         documentType: "creditNote",
         recipient: null,
@@ -290,7 +291,7 @@ describe("the receiving party's electronic address on a document emailed in a na
 
 describe("the formats that accept an email address as electronic address", () => {
   it("are the ones confirmed against their rules, and never a Peppol BIS format", () => {
-    const accepting = documentFormats.filter((format) => format.acceptsEmailEndpoint).map((format) => format.key);
+    const accepting = peppolCodecs.filter((format) => format.acceptsEmailEndpoint).map((format) => format.key);
 
     expect(accepting.sort()).toEqual([
       "cii-d22b-en16931",
@@ -305,7 +306,7 @@ describe("the formats that accept an email address as electronic address", () =>
 
 describe("the Peppol BIS format names", () => {
   it("name the format in messages and in the receiving document types", () => {
-    const title = (key: string) => documentFormats.find((format) => format.key === key)?.translatableTitle;
+    const title = (key: string) => peppolCodecs.find((format) => format.key === key)?.translatableTitle;
     expect(title("peppol-ubl-bis3-invoice")).toBe("Peppol BIS Billing 3.0 Invoice");
     expect(title("peppol-ubl-selfbilling-creditnote")).toBe("Peppol BIS Self-Billing 3.0 Credit Note");
 

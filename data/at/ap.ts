@@ -95,7 +95,7 @@ export async function sendAs4(options: {
 
   // Once the transaction is posted, a failure can't tell whether Arratech took the
   // document, so the send's outcome is unknown rather than refused
-  let posted = false;
+  let postedEnvelopeId: string | null = null;
   try {
     await checkReceiverSupportsDocumentType({
       receiverId: options.receiverId,
@@ -123,7 +123,7 @@ export async function sendAs4(options: {
     await claimOutgoingEnvelope(standardBusinessDocument.instanceIdentifier);
 
     const searchParams = new URLSearchParams({ ap: config.apRef });
-    posted = true;
+    postedEnvelopeId = standardBusinessDocument.instanceIdentifier;
     const { transactionId } = await fetchArratechJson<{ transactionId: string }>(
       `/orgs/${config.orgId}/transactions?${searchParams.toString()}`,
       {
@@ -151,7 +151,7 @@ export async function sendAs4(options: {
       peppolMessageId: null,
       peppolConversationId: null,
       receivedPeppolSignalMessage: null,
-      sbdhInstanceIdentifier: null,
+      sbdhInstanceIdentifier: postedEnvelopeId,
       apTransactionId: null,
       sendingException: {
         message:
@@ -161,7 +161,7 @@ export async function sendAs4(options: {
         category:
           error instanceof RecipientLookupError ? "recipient_not_found" : "transport",
       },
-      ...(posted ? { outcomeUnknown: true as const } : {}),
+      ...(postedEnvelopeId ? { outcomeUnknown: true as const } : {}),
     };
   }
 }

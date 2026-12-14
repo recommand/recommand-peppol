@@ -1,4 +1,4 @@
-import { documentFormats } from "@peppol/utils/type-repository/document-formats";
+import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
 import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
@@ -21,11 +21,11 @@ const FRANCE_ACCESS_POINT_PROVIDER: AccessPointProviderId = "at-shared-ap-fr";
 const FRANCE_CUSTOMIZATION_NAMESPACE = "urn:peppol:france:";
 
 const FRANCE_DOC_TYPE_IDS = new Set(
-  documentFormats
-    .filter((format) =>
-      format.docTypeId.includes(FRANCE_CUSTOMIZATION_NAMESPACE),
+  peppolCodecs
+    .filter((codec) =>
+      codec.peppol.docTypeId.includes(FRANCE_CUSTOMIZATION_NAMESPACE),
     )
-    .map((format) => format.docTypeId),
+    .map((codec) => codec.peppol.docTypeId),
 );
 
 /**
@@ -88,9 +88,15 @@ export function isFranceRegulatedSendingSupported(options: {
     return true;
   }
 
-  const usesFranceAccessPoint =
-    isPlayground || company.accessPointProvider === FRANCE_ACCESS_POINT_PROVIDER;
-  return isFrenchCompany && usesFranceAccessPoint;
+  return canUseFrenchProfiles(company, isPlayground);
+}
+
+export function canUseFrenchProfiles(
+  company: { country: string; accessPointProvider: AccessPointProviderId },
+  isPlayground: boolean,
+) {
+  return company.country.toUpperCase() === "FR" &&
+    (isPlayground || company.accessPointProvider === FRANCE_ACCESS_POINT_PROVIDER);
 }
 
 /**

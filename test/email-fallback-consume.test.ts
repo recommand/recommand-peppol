@@ -42,7 +42,7 @@ describe("the statement that takes a document's email fallback for a run", () =>
 
   it("marks the request started rather than clearing it, and returns the value read before the update", () => {
     expect(sql).toContain(
-      `set "email_fallback" = "taken"."email_fallback" || jsonb_build_object('startedAt', $3::text)`
+      `set "email_fallback" = '{"attempts":{}}'::jsonb || "taken"."email_fallback" || jsonb_build_object('startedAt', $3::text)`
     );
     expect(params[2]).toBe(now.toISOString());
     expect(sql).toContain('from "taken" where "peppol_transmitted_documents"."id" = "taken"."id"');
@@ -59,7 +59,7 @@ describe("the statement that notes an address before its message leaves", () => 
 
   it("adds the address to the request's attempts without touching the rest of it", () => {
     expect(sql).toContain(
-      `set "email_fallback" = jsonb_set("peppol_transmitted_documents"."email_fallback" || jsonb_build_object('attempts', coalesce("peppol_transmitted_documents"."email_fallback"->'attempts', '{}'::jsonb)), array['attempts', $1], $2::jsonb, true)`
+      `set "email_fallback" = jsonb_set("peppol_transmitted_documents"."email_fallback", array['attempts', $1], $2::jsonb, true)`
     );
     expect(params).toEqual(["a@example.com", JSON.stringify({ deliveryId: "dlv_1" }), "doc_1"]);
   });

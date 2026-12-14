@@ -21,6 +21,7 @@ import {
 import type { DeliveryFailureCategory } from "@peppol/data/deliveries/model";
 import { sendDocumentResponseBody } from "./response";
 import { emailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
+import { accessPointConfirmsDeliveryOnSend } from "@peppol/data/peppol-providers";
 import { recordOutgoingDocument } from "@peppol/data/record-outgoing-document";
 import { isParticipantUnregistered } from "@peppol/data/recipient";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
@@ -54,6 +55,9 @@ export async function sendingPipeline(c: SendingContext) {
       senderAddress,
       useTestNetwork,
       validation,
+      immediateEmail,
+      prepareEmail,
+      emailOptions,
       xmlDocument,
     } = await prepareSend({
       company,
@@ -157,20 +161,25 @@ export async function sendingPipeline(c: SendingContext) {
       }
     }
 
+    const pendingHandover = outcomeUnknown && input.email?.when === "on_peppol_failure";
     let emailMessages: SentDocumentEmail[] = [];
     let emailFailures: FailedDocumentEmail[] = [];
     let emailFailure = "";
-    if (input.email && (input.email.when === "always" || !sentPeppol)) {
+    const warnings = new Set(prepared.warnings);
+    if (input.email && !pendingHandover && (input.email.when === "always" || !sentPeppol)) {
       const email = input.email;
+      const { attachmentOverride, hybrid, structured } = immediateEmail ?? await prepareEmail();
+      for (const warning of hybrid?.warnings ?? []) warnings.add(warning);
       const mail: DocumentEmailSender = ({ to, metadata }) =>
         sendDocumentEmail({
           to,
           subject: email.subject,
           htmlBody: email.htmlBody,
           replyTo: email.replyTo,
-          xmlDocument,
+          attachmentOverride,
+          xmlDocument: structured?.xml ?? xmlDocument,
           type: prepared.type as any,
-          parsedDocument: prepared.parsed,
+          parsedDocument: structured?.parsed ?? prepared.parsed,
           isPlayground,
           metadata,
         });
@@ -186,7 +195,7 @@ export async function sendingPipeline(c: SendingContext) {
     }
     const emailRecipients = emailMessages.map((message) => message.address);
 
-    if (!sentPeppol && emailRecipients.length === 0) {
+    if (!sentPeppol && !pendingHandover && emailRecipients.length === 0) {
       throw new SendingFailure(
         `Failed to send document over Peppol network and email. ${peppolFailure} ${emailFailure}`,
         422,
@@ -226,7 +235,7 @@ export async function sendingPipeline(c: SendingContext) {
         emailFailures,
         as4Response,
         peppolFailure:
-          recipientAddress !== null && !sentPeppol
+          recipientAddress !== null && !sentPeppol && !pendingHandover
             ? {
                 category: peppolFailureCategory ?? "other",
                 message: peppolFailure || null,
@@ -236,10 +245,20 @@ export async function sendingPipeline(c: SendingContext) {
         // An email asked for only on failure has not gone out when the transmission
         // was accepted; it is kept with the document in case the access point
         // reports the transmission failed later.
-        emailFallback: emailFallbackRequest(input.email, sentPeppol),
+        emailFallback: emailFallbackRequest(input.email,
+          pendingHandover || (sentPeppol && !!as4Response && !accessPointConfirmsDeliveryOnSend(company.accessPointProvider)),
+          emailOptions, prepared),
       },
       originalPayload: prepared.originalPayload,
     });
+
+    if (pendingHandover) {
+      throw new SendingFailure(
+        "Peppol handover could not be confirmed. Check the document before retrying.",
+        422,
+        { outcomeUnknown: true, id: transmittedDocument.id },
+      );
+    }
 
     recordSendDocumentDelivery({
       documentType: prepared.type,
@@ -252,6 +271,7 @@ export async function sendingPipeline(c: SendingContext) {
     return c.json(
       actionSuccess(
         sendDocumentResponseBody({
+          warnings: [...warnings],
           teamId: team.id,
           companyId: company.id,
           documentId: transmittedDocument.id,

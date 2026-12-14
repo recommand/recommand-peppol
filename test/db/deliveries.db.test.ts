@@ -22,6 +22,7 @@ import {
 // cannot show a conditional update losing a race or a rollback taking the status
 // change with it.
 
+const mailed: string[] = [];
 const alerts: { title: string; message: string }[] = [];
 let pool: Pool;
 let deliveries: typeof import("../../data/deliveries");
@@ -70,13 +71,14 @@ const company = {
 } as never;
 
 /** Records an outgoing document the way the sending pipeline does, with its deliveries. */
-async function record(id: string, apTransactionId: string) {
+async function record(id: string, apTransactionId: string | null) {
+  const pending = apTransactionId === null;
   return await recordOutgoingDocument({
     c: null,
     id,
     teamId: TEAM_ID,
     company,
-    isPlayground: true,
+    isPlayground: !pending,
     useTestNetwork: false,
     inputFormat: "json_api",
     document: {
@@ -91,10 +93,12 @@ async function record(id: string, apTransactionId: string) {
     },
     delivery: {
       kind: "peppol",
-      sentPeppol: true,
+      sentPeppol: !pending,
+      emailFallback: pending ? { to: ["buyer@example.com"] } : null,
       emailRecipients: [],
       as4Response: {
-        ok: true,
+        ok: !pending,
+        outcomeUnknown: pending ? true : undefined,
         peppolMessageId: null,
         peppolConversationId: null,
         receivedPeppolSignalMessage: null,
@@ -113,6 +117,12 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     mock.module("@peppol/utils/system-notifications/telegram", () => ({
       sendSystemAlert: (title: string, message: string) => {
         alerts.push({ title, message });
+      },
+    }));
+    mock.module("@peppol/data/email/send-email", () => ({
+      sendDocumentEmail: async ({ to }: { to: string }) => {
+        mailed.push(to);
+        return { messageId: "msg-fallback" };
       },
     }));
     mock.module("@peppol/data/send-document-notifications", () => ({
@@ -138,6 +148,7 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
 
   beforeEach(async () => {
     alerts.length = 0;
+    mailed.length = 0;
     await truncateDocumentData(pool);
   });
 
@@ -182,7 +193,7 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     // The request stays with the document, held by the run that took it, so a run
     // that stops halfway leaves everything a later run needs to finish the job.
     expect(rows.map((row) => [row.id, row.email_fallback])).toEqual([
-      ["doc_fallback", { to: ["a@example.com"], subject: "Invoice 1", startedAt: now.toISOString() }],
+      ["doc_fallback", { to: ["a@example.com"], subject: "Invoice 1", attempts: {}, startedAt: now.toISOString() }],
       ["doc_no_fallback", null],
     ]);
 
@@ -195,6 +206,59 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     const none = await claimEmailFallbackStatement(database, "doc_no_fallback", { now, staleBefore });
     expect(none).toEqual([]);
     expect(await version()).toBe(before);
+  });
+
+  it("keeps an uncertain handover pending until a matching envelope report arrives", async () => {
+    const { id } = await record("doc_uncertain", null);
+    const events = async () => (await pool.query(
+      "SELECT type FROM peppol_transfer_events WHERE transmitted_document_id = $1", [id]
+    )).rows;
+    const rows = () => deliveries.listDocumentDeliveries(id);
+    expect((await rows())[0]?.status).toBe("pending");
+    expect(await events()).toEqual([]);
+    const report = peppolReport({ payload: { docInstanceId: "env-1" } });
+    expect(await deliveries.applyProviderDeliveryReport({ ...report,
+      useTestNetwork: true, providerTransactionId: "tx-wrong-network" })).toBe("staged");
+    expect(await deliveries.applyProviderDeliveryReport({ ...report,
+      payload: { docInstanceId: "other" }, providerTransactionId: "tx-other" })).toBe("staged");
+    expect(mailed).toEqual([]);
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("applied");
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("unchanged");
+    expect(mailed).toEqual(["buyer@example.com"]);
+    expect(await events()).toEqual([{ type: "email" }]);
+    expect(await rows()).toContainEqual(expect.objectContaining({
+      channel: "peppol", status: "failed", providerTransactionId: "tx-1",
+    }));
+  });
+
+  it("recovers an early confirmation by envelope and accounts for it only once", async () => {
+    const report = peppolReport({ payload: { docInstanceId: "env-1" }, status: "delivered", failure: null });
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("staged");
+    const { id } = await record("doc_confirmed", null);
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("unchanged");
+    expect((await deliveries.listDocumentDeliveries(id))[0]?.status).toBe("delivered");
+    expect(mailed).toEqual([]);
+    expect((await pool.query(
+      "SELECT sent_over_peppol, email_fallback, ap_transaction_id FROM peppol_transmitted_documents WHERE id = $1", [id]
+    )).rows).toEqual([{ sent_over_peppol: true, email_fallback: null, ap_transaction_id: "tx-1" }]);
+    expect((await pool.query("SELECT type FROM peppol_transfer_events WHERE transmitted_document_id = $1", [id])).rows)
+      .toEqual([{ type: "peppol" }]);
+  });
+
+  it("releases the ZUGFeRD fallback source when Peppol confirms delivery", async () => {
+    await record("doc_zugferd", "tx-verified");
+    const attachmentKey = "peppol-documents/team/company/doc_zugferd.email-source.json";
+    await pool.query(
+      "UPDATE peppol_transmitted_documents SET email_fallback = $1 WHERE id = 'doc_zugferd'",
+      [JSON.stringify({ to: ["buyer@example.com"], documentProfile: "factur-x-en16931", source: { fields: {}, attachments: [], attachmentKey } })]
+    );
+    await deliveries.applyProviderDeliveryReport(
+      peppolReport({ providerTransactionId: "tx-verified", status: "delivered", failure: null })
+    );
+    const result = await pool.query("SELECT email_fallback FROM peppol_transmitted_documents WHERE id = 'doc_zugferd'");
+    expect(result.rows[0].email_fallback).toBeNull();
+    const queued = await pool.query("SELECT prefix FROM pending_s3_deletions WHERE prefix = $1", [attachmentKey]);
+    expect(queued.rows).toEqual([{ prefix: attachmentKey }]);
   });
 
   it("applies a report that arrived before its document when the document is recorded, once", async () => {

@@ -11,7 +11,7 @@ import {
   frenchB2CReportSchema,
   getFrenchB2CReportDocumentProfile,
 } from "../utils/parsing/b2c-reporting/france";
-import { peppolUblBis3InvoiceFormat } from "../utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
+import { peppolUblBis3InvoiceCodec } from "../utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
 
 const company = {
   id: "cmp_1",
@@ -56,8 +56,8 @@ const reportingDocument: OutgoingDocumentPayload = {
 const peppolDocument: OutgoingDocumentPayload = {
   senderId: "0009:123456789",
   receiverId: "0208:987654321",
-  docTypeId: peppolUblBis3InvoiceFormat.docTypeId,
-  processId: peppolUblBis3InvoiceFormat.supportedProcessIds[0],
+  docTypeId: peppolUblBis3InvoiceCodec.peppol.docTypeId,
+  processId: peppolUblBis3InvoiceCodec.peppol.supportedProcessIds[0],
   countryC1: "FR",
   type: "invoice",
   parsed: null,

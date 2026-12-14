@@ -2,26 +2,28 @@ import { selfBillingCreditNoteToUBL } from "@peppol/utils/parsing/self-billing-c
 import { parseSelfBillingCreditNoteFromXML } from "@peppol/utils/parsing/self-billing-creditnote/from-xml";
 import { selfBillingCreditNoteDocumentType } from "../document-types/selfBillingCreditNote";
 import { ublCustomizationId } from "./xml-detection";
-import type { DocumentFormat } from "./types";
+import type { PeppolCodec } from "./types";
 
 const customizationId =
   "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0";
-const processId = "urn:fdc:peppol.eu:2017:poacc:selfbilling:01:1.0";
+const defaultProcessId = "urn:fdc:peppol.eu:2017:poacc:selfbilling:01:1.0";
 
-export const peppolUblSelfbillingCreditnoteFormat: DocumentFormat<
+export const peppolUblSelfbillingCreditnoteCodec: PeppolCodec<
   [typeof selfBillingCreditNoteDocumentType]
 > = {
   key: "peppol-ubl-selfbilling-creditnote",
   translatableTitle: "Peppol BIS Self-Billing 3.0 Credit Note",
 
-  docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0::2.1",
   supportedDocumentTypes: [selfBillingCreditNoteDocumentType],
-  supportedProcessIds: [processId],
-  smpRegistration: [
-    { processId, translatableTitle: "Peppol BIS Self-Billing 3.0 Credit Note" },
-  ],
+  peppol: {
+    docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0::2.1",
+    supportedProcessIds: [defaultProcessId],
+    smpRegistration: [
+      { processId: defaultProcessId, translatableTitle: "Peppol BIS Self-Billing 3.0 Credit Note" },
+    ],
+  },
 
-  encode: (document, processId, context) =>
+  encode: (document, { processId = defaultProcessId, ...context }) =>
     selfBillingCreditNoteToUBL({
       selfBillingCreditNote: document,
       senderAddress: context.senderAddress,
@@ -35,8 +37,8 @@ export const peppolUblSelfbillingCreditnoteFormat: DocumentFormat<
 
   detectDocumentType: () => selfBillingCreditNoteDocumentType,
 
-  isFormat: (document) =>
+  matchesXml: (document) =>
     ublCustomizationId(document.CreditNote) === customizationId,
 };
 
-export default peppolUblSelfbillingCreditnoteFormat;
+export default peppolUblSelfbillingCreditnoteCodec;

@@ -19,6 +19,7 @@ Attachment,Bijlage
 Attachment {0},Bijlage {0}
 Attachments,Bijlagen
 Authentication,Authenticatie
+Automatic,Automatisch
 Automatically send invoices made in Harvest to your customers via Peppol.,Verzend facturen die in Harvest zijn gemaakt automatisch via Peppol naar je klanten.
 Automatically sync documents with your accounting software,Synchroniseer automatisch documenten met je boekhoudsoftware
 Available integrations:,Beschikbare integraties:
@@ -81,6 +82,8 @@ Download package,Pakket downloaden
 Download ZIP,ZIP downloaden
 Edit,Bewerken
 Email,E-mail
+Email attachment format,Formaat van de e-mailbijlage
+Embed the invoice XML in the first attached PDF or a generated layout. Peppol delivery stays unchanged.,Voeg de factuur-XML in de eerste pdf-bijlage of een gegenereerde lay-out in. De Peppol-verzending blijft ongewijzigd.
 EN 16931 CII Invoice + Credit Note D22B,EN 16931 CII-factuur + creditnota D22B
 Enable or disable integration capabilities,Integratiefunctionaliteiten inschakelen of uitschakelen
 Enter the name of the person authorised to represent this company.,Voer de naam in van de persoon die is gemachtigd om dit bedrijf te vertegenwoordigen.
@@ -179,6 +182,7 @@ Label added to {0} documents,Label toegevoegd aan {0} documenten
 Label not found,Label niet gevonden
 Labels,Labels
 Last name,Achternaam
+Leave empty for the default message. You can use HTML tags for formatting.,Laat leeg voor het standaardbericht. Je kunt HTML-tags gebruiken voor de opmaak.
 Limited document details,Beperkte documentgegevens
 Loading company details...,Bedrijfsgegevens laden...
 Loading integration details...,Integratiegegevens laden...
@@ -211,6 +215,7 @@ Outgoing,Uitgaand
 PDF attachment,PDF-bijlage
 PDF\, drawn up for {0},PDF\, opgesteld voor {0}
 Pending,In afwachting
+Peppol and ZUGFeRD validated,Peppol en ZUGFeRD gevalideerd
 Playground created successfully,Testomgeving succesvol aangemaakt
 Playground name,Naam van de testomgeving
 Preparing signature...,Handtekening voorbereiden...
@@ -260,7 +265,9 @@ The integration will be notified every day to synchronize documents or perform o
 The integration will be notified every few hours to synchronize documents or perform other tasks.,De integratie krijgt om de paar uur een melding om documenten te synchroniseren of andere taken uit te voeren.
 The integration will be notified every few minutes to synchronize documents or perform other tasks.,De integratie krijgt om de paar minuten een melding om documenten te synchroniseren of andere taken uit te voeren.
 The request was forwarded successfully. You can close this page.,De aanvraag is met succes doorgestuurd. Je kunt deze pagina sluiten.
+The supplied PDF could not be used. The generated layout was used instead.,De aangeleverde pdf was onbruikbaar. We hebben de gegenereerde lay-out gebruikt.
 This attachment type cannot be previewed inline\, but you can download it.,Dit type bijlage kan niet rechtstreeks worden bekeken\, maar je kunt het downloaden.
+This choice applies to email copies and fallback. Peppol delivery stays unchanged.,Deze keuze geldt voor e-mailkopieën en terugval op e-mail. De Peppol-verzending blijft ongewijzigd.
 This document could not be fully parsed. Only technical metadata and raw XML are available.,Dit document kon niet volledig worden geanalyseerd. Alleen technische metadata en ruwe XML zijn beschikbaar.
 This document could not be fully parsed. Only technical metadata is available.,Dit document kon niet volledig worden geanalyseerd. Alleen technische metadata is beschikbaar.
 This document has validation errors that need attention.,Dit document heeft validatiefouten die aandacht nodig hebben.
@@ -1131,7 +1138,6 @@ Follows the last number you sent. You can change it.,Volgt op het laatste nummer
 Generated PDF,Gegenereerde pdf
 IBAN,IBAN
 Kind of document,Soort document
-Leave empty for the default message. You can use HTML tags for formatting. The document will be attached as XML\, plus any embedded attachments (optionally including a generated PDF).,Laat leeg voor het standaardbericht. Je kunt HTML-tags gebruiken voor de opmaak. Het document wordt als XML bijgevoegd\, samen met eventuele ingesloten bijlagen (optioneel inclusief een gegenereerde pdf).
 Leave empty for the default subject with the document number.,Laat leeg voor het standaardonderwerp met het documentnummer.
 Leave empty to derive it from the document type.,Laat leeg om het af te leiden uit het documenttype.
 Leave empty to detect it from the XML.,Laat leeg om het uit de XML te halen.
@@ -1534,3 +1540,12 @@ Loading the sending company's details…,De gegevens van het verzendende bedrijf
 The sending company's details could not be loaded: they are added when the document is sent.,De gegevens van het verzendende bedrijf konden niet worden geladen: ze worden aangevuld bij het verzenden.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Het volgende nummer en IBAN voor dit bedrijf konden niet worden geladen: vul ze zelf in.
 Failed to load more documents,Meer documenten laden mislukt
+ZUGFeRD PDF and XML validated,ZUGFeRD-pdf en XML gevalideerd
+Peppol profile,Peppol-profiel
+Download format,Downloadformaat
+Visual PDF,Visuele pdf
+Download the replacement?,De vervangende pdf downloaden?
+Could not download the document,Het document kon niet worden gedownload
+Document validated,Document gevalideerd
+the selected profile,het gekozen profiel
+Delivery is uncertain. Check the document before retrying.,De aflevering is onzeker. Controleer het document voordat je opnieuw probeert.

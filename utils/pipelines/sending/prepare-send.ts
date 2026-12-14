@@ -3,6 +3,9 @@ import { getSendingCompanyIdentifier } from "@peppol/data/company-identifiers";
 import { getRecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import type { SendDocumentRecordingRouting } from "@peppol/data/send-document-recording";
 import type { ExtendedTeam } from "@peppol/data/teams";
+import { isRegulatedFrenchBilling } from "@peppol/utils/parsing/country-specific/france";
+import { selectOutput, invalidSelection } from "./profile-selection";
+import { planEmailAttachments, prepareEmailAttachments } from "@peppol/utils/pipelines/sending/email-attachments";
 import { normalizePeppolAddress } from "@peppol/utils/parsing/peppol-address";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { ulid } from "ulid";
@@ -18,6 +21,7 @@ import {
 import { prepareJsonDocument } from "./prepare-json-document";
 import { prepareXmlDocument } from "./prepare-xml-document";
 import type { SendingInput } from "./types";
+import { zugferdSource } from "@peppol/utils/pipelines/sending/zugferd";
 import { validateDocument } from "./validate-document";
 
 /**
@@ -44,7 +48,33 @@ export const prepareSend = async ({
   const isPlayground = team.isPlayground ?? false;
   const useTestNetwork = team.useTestNetwork ?? false;
   const documentId = `doc_${ulid()}`;
-  const recipientAddress = normalizePeppolAddress(input.recipient);
+  const recipientAddress = normalizePeppolAddress(input.recipient?.trim() || null);
+
+  const emailFormat = input.email?.format;
+  const emailProfile = input.email?.documentProfile;
+  if (!recipientAddress && input.documentType !== "xml" && isRegulatedFrenchBilling(input.document)) {
+    invalidSelection("recipient", "French regulated documents cannot be delivered by email only. Send them to a Peppol recipient.");
+  }
+  if (input.documentProfile && !recipientAddress) {
+    invalidSelection("documentProfile", "Choose email.documentProfile for email-only delivery.");
+  }
+  if ((emailFormat || emailProfile) && !input.email?.to.some((address) => address.trim())) {
+    invalidSelection("email.to", "An explicit email output requires an email recipient.");
+  }
+  const peppolOutput = selectOutput({ ...input, operation: "peppolSend", company, isPlayground });
+  const emailOutput = selectOutput({
+    operation: !recipientAddress ? "emailOnly" : input.email?.when === "always" ? "emailCopy" : "emailFallback",
+    documentType: input.documentType,
+    document: input.document,
+    documentProfile: emailProfile,
+    format: emailFormat,
+    doctypeId: recipientAddress ? undefined : input.doctypeId,
+    processId: recipientAddress ? undefined : input.processId,
+    company,
+    isPlayground,
+  });
+  const hybridEmail = emailOutput.kind === "hybrid";
+  const selected = recipientAddress ? peppolOutput : emailOutput;
 
   // Raw XML only says what it is once it is read, so its type is checked below.
   if (recipientAddress === null && input.documentType !== "xml") {
@@ -109,7 +139,7 @@ export const prepareSend = async ({
   // a structured document. Raw XML already is one, and is emailed as it was given.
   const isStructuredEmail =
     recipientAddress === null &&
-    (input.documentType === "xml" || !!input.doctypeId);
+    (input.documentType === "xml" || !!input.doctypeId || !!emailProfile);
   if (isStructuredEmail) {
     assertNotFranceRegulatedByEmailOnly({
       docTypeId: input.doctypeId,
@@ -117,19 +147,33 @@ export const prepareSend = async ({
     });
   }
 
-  const prepared =
+  const emailOptions = {
+    format: emailFormat,
+    documentProfile: emailProfile,
+    generatedPdfAttached: !!(emailFormat && input.pdfGeneration?.enabled),
+    filename: emailFormat || hybridEmail ? input.pdfGeneration?.filename?.trim() : undefined,
+  };
+  const emailContext = {
+    senderAddress, recipientAddress, documentId, type: input.documentType, emailAddress: input.email?.to[0],
+  };
+  const emailOnly = recipientAddress === null && hybridEmail
+    ? await prepareEmailAttachments({ ...emailContext, parsed: zugferdSource(input, company) }, emailOptions)
+    : undefined;
+  const emailOnlyZugferd = emailOnly?.hybrid;
+  const prepared = emailOnlyZugferd?.prepared ?? (
     input.documentType === "xml"
       ? prepareXmlDocument(input)
       : await prepareJsonDocument({
           company,
           documentId,
-          input,
+          input: selected.kind === "structured" ? { ...input, doctypeId: selected.codec.peppol.docTypeId } : input,
           isPlayground,
           recipientAddress,
           recipientCapabilities,
           senderAddress,
           structuredEmailTo: isStructuredEmail ? input.email?.to : undefined,
-        });
+        })
+  );
 
   // Recorded as soon as it is known, before the guard below can refuse the send: how a
   // document was going to be routed is what a replay needs in order to send the same
@@ -172,14 +216,29 @@ export const prepareSend = async ({
     });
   }
 
-  const validation = xmlDocument
-    ? await validateDocument(xmlDocument, prepared.docTypeId)
-    : undefined;
+  const validation = emailOnlyZugferd?.validation ?? (
+    xmlDocument ? await validateDocument(xmlDocument, prepared.docTypeId) : undefined
+  );
 
   // After validation, so XML in a known format that could not be read is refused with
   // the rules it breaks rather than only for its unknown type.
   if (recipientAddress === null && input.documentType === "xml") {
     assertEmailOnlyDocumentType(prepared.type, RAW_XML_BILLING_ONLY_WITHOUT_RECIPIENT);
+  }
+
+  const emailSource = {
+    ...emailContext,
+    parsed: prepared.emailSource ?? prepared.parsed,
+  };
+  const prepareEmail = await planEmailAttachments(
+    emailSource,
+    !recipientAddress && (emailOnly || emailOutput.kind === "structured") ? {} : emailOptions,
+    input.email?.when === "always" ? "emailCopy" : "emailFallback",
+  );
+  const prepareBeforeDispatch = !recipientAddress || input.email?.when === "always";
+  const immediateEmail = emailOnly ?? (input.email && prepareBeforeDispatch ? await prepareEmail() : undefined);
+  if (!recipientAddress && emailFormat === "pdf" && immediateEmail?.attachmentOverride) {
+    prepared.parsed = { ...prepared.parsed, attachments: immediateEmail.attachmentOverride };
   }
 
   return {
@@ -191,6 +250,9 @@ export const prepareSend = async ({
     senderAddress,
     useTestNetwork,
     validation,
+    immediateEmail,
+    prepareEmail,
+    emailOptions,
     xmlDocument,
   };
 };

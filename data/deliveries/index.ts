@@ -1,15 +1,20 @@
+import { enqueueS3PrefixDeletions } from "@peppol/data/s3-deletion";
+import { emailSourceKey } from "@peppol/data/offload/storage";
 import { writeAuditEvent } from "@core/lib/audit";
 import { publishEvent } from "@core/data/rules/events";
 import type { Tx } from "@core/data/rules/db";
 import {
   documentDeliveries,
+  teamExtensions,
   providerDeliveryReports,
   transmittedDocuments,
 } from "@peppol/db/schema";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
 import { db } from "@recommand/db";
 import type { Logger } from "@recommand/lib/logger";
-import { and, eq, exists, inArray, lt, notExists, type SQL } from "drizzle-orm";
+import { buildOutgoingTransferEvents } from "@peppol/data/outgoing-document-row";
+import { recordUsageEvents } from "@peppol/data/usage";
+import { and, eq, exists, inArray, isNull, isNotNull, lt, notExists, or, sql, type SQL } from "drizzle-orm";
 import { runEmailFallbackForDocument } from "./email-fallback-db";
 import {
   attachDeliveries,
@@ -37,6 +42,9 @@ export type ProviderReportOutcome =
 
 /** The document a delivery belongs to, as much of it as a status change needs. */
 type DeliveryDocument = {
+  hasEmailFallback: boolean;
+  sentOverPeppol: boolean;
+  emailSourceKey: string | null;
   id: string;
   type: string;
   senderId: string;
@@ -114,6 +122,9 @@ async function findDelivery(where: SQL): Promise<FoundDelivery | undefined> {
     .select({
       delivery: documentDeliveries,
       document: {
+        emailSourceKey,
+        sentOverPeppol: transmittedDocuments.sentOverPeppol,
+        hasEmailFallback: sql<boolean>`${transmittedDocuments.emailFallback} IS NOT NULL`,
         id: transmittedDocuments.id,
         type: transmittedDocuments.type,
         senderId: transmittedDocuments.senderId,
@@ -151,7 +162,7 @@ function findDeliveryByProviderTransaction(
  * trusted over the reference match that follows.
  */
 async function findDeliveryForReport(
-  report: Pick<ProviderDeliveryReport, "provider" | "providerTransactionId" | "deliveryId">
+  report: Pick<ProviderDeliveryReport, "provider" | "providerTransactionId" | "deliveryId" | "channel" | "useTestNetwork" | "payload">
 ): Promise<FoundDelivery | undefined> {
   if (report.deliveryId) {
     const named = await findDelivery(eq(documentDeliveries.id, report.deliveryId));
@@ -164,7 +175,22 @@ async function findDeliveryForReport(
       return named;
     }
   }
-  return await findDeliveryByProviderTransaction(report.provider, report.providerTransactionId);
+  const byTransaction = await findDeliveryByProviderTransaction(report.provider, report.providerTransactionId);
+  if (byTransaction) return byTransaction;
+  const envelope = report.payload.docInstanceId;
+  if (report.channel !== "peppol" || report.provider !== "at-shared-ap-fr" ||
+      typeof envelope !== "string" || !envelope) return;
+  return findDelivery(and(
+    eq(documentDeliveries.channel, "peppol"),
+    eq(documentDeliveries.provider, report.provider),
+    eq(documentDeliveries.useTestNetwork, report.useTestNetwork),
+    isNull(documentDeliveries.providerTransactionId),
+    eq(documentDeliveries.status, "pending"),
+    eq(transmittedDocuments.direction, "outgoing"),
+    eq(transmittedDocuments.envelopeId, envelope),
+    eq(transmittedDocuments.sentOverPeppol, false),
+    isNotNull(transmittedDocuments.emailFallback),
+  )!);
 }
 
 /**
@@ -179,18 +205,20 @@ async function applyReportToDelivery(
   document: DeliveryDocument,
   report: Pick<
     ProviderDeliveryReport,
-    "status" | "failure" | "eventId" | "eventType" | "payload"
+    "status" | "failure" | "eventId" | "eventType" | "payload" | "providerTransactionId"
   >
 ): Promise<boolean> {
   if (!deliveryStatusMoves(delivery.status, report.status)) {
     return false;
   }
   const now = new Date();
+  const recover = delivery.channel === "peppol" && !document.sentOverPeppol && document.hasEmailFallback;
   const moved = await db.transaction(async (tx) => {
     const [updated] = await tx
       .update(documentDeliveries)
       .set({
         status: report.status,
+        ...(recover && { providerTransactionId: report.providerTransactionId }),
         statusChangedAt: now,
         failureCategory: report.failure?.category ?? null,
         failureMessage: report.failure?.message ?? null,
@@ -209,6 +237,29 @@ async function applyReportToDelivery(
       .returning();
     if (!updated) {
       return null;
+    }
+    if (recover) {
+      const [confirmed] = await tx.update(transmittedDocuments)
+        .set({ apTransactionId: report.providerTransactionId, sentOverPeppol: report.status === "delivered" })
+        .where(eq(transmittedDocuments.id, document.id))
+        .returning({ type: transmittedDocuments.type, parsed: transmittedDocuments.parsed });
+      if (confirmed && report.status === "delivered") {
+        const [team] = await tx.select({ isPlayground: teamExtensions.isPlayground })
+          .from(teamExtensions).where(eq(teamExtensions.id, delivery.teamId));
+        if (!team?.isPlayground) {
+          await recordUsageEvents(buildOutgoingTransferEvents({
+            teamId: delivery.teamId, companyId: delivery.companyId,
+            transmittedDocumentId: document.id, document: confirmed,
+            delivery: { kind: "peppol", sentPeppol: true, as4Response: null, emailRecipients: [] },
+          }), tx);
+        }
+      }
+    }
+    if (document.hasEmailFallback && delivery.channel === "peppol" && report.status === "delivered") {
+      await tx.update(transmittedDocuments)
+        .set({ emailFallback: null })
+        .where(eq(transmittedDocuments.id, document.id));
+      if (document.emailSourceKey) await enqueueS3PrefixDeletions(tx, [document.emailSourceKey]);
     }
     await publishEvent("peppol.document.delivery_status.v1", {
       teamId: delivery.teamId,
@@ -235,7 +286,6 @@ async function applyReportToDelivery(
   if (!moved) {
     return false;
   }
-
   await writeAuditEvent({
     action: "update",
     subsystem: "peppol.documents",
@@ -247,7 +297,7 @@ async function applyReportToDelivery(
       deliveryId: delivery.id,
       channel: delivery.channel,
       provider: delivery.provider,
-      providerTransactionId: delivery.providerTransactionId,
+      providerTransactionId: moved.providerTransactionId,
       status: report.status,
       previousStatus: delivery.status,
       failureCategory: report.failure?.category ?? null,
@@ -257,7 +307,7 @@ async function applyReportToDelivery(
   if (report.status === "failed") {
     sendSystemAlert(
       "Document Delivery Failed",
-      `The ${delivery.channel} delivery of document ${document.id} (transaction ${delivery.providerTransactionId}) failed after the provider had accepted it.\n` +
+      `The ${delivery.channel} delivery of document ${document.id} (transaction ${moved.providerTransactionId}) failed after the provider had accepted it.\n` +
         `${report.failure?.providerCode ?? "no code"} ${report.failure?.category ?? "other"}: ${report.failure?.message ?? "no error details"}`,
       "warning"
     );
@@ -374,11 +424,12 @@ export async function applyStagedDeliveryReport(
   if (!staged) {
     return "unchanged";
   }
-  const found = await findDeliveryByProviderTransaction(provider, providerTransactionId);
+  const found = await findDeliveryForReport(staged);
   if (!found) {
     return "staged";
   }
   const applied = await applyReportToDelivery(found.delivery, found.document, {
+    providerTransactionId,
     status: staged.status as ProviderDeliveryReport["status"],
     failure:
       staged.status === "failed"
@@ -403,14 +454,21 @@ export async function applyStagedDeliveryReport(
  * one that cannot be checked does not hide the others; the failure is reported.
  */
 export async function applyStagedDeliveryReports(
-  deliveries: readonly Pick<DocumentDelivery, "id" | "provider" | "providerTransactionId">[]
+  deliveries: readonly Pick<DocumentDelivery, "id" | "provider" | "providerTransactionId">[],
+  envelopeId?: string | null,
 ): Promise<void> {
   for (const delivery of deliveries) {
-    if (!delivery.provider || !delivery.providerTransactionId) {
-      continue;
-    }
+    if (!delivery.provider) continue;
     try {
-      await applyStagedDeliveryReport(delivery.provider, delivery.providerTransactionId);
+      if (delivery.providerTransactionId) {
+        await applyStagedDeliveryReport(delivery.provider, delivery.providerTransactionId);
+      } else if (envelopeId && delivery.provider === "at-shared-ap-fr") {
+        const reports = await db.select({ id: providerDeliveryReports.providerTransactionId })
+          .from(providerDeliveryReports)
+          .where(and(eq(providerDeliveryReports.provider, delivery.provider),
+            sql`${providerDeliveryReports.payload}->>'docInstanceId' = ${envelopeId}`));
+        for (const report of reports) await applyStagedDeliveryReport(delivery.provider, report.id);
+      }
     } catch (error) {
       console.error("Failed to apply a staged delivery report:", error);
       sendSystemAlert(
@@ -428,7 +486,22 @@ function matchingStagedDelivery() {
     .from(documentDeliveries)
     .where(and(
       eq(documentDeliveries.provider, providerDeliveryReports.provider),
-      eq(documentDeliveries.providerTransactionId, providerDeliveryReports.providerTransactionId)
+      or(
+        eq(documentDeliveries.providerTransactionId, providerDeliveryReports.providerTransactionId),
+        and(
+          eq(documentDeliveries.provider, "at-shared-ap-fr"),
+          eq(documentDeliveries.channel, "peppol"),
+          eq(documentDeliveries.status, "pending"),
+          eq(documentDeliveries.useTestNetwork, providerDeliveryReports.useTestNetwork),
+          isNull(documentDeliveries.providerTransactionId),
+          exists(db.select({ id: transmittedDocuments.id }).from(transmittedDocuments).where(and(
+            eq(transmittedDocuments.id, documentDeliveries.transmittedDocumentId),
+            eq(transmittedDocuments.sentOverPeppol, false),
+            isNotNull(transmittedDocuments.emailFallback),
+            sql`${transmittedDocuments.envelopeId} = ${providerDeliveryReports.payload}->>'docInstanceId'`,
+          ))),
+        ),
+      ),
     ));
 }
 

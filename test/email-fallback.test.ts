@@ -161,6 +161,19 @@ function fakeDependencies(options: {
 }
 
 describe("sending the email fallback after a later failure", () => {
+  it("records attachment failures once without mailing or billing any address", async () => {
+    const request = { ...document.request, documentProfile: "factur-x-en16931" as const };
+    const { deps, sent, finished } = fakeDependencies({ document: { ...document, request } });
+    const outcome = await runEmailFallback(document.id, deps);
+    expect(outcome).toMatchObject({ kind: "sent", sent: [], failed: [
+      { address: request.to[0], message: "Missing billing document for PDF email." },
+      { address: request.to[1], message: "Missing billing document for PDF email." },
+    ] });
+    expect(await runEmailFallback(document.id, deps)).toEqual({ kind: "none" });
+    expect(sent).toEqual([]);
+    expect(finished[0].transferEvents).toEqual([]);
+  });
+
   it("sends each requested address once, as the sending pipeline would, and bills what went out", async () => {
     const { deps, sent, messages, finished, audited, request } = fakeDependencies({ document });
     const now = new Date("2026-09-09T12:00:00Z");

@@ -1,3 +1,5 @@
+import type { Invoice } from "@peppol/utils/parsing/invoice/schemas";
+import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
 import type {
   AuthenticatedTeamContext,
   AuthenticatedUserContext,
@@ -25,6 +27,8 @@ export type SendingInput = z.infer<typeof sendDocumentSchema>;
 export type PreparedDocument = {
   type: string;
   parsed: any;
+  emailSource?: Invoice | CreditNote;
+  warnings?: string[];
   xml: string;
   docTypeId: string;
   processId: string;

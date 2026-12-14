@@ -2,6 +2,8 @@ import { describe, expect, it, mock } from "bun:test";
 import JSZip from "jszip";
 import {
   createAttachmentFilenameAllocator,
+  contentDisposition,
+  downloadFilename,
   sanitizeAttachmentFilename,
 } from "../utils/attachment-filenames";
 
@@ -11,6 +13,14 @@ import {
 
 mock.module("@recommand/db", () => ({ db: {} }));
 const { buildDocumentsArchive } = await import("../api/documents/archive");
+
+describe("downloadFilename", () => {
+  it("uses the server filename with UTF-8 support and drops directory components", () => {
+    expect(downloadFilename(contentDisposition("München №1.pdf"))).toBe("München №1.pdf");
+    expect(downloadFilename(contentDisposition("../invoice.pdf"))).toBe("invoice.pdf");
+    expect(downloadFilename(null)).toBeNull();
+  });
+});
 
 describe("sanitizeAttachmentFilename", () => {
   it("keeps an ordinary name", () => {

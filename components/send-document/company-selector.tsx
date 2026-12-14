@@ -18,12 +18,13 @@ interface CompanySelectorProps {
   value: string;
   onChange: (value: string) => void;
   id?: string;
+  onFrenchProfilesChange?: (allowed: boolean) => void;
 }
 
-export function CompanySelector({ value, onChange, id }: CompanySelectorProps) {
+export function CompanySelector({ value, onChange, id, onFrenchProfilesChange }: CompanySelectorProps) {
   const { t } = useTranslation();
   const [companies, setCompanies] = useState<
-    { id: string; name: string; peppolAddress: string | null }[]
+    { id: string; name: string; canUseFrenchProfiles: boolean; peppolAddress: string | null }[]
   >([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasAutoSelected, setHasAutoSelected] = useState(false);
@@ -31,6 +32,7 @@ export function CompanySelector({ value, onChange, id }: CompanySelectorProps) {
   const isInitialMount = useRef(true);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchCompanies = async () => {
       if (!activeTeam?.id) {
         setCompanies([]);
@@ -45,6 +47,7 @@ export function CompanySelector({ value, onChange, id }: CompanySelectorProps) {
         });
         const json = await response.json();
 
+        if (cancelled) return;
         if (!json.success || !Array.isArray(json.companies)) {
           toast.error(t`Failed to load companies`);
           setCompanies([]);
@@ -53,11 +56,13 @@ export function CompanySelector({ value, onChange, id }: CompanySelectorProps) {
             (company: {
               id: string;
               name: string;
+              canUseFrenchProfiles?: boolean;
               enterpriseNumber: string | null;
               enterpriseNumberScheme: string | null;
             }) => ({
               id: company.id,
               name: company.name,
+              canUseFrenchProfiles: company.canUseFrenchProfiles ?? false,
               peppolAddress:
                 company.enterpriseNumberScheme && company.enterpriseNumber
                   ? `${company.enterpriseNumberScheme}:${company.enterpriseNumber}`
@@ -67,14 +72,16 @@ export function CompanySelector({ value, onChange, id }: CompanySelectorProps) {
           setCompanies(companiesList);
         }
       } catch (error) {
+        if (cancelled) return;
         toast.error(t`Failed to load companies`);
         setCompanies([]);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
     fetchCompanies();
+    return () => { cancelled = true; };
   }, [activeTeam?.id]);
 
   useEffect(() => {
@@ -85,6 +92,8 @@ export function CompanySelector({ value, onChange, id }: CompanySelectorProps) {
   }, [companies, hasAutoSelected, onChange]);
 
   const selectedCompany = companies.find((company) => company.id === value);
+
+  useEffect(() => onFrenchProfilesChange?.(selectedCompany?.canUseFrenchProfiles ?? false), [selectedCompany?.canUseFrenchProfiles, onFrenchProfilesChange]);
 
   if (isLoading) {
     return (
