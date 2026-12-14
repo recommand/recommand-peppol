@@ -35,6 +35,8 @@ mock.module("@peppol/data/offload/storage", () => ({
   documentS3KeyPrefix: () => "prefix",
   uploadDocumentOriginalPayload: async () => "prefix",
   parsedHasAttachments: () => false,
+  resolveDocumentParsedWithAttachments: async () => null,
+  resolveDocumentXml: async () => null,
 }));
 mock.module("@peppol/data/send-document-notifications", () => ({
   sendOutgoingDocumentNotifications: async () => {},

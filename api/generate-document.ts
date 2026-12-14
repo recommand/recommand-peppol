@@ -227,6 +227,10 @@ async function generateImplementation(c: GenerateContext) {
             .find((range) => range !== undefined);
           return { type, q: best?.q ?? 0, specificity: best ? matches.indexOf(best.type.toLowerCase()) : 3 };
         });
+        if (!format && !request.documentProfile && candidates.every(({ specificity }) => specificity === 3) &&
+            !ranges.some((range) => range.type.toLowerCase() === "application/pdf")) {
+          return "application/json";
+        }
         return candidates.filter(({ q }) => q > 0)
           .sort((a, b) => b.q - a.q || a.specificity - b.specificity)[0]?.type ?? "";
       },

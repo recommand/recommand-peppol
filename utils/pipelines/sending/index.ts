@@ -161,7 +161,9 @@ export async function sendingPipeline(c: SendingContext) {
       }
     }
 
-    const pendingHandover = outcomeUnknown && input.email?.when === "on_peppol_failure";
+    const expectsReport = !!as4Response && !accessPointConfirmsDeliveryOnSend(company.accessPointProvider);
+    const pendingHandover = expectsReport && outcomeUnknown && input.email?.when === "on_peppol_failure" &&
+      !!(as4Response?.apTransactionId || as4Response?.sbdhInstanceIdentifier);
     let emailMessages: SentDocumentEmail[] = [];
     let emailFailures: FailedDocumentEmail[] = [];
     let emailFailure = "";
@@ -246,7 +248,7 @@ export async function sendingPipeline(c: SendingContext) {
         // was accepted; it is kept with the document in case the access point
         // reports the transmission failed later.
         emailFallback: emailFallbackRequest(input.email,
-          pendingHandover || (sentPeppol && !!as4Response && !accessPointConfirmsDeliveryOnSend(company.accessPointProvider)),
+          pendingHandover || (sentPeppol && expectsReport),
           emailOptions, prepared),
       },
       originalPayload: prepared.originalPayload,
