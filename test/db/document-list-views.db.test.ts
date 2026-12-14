@@ -18,6 +18,9 @@ import {
 
 let pool: Pool;
 let getTransmittedDocuments: typeof import("../../data/transmitted-documents").getTransmittedDocuments;
+let getTransmittedDocumentsFeed: typeof import("../../data/transmitted-documents").getTransmittedDocumentsFeed;
+let InvalidDocumentCursorError: typeof import("../../data/transmitted-documents").InvalidDocumentCursorError;
+let TRANSMITTED_DOCUMENT_SORTS: typeof import("../../data/transmitted-documents").TRANSMITTED_DOCUMENT_SORTS;
 let withDocumentDeliveries: typeof import("../../data/deliveries").withDocumentDeliveries;
 let getDocumentStatus: typeof import("../../lib/client/document-status").getDocumentStatus;
 
@@ -33,7 +36,11 @@ describe.skipIf(!testDatabaseUrl)("the documents view's tabs and order against P
     pool = await connectTestDatabase();
     mock.module("@recommand/db", () => ({ db: drizzle(pool) }));
     mock.module("@peppol/utils/system-notifications/telegram", () => ({ sendSystemAlert: () => {} }));
-    getTransmittedDocuments = (await import("../../data/transmitted-documents")).getTransmittedDocuments;
+    const transmittedDocumentsModule = await import("../../data/transmitted-documents");
+    getTransmittedDocuments = transmittedDocumentsModule.getTransmittedDocuments;
+    getTransmittedDocumentsFeed = transmittedDocumentsModule.getTransmittedDocumentsFeed;
+    InvalidDocumentCursorError = transmittedDocumentsModule.InvalidDocumentCursorError;
+    TRANSMITTED_DOCUMENT_SORTS = transmittedDocumentsModule.TRANSMITTED_DOCUMENT_SORTS;
     withDocumentDeliveries = (await import("../../data/deliveries")).withDocumentDeliveries;
     getDocumentStatus = (await import("../../lib/client/document-status")).getDocumentStatus;
     await seedTeamAndCompany(pool, { useTestNetwork: true });
@@ -134,5 +141,114 @@ describe.skipIf(!testDatabaseUrl)("the documents view's tabs and order against P
     expect(await documentIds({ sort: "counterparty" })).toEqual(["b", "a", "c", "d"]);
     expect(await documentIds({ sort: "amount" })).toEqual(["b", "a", "d", "c"]);
     expect(await documentIds({ sort: "-amount" })).toEqual(["a", "b", "d", "c"]);
+  });
+
+  it("cursor-paginates identically across every sort order, including ties, nulls and microseconds", async () => {
+    await truncateDocumentData(pool);
+    const rows = [
+      // id, direction, number, sender, receiver, payable, createdAtSql
+      ["d1", "outgoing", "INV-2", "Us", "beta", "100.00", "2026-03-01T10:00:00.123456Z"],
+      ["d2", "incoming", "inv-2", "Beta", "Us", "100", "2026-03-01T10:00:00.123456Z"],
+      ["d3", "outgoing", "INV-1", "Us", "alpha", "20.5", "2026-03-01T10:00:00.123457Z"],
+      ["d4", "outgoing", null, "Us", "Gamma", null, "2026-03-02T10:00:00.000001Z"],
+      ["d5", "outgoing", null, "Us", null, "not-numeric", "2026-03-02T10:00:00.000002Z"],
+      ["d6", "incoming", "INV-3", null, "Us", "250.25", "2026-03-03T10:00:00.500000Z"],
+    ] as const;
+
+    for (const [id, direction, number, sender, receiver, payable, createdAtSql] of rows) {
+      await seedDocument(pool, { id, direction });
+      await pool.query(
+        `UPDATE peppol_transmitted_documents
+            SET document_number = $2,
+                sender_name = $3,
+                receiver_name = $4,
+                parsed = $5,
+                created_at = $6::timestamptz
+          WHERE id = $1`,
+        [
+          id,
+          number,
+          sender,
+          receiver,
+          JSON.stringify(payable === null ? {} : { totals: { payableAmount: payable } }),
+          createdAtSql,
+        ]
+      );
+    }
+
+    for (const sort of TRANSMITTED_DOCUMENT_SORTS) {
+      const expected = await documentIds({ sort });
+      const collected: string[] = [];
+      let cursor: string | undefined;
+      let pages = 0;
+
+      while (true) {
+        const page = await getTransmittedDocumentsFeed(TEAM_ID, { sort, limit: 2, cursor });
+        if (pages === 0) {
+          expect(page.total).toBe(rows.length);
+        } else {
+          expect(page.total).toBeNull();
+        }
+        collected.push(...page.documents.map((d) => d.id));
+        pages += 1;
+        if (!page.hasMore) {
+          expect(page.nextCursor).toBeNull();
+          break;
+        }
+        expect(page.nextCursor).not.toBeNull();
+        cursor = page.nextCursor!;
+      }
+
+      expect(collected).toEqual(expected);
+      expect(new Set(collected).size).toBe(rows.length);
+    }
+  });
+
+  it("produces no duplicates when new documents arrive and skips nothing when the cursor row is deleted", async () => {
+    await truncateDocumentData(pool);
+    for (let i = 1; i <= 5; i++) {
+      await seedDocument(pool, {
+        id: `doc_${i}`,
+        createdAt: new Date(`2026-03-0${i}T10:00:00Z`),
+      });
+    }
+
+    const first = await getTransmittedDocumentsFeed(TEAM_ID, { sort: "-createdAt", limit: 2 });
+    expect(first.documents.map((d) => d.id)).toEqual(["doc_5", "doc_4"]);
+    expect(first.hasMore).toBe(true);
+    expect(first.total).toBe(5);
+
+    // Two brand-new documents arrive at the top while scrolling.
+    await seedDocument(pool, { id: "doc_6", createdAt: new Date("2026-03-06T10:00:00Z") });
+    await seedDocument(pool, { id: "doc_7", createdAt: new Date("2026-03-07T10:00:00Z") });
+
+    // The exact anchor row of the cursor (`doc_4`) is deleted before the next batch is requested.
+    await pool.query(`DELETE FROM peppol_transmitted_documents WHERE id = 'doc_4'`);
+
+    const second = await getTransmittedDocumentsFeed(TEAM_ID, {
+      sort: "-createdAt",
+      limit: 2,
+      cursor: first.nextCursor!,
+    });
+    expect(second.documents.map((d) => d.id)).toEqual(["doc_3", "doc_2"]);
+    expect(second.hasMore).toBe(true);
+    expect(second.total).toBeNull();
+
+    const third = await getTransmittedDocumentsFeed(TEAM_ID, {
+      sort: "-createdAt",
+      limit: 2,
+      cursor: second.nextCursor!,
+    });
+    expect(third.documents.map((d) => d.id)).toEqual(["doc_1"]);
+    expect(third.hasMore).toBe(false);
+    expect(third.nextCursor).toBeNull();
+
+    await expect(
+      getTransmittedDocumentsFeed(TEAM_ID, {
+        sort: "amount",
+        limit: 2,
+        cursor: first.nextCursor!,
+      })
+    ).rejects.toThrow(InvalidDocumentCursorError);
   });
 });
