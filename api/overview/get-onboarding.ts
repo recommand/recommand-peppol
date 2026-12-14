@@ -5,6 +5,10 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { getOverviewOnboarding } from "@peppol/data/overview-onboarding";
+import { getTeamExtension } from "@peppol/data/teams";
+import { countActiveApiKeys } from "@core/data/api-keys";
+import { getWebhookHealth } from "@core/data/rules/webhook-health";
+import { hasRequestPermission } from "@core/lib/permissions/permission-middleware";
 import { overviewOnboardingResponse } from "./shared";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import {
@@ -25,7 +29,7 @@ const _getOverviewOnboarding = server.get(
     operationId: "getOverviewOnboarding",
     summary: "Get Overview Onboarding",
     description:
-      "What the overview's checklist needs for a team that has no documents yet: whether it has one, whether the signed-in user sent one from a playground, and where its companies' verifications stand.",
+      "What the overview needs to know about a team in one call: whether it has a document, whether the signed-in user sent one from a playground, where its companies' verifications stand, the team's settings, the caller's API keys and whether its webhooks reach their endpoints.",
     tags: ["Documents"],
     responses: {
       ...describeSuccessResponse(
@@ -43,11 +47,35 @@ const _getOverviewOnboarding = server.get(
       // Only a signed-in user gets the playground fields: they describe the
       // user's other teams, which an API key or app for this team may not reach.
       const userId = c.get("authenticationMethod") === "cookie" ? (c.var.user?.id ?? null) : null;
-      const onboarding = await getOverviewOnboarding(c.var.team.id, userId);
+      const teamId = c.var.team.id;
+      // The API keys and webhooks are each left out, as null, for a caller that may not read them.
+      const [onboarding, extension, apiKeys, webhookHealth] = await Promise.all([
+        getOverviewOnboarding(teamId, userId),
+        getTeamExtension(teamId),
+        (async () =>
+          c.var.user && (await hasRequestPermission(c, "core.api_keys.read"))
+            ? countActiveApiKeys(c.var.user.id, teamId)
+            : null)(),
+        (async () => ((await hasRequestPermission(c, "core.rules.read")) ? getWebhookHealth(teamId) : null))(),
+      ]);
       return c.json(
         actionSuccess({
           onboarding: {
             ...onboarding,
+            // A team without an extension row has the column defaults.
+            team: {
+              isPlayground: extension?.isPlayground ?? false,
+              useTestNetwork: extension?.useTestNetwork ?? false,
+              verificationRequirements: extension?.verificationRequirements ?? "lax",
+            },
+            apiKeys,
+            webhookHealth: webhookHealth && {
+              webhooks: webhookHealth.webhooks,
+              failing: webhookHealth.failing.map((webhook) => ({
+                ...webhook,
+                failingSince: webhook.failingSince.toISOString(),
+              })),
+            },
             companies: onboarding.companies.map((company) => ({
               ...company,
               verification: company.verification && {

@@ -126,14 +126,16 @@ function Dashboard({ state }: { state: OverviewOnboardingState | null }) {
     if (hasFailed) toast.error(t`Failed to load companies`);
   }, [hasFailed, t]);
 
-  // A company filter for a company the team does not have, such as after
-  // switching teams, shows everything. Null until the companies are known,
-  // so nothing loads for all companies first.
+  // The figures load for the company in the URL straight away, alongside the
+  // onboarding state, rather than after it. Once the companies are known, a
+  // filter for a company the team does not have, such as after switching
+  // teams, shows everything. The key keeps the same selection the same array,
+  // so the figures do not load again when the companies come in. Null until
+  // the team is known, so nothing loads without one.
   const selectedCompany = companies?.find((company) => company.id === companyFilter) ?? null;
-  const companyIds = useMemo(
-    () => (companies === null ? null : selectedCompany ? [selectedCompany.id] : []),
-    [companies, selectedCompany]
-  );
+  const companyKey =
+    companyFilter === ALL_COMPANIES ? "" : companies === null ? companyFilter : (selectedCompany?.id ?? "");
+  const companyIds = useMemo(() => (!teamId ? null : companyKey ? [companyKey] : []), [teamId, companyKey]);
 
   useEffect(() => {
     if (!teamId || companyIds === null) return;

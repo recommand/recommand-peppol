@@ -1,6 +1,8 @@
 import { z } from "zod";
 import "zod-openapi/extend";
 import { isValidTimeZone, MAX_STATS_PERIOD_DAYS } from "@peppol/data/document-stats";
+import { webhookHealthResponse } from "@core/api/rules/get-webhook-health";
+import { verificationRequirementsSchema } from "@peppol/api/companies/verification/shared";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_PERIOD_DAYS = 30;
@@ -89,6 +91,21 @@ export const documentStatsResponse = z
 
 export const overviewOnboardingResponse = z
   .object({
+    team: z
+      .object({
+        isPlayground: z.boolean(),
+        useTestNetwork: z.boolean(),
+        verificationRequirements: verificationRequirementsSchema,
+      })
+      .openapi({ ref: "OverviewTeam", description: "The team's settings that decide what its overview asks for." }),
+    apiKeys: z
+      .number()
+      .int()
+      .nullable()
+      .openapi({ description: "How many unexpired API keys the caller holds in the team, or null when it may not read them." }),
+    webhookHealth: webhookHealthResponse
+      .nullable()
+      .openapi({ description: "Whether the team's webhooks reach their endpoints, or null when the caller may not read its rules." }),
     hasDocument: z.boolean().openapi({ description: "Whether the team sent or received at least one document." }),
     playgroundTeamId: z
       .string()
@@ -124,3 +141,32 @@ export const overviewOnboardingResponse = z
     ),
   })
   .openapi({ ref: "OverviewOnboarding" });
+
+export const getOverviewAttentionQuerySchema = z.object({
+  companyId: z.union([z.string(), z.array(z.string())]).optional(),
+});
+
+const attentionSampleResponse = z
+  .object({
+    total: z.number().int().openapi({ description: "How many documents match." }),
+    first: z
+      .array(
+        z
+          .object({
+            number: z.string().nullable(),
+            counterparty: z.string().nullable().openapi({ description: "The other party's name, else its address." }),
+          })
+          .openapi({ ref: "OverviewAttentionDocument" })
+      )
+      .openapi({ description: "The newest few, for a line of context." }),
+  })
+  .openapi({ ref: "OverviewAttentionSample" });
+
+export const overviewAttentionResponse = z
+  .object({
+    failed: attentionSampleResponse.openapi({ description: "Documents sent in the window with at least one failed delivery." }),
+    unknownOutcome: attentionSampleResponse.openapi({
+      description: "Documents sent in the window that are still awaiting confirmation after the time a delivery usually takes.",
+    }),
+  })
+  .openapi({ ref: "OverviewAttention" });
