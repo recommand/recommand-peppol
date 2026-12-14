@@ -330,7 +330,11 @@ export default function Page() {
                     description={t`We could not complete the verification flow for ${companyName}.`}
                 >
                     <StatusNote>
-                        {statusData.errorMessage || t`Identity verification may have succeeded, but we could not activate this company on the Peppol network. Please contact support@recommand.eu for assistance.`}
+                        {statusData.errorMessage || (
+                            <>
+                                {t`Identity verification may have succeeded, but we could not activate this company on the Peppol network. Please contact`} <SupportLink companyId={companyId} /> {t`for assistance.`}
+                            </>
+                        )}
                     </StatusNote>
                     <DashboardLink />
                 </VerificationStatusCard>

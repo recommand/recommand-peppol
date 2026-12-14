@@ -2,6 +2,7 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { AppLogo } from "@core/components/app-logo";
 import { StatusPixel } from "@core/components/ui/status-pixel";
 import { cn } from "@core/lib/utils";
+import { SUPPORT_EMAIL } from "@peppol/components/company-verification/layout";
 import { BrandingScope } from "@peppol/components/branding-scope";
 import type { BrandingFontId } from "@peppol/lib/branding";
 
@@ -11,9 +12,11 @@ export type BrandingPreviewProps = {
   primaryColor: string | null;
   primaryTextColor: string | null;
   secondaryColor: string | null;
+  secondaryTextColor: string | null;
   /** In pixels. */
   cornerRadius: number | null;
   fontFamily: BrandingFontId | null;
+  supportEmail: string | null;
 };
 
 /**
@@ -29,8 +32,10 @@ export function BrandingPreview({
   primaryColor,
   primaryTextColor,
   secondaryColor,
+  secondaryTextColor,
   cornerRadius,
   fontFamily,
+  supportEmail,
 }: BrandingPreviewProps) {
   const { t } = useTranslation();
   const exampleCompany = "Example Company";
@@ -41,6 +46,7 @@ export function BrandingPreview({
       primaryColor={primaryColor}
       primaryTextColor={primaryTextColor}
       secondaryColor={secondaryColor}
+      secondaryTextColor={secondaryTextColor}
       cornerRadius={cornerRadius}
       fontFamily={fontFamily}
       className="overflow-hidden rounded-lg border bg-background"
@@ -109,7 +115,7 @@ export function BrandingPreview({
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t bg-background px-4 py-2.5">
-          <span className="text-table-head text-primary uppercase underline decoration-1">support@recommand.eu</span>
+          <span className="text-table-head text-primary uppercase underline decoration-1">{supportEmail || SUPPORT_EMAIL}</span>
           <span className="text-table-head text-muted-foreground uppercase">{t`Powered by Recommand`}</span>
         </div>
       </div>

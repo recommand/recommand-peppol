@@ -16,12 +16,16 @@ export type BrandingSettings = {
   displayName: string | null;
   primaryColor: string | null;
   primaryTextColor: string | null;
-  /** The page background. */
+  /** The secondary surfaces, such as the summary beside the verification form. */
   secondaryColor: string | null;
+  /** The text colour on the secondary colour; null picks one for contrast. */
+  secondaryTextColor: string | null;
   /** How rounded buttons, inputs and cards are, in pixels; null for the theme's own. */
   cornerRadius: number | null;
   /** One of the fonts in `BRANDING_FONTS`; null for the theme's own. */
   fontFamily: BrandingFontId | null;
+  /** Where the team's customers can ask questions; null shows Recommand's support. */
+  supportEmail: string | null;
 };
 
 export type TeamBranding = BrandingSettings & {
@@ -54,8 +58,10 @@ function toBranding(row: typeof teamBranding.$inferSelect | undefined): TeamBran
     primaryColor,
     primaryTextColor,
     secondaryColor: row?.secondaryColor ?? null,
+    secondaryTextColor: row?.secondaryColor ? row.secondaryTextColor ?? null : null,
     cornerRadius: isBrandingCornerRadius(row?.cornerRadius) ? row.cornerRadius : null,
     fontFamily: isBrandingFontId(row?.fontFamily) ? row.fontFamily : null,
+    supportEmail: row?.supportEmail ?? null,
     logoUrl:
       row?.logoKey && isBrandingLogoEnabled()
         ? presignUrl(row.logoKey, { expiresIn: LOGO_URL_EXPIRY_SECONDS })
@@ -89,8 +95,11 @@ export async function saveTeamBranding(
     // A text colour only means something on a primary colour.
     primaryTextColor: settings.primaryColor ? settings.primaryTextColor : null,
     secondaryColor: settings.secondaryColor,
+    // Likewise, on a secondary colour.
+    secondaryTextColor: settings.secondaryColor ? settings.secondaryTextColor : null,
     cornerRadius: settings.cornerRadius,
     fontFamily: settings.fontFamily,
+    supportEmail: settings.supportEmail,
   };
   const [row] = await db
     .insert(teamBranding)
@@ -187,7 +196,8 @@ async function lookUpPublicBranding(teamId: string): Promise<PublicBranding | nu
     !branding.primaryColor &&
     !branding.secondaryColor &&
     branding.cornerRadius === null &&
-    !branding.fontFamily
+    !branding.fontFamily &&
+    !branding.supportEmail
   ) {
     return null;
   }
@@ -197,7 +207,9 @@ async function lookUpPublicBranding(teamId: string): Promise<PublicBranding | nu
     primaryColor: branding.primaryColor,
     primaryTextColor: branding.primaryTextColor,
     secondaryColor: branding.secondaryColor,
+    secondaryTextColor: branding.secondaryTextColor,
     cornerRadius: branding.cornerRadius,
     fontFamily: branding.fontFamily,
+    supportEmail: branding.supportEmail,
   };
 }

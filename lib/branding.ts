@@ -167,9 +167,12 @@ export type PublicBranding = {
   primaryColor: string | null;
   primaryTextColor: string | null;
   secondaryColor: string | null;
+  secondaryTextColor: string | null;
   /** In pixels. */
   cornerRadius: number | null;
   fontFamily: BrandingFontId | null;
+  /** Where the team's customers can ask questions, instead of Recommand's support. */
+  supportEmail: string | null;
 };
 
 /**
@@ -261,16 +264,43 @@ export function brandingColors({
   primaryColor,
   primaryTextColor,
   secondaryColor,
+  secondaryTextColor = null,
 }: {
   primaryColor: string | null;
   primaryTextColor: string | null;
   secondaryColor: string | null;
+  secondaryTextColor?: string | null;
 }): BrandingColors {
   return {
     primary: primaryColor,
     primaryForeground: primaryColor ? effectiveTextColor(primaryColor, primaryTextColor) : null,
-    secondary: secondaryColor ? { background: secondaryColor, ...pageTextColors(secondaryColor) } : null,
+    secondary: secondaryColor
+      ? { background: secondaryColor, ...secondaryTextColors(secondaryColor, secondaryTextColor) }
+      : null,
   };
+}
+
+/**
+ * The text colours on the secondary colour: the team's own text colour when it set
+ * one, with a softer shade of it for secondary text, otherwise ones picked for
+ * contrast.
+ */
+function secondaryTextColors(
+  background: string,
+  textColor: string | null
+): { foreground: string; mutedForeground: string } {
+  if (!textColor) {
+    return pageTextColors(background);
+  }
+  // The softer shade only where it stays as readable as the team's own colour
+  // allows; a colour that is already hard to read is not made harder.
+  for (const amount of [0.3, 0.2]) {
+    const muted = mixHexColors(textColor, background, amount);
+    if (contrastRatio(muted, background) >= Math.min(MIN_TEXT_CONTRAST, contrastRatio(textColor, background))) {
+      return { foreground: textColor, mutedForeground: muted };
+    }
+  }
+  return { foreground: textColor, mutedForeground: textColor };
 }
 
 /**

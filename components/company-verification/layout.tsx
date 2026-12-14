@@ -45,6 +45,7 @@ export function VerificationLayout({
     branding?: PublicBranding | null;
 }) {
     const { t } = useTranslation();
+    const supportEmail = branding?.supportEmail ?? SUPPORT_EMAIL;
     // The frame is exactly the viewport: the header and footer stay put and only
     // the page between them scrolls, and only when it does not fit.
     const frameClassName = cn("flex h-svh flex-col overflow-hidden", ground === "muted" ? "bg-muted" : "bg-background");
@@ -69,8 +70,8 @@ export function VerificationLayout({
                 <div className={cn(FRAME_WIDTH, "flex flex-wrap items-center justify-between gap-x-4 gap-y-2")}>
                 <div className="flex items-baseline gap-1 text-table-head uppercase">
                     <span className="hidden text-muted-foreground sm:inline">{t`Questions?`}</span>
-                    <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary underline decoration-1 [text-underline-position:from-font]">
-                        {SUPPORT_EMAIL}
+                    <a href={`mailto:${supportEmail}`} className="text-primary underline decoration-1 [text-underline-position:from-font]">
+                        {supportEmail}
                     </a>
                 </div>
                 <nav className="flex items-baseline gap-5 text-table-head uppercase">
@@ -93,6 +94,7 @@ export function VerificationLayout({
                     primaryColor={branding.primaryColor}
                     primaryTextColor={branding.primaryTextColor}
                     secondaryColor={branding.secondaryColor}
+                    secondaryTextColor={branding.secondaryTextColor}
                     cornerRadius={branding.cornerRadius}
                     fontFamily={branding.fontFamily}
                     className={frameClassName}
@@ -256,14 +258,18 @@ export function StatusNote({ children }: { children: ReactNode }) {
     return <div className="rounded-md bg-muted px-4 py-3 text-[13px] leading-[18px] text-pretty text-foreground/80">{children}</div>;
 }
 
-/** A mail link to support that names the company in the subject. */
+/**
+ * A mail link to support that names the company in the subject: the team's own
+ * support address on a branded page that has one, otherwise ours.
+ */
 export function SupportLink({ companyId }: { companyId: string }) {
+    const supportEmail = useVerificationBranding()?.supportEmail ?? SUPPORT_EMAIL;
     return (
         <a
-            href={`mailto:${SUPPORT_EMAIL}?subject=Company Verification Assistance for ${companyId}`}
+            href={`mailto:${supportEmail}?subject=${encodeURIComponent(`Company Verification Assistance for ${companyId}`)}`}
             className="text-primary underline decoration-1 [text-underline-position:from-font] hover:text-primary/80"
         >
-            {SUPPORT_EMAIL}
+            {supportEmail}
         </a>
     );
 }

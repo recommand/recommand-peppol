@@ -212,3 +212,27 @@ describe("branding fonts", () => {
     }
   });
 });
+
+describe("brandingColors with a text colour on the secondary colour", () => {
+  it("uses the team's text colour exactly, with a softer shade that stays readable", () => {
+    const { secondary } = brandingColors({
+      primaryColor: null,
+      primaryTextColor: null,
+      secondaryColor: "#1e1b4b",
+      secondaryTextColor: "#fde68a",
+    });
+    expect(secondary!.foreground).toBe("#fde68a");
+    expect(secondary!.mutedForeground).not.toBe("#fde68a");
+    expect(contrastRatio(secondary!.mutedForeground, "#1e1b4b")).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+  });
+
+  it("does not soften a text colour that already contrasts too little", () => {
+    const { secondary } = brandingColors({
+      primaryColor: null,
+      primaryTextColor: null,
+      secondaryColor: "#ffffff",
+      secondaryTextColor: "#cccccc",
+    });
+    expect(secondary).toMatchObject({ foreground: "#cccccc", mutedForeground: "#cccccc" });
+  });
+});

@@ -62,17 +62,28 @@ const brandingResponse = z
       examples: ["#ffffff"],
     }),
     secondaryColor: z.string().nullable().openapi({
-      description: "The secondary colour, used as the page background, as `#rrggbb`. Null when the page keeps its own background.",
+      description:
+        "The secondary colour, used for the secondary surfaces such as the summary beside the verification form and the background of the status page, as `#rrggbb`. Null when the pages keep their own.",
       examples: ["#fff7e0"],
+    }),
+    secondaryTextColor: z.string().nullable().openapi({
+      description:
+        "The text colour you chose for text on the secondary colour, as `#rrggbb`. Null when a colour is picked automatically.",
+      examples: ["#3b2f00"],
     }),
     cornerRadius: z.number().int().nullable().openapi({
       description:
-        "How rounded buttons, inputs and cards are, as a corner size in pixels: 0 for square corners, up to 24. Null keeps the default rounding (10).",
+        "How rounded buttons, inputs and cards are, as a corner size in pixels: 0 for square corners, up to 24. Null keeps the default rounding (8).",
       examples: [6],
     }),
     fontFamily: z.enum(BRANDING_FONT_IDS).nullable().openapi({
       description: "The font of the pages, from the fixed list of fonts. Null keeps the default font.",
       examples: ["inter"],
+    }),
+    supportEmail: z.string().nullable().openapi({
+      description:
+        "The email address your customers are pointed to with questions about the flow, instead of Recommand's support. Null when not set.",
+      examples: ["support@acme.example"],
     }),
     effectivePrimaryTextColor: z.string().nullable().openapi({
       description:
@@ -172,8 +183,13 @@ const updateBodySchema = z.object({
   }),
   secondaryColor: hexColorSchema.nullable().optional().openapi({
     description:
-      "The secondary colour, used as the page background in both light and dark mode, as `#rrggbb` or `#rgb`. Text on it gets a dark or light colour picked for contrast; cards keep their own background. Leave it out or pass null to keep the page's own background.",
+      "The secondary colour, used in both light and dark mode for the secondary surfaces, such as the summary beside the verification form and the background of the status page, as `#rrggbb` or `#rgb`. Cards, the form, the header and the footer keep their own background. Leave it out or pass null to keep the pages' own.",
     examples: ["#fff7e0"],
+  }),
+  secondaryTextColor: hexColorSchema.nullable().optional().openapi({
+    description:
+      "The colour of text on the secondary colour, as `#rrggbb` or `#rgb`. Leave it out or pass null to have a dark or light colour picked for contrast. Ignored without a secondary colour.",
+    examples: ["#3b2f00"],
   }),
   cornerRadius: z
     .number()
@@ -183,7 +199,7 @@ const updateBodySchema = z.object({
     .nullable()
     .optional()
     .openapi({
-      description: `How rounded buttons, inputs and cards are, as a corner size in pixels: ${BRANDING_CORNER_RADIUS_MIN} for square corners, up to ${BRANDING_CORNER_RADIUS_MAX}. Leave it out or pass null for the default rounding (10).`,
+      description: `How rounded buttons, inputs and cards are, as a corner size in pixels: ${BRANDING_CORNER_RADIUS_MIN} for square corners, up to ${BRANDING_CORNER_RADIUS_MAX}. Leave it out or pass null for the default rounding (8).`,
       examples: [6],
     }),
   fontFamily: z
@@ -193,6 +209,18 @@ const updateBodySchema = z.object({
     .openapi({
       description: `The font of the pages, from a fixed list of openly licensed fonts: ${BRANDING_FONT_IDS.map((id) => `\`${id}\``).join(", ")}. Leave it out or pass null for the default font.`,
       examples: ["inter"],
+    }),
+  supportEmail: z
+    .string()
+    .trim()
+    .email()
+    .max(254)
+    .nullable()
+    .optional()
+    .openapi({
+      description:
+        "The email address your customers are pointed to with questions about the flow, instead of Recommand's support. Leave it out or pass null to show Recommand's support.",
+      examples: ["support@acme.example"],
     }),
 });
 
@@ -224,8 +252,10 @@ async function updateImplementation(c: UpdateContext) {
       primaryColor: body.primaryColor,
       primaryTextColor: body.primaryTextColor ?? null,
       secondaryColor: body.secondaryColor ?? null,
+      secondaryTextColor: body.secondaryTextColor ?? null,
       cornerRadius: body.cornerRadius ?? null,
       fontFamily: body.fontFamily ?? null,
+      supportEmail: body.supportEmail ?? null,
     });
     return c.json(actionSuccess({ branding }));
   } catch (error) {

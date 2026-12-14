@@ -22,7 +22,7 @@ import { useEffect, useId, type ReactNode } from "react";
  *   darkened or lightened.
  * - Secondary colour: the secondary surfaces (`bg-muted`: the summary beside the
  *   form, the ground of the status pages, notes), in both themes, with text on them
- *   in a colour that reads well. Cards inside them keep the theme's own surface,
+ *   in the team's text colour, or else one that reads well. Cards inside them keep the theme's own surface,
  *   so they also get the theme's own text colours back.
  * - Corners: every corner size the page uses, scaled from the team's corner size,
  *   so 0 is square everywhere. Round elements stay round.
@@ -36,6 +36,7 @@ export function BrandingScope({
   primaryColor,
   primaryTextColor,
   secondaryColor,
+  secondaryTextColor = null,
   cornerRadius,
   fontFamily,
   className,
@@ -44,6 +45,8 @@ export function BrandingScope({
   primaryColor: string | null;
   primaryTextColor: string | null;
   secondaryColor: string | null;
+  /** Null picks a dark or light text colour for contrast. */
+  secondaryTextColor?: string | null;
   /** In pixels. */
   cornerRadius: number | null;
   fontFamily: BrandingFontId | null;
@@ -56,6 +59,7 @@ export function BrandingScope({
     primaryColor: normalize(primaryColor),
     primaryTextColor: normalize(primaryTextColor),
     secondaryColor: normalize(secondaryColor),
+    secondaryTextColor: normalize(secondaryTextColor),
   });
   const corners = isBrandingCornerRadius(cornerRadius) ? cornerRadiusValues(cornerRadius) : null;
   const font = isBrandingFontId(fontFamily) ? fontFamily : null;

@@ -1525,14 +1525,7 @@ Loading the sending company's details…,De gegevens van het verzendende bedrijf
 The sending company's details could not be loaded: they are added when the document is sent.,De gegevens van het verzendende bedrijf konden niet worden geladen: ze worden aangevuld bij het verzenden.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Het volgende nummer en IBAN voor dit bedrijf konden niet worden geladen: vul ze zelf in.
 Read the mandate you are about to sign on behalf of {0}. It authorises Recommand to send\, receive and register electronic invoices for the company.,Lees het mandaat dat je op het punt staat te ondertekenen namens {0}. Het machtigt Recommand om elektronische facturen voor het bedrijf te verzenden\, te ontvangen en te registreren.
-Sign the mandate that lets Recommand act for {0} on the Peppol network\, then confirm your identity.,Onderteken het mandaat dat Recommand in staat stelt te handelen voor {0} op het Peppol-netwerk\, bevestig vervolgens je identiteit.
 Powered by Recommand,Mogelijk gemaakt door Recommand
-Use your own background colour,Eigen achtergrondkleur gebruiken
-Secondary colour (page background),Secundaire kleur (paginaachtergrond)
-Used as the page background in light and dark mode. Text on it always gets a dark or light colour that is easy to read; cards keep their own background.,Wordt gebruikt als paginaachtergrond in lichte en donkere modus. Tekst erop krijgt altijd een donkere of lichte kleur die goed leesbaar is; kaarten behouden hun eigen achtergrond.
-Used exactly as chosen for buttons\, icons and links.,Wordt exact zoals gekozen gebruikt voor knoppen\, iconen en links.
-Buttons\, icons and links stand out little from the page background in light or dark mode (contrast {0}:1). Aim for at least 3:1.,Knoppen\, iconen en links springen weinig uit tegen de paginaachtergrond in lichte of donkere modus (contrast {0}:1). Streef naar minstens 3:1.
-The secondary colour has too little contrast with the primary colour (contrast {0}:1)\, so buttons\, icons and links stand out little from the background. Aim for at least 3:1.,De secundaire kleur heeft te weinig contrast met de primaire kleur (contrast {0}:1)\, waardoor knoppen\, iconen en links weinig uitspringen tegen de achtergrond. Streef naar minstens 3:1.
 The text colour has too little contrast with the primary colour (contrast {0}:1)\, so text on buttons is hard to read. Aim for at least 4.5:1.,De tekstkleur heeft te weinig contrast met de primaire kleur (contrast {0}:1)\, waardoor tekst op knoppen moeilijk leesbaar is. Streef naar minstens 4.5:1.
 Corners,Hoeken
 How rounded buttons\, input fields and cards are. Round elements\, such as radio buttons\, stay round.,Hoe afgerond knoppen\, invoervelden en kaarten zijn. Ronde elementen\, zoals keuzerondjes\, blijven rond.
@@ -1546,3 +1539,51 @@ Default font,Standaardlettertype
 Sans-serif,Schreefloos
 Serif,Schreef
 Used for all text on the pages\, including buttons and input fields. All fonts are openly licensed and served by us.,Wordt gebruikt voor alle tekst op de pagina's\, ook op knoppen en in invoervelden. Alle lettertypes hebben een open licentie en worden door ons aangeboden.
+A dark or light text colour is picked automatically for contrast.,Er wordt automatisch een donkere of lichte tekstkleur gekozen voor voldoende contrast.
+Branding is not included in your plan,Branding zit niet in je abonnement
+Branding saved,Branding opgeslagen
+Branding,Branding
+Buttons and links stand out little from the white or dark surfaces\, or from the secondary colour (contrast {0}:1). Aim for at least 3:1.,Knoppen en links springen weinig uit tegen de witte of donkere vlakken of tegen de secundaire kleur (contrast {0}:1). Streef naar minstens 3:1.
+Change logo,Logo wijzigen
+Choose the name\, logo and colours your customers see instead of Recommand's\, for example while they verify a company for you.,Kies de naam\, het logo en de kleuren die je klanten zien in plaats van die van Recommand\, bijvoorbeeld wanneer ze een bedrijf voor je verifiëren.
+Choose the text colour on the primary colour,Tekstkleur op de primaire kleur zelf kiezen
+Choose the text colour on the secondary colour,Tekstkleur op de secundaire kleur zelf kiezen
+Colours,Kleuren
+Could not load branding,Branding kon niet worden geladen
+Could not remove the logo,Het logo kon niet worden verwijderd
+Could not upload the logo,Het logo kon niet worden geüpload
+Display name,Weergavenaam
+Enter a hex colour\, such as #1d4ed8.,Vul een hexkleur in\, zoals #1d4ed8.
+Enter an email address.,Vul een e-mailadres in.
+Forward this request,Dit verzoek doorsturen
+How the company verification page looks with these settings.,Zo ziet de bedrijfsverificatiepagina eruit met deze instellingen.
+Identity verification may have succeeded\, but we could not activate this company on the Peppol network. Please contact,Identiteitsverificatie is mogelijk geslaagd\, maar we konden dit bedrijf niet activeren op het Peppol-netwerk. Neem contact op met
+Logo removed,Logo verwijderd
+Logo upload is not available on this installation.,Een logo uploaden is niet beschikbaar op deze installatie.
+Logo uploaded,Logo geüpload
+Logo,Logo
+No logo,Geen logo
+Only team managers can change the branding.,Alleen teambeheerders kunnen de branding wijzigen.
+PNG\, JPEG\, WebP or SVG\, up to 2 MB. A wide logo\, such as a wordmark\, works best.,PNG\, JPEG\, WebP of SVG\, tot 2 MB. Een breed logo\, zoals een woordmerk\, werkt het best.
+Preview of the branding,Voorbeeld van de branding
+Primary colour,Primaire kleur
+Remove,Verwijderen
+Secondary colour,Secundaire kleur
+Shown at the top of the page when there is no logo\, and as the logo's alternative text.,Wordt bovenaan de pagina getoond als er geen logo is\, en als alternatieve tekst van het logo.
+Support email address,E-mailadres voor ondersteuning
+Support,Ondersteuning
+Text colour on the primary colour,Tekstkleur op de primaire kleur
+Text colour on the secondary colour,Tekstkleur op de secundaire kleur
+The logo is larger than 2 MB.,Het logo is groter dan 2 MB.
+The text colour has too little contrast with the secondary colour (contrast {0}:1)\, so the summary is hard to read. Aim for at least 4.5:1.,De tekstkleur heeft te weinig contrast met de secundaire kleur (contrast {0}:1)\, waardoor de samenvatting moeilijk leesbaar is. Streef naar minstens 4.5:1.
+This payment goes to Recommand\, which runs this verification\, and only serves to verify the company. It is not a subscription or a charge for any services.,Deze betaling gaat naar Recommand\, dat deze verificatie uitvoert\, en dient alleen om het bedrijf te verifiëren. Het is geen abonnement en geen vergoeding voor diensten.
+Upgrade your subscription to show your customers your own name\, logo and colours.,Upgrade je abonnement om je klanten je eigen naam\, logo en kleuren te tonen.
+Upload logo,Logo uploaden
+Use a PNG\, JPEG\, WebP or SVG file.,Gebruik een PNG-\, JPEG-\, WebP- of SVG-bestand.
+Use your own primary colour,Eigen primaire kleur gebruiken
+Use your own secondary colour,Eigen secundaire kleur gebruiken
+Used exactly as chosen for buttons\, links\, focus rings and the progress of the steps.,Wordt exact zoals gekozen gebruikt voor knoppen\, links\, focusranden en de voortgang van de stappen.
+Used in light and dark mode for the summary beside the form\, the background of the status page and notes. The form\, cards\, header and footer keep their own background.,Wordt in lichte en donkere modus gebruikt voor de samenvatting naast het formulier\, de achtergrond van de statuspagina en notities. Het formulier\, kaarten\, de kop- en voettekst behouden hun eigen achtergrond.
+User Settings,Gebruikersinstellingen
+View plans,Abonnementen bekijken
+Where your customers can ask questions about the flow\, shown in the footer and wherever the pages point to support. Leave it empty to point them to Recommand's support.,Waar je klanten terechtkunnen met vragen over het proces. Wordt getoond in de voettekst en overal waar de pagina's naar ondersteuning verwijzen. Laat leeg om naar de ondersteuning van Recommand te verwijzen.
