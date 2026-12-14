@@ -1,6 +1,6 @@
 import type { Company } from "@peppol/data/companies";
 import type { OriginalPayloadContainerFormat } from "@peppol/data/offload/storage";
-import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-formats/types";
+import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import type {
   AnyDocumentType,
   DocumentTypeKey,

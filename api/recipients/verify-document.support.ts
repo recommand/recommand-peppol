@@ -18,7 +18,7 @@ import {
     playgroundRecipientAccepts,
     resolvePlaygroundAddress,
 } from "@peppol/data/playground/recipients";
-import { resolveDocTypeId } from "@peppol/utils/type-repository/receiving-capabilities";
+import { resolveDocTypeId } from "@peppol/utils/type-repository/peppol";
 
 const server = new Server();
 

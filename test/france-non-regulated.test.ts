@@ -3,7 +3,7 @@ import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
   getFranceBillingProcessId,
-} from "../utils/type-repository/document-formats/france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 import { COUNTRIES } from "../utils/countries";
 import {
   frenchCountrySpecificSchema,
@@ -17,11 +17,11 @@ import {
   getPeppolCodecByDocTypeId,
   getPeppolCodecsForType,
   resolvePeppolProcessId,
-} from "../utils/type-repository/document-formats";
-import { receivingCapabilities } from "../utils/type-repository/receiving-capabilities";
-import { peppolUblBis3InvoiceCodec } from "../utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
-import { ublFranceCiusInvoiceCodec } from "../utils/type-repository/document-formats/ubl-france-cius-invoice";
-import { facturXFranceCodec } from "../utils/type-repository/document-formats/facturx-france";
+  receivingCapabilities,
+} from "@peppol/utils/type-repository/peppol";
+import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
+import { ublFranceCiusInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-invoice";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
 import { isFranceRegulatedSendingSupported } from "../utils/pipelines/sending/france-regulated-guard";
 
 const PEPPOL_BILLING_PROCESS_ID =

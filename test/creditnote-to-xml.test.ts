@@ -6,8 +6,8 @@ import { parseCreditNoteFromXML } from "@peppol/utils/parsing/creditnote/peppol-
 import { parseCreditNoteFromCII } from "@peppol/utils/parsing/creditnote/cii-d22b/from-xml";
 import { sendDocumentViaAPI, validateXml } from "./utils/utils";
 import { XMLParser } from "fast-xml-parser";
-import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-formats/cii-d22b-france-cius";
-import { facturXFranceCodec } from "@peppol/utils/type-repository/document-formats/facturx-france";
+import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
 
 const peppolBillingProfile = {
     customizationId:

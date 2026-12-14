@@ -3,8 +3,8 @@ import type {
   AnyDocumentType,
   ParsedDocumentOf,
   RawDocumentOf,
-} from "../document-types/types";
-import type { DetectionContext, ParsedXmlDocument } from "./xml-detection";
+} from "@peppol/utils/type-repository/document-types/types";
+import type { DetectionContext, ParsedXmlDocument } from "@peppol/utils/type-repository/document-codecs/xml-detection";
 
 type EncodeContext = {
   processId?: string;

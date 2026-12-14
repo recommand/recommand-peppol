@@ -9,12 +9,12 @@ import {
   detectPeppolCodec,
   getPeppolCodec,
   getPeppolCodecByDocTypeId,
-} from "../utils/type-repository/document-formats";
+} from "@peppol/utils/type-repository/peppol";
 import { invoiceDocumentType } from "../utils/type-repository/document-types/invoice";
 import { creditNoteDocumentType } from "../utils/type-repository/document-types/creditNote";
 import { prepareIncomingDocument } from "../utils/pipelines/receiving/prepare-document";
 import { prepareXmlDocument } from "../utils/pipelines/sending/prepare-xml-document";
-import { selectPeppolCodecAndProcess } from "../utils/pipelines/sending/select-format";
+import { selectPeppolCodecAndProcess } from "@peppol/utils/pipelines/sending/select-peppol-codec";
 import { validateXml } from "./utils/utils";
 
 // XRechnung 3.0 as formats of its own: written from JSON, detected in raw XML,

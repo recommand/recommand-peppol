@@ -1,8 +1,7 @@
-import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
+import { peppolCodecs, getValidationProfile } from "@peppol/utils/type-repository/peppol";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { validateXmlDocument } from "../data/validation/client";
-import { getValidationProfile } from "../utils/type-repository/document-formats";
-import { facturXFranceCodec } from "../utils/type-repository/document-formats/facturx-france";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
 import { validateDocument } from "../utils/pipelines/sending/validate-document";
 
 describe("validation profile", () => {

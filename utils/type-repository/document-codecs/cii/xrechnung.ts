@@ -4,12 +4,12 @@ import { creditNoteToCII } from "@peppol/utils/parsing/creditnote/cii-d22b/to-xm
 import { parseCreditNoteFromCII } from "@peppol/utils/parsing/creditnote/cii-d22b/from-xml";
 import { assertXRechnungRequirements } from "@peppol/utils/parsing/xrechnung/requirements";
 import { UserFacingError } from "@peppol/utils/util";
-import { invoiceDocumentType } from "../document-types/invoice";
-import { creditNoteDocumentType } from "../document-types/creditNote";
-import { ciiDocumentType } from "./cii-document-type";
-import { ciiGuidelineId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
-import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "./xrechnung";
+import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
+import { ciiDocumentType } from "@peppol/utils/type-repository/document-codecs/cii/document-type";
+import { ciiGuidelineId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "@peppol/utils/type-repository/document-codecs/xrechnung";
 
 /**
  * XRechnung in UN/CEFACT CII. Peppol identifies it by the D16B schema version EN 16931

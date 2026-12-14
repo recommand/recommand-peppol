@@ -11,7 +11,7 @@ import {
   frenchB2CReportSchema,
   getFrenchB2CReportDocumentProfile,
 } from "../utils/parsing/b2c-reporting/france";
-import { peppolUblBis3InvoiceCodec } from "../utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
+import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
 
 const company = {
   id: "cmp_1",

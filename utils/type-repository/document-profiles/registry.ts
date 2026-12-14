@@ -1,7 +1,4 @@
-import type {
-  AnyDocumentCodec,
-  AnyPeppolCodec,
-} from "@peppol/utils/type-repository/document-formats/types";
+import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import type { DocumentTypeKey } from "@peppol/utils/type-repository/document-types/keys";
 import {
   documentProfiles,
@@ -9,27 +6,27 @@ import {
   type ProfileOperation,
   resolveDocumentProfile,
 } from "@peppol/utils/type-repository/document-profiles/catalogue";
-import { facturXEn16931Codec } from "@peppol/utils/type-repository/document-formats/facturx-en16931";
-import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
-import { peppolUblBis3CreditnoteCodec } from "@peppol/utils/type-repository/document-formats/peppol-ubl-bis3-creditnote";
-import { peppolUblSelfbillingInvoiceCodec } from "@peppol/utils/type-repository/document-formats/peppol-ubl-selfbilling-invoice";
-import { peppolUblSelfbillingCreditnoteCodec } from "@peppol/utils/type-repository/document-formats/peppol-ubl-selfbilling-creditnote";
-import { peppolUblMlrCodec } from "@peppol/utils/type-repository/document-formats/peppol-ubl-mlr";
-import { siUblInvoiceCodec } from "@peppol/utils/type-repository/document-formats/si-ubl-invoice";
-import { siUblCreditnoteCodec } from "@peppol/utils/type-repository/document-formats/si-ubl-creditnote";
-import { xrechnungUblInvoiceCodec } from "@peppol/utils/type-repository/document-formats/xrechnung-ubl-invoice";
-import { xrechnungUblCreditnoteCodec } from "@peppol/utils/type-repository/document-formats/xrechnung-ubl-creditnote";
-import { xrechnungCiiCodec } from "@peppol/utils/type-repository/document-formats/xrechnung-cii";
-import { ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-formats/cii-d22b-en16931";
-import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-formats/cii-d22b-france-cius";
-import { ciiD22bFranceExtendedCodec } from "@peppol/utils/type-repository/document-formats/cii-d22b-france-extended";
-import { ublFranceCiusInvoiceCodec } from "@peppol/utils/type-repository/document-formats/ubl-france-cius-invoice";
-import { ublFranceCiusCreditnoteCodec } from "@peppol/utils/type-repository/document-formats/ubl-france-cius-creditnote";
-import { ublFranceExtendedInvoiceCodec } from "@peppol/utils/type-repository/document-formats/ubl-france-extended-invoice";
-import { ublFranceExtendedCreditnoteCodec } from "@peppol/utils/type-repository/document-formats/ubl-france-extended-creditnote";
-import { facturXFranceCodec } from "@peppol/utils/type-repository/document-formats/facturx-france";
-import { franceCdarCodec } from "@peppol/utils/type-repository/document-formats/france-cdar";
-import { peppolUblInvoiceResponseCodec } from "@peppol/utils/type-repository/document-formats/peppol-ubl-invoice-response";
+import { facturXEn16931Codec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-en16931";
+import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
+import { peppolUblBis3CreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-creditnote";
+import { peppolUblSelfbillingInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-self-billing-invoice";
+import { peppolUblSelfbillingCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-self-billing-creditnote";
+import { peppolUblMlrCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-message-level-response";
+import { siUblInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/si-ubl-invoice";
+import { siUblCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/si-ubl-creditnote";
+import { xrechnungUblInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/xrechnung-invoice";
+import { xrechnungUblCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/xrechnung-creditnote";
+import { xrechnungCiiCodec } from "@peppol/utils/type-repository/document-codecs/cii/xrechnung";
+import { ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
+import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
+import { ciiD22bFranceExtendedCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-extended";
+import { ublFranceCiusInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-invoice";
+import { ublFranceCiusCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-creditnote";
+import { ublFranceExtendedInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-invoice";
+import { ublFranceExtendedCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-creditnote";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
+import { franceCdarCodec } from "@peppol/utils/type-repository/document-codecs/cdar/france";
+import { peppolUblInvoiceResponseCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-invoice-response";
 
 const codecsByProfile: Record<DocumentProfileId, readonly AnyDocumentCodec[]> = {
   "peppol-bis-billing-3-ubl": [peppolUblBis3InvoiceCodec, peppolUblBis3CreditnoteCodec],
@@ -58,12 +55,6 @@ export const registeredProfiles = documentProfiles.map((profile) => ({
 }));
 
 export const documentCodecs = Object.values(codecsByProfile).flat();
-
-export function hasPeppolBinding(codec: AnyDocumentCodec): codec is AnyPeppolCodec {
-  return codec.peppol !== undefined;
-}
-
-export const peppolCodecs = documentCodecs.filter(hasPeppolBinding);
 
 export function getDocumentProfileId(codec: AnyDocumentCodec) {
   return registeredProfiles.find(({ codecs }) => codecs.includes(codec))?.id;

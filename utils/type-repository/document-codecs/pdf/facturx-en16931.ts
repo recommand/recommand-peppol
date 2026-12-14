@@ -2,9 +2,9 @@ import { embedZugferd } from "@peppol/data/factur-x/client";
 import { findFirstEmbeddedPdfAttachment } from "@peppol/utils/pdf-attachment-helper";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import { UserFacingError } from "@peppol/utils/util";
-import { ciiD22bEn16931Codec as cii } from "@peppol/utils/type-repository/document-formats/cii-d22b-en16931";
-import { facturXContainer } from "@peppol/utils/type-repository/document-formats/facturx-container";
-import type { DocumentCodec } from "@peppol/utils/type-repository/document-formats/types";
+import { ciiD22bEn16931Codec as cii } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
+import { facturXContainer } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-container";
+import type { DocumentCodec } from "@peppol/utils/type-repository/document-codecs/types";
 
 export function splitFacturXAttachments(files: Attachment[] | null | undefined) {
   const layout = findFirstEmbeddedPdfAttachment(files);

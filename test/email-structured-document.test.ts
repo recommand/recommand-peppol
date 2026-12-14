@@ -12,9 +12,11 @@ import { SendingFailure } from "../utils/pipelines/sending/errors";
 import { assertNotFranceRegulatedByEmailOnly } from "../utils/pipelines/sending/france-regulated-guard";
 import { prepareJsonDocument } from "../utils/pipelines/sending/prepare-json-document";
 import { validateDocument } from "../utils/pipelines/sending/validate-document";
-import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
-import { getPeppolCodec } from "../utils/type-repository/document-formats";
-import { getReceivingCapability } from "../utils/type-repository/receiving-capabilities";
+import {
+  peppolCodecs,
+  getPeppolCodec,
+  getReceivingCapability,
+} from "@peppol/utils/type-repository/peppol";
 
 const BIS3_INVOICE =
   "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1";

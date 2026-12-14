@@ -11,10 +11,9 @@ import { prepareXmlDocument } from "@peppol/utils/pipelines/sending/prepare-xml-
 import { parseInvoiceResponseFromXML } from "@peppol/utils/parsing/invoice-response/from-xml";
 import { INVOICE_RESPONSE_STATUSES } from "@peppol/utils/invoice-responses";
 import { sendDocumentSchema } from "@peppol/utils/parsing/send-document";
-import { detectPeppolCodec } from "@peppol/utils/type-repository/document-formats";
-import { peppolUblInvoiceResponseCodec } from "@peppol/utils/type-repository/document-formats/peppol-ubl-invoice-response";
+import { detectPeppolCodec, resolveDocTypeId } from "@peppol/utils/type-repository/peppol";
+import { peppolUblInvoiceResponseCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-invoice-response";
 import { invoiceResponseDocumentType } from "@peppol/utils/type-repository/document-types/invoiceResponse";
-import { resolveDocTypeId } from "@peppol/utils/type-repository/receiving-capabilities";
 
 const PROCESS_ID = "urn:fdc:peppol.eu:poacc:bis:invoice_response:3";
 const BILLING_WITH_RESPONSE = "urn:peppol:bis:billing_with_response";

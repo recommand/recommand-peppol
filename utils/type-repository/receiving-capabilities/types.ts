@@ -1,6 +1,1 @@
-export type ReceivingCapability = {
-  formatKey: string;
-  translatableTitle: string;
-  docTypeId: string;
-  processId: string;
-};
+export type { ReceivingCapability } from "@peppol/utils/type-repository/peppol";

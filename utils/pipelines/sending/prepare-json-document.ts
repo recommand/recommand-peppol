@@ -1,12 +1,12 @@
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import { generateAndAttachRepositoryPdf } from "@peppol/utils/pdf-attachment-helper";
 import { UserFacingError } from "@peppol/utils/util";
-import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-formats/types";
+import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { emailRecipientAddress } from "./email-recipient-address";
 import { SendingFailure } from "./errors";
-import { selectPeppolCodecAndProcess, type PeppolSelection } from "./select-format";
+import { selectPeppolCodecAndProcess, type PeppolSelection } from "@peppol/utils/pipelines/sending/select-peppol-codec";
 import type { PreparedDocument, SendingContext, SendingInput } from "./types";
 
 const NULL_RECIPIENT_ADDRESS = "0000:0000";

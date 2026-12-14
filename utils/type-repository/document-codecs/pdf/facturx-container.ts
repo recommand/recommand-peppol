@@ -3,7 +3,7 @@ import { findFirstEmbeddedPdfAttachment } from "@peppol/utils/pdf-attachment-hel
 import { UserFacingError } from "@peppol/utils/util";
 import type { Invoice } from "@peppol/utils/parsing/invoice/schemas";
 import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
-import type { DocumentContainer } from "@peppol/utils/type-repository/document-formats/types";
+import type { DocumentContainer } from "@peppol/utils/type-repository/document-codecs/types";
 
 export function facturXContainer(
   embed: typeof generateFacturXDocument,

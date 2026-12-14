@@ -1,8 +1,8 @@
 import { messageLevelResponseToXML } from "@peppol/utils/parsing/message-level-response/to-xml";
 import { parseMessageLevelResponseFromXML } from "@peppol/utils/parsing/message-level-response/from-xml";
-import { messageLevelResponseDocumentType } from "../document-types/messageLevelResponse";
-import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import { messageLevelResponseDocumentType } from "@peppol/utils/type-repository/document-types/messageLevelResponse";
+import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
 
 const customizationId = "urn:fdc:peppol.eu:poacc:trns:mlr:3";
 const defaultProcessId = "urn:fdc:peppol.eu:poacc:bis:mlr:3";

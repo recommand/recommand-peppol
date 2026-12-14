@@ -9,8 +9,7 @@ import {
 } from "../utils/parsing/b2c-reporting/france";
 import { sendDocumentSchema } from "../utils/parsing/send-document";
 import { REPORTING_DOCUMENT_TYPE_KEYS } from "../utils/type-repository/document-types/keys";
-import { peppolCodecs } from "../utils/type-repository/document-profiles/registry";
-import { receivingCapabilities } from "../utils/type-repository/receiving-capabilities";
+import { peppolCodecs, receivingCapabilities } from "@peppol/utils/type-repository/peppol";
 
 const declarant = {
   siren: "123456789",

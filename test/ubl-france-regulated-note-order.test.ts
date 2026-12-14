@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { ublFranceCiusInvoiceCodec } from "../utils/type-repository/document-formats/ubl-france-cius-invoice";
-import { ublFranceCiusCreditnoteCodec } from "../utils/type-repository/document-formats/ubl-france-cius-creditnote";
-import { ublFranceExtendedInvoiceCodec } from "../utils/type-repository/document-formats/ubl-france-extended-invoice";
-import { ublFranceExtendedCreditnoteCodec } from "../utils/type-repository/document-formats/ubl-france-extended-creditnote";
+import { ublFranceCiusInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-invoice";
+import { ublFranceCiusCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-creditnote";
+import { ublFranceExtendedInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-invoice";
+import { ublFranceExtendedCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-creditnote";
 import type { Invoice } from "../utils/parsing/invoice/schemas";
 import type { CreditNote } from "../utils/parsing/creditnote/schemas";
 import { validateXml } from "./utils/utils";
