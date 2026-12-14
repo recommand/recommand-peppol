@@ -3,58 +3,21 @@ import { StatusPixel } from "@core/components/ui/status-pixel";
 import { useTranslation } from "@core/hooks/use-translation";
 import { formatDate } from "@core/lib/date-format";
 import { formatNumber } from "@core/lib/number-format";
-import type { TransmittedDocuments } from "@peppol/api/documents";
+import type { Overview } from "@peppol/api/overview";
 import { UNKNOWN_OUTCOME_AFTER_MS } from "@peppol/lib/client/document-status";
-import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 import type { FailingWebhook } from "@peppol/components/overview/use-overview-health";
 import { rc } from "@recommand/lib/client";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-const client = rc<TransmittedDocuments>("peppol");
-
-type DocumentsQuery = {
-  deliveryFailed?: "true";
-  deliveryStatus?: "pending";
-  from?: Date;
-  to?: Date;
-};
-
-/**
- * How far back sends count. A send that failed long ago and was never sent
- * again would otherwise stay here for good, with nothing to clear it; the
- * documents list keeps every one of them.
- */
-const ATTENTION_WINDOW_DAYS = 30;
-const ATTENTION_WINDOW_MS = ATTENTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+const overviewClient = rc<Overview>("peppol");
 
 type DocumentsSample = {
   total: number;
   /** What the first documents are about: their number and the other party. */
   first: { number: string | null; counterparty: string | null }[];
 };
-
-/** How many documents match, with the first few, for a line of context. */
-async function sampleDocuments(
-  teamId: string,
-  companyIds: string[],
-  query: DocumentsQuery
-): Promise<DocumentsSample | null> {
-  const response = await client[":teamId"]["documents"].$get({
-    param: { teamId },
-    query: { ...query, companyId: companyIds, page: 1, limit: 3, excludeAttachments: "true" },
-  });
-  const json = await response.json();
-  if (!json.success) return null;
-  return {
-    total: json.pagination.total,
-    first: json.documents.map((document) => {
-      const summary = getDocumentSummary(document);
-      return { number: summary.number, counterparty: summary.counterpartyName ?? summary.counterpartyAddress };
-    }),
-  };
-}
 
 /** The first names in a list, and how many more there are. */
 function namesWithMore(names: (string | null)[], total: number): string {
@@ -114,16 +77,14 @@ export function NeedsAttention({
     setIsLoading(true);
     (async () => {
       try {
-        const now = Date.now();
-        const from = new Date(now - ATTENTION_WINDOW_MS);
-        const [failedSample, unknownSample] = await Promise.all([
-          sampleDocuments(teamId, companyIds, { deliveryFailed: "true", from }),
-          sampleDocuments(teamId, companyIds, {
-            deliveryStatus: "pending",
-            from,
-            to: new Date(now - UNKNOWN_OUTCOME_AFTER_MS),
-          }),
-        ]);
+        // One call holds both: the failed sends and those of unknown outcome.
+        const response = await overviewClient[":teamId"]["overview"]["attention"].$get({
+          param: { teamId },
+          query: { companyId: companyIds },
+        });
+        const json = await response.json();
+        const failedSample = json.success ? json.attention.failed : null;
+        const unknownSample = json.success ? json.attention.unknownOutcome : null;
         if (cancelled) return;
         setFailed(failedSample);
         setUnknown(unknownSample);

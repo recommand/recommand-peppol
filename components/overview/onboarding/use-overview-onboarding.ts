@@ -1,15 +1,13 @@
-import type { ApiKeys } from "@core/api/api-keys";
 import { useOnboardingSteps, type OnboardingStep } from "@core/lib/onboarding-store";
 import { useUserStore } from "@core/lib/user-store";
 import type { Overview } from "@peppol/api/overview";
-import { getCompanyVerificationState, useTeamVerificationSettings } from "@peppol/components/companies/peppol-status";
-import { type FailingWebhook, useWebhookHealth } from "@peppol/components/overview/use-overview-health";
+import { getCompanyVerificationState } from "@peppol/components/companies/peppol-status";
+import type { FailingWebhook, WebhookHealth } from "@peppol/components/overview/use-overview-health";
 import { getPlayground } from "@peppol/lib/client/playgrounds";
 import { rc } from "@recommand/lib/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 const overviewClient = rc<Overview>("peppol");
-const apiKeysClient = rc<ApiKeys>("core");
 
 /**
  * The steps that follow sign-up, on the overview only: the sign-up flow does
@@ -87,8 +85,6 @@ export function useOverviewOnboarding(teamId: string): {
 } {
   const signUpRegistry = useOnboardingSteps();
   const completedSteps = useUserStore((store) => store.completedOnboardingSteps);
-  const verificationSettings = useTeamVerificationSettings();
-  const webhookHealth = useWebhookHealth(teamId);
   const [revision, setRevision] = useState(0);
   const [facts, setFacts] = useState<{
     teamId: string;
@@ -96,6 +92,8 @@ export function useOverviewOnboarding(teamId: string): {
     isDocumentAccessDenied: boolean;
     isPlayground: boolean;
     apiKeys: number | null;
+    verificationSettings: Pick<Parameters<typeof getCompanyVerificationState>[1], "verificationRequirements" | "useTestNetwork">;
+    webhookHealth: WebhookHealth | null;
     hasDocument: boolean;
     hasSentPlaygroundDocument: boolean;
     playgroundTeamId: string | null;
@@ -108,36 +106,30 @@ export function useOverviewOnboarding(teamId: string): {
     if (!teamId) return;
     let cancelled = false;
     (async () => {
-      const [onboarding, apiKeys, playground] = await Promise.all([
-        (async () => {
-          try {
-            const response = await overviewClient[":teamId"]["overview"]["onboarding"].$get({ param: { teamId } });
-            if (response.status === 403) return "denied" as const;
-            const json = await response.json();
-            return json.success ? json.onboarding : null;
-          } catch {
-            return null;
-          }
-        })(),
-        (async () => {
-          try {
-            const response = await apiKeysClient[":teamId"]["api-keys"].$get({ param: { teamId } });
-            const json = await response.json();
-            return json.success ? json.apiKeys : null;
-          } catch {
-            return null;
-          }
-        })(),
-        getPlayground(teamId).catch(() => null),
-      ]);
+      // One call holds the team's settings, API keys and webhook health too.
+      const onboarding = await (async () => {
+        try {
+          const response = await overviewClient[":teamId"]["overview"]["onboarding"].$get({ param: { teamId } });
+          if (response.status === 403) return "denied" as const;
+          const json = await response.json();
+          return json.success ? json.onboarding : null;
+        } catch {
+          return null;
+        }
+      })();
       if (cancelled) return;
       if (!onboarding || onboarding === "denied") {
+        // Whether the team is a playground still decides the quota card.
+        const playground = await getPlayground(teamId).catch(() => null);
+        if (cancelled) return;
         setFacts({
           teamId,
           failed: true,
           isDocumentAccessDenied: onboarding === "denied",
           isPlayground: playground?.isPlayground ?? false,
           apiKeys: null,
+          verificationSettings: { verificationRequirements: null, useTestNetwork: false },
+          webhookHealth: null,
           hasDocument: false,
           hasSentPlaygroundDocument: false,
           playgroundTeamId: null,
@@ -145,15 +137,17 @@ export function useOverviewOnboarding(teamId: string): {
         });
         return;
       }
-      const now = Date.now();
       setFacts({
         teamId,
         failed: false,
         isDocumentAccessDenied: false,
-        isPlayground: playground?.isPlayground ?? false,
-        apiKeys: apiKeys
-          ? apiKeys.filter((key) => !key.expiresAt || new Date(key.expiresAt).getTime() > now).length
-          : null,
+        isPlayground: onboarding.team.isPlayground,
+        apiKeys: onboarding.apiKeys,
+        verificationSettings: {
+          verificationRequirements: onboarding.team.verificationRequirements,
+          useTestNetwork: onboarding.team.useTestNetwork,
+        },
+        webhookHealth: onboarding.webhookHealth,
         hasDocument: onboarding.hasDocument,
         hasSentPlaygroundDocument: onboarding.hasSentPlaygroundDocument,
         playgroundTeamId: onboarding.playgroundTeamId,
@@ -166,7 +160,7 @@ export function useOverviewOnboarding(teamId: string): {
   }, [teamId, revision]);
 
   const state = useMemo((): OverviewOnboardingState | null => {
-    if (!facts || facts.teamId !== teamId || !verificationSettings.isLoaded || webhookHealth.isLoading) return null;
+    if (!facts || facts.teamId !== teamId) return null;
 
     const skipped = new Set(
       completedSteps.filter((step) => step.teamId === teamId).map((step) => step.stepId)
@@ -179,7 +173,7 @@ export function useOverviewOnboarding(teamId: string): {
       (company) =>
         getCompanyVerificationState(
           { country: company.country as Parameters<typeof getCompanyVerificationState>[0]["country"], isVerified: company.isVerified },
-          verificationSettings
+          facts.verificationSettings
         ).required
     );
     const verifiedCompany = facts.companies.find((company) => company.isVerified) ?? null;
@@ -189,7 +183,7 @@ export function useOverviewOnboarding(teamId: string): {
         unverifiedCompanies.find((company) => company.verification !== null) ??
         unverifiedCompanies[0] ??
         null);
-    const webhooks = webhookHealth.health?.webhooks ?? null;
+    const webhooks = facts.webhookHealth?.webhooks ?? null;
     const done = {
       verification: companyToVerify === null || skipped.has(OVERVIEW_ONBOARDING_STEPS.VERIFICATION),
       apiKey: facts.apiKeys === null || facts.apiKeys > 0 || skipped.has(OVERVIEW_ONBOARDING_STEPS.API_KEY),
@@ -211,7 +205,7 @@ export function useOverviewOnboarding(teamId: string): {
       unverifiedCompanies,
       apiKeys: facts.apiKeys,
       webhooks,
-      failingWebhooks: webhookHealth.health?.failing ?? [],
+      failingWebhooks: facts.webhookHealth?.failing ?? [],
       hasDocument: facts.hasDocument,
       hasSentPlaygroundDocument: !facts.isPlayground && facts.hasSentPlaygroundDocument,
       playgroundTeamId: facts.playgroundTeamId,
@@ -224,7 +218,7 @@ export function useOverviewOnboarding(teamId: string): {
       isDocumentAccessDenied: facts.isDocumentAccessDenied,
       hasFailed: facts.failed,
     };
-  }, [facts, teamId, verificationSettings, webhookHealth, completedSteps, signUpRegistry]);
+  }, [facts, teamId, completedSteps, signUpRegistry]);
 
   return { state, reload };
 }
