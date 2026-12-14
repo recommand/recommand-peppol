@@ -34,9 +34,10 @@ async function seedRuleDelivery(
   deliveryCount += 1;
   await pool.query(
     `INSERT INTO rule_action_deliveries
-       (id, rule_id, action_index, action_type, action_version, event_id, event_type, team_id, idempotency_key,
-        payload, status, last_response_status, created_at)
-     VALUES ($1, $2, $3, 'webhook', 1, $4, 'peppol.document.delivery_status.v1', $5, $6, '{}', $7, $8, $9)`,
+       (id, rule_id, action_index, action_type, action_version, event_id, event_type, team_id,
+        aggregate_type, aggregate_id, idempotency_key, payload, status, last_response_status, created_at)
+     VALUES ($1, $2, $3, 'webhook', 1, $4, 'peppol.document.delivery_status.v1', $5,
+             'peppol.document', 'doc_test', $6, '{}', $7, $8, $9)`,
     [
       `rad_test_${deliveryCount}`,
       ruleId,

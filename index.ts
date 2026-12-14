@@ -17,6 +17,7 @@ import arratechWebhookServer from "./api/internal/arratech-webhook";
 import postmarkWebhookServer from "./api/internal/postmark-webhook";
 import transmittedDocumentsServer from "./api/documents";
 import overviewServer from "./api/overview";
+import deliveryLogServer from "./api/delivery-log";
 import { generateSpecs, type GenerateSpecOptions } from "hono-openapi";
 import type { Context } from "hono";
 import webhooksServer from "./api/webhooks";
@@ -257,6 +258,7 @@ for (const prefix of ["/peppol/", "/v1/"]) {
   server.route(prefix, companiesServer);
   server.route(prefix, transmittedDocumentsServer);
   server.route(prefix, overviewServer);
+  server.route(prefix, deliveryLogServer);
   server.route(prefix, recipientServer);
   server.route(prefix, receivingCapabilitiesServer);
   server.route(prefix + "internal/", receiveDocumentServer);

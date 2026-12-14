@@ -6,6 +6,7 @@ import {
   FileText,
   LayoutDashboard,
   Tag,
+  ScrollText,
   Workflow,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
@@ -138,12 +139,21 @@ export default function Main({ children }: { children: React.ReactNode }) {
     });
 
     registerMenuItem({
+      id: "automation.delivery-log",
+      groupId: "automation",
+      title: t`Delivery log`,
+      icon: ScrollText,
+      href: "/delivery-log",
+      order: 1,
+    });
+
+    registerMenuItem({
       id: "automation.labels",
       groupId: "automation",
       title: t`Labels`,
       icon: Tag,
       href: "/labels",
-      order: 1,
+      order: 2,
     });
 
     registerMenuItem({

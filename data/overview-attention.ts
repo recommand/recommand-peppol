@@ -1,4 +1,5 @@
 import { getTransmittedDocuments } from "@peppol/data/transmitted-documents";
+import { countTeamRuleDeliveries, listTeamRuleDeliveries } from "@core/data/rules/team-deliveries";
 import { UNKNOWN_OUTCOME_AFTER_MS } from "@peppol/lib/client/document-status";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 
@@ -53,4 +54,30 @@ export async function getOverviewAttention(teamId: string, companyIds: string[])
     sample({ deliveryStatus: "pending", to: new Date(now - UNKNOWN_OUTCOME_AFTER_MS) }),
   ]);
   return { failed, unknownOutcome };
+}
+
+export type FailedRuleDeliveries = {
+  total: number;
+  /** The rules of the newest failed deliveries. */
+  first: { ruleName: string; target: string | null }[];
+  /** Where the count starts; the delivery log link filters from here, so the rows match. */
+  since: Date;
+};
+
+/**
+ * The deliveries of the team's rules (webhooks and emails) of the last 30 days that
+ * failed, whether or not they will be retried. Test deliveries do not count.
+ */
+export async function getFailedRuleDeliveries(teamId: string): Promise<FailedRuleDeliveries> {
+  const since = new Date(Date.now() - ATTENTION_WINDOW_MS);
+  const filter = { outcome: "failed" as const, test: false, since };
+  const [total, { deliveries }] = await Promise.all([
+    countTeamRuleDeliveries(teamId, filter),
+    listTeamRuleDeliveries(teamId, filter, { limit: SAMPLE_SIZE }),
+  ]);
+  return {
+    total,
+    first: deliveries.map((delivery) => ({ ruleName: delivery.ruleName, target: delivery.target })),
+    since,
+  };
 }

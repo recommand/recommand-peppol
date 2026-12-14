@@ -8,7 +8,7 @@ import { FilterTabs } from "@core/components/filter-tabs";
 import { PageTemplate } from "@core/components/page-template";
 import { wildcardEventType } from "@core/components/rules/rule-constants";
 import { requestJson } from "@core/components/rules/rules-api";
-import type { RuleDeliveryDto, RuleDto } from "@core/components/rules/types";
+import type { RuleDeliverySummaryDto, RuleDto, RuleListItemDto } from "@core/components/rules/types";
 import { Badge } from "@core/components/ui/badge";
 import { Button } from "@core/components/ui/button";
 import {
@@ -53,6 +53,7 @@ import {
   useRuleContext,
 } from "@peppol/components/rules/rules-data";
 import { formatSampleWebhookBody, getSampleWebhookBody } from "@peppol/lib/client/webhook-samples";
+import { deliveryLogHref } from "@peppol/components/delivery-log/types";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import {
   type ColumnDef,
@@ -69,9 +70,9 @@ type View = (typeof VIEWS)[number];
 const STATUS_FILTERS = ["all", "enabled", "disabled"] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
 
-/** The page of a rule with its deliveries open. */
+/** The Delivery log filtered on one rule. */
 function deliveriesHref(ruleId: string) {
-  return `/webhooks/${ruleId}?tab=deliveries`;
+  return deliveryLogHref({ rule: ruleId });
 }
 
 export default function Page() {
@@ -86,7 +87,7 @@ export default function Page() {
   });
 
   const [rules, setRules] = useState<RuleDto[]>([]);
-  const [lastDeliveries, setLastDeliveries] = useState<Record<string, RuleDeliveryDto | undefined>>({});
+  const [lastDeliveries, setLastDeliveries] = useState<Record<string, RuleDeliverySummaryDto | undefined>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [globalFilter, setGlobalFilter] = useState("");
   const [ruleToDelete, setRuleToDelete] = useState<RuleDto | null>(null);
@@ -124,22 +125,14 @@ export default function Page() {
     }
 
     try {
-      const teamPath = `/${activeTeam.id}`;
-      const json = await requestJson(`${teamPath}/rules`);
+      // Each rule comes with its most recent delivery.
+      const json = await requestJson(`/${activeTeam.id}/rules`);
       if (!json.success) throw new Error(stringifyActionFailure(json.errors));
-      const loaded = json.rules as RuleDto[];
-      setRules(loaded);
-
-      const entries = await Promise.all(
-        loaded.map(async (rule) => {
-          const deliveriesJson = await requestJson(`${teamPath}/rules/${rule.id}/deliveries?page=1&limit=1`);
-          return [
-            rule.id,
-            deliveriesJson.success ? (deliveriesJson.deliveries as RuleDeliveryDto[])[0] : undefined,
-          ] as const;
-        })
+      const loaded = json.rules as RuleListItemDto[];
+      setRules(loaded.map(({ lastDelivery: _lastDelivery, ...rule }) => rule));
+      setLastDeliveries(
+        Object.fromEntries(loaded.map((rule) => [rule.id, rule.lastDelivery ?? undefined]))
       );
-      setLastDeliveries(Object.fromEntries(entries));
     } catch (error) {
       console.error(error);
       toast.error(t`Failed to load rules and event metadata`);

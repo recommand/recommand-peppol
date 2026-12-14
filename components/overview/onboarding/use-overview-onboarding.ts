@@ -2,7 +2,7 @@ import { useOnboardingSteps, type OnboardingStep } from "@core/lib/onboarding-st
 import { useUserStore } from "@core/lib/user-store";
 import type { Overview } from "@peppol/api/overview";
 import { getCompanyVerificationState } from "@peppol/components/companies/peppol-status";
-import type { FailingWebhook, WebhookHealth } from "@peppol/components/overview/use-overview-health";
+import type { FailedRuleDeliveries, WebhookHealth } from "@peppol/components/overview/use-overview-health";
 import { getPlayground } from "@peppol/lib/client/playgrounds";
 import { rc } from "@recommand/lib/client";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -54,7 +54,8 @@ export type OverviewOnboardingState = {
   apiKeys: number | null;
   /** Webhook endpoints in the team's enabled rules, or null when the user may not see the rules. */
   webhooks: number | null;
-  failingWebhooks: FailingWebhook[];
+  /** Failed rule deliveries of the last 30 days; none when the user may not see the rules. */
+  failedRuleDeliveries: FailedRuleDeliveries;
   /** The team sent or received a document: it is past onboarding. */
   hasDocument: boolean;
   /** The user sent a document from one of their playgrounds; on a playground's own overview, always false. */
@@ -94,6 +95,7 @@ export function useOverviewOnboarding(teamId: string): {
     apiKeys: number | null;
     verificationSettings: Pick<Parameters<typeof getCompanyVerificationState>[1], "verificationRequirements" | "useTestNetwork">;
     webhookHealth: WebhookHealth | null;
+    failedRuleDeliveries: FailedRuleDeliveries | null;
     hasDocument: boolean;
     hasSentPlaygroundDocument: boolean;
     playgroundTeamId: string | null;
@@ -130,6 +132,7 @@ export function useOverviewOnboarding(teamId: string): {
           apiKeys: null,
           verificationSettings: { verificationRequirements: null, useTestNetwork: false },
           webhookHealth: null,
+          failedRuleDeliveries: null,
           hasDocument: false,
           hasSentPlaygroundDocument: false,
           playgroundTeamId: null,
@@ -148,6 +151,7 @@ export function useOverviewOnboarding(teamId: string): {
           useTestNetwork: onboarding.team.useTestNetwork,
         },
         webhookHealth: onboarding.webhookHealth,
+        failedRuleDeliveries: onboarding.failedRuleDeliveries,
         hasDocument: onboarding.hasDocument,
         hasSentPlaygroundDocument: onboarding.hasSentPlaygroundDocument,
         playgroundTeamId: onboarding.playgroundTeamId,
@@ -205,7 +209,7 @@ export function useOverviewOnboarding(teamId: string): {
       unverifiedCompanies,
       apiKeys: facts.apiKeys,
       webhooks,
-      failingWebhooks: facts.webhookHealth?.failing ?? [],
+      failedRuleDeliveries: facts.failedRuleDeliveries ?? { total: 0, first: [], since: new Date().toISOString() },
       hasDocument: facts.hasDocument,
       hasSentPlaygroundDocument: !facts.isPlayground && facts.hasSentPlaygroundDocument,
       playgroundTeamId: facts.playgroundTeamId,

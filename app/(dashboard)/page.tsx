@@ -323,7 +323,7 @@ function Dashboard({ state }: { state: OverviewOnboardingState | null }) {
           teamId={teamId}
           companyIds={companyIds}
           unverifiedCompanies={unverifiedCompanies}
-          failingWebhooks={state?.failingWebhooks ?? null}
+          failedRuleDeliveries={state?.failedRuleDeliveries ?? null}
         />
       </div>
       <RecentDocuments teamId={teamId} companyIds={companyIds} companiesById={companiesById} />

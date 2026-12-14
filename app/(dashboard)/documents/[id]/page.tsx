@@ -27,6 +27,7 @@ import type { Label } from "@peppol/types/label";
 import { SyntaxHighlighter } from "@peppol/components/send-document/syntax-highlighter";
 import { ValidationDetailText, ValidationStatusCard } from "@peppol/components/validation-details";
 import { DeliveryRecipients } from "@peppol/components/documents/delivery-recipients";
+import { WebhookDeliveries } from "@peppol/components/documents/webhook-deliveries";
 import type { ValidationResponse } from "@peppol/types/validation";
 import { CsvAttachmentTable } from "@peppol/components/csv-attachment-table";
 import type { MessageLevelResponse } from "@peppol/utils/parsing/message-level-response/schemas";
@@ -626,6 +627,8 @@ export default function DocumentDetailPage() {
               <DeliveryRecipients document={doc} />
             </DetailSection>
           )}
+
+          <WebhookDeliveries documentId={doc.id} />
 
           <Collapsible>
             <CollapsibleTrigger className={cn("group flex w-full items-center gap-1.5 hover:text-foreground", fieldLabelClassName)}>

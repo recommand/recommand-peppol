@@ -8,6 +8,7 @@ import { getOverviewOnboarding } from "@peppol/data/overview-onboarding";
 import { getTeamExtension } from "@peppol/data/teams";
 import { countActiveApiKeys } from "@core/data/api-keys";
 import { getWebhookHealth } from "@core/data/rules/webhook-health";
+import { getFailedRuleDeliveries } from "@peppol/data/overview-attention";
 import { hasRequestPermission } from "@core/lib/permissions/permission-middleware";
 import { overviewOnboardingResponse } from "./shared";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
@@ -49,14 +50,16 @@ const _getOverviewOnboarding = server.get(
       const userId = c.get("authenticationMethod") === "cookie" ? (c.var.user?.id ?? null) : null;
       const teamId = c.var.team.id;
       // The API keys and webhooks are each left out, as null, for a caller that may not read them.
-      const [onboarding, extension, apiKeys, webhookHealth] = await Promise.all([
+      const canReadRules = await hasRequestPermission(c, "core.rules.read");
+      const [onboarding, extension, apiKeys, webhookHealth, failedRuleDeliveries] = await Promise.all([
         getOverviewOnboarding(teamId, userId),
         getTeamExtension(teamId),
         (async () =>
           c.var.user && (await hasRequestPermission(c, "core.api_keys.read"))
             ? countActiveApiKeys(c.var.user.id, teamId)
             : null)(),
-        (async () => ((await hasRequestPermission(c, "core.rules.read")) ? getWebhookHealth(teamId) : null))(),
+        canReadRules ? getWebhookHealth(teamId) : null,
+        canReadRules ? getFailedRuleDeliveries(teamId) : null,
       ]);
       return c.json(
         actionSuccess({
@@ -75,6 +78,10 @@ const _getOverviewOnboarding = server.get(
                 ...webhook,
                 failingSince: webhook.failingSince.toISOString(),
               })),
+            },
+            failedRuleDeliveries: failedRuleDeliveries && {
+              ...failedRuleDeliveries,
+              since: failedRuleDeliveries.since.toISOString(),
             },
             companies: onboarding.companies.map((company) => ({
               ...company,
