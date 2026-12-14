@@ -16,7 +16,7 @@ const generateRequest = (body: unknown, accept = "*/*") =>
 const download = (body: object) => generateRequest({ ...body, format: "zugferd" });
 const renderer = await import("../utils/tailwind-pdf");
 const identifiers = await import("../data/company-identifiers");
-const { ciiD22bEn16931Format: cii } = await import(
+const { ciiD22bEn16931Codec: cii } = await import(
   "../utils/type-repository/document-formats/cii-d22b-en16931"
 );
 const fx = await import("../data/factur-x/client");
@@ -432,7 +432,7 @@ for (const documentType of ["invoice", "creditNote"] as const) {
         });
         expect(await result.text()).toEqual(xml);
       }
-      const parsed = cii.decode(xml, cii.supportedProcessIds[0]);
+      const parsed = cii.decode(xml);
       expect(parsed.currency).toBe(document.currency);
       expect("invoiceNumber" in parsed ? parsed.invoiceNumber : parsed.creditNoteNumber).toBe(
         "invoiceNumber" in document ? document.invoiceNumber : document.creditNoteNumber,

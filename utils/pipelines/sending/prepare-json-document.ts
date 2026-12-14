@@ -1,12 +1,12 @@
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import { generateAndAttachRepositoryPdf } from "@peppol/utils/pdf-attachment-helper";
 import { UserFacingError } from "@peppol/utils/util";
-import type { AnyDocumentFormat } from "@peppol/utils/type-repository/document-formats/types";
+import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-formats/types";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { emailRecipientAddress } from "./email-recipient-address";
 import { SendingFailure } from "./errors";
-import { selectFormatAndProcess, type FormatSelection } from "./select-format";
+import { selectPeppolCodecAndProcess, type PeppolSelection } from "./select-format";
 import type { PreparedDocument, SendingContext, SendingInput } from "./types";
 
 const NULL_RECIPIENT_ADDRESS = "0000:0000";
@@ -14,7 +14,7 @@ const NULL_RECIPIENT_ADDRESS = "0000:0000";
 async function addGeneratedPdf(
   input: SendingInput,
   documentType: AnyDocumentType,
-  format: AnyDocumentFormat,
+  codec: AnyDocumentCodec,
   documentToRender: any,
   documentToAttachTo: any,
   documentId: string,
@@ -33,22 +33,21 @@ async function addGeneratedPdf(
     documentToAttachTo,
     {
       customPdfFilename: input.pdfGeneration?.filename?.trim(),
-      pdfa: format.container?.requiresPdfA,
+      pdfa: codec.container?.requiresPdfA,
     },
   );
 }
 
 function parseEncodedDocument(
   documentType: AnyDocumentType,
-  format: AnyDocumentFormat,
+  codec: AnyDocumentCodec,
   xml: string,
-  processId: string,
   fallback: any,
 ): any {
   try {
-    return documentType.documentSchema.parse(format.decode(xml, processId));
+    return documentType.documentSchema.parse(codec.decode(xml));
   } catch (error) {
-    console.error(`Failed to parse ${format.translatableTitle} XML:`, error);
+    console.error(`Failed to parse ${codec.translatableTitle} XML:`, error);
     return fallback;
   }
 }
@@ -104,7 +103,7 @@ export async function prepareJsonDocument(options: {
   }
 
   const selectFormat = (capabilities: RecipientCapabilities | null) =>
-    selectFormatAndProcess({
+    selectPeppolCodecAndProcess({
       documentType,
       document,
       recipientAddress,
@@ -114,18 +113,19 @@ export async function prepareJsonDocument(options: {
       isPlayground,
       capabilities,
     });
-  const documentRecipientAddress = (selection: FormatSelection, value: any) =>
+  const documentRecipientAddress = (selection: PeppolSelection, value: any) =>
     recipientAddress ??
     (structuredEmailTo
       ? emailRecipientAddress({
           documentType,
           document: value,
-          format: selection.format,
+          codec: selection.codec,
           emailTo: structuredEmailTo,
         })
       : NULL_RECIPIENT_ADDRESS);
-  const encodeAs = (selection: FormatSelection, value: any) =>
-    selection.format.encode(value, selection.processId, {
+  const encodeAs = (selection: PeppolSelection, value: any) =>
+    selection.codec.encode(value, {
+      processId: selection.processId,
       senderAddress,
       recipientAddress: documentRecipientAddress(selection, value),
       isDocumentValidationEnforced: true,
@@ -151,13 +151,13 @@ export async function prepareJsonDocument(options: {
     // contact details. The send then goes on as one to a recipient that takes nothing
     // this document can be written as, so email delivery, if configured, still applies.
     const fallback = recipientCapabilities && error instanceof UserFacingError ? await selectFormat(null) : null;
-    if (!fallback || fallback.format === selection.format) {
+    if (!fallback || fallback.codec === selection.codec) {
       return asBadRequest(error);
     }
     const refusal = (error as UserFacingError).message;
     selection = {
       ...fallback,
-      peppolRoutingFailure: `Recipient ${recipientAddress} only receives ${documentType.translatableTitle.toLowerCase()} documents as ${selection.format.translatableTitle}, which this document cannot be written as. ${refusal}`,
+      peppolRoutingFailure: `Recipient ${recipientAddress} only receives ${documentType.translatableTitle.toLowerCase()} documents as ${selection.codec.translatableTitle}, which this document cannot be written as. ${refusal}`,
     };
     try {
       initialXml = encodeAs(selection, document);
@@ -166,7 +166,7 @@ export async function prepareJsonDocument(options: {
     }
   }
 
-  const { format, processId, peppolRoutingFailure } = selection;
+  const { codec, processId, peppolRoutingFailure } = selection;
   const encode = (value: any) => {
     try {
       return encodeAs(selection, value);
@@ -177,47 +177,35 @@ export async function prepareJsonDocument(options: {
 
   const emailSource = input.email?.format === "zugferd" ? document : undefined;
   let xml = initialXml;
-  let parsed = parseEncodedDocument(
-    documentType,
-    format,
-    xml,
-    processId,
-    document,
-  );
+  let parsed = parseEncodedDocument(documentType, codec, xml, document);
   if (input.pdfGeneration?.enabled) {
     document = await addGeneratedPdf(
       input,
       documentType,
-      format,
+      codec,
       parsed,
       document,
       documentId,
     );
     xml = encode(document);
-    parsed = parseEncodedDocument(
-      documentType,
-      format,
-      xml,
-      processId,
-      document,
-    );
+    parsed = parseEncodedDocument(documentType, codec, xml, document);
   }
 
   let body: BodyInit = xml;
   let originalPayload: PreparedDocument["originalPayload"] = null;
-  if (format.container && wrapContainer) {
-    const container = await format.container.wrap({
+  if (codec.container && wrapContainer) {
+    const container = await codec.container.wrap({
       xmlDocument: xml,
-      document: parsed,
+      sourceDocument: document,
     });
     const bytes = container.buffer.slice(
       container.byteOffset,
       container.byteOffset + container.byteLength,
     ) as ArrayBuffer;
-    body = new Blob([bytes], { type: format.container.contentType });
+    body = new Blob([bytes], { type: codec.container.contentType });
     originalPayload = {
       content: container,
-      containerFormat: format.container.containerFormat,
+      containerFormat: codec.container.containerFormat,
     };
   }
 
@@ -226,11 +214,11 @@ export async function prepareJsonDocument(options: {
     emailSource,
     parsed,
     xml,
-    docTypeId: format.docTypeId,
+    docTypeId: codec.peppol.docTypeId,
     processId,
     peppolRoutingFailure,
     body,
-    contentType: format.container?.contentType ?? "application/xml",
+    contentType: codec.container?.contentType ?? "application/xml",
     originalPayload,
   };
 }

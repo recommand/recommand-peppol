@@ -2,9 +2,9 @@ import { frenchRegulatedInvoiceToUBL } from "@peppol/utils/parsing/invoice/ubl-f
 import { parseFrenchRegulatedInvoiceFromUBL } from "@peppol/utils/parsing/invoice/ubl-france-regulated/from-xml";
 import { invoiceDocumentType } from "../document-types/invoice";
 import { ublCustomizationId } from "./xml-detection";
-import type { DocumentFormat } from "./types";
+import type { PeppolCodec } from "./types";
 import {
-  assertFranceBillingProcessId,
+  resolveFranceBillingProcessId,
   FRANCE_EXTENDED_CUSTOMIZATION_ID,
   isFranceExtendedCustomizationId,
 } from "./france-process";
@@ -15,31 +15,33 @@ const docTypeId =
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const ublFranceExtendedInvoiceFormat: DocumentFormat<
+export const ublFranceExtendedInvoiceCodec: PeppolCodec<
   [typeof invoiceDocumentType]
 > = {
   key: "ubl-france-extended-invoice",
   translatableTitle: "France UBL Invoice Extended",
 
-  docTypeId,
   supportedDocumentTypes: [invoiceDocumentType],
   // The doc type, not BT-24, decides which French rules apply.
   validationProfile: "fr-extended",
-  supportedProcessIds: [regulatedProcessId, nonRegulatedProcessId],
-  smpRegistration: [
-    {
-      processId: regulatedProcessId,
-      translatableTitle: "France UBL Invoice Extended",
-    },
-    {
-      processId: nonRegulatedProcessId,
-      translatableTitle: "France UBL Invoice Extended (Non-Regulated)",
-    },
-  ],
+  peppol: {
+    docTypeId,
+    supportedProcessIds: [regulatedProcessId, nonRegulatedProcessId],
+    smpRegistration: [
+      {
+        processId: regulatedProcessId,
+        translatableTitle: "France UBL Invoice Extended",
+      },
+      {
+        processId: nonRegulatedProcessId,
+        translatableTitle: "France UBL Invoice Extended (Non-Regulated)",
+      },
+    ],
+  },
 
-  encode: (document, processId, context) => {
-    assertFranceBillingProcessId(
-      processId,
+  encode: (document, context) => {
+    const processId = resolveFranceBillingProcessId(
+      context.processId,
       document.countrySpecific?.businessProcess,
     );
     return frenchRegulatedInvoiceToUBL({
@@ -56,8 +58,8 @@ export const ublFranceExtendedInvoiceFormat: DocumentFormat<
 
   detectDocumentType: () => invoiceDocumentType,
 
-  isFormat: (document) =>
+  matchesXml: (document) =>
     isFranceExtendedCustomizationId(ublCustomizationId(document.Invoice)),
 };
 
-export default ublFranceExtendedInvoiceFormat;
+export default ublFranceExtendedInvoiceCodec;

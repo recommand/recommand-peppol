@@ -2,25 +2,28 @@ import { creditNoteToUBL } from "@peppol/utils/parsing/creditnote/peppol-ubl-bis
 import { parseCreditNoteFromXML } from "@peppol/utils/parsing/creditnote/peppol-ubl-bis3/from-xml";
 import { creditNoteDocumentType } from "../document-types/creditNote";
 import { ublCustomizationId } from "./xml-detection";
-import type { DocumentFormat } from "./types";
+import type { PeppolCodec } from "./types";
 
 const customizationId =
   "urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0";
-const processId = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
+const defaultProcessId = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 
-export const siUblCreditnoteFormat: DocumentFormat<
+export const siUblCreditnoteCodec: PeppolCodec<
   [typeof creditNoteDocumentType]
 > = {
   key: "si-ubl-creditnote",
   translatableTitle: "SI-UBL 2.0 Credit Note",
-  docTypeId: `urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##${customizationId}::2.1`,
   supportedDocumentTypes: [creditNoteDocumentType],
-  supportedProcessIds: [processId],
   acceptsEmailEndpoint: true,
-  smpRegistration: [
-    { processId, translatableTitle: "SI-UBL 2.0 Credit Note" },
-  ],
-  encode: (document, processId, context) =>
+  peppol: {
+    docTypeId: `urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##${customizationId}::2.1`,
+    supportedProcessIds: [defaultProcessId],
+    smpRegistration: [
+      { processId: defaultProcessId, translatableTitle: "SI-UBL 2.0 Credit Note" },
+    ],
+  },
+
+  encode: (document, { processId = defaultProcessId, ...context }) =>
     creditNoteToUBL({
       creditNote: document,
       senderAddress: context.senderAddress,
@@ -33,6 +36,11 @@ export const siUblCreditnoteFormat: DocumentFormat<
       typeof raw === "string" ? raw : raw.toString("utf8"),
     ),
   detectDocumentType: () => creditNoteDocumentType,
-  isFormat: (document) =>
+  matchesXml: (document) =>
     ublCustomizationId(document.CreditNote) === customizationId,
+};
+
+export const siUblCreditnoteFormat = {
+  key: siUblCreditnoteCodec.key,
+  supportedProcessIds: siUblCreditnoteCodec.peppol.supportedProcessIds,
 };

@@ -6,8 +6,8 @@ import { parseCreditNoteFromXML } from "@peppol/utils/parsing/creditnote/peppol-
 import { parseCreditNoteFromCII } from "@peppol/utils/parsing/creditnote/cii-d22b/from-xml";
 import { sendDocumentViaAPI, validateXml } from "./utils/utils";
 import { XMLParser } from "fast-xml-parser";
-import { ciiD22bFranceCiusFormat } from "@peppol/utils/type-repository/document-formats/cii-d22b-france-cius";
-import { facturxFranceFormat } from "@peppol/utils/type-repository/document-formats/facturx-france";
+import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-formats/cii-d22b-france-cius";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-formats/facturx-france";
 
 const peppolBillingProfile = {
     customizationId:
@@ -182,23 +182,15 @@ async function checkCreditNoteXML({
         profile: ciiProfile,
     });
     const frenchCreditNote = asFrenchRegulatedCreditNote(creditNote);
-    const facturXFormat = facturxFranceFormat;
-    const frenchCiiFormat = ciiD22bFranceCiusFormat;
+    const facturXFormat = facturXFranceCodec;
+    const frenchCiiFormat = ciiD22bFranceCiusCodec;
     const context = {
         senderAddress: "0225:303265045",
         recipientAddress,
         isDocumentValidationEnforced,
     };
-    const frenchCiiXml = frenchCiiFormat.encode(
-        frenchCreditNote,
-        frenchCiiFormat.supportedProcessIds[0],
-        context,
-    );
-    const facturXXml = facturXFormat.encode(
-        frenchCreditNote,
-        facturXFormat.supportedProcessIds[0],
-        context,
-    );
+    const frenchCiiXml = frenchCiiFormat.encode(frenchCreditNote, context);
+    const facturXXml = facturXFormat.encode(frenchCreditNote, context);
 
     checkUBLCreditNoteXML(ublXml, creditNote);
     checkCIICreditNoteXML(ciiXml, creditNote);

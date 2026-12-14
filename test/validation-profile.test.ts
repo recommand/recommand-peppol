@@ -1,7 +1,8 @@
+import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { validateXmlDocument } from "../data/validation/client";
-import { getValidationProfile, documentFormats } from "../utils/type-repository/document-formats";
-import { facturxFranceFormat } from "../utils/type-repository/document-formats/facturx-france";
+import { getValidationProfile } from "../utils/type-repository/document-formats";
+import { facturXFranceCodec } from "../utils/type-repository/document-formats/facturx-france";
 import { validateDocument } from "../utils/pipelines/sending/validate-document";
 
 describe("validation profile", () => {
@@ -15,13 +16,13 @@ describe("validation profile", () => {
       "ubl-france-extended-creditnote": "fr-extended",
       "cii-d22b-france-extended": "fr-extended",
     };
-    for (const format of documentFormats) {
-      expect({ format: format.key, profile: getValidationProfile(format.docTypeId) }).toEqual({
+    for (const format of peppolCodecs) {
+      expect({ format: format.key, profile: getValidationProfile(format.peppol.docTypeId) }).toEqual({
         format: format.key,
         profile: expected[format.key] as any,
       });
     }
-    expect(getValidationProfile(facturxFranceFormat.docTypeId)).toBe("fr-facturx");
+    expect(getValidationProfile(facturXFranceCodec.peppol.docTypeId)).toBe("fr-facturx");
     expect(getValidationProfile("unknown-doc-type-id")).toBeUndefined();
   });
 
@@ -79,20 +80,20 @@ describe("validation profile", () => {
     });
 
     it("refuses a French Factur-X send that fails the French rules", async () => {
-      await expect(validateDocument("<a/>", facturxFranceFormat.docTypeId)).rejects.toThrow(
+      await expect(validateDocument("<a/>", facturXFranceCodec.peppol.docTypeId)).rejects.toThrow(
         "Document validation failed"
       );
-      const cii = documentFormats.find((format) => format.key === "cii-d22b-en16931");
+      const cii = peppolCodecs.find((format) => format.key === "cii-d22b-en16931");
       expect(cii).toBeDefined();
-      await expect(validateDocument("<a/>", cii!.docTypeId)).resolves.toMatchObject({ result: "valid" });
+      await expect(validateDocument("<a/>", cii!.peppol.docTypeId)).resolves.toMatchObject({ result: "valid" });
     });
 
     it("names the French profile of the doc type when sending French UBL and CII", async () => {
       requests.length = 0;
       for (const key of ["ubl-france-cius-invoice", "cii-d22b-france-extended"]) {
-        const format = documentFormats.find((candidate) => candidate.key === key);
+        const format = peppolCodecs.find((candidate) => candidate.key === key);
         expect(format).toBeDefined();
-        await validateDocument("<a/>", format!.docTypeId);
+        await validateDocument("<a/>", format!.peppol.docTypeId);
       }
 
       expect(requests.map((url) => url.searchParams.get("profile"))).toEqual(["fr-cius", "fr-extended"]);

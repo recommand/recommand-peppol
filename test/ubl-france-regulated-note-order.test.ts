@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { ublFranceCiusInvoiceFormat } from "../utils/type-repository/document-formats/ubl-france-cius-invoice";
-import { ublFranceCiusCreditnoteFormat } from "../utils/type-repository/document-formats/ubl-france-cius-creditnote";
-import { ublFranceExtendedInvoiceFormat } from "../utils/type-repository/document-formats/ubl-france-extended-invoice";
-import { ublFranceExtendedCreditnoteFormat } from "../utils/type-repository/document-formats/ubl-france-extended-creditnote";
+import { ublFranceCiusInvoiceCodec } from "../utils/type-repository/document-formats/ubl-france-cius-invoice";
+import { ublFranceCiusCreditnoteCodec } from "../utils/type-repository/document-formats/ubl-france-cius-creditnote";
+import { ublFranceExtendedInvoiceCodec } from "../utils/type-repository/document-formats/ubl-france-extended-invoice";
+import { ublFranceExtendedCreditnoteCodec } from "../utils/type-repository/document-formats/ubl-france-extended-creditnote";
 import type { Invoice } from "../utils/parsing/invoice/schemas";
 import type { CreditNote } from "../utils/parsing/creditnote/schemas";
 import { validateXml } from "./utils/utils";
@@ -87,10 +87,10 @@ const context = {
 };
 
 const cases = [
-  { name: "UBL CIUS invoice", format: ublFranceCiusInvoiceFormat, document: invoice, typeCode: "InvoiceTypeCode", firstLine: "InvoiceLine" },
-  { name: "UBL extended invoice", format: ublFranceExtendedInvoiceFormat, document: invoice, typeCode: "InvoiceTypeCode", firstLine: "InvoiceLine" },
-  { name: "UBL CIUS credit note", format: ublFranceCiusCreditnoteFormat, document: creditNote, typeCode: "CreditNoteTypeCode", firstLine: "CreditNoteLine" },
-  { name: "UBL extended credit note", format: ublFranceExtendedCreditnoteFormat, document: creditNote, typeCode: "CreditNoteTypeCode", firstLine: "CreditNoteLine" },
+  { name: "UBL CIUS invoice", format: ublFranceCiusInvoiceCodec, document: invoice, typeCode: "InvoiceTypeCode", firstLine: "InvoiceLine" },
+  { name: "UBL extended invoice", format: ublFranceExtendedInvoiceCodec, document: invoice, typeCode: "InvoiceTypeCode", firstLine: "InvoiceLine" },
+  { name: "UBL CIUS credit note", format: ublFranceCiusCreditnoteCodec, document: creditNote, typeCode: "CreditNoteTypeCode", firstLine: "CreditNoteLine" },
+  { name: "UBL extended credit note", format: ublFranceExtendedCreditnoteCodec, document: creditNote, typeCode: "CreditNoteTypeCode", firstLine: "CreditNoteLine" },
 ] as const;
 
 /** The document-level cbc:Note texts, in document order (line notes come after the first line). */
@@ -103,7 +103,7 @@ describe("French regulated UBL notes", () => {
   for (const { name, format, document, typeCode, firstLine } of cases) {
     describe(name, () => {
       const encode = (note?: string) =>
-        format.encode(document(note) as never, format.supportedProcessIds[0], context);
+        format.encode(document(note) as never, context);
 
       it("writes the French notes right after the type code when the document has no note", async () => {
         const xml = encode();

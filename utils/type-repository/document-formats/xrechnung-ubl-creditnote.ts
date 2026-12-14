@@ -3,22 +3,25 @@ import { parseCreditNoteFromXML } from "@peppol/utils/parsing/creditnote/peppol-
 import { assertXRechnungRequirements } from "@peppol/utils/parsing/xrechnung/requirements";
 import { creditNoteDocumentType } from "../document-types/creditNote";
 import { ublCustomizationId } from "./xml-detection";
-import type { DocumentFormat } from "./types";
+import type { PeppolCodec } from "./types";
 import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "./xrechnung";
 
-export const xrechnungUblCreditnoteFormat: DocumentFormat<
+export const xrechnungUblCreditnoteCodec: PeppolCodec<
   [typeof creditNoteDocumentType]
 > = {
   key: "xrechnung-ubl-creditnote",
   translatableTitle: "XRechnung 3.0 UBL Credit Note",
-  docTypeId: `urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##${XRECHNUNG_CUSTOMIZATION_ID}::2.1`,
   supportedDocumentTypes: [creditNoteDocumentType],
-  supportedProcessIds: [XRECHNUNG_PROCESS_ID],
   acceptsEmailEndpoint: true,
-  smpRegistration: [
-    { processId: XRECHNUNG_PROCESS_ID, translatableTitle: "XRechnung 3.0 UBL Credit Note" },
-  ],
-  encode: (document, processId, context) => {
+  peppol: {
+    docTypeId: `urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##${XRECHNUNG_CUSTOMIZATION_ID}::2.1`,
+    supportedProcessIds: [XRECHNUNG_PROCESS_ID],
+    smpRegistration: [
+      { processId: XRECHNUNG_PROCESS_ID, translatableTitle: "XRechnung 3.0 UBL Credit Note" },
+    ],
+  },
+
+  encode: (document, { processId = XRECHNUNG_PROCESS_ID, ...context }) => {
     assertXRechnungRequirements(document, context.recipientAddress);
     return creditNoteToUBL({
       creditNote: document,
@@ -31,6 +34,6 @@ export const xrechnungUblCreditnoteFormat: DocumentFormat<
   decode: (raw) =>
     parseCreditNoteFromXML(typeof raw === "string" ? raw : raw.toString("utf8")),
   detectDocumentType: () => creditNoteDocumentType,
-  isFormat: (document) =>
+  matchesXml: (document) =>
     ublCustomizationId(document.CreditNote) === XRECHNUNG_CUSTOMIZATION_ID,
 };

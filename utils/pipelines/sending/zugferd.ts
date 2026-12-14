@@ -3,11 +3,12 @@ import { embedZugferd } from "@peppol/data/factur-x/client";
 import { groupValidationErrors, validateXmlDocument } from "@peppol/data/validation/client";
 import { partyElectronicAddress } from "@peppol/utils/identifiers/electronic-address";
 import { supportsZugferd } from "@peppol/utils/parsing/send-document";
-import { findFirstEmbeddedPdfAttachment, pdfFilename, renderPdfBytes } from "@peppol/utils/pdf-attachment-helper";
-import { ciiD22bEn16931Format as cii } from "@peppol/utils/type-repository/document-formats/cii-d22b-en16931";
+import { pdfFilename, renderPdfBytes } from "@peppol/utils/pdf-attachment-helper";
+import { ciiD22bEn16931Codec as cii } from "@peppol/utils/type-repository/document-formats/cii-d22b-en16931";
+import { facturXEn16931Codec, splitFacturXAttachments } from "@peppol/utils/type-repository/document-formats/facturx-en16931";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
-import type { Attachment, Invoice } from "@peppol/utils/parsing/invoice/schemas";
+import type { Invoice } from "@peppol/utils/parsing/invoice/schemas";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
 import type { PreparedDocument, SendingInput } from "@peppol/utils/pipelines/sending/types";
 
@@ -37,18 +38,16 @@ export async function buildZugferd(options: {
   if (!type || !supportsZugferd(type.key)) {
     throw new SendingFailure("ZUGFeRD requires an invoice or credit note in JSON.", 400);
   }
-  const base = findFirstEmbeddedPdfAttachment(document.attachments);
-  const attachments: Attachment[] = (document.attachments ?? []).filter((item: Attachment) => item !== base);
-  const billing = { ...document, attachments };
-  const processId = cii.supportedProcessIds[0];
-  const email = billing.buyer.email?.trim() || options.emailAddress?.trim();
-  const xml = cii.encode(billing, processId, {
+  const { layout: base, attachments } = splitFacturXAttachments(document.attachments);
+  const processId = cii.peppol.supportedProcessIds[0];
+  const email = document.buyer.email?.trim() || options.emailAddress?.trim();
+  const xml = facturXEn16931Codec.encode(document, {
     senderAddress,
     recipientAddress:
-      recipientAddress ?? partyElectronicAddress(billing.buyer) ?? (email ? `EM:${email}` : ""),
+      recipientAddress ?? partyElectronicAddress(document.buyer) ?? (email ? `EM:${email}` : ""),
     isDocumentValidationEnforced: true,
   });
-  const validation = await validateXmlDocument(xml, { profile: "de-zugferd-en16931" });
+  const validation = await validateXmlDocument(xml, { profile: facturXEn16931Codec.validationProfile });
   if (validation.result === "invalid") {
     const { root = [], ...fields } = groupValidationErrors(validation);
     throw new SendingFailure({ root: ["ZUGFeRD validation failed.", ...root], ...fields }, 400);
@@ -59,7 +58,7 @@ export async function buildZugferd(options: {
     });
   }
 
-  const parsed = type.documentSchema.parse(cii.decode(xml, processId));
+  const parsed = type.documentSchema.parse(facturXEn16931Codec.decode(xml));
   let pdf = base?.embeddedDocument
     ? await embedZugferd(xml, Buffer.from(base.embeddedDocument, "base64"))
     : null;
@@ -80,7 +79,7 @@ export async function buildZugferd(options: {
     type: type.key,
     parsed,
     xml,
-    docTypeId: cii.docTypeId,
+    docTypeId: cii.peppol.docTypeId,
     processId,
     body: xml,
     contentType: "application/xml",

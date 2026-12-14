@@ -10,7 +10,7 @@
 import { describe, expect, it } from "bun:test";
 import type { RecipientCapabilities } from "../data/recipient-capabilities";
 import { SendingFailure } from "../utils/pipelines/sending/errors";
-import { selectFormatAndProcess } from "../utils/pipelines/sending/select-format";
+import { selectPeppolCodecAndProcess } from "../utils/pipelines/sending/select-format";
 import { invoiceDocumentType } from "../utils/type-repository/document-types/invoice";
 
 const BIS3_DOC_TYPE_ID =
@@ -56,7 +56,7 @@ function select(options: {
   company?: { country: string; accessPointProvider: "recommand-ap1" | "at-shared-ap-fr" };
   capabilities?: RecipientCapabilities | null;
 }) {
-  return selectFormatAndProcess({
+  return selectPeppolCodecAndProcess({
     documentType: invoiceDocumentType,
     document: options.document ?? plainInvoice,
     recipientAddress: "0208:987654321",
@@ -72,7 +72,7 @@ describe("send document autorouting", () => {
   it("keeps to the default format when the recipient could not be looked up", async () => {
     const selection = await select({ capabilities: null });
 
-    expect(selection.format.key).toBe("peppol-ubl-bis3-invoice");
+    expect(selection.codec.key).toBe("peppol-ubl-bis3-invoice");
     expect(selection.processId).toBe(BILLING_PROCESS_ID);
     expect(selection.peppolRoutingFailure).toBeUndefined();
   });
@@ -85,7 +85,7 @@ describe("send document autorouting", () => {
       }),
     });
 
-    expect(selection.format.key).toBe("si-ubl-invoice");
+    expect(selection.codec.key).toBe("si-ubl-invoice");
     expect(selection.processId).toBe(BILLING_PROCESS_ID);
   });
 
@@ -98,7 +98,7 @@ describe("send document autorouting", () => {
       }),
     });
 
-    expect(selection.format.key).toBe("peppol-ubl-bis3-invoice");
+    expect(selection.codec.key).toBe("peppol-ubl-bis3-invoice");
   });
 
   it("skips a registered document type whose processes do not match", async () => {
@@ -109,7 +109,7 @@ describe("send document autorouting", () => {
       }),
     });
 
-    expect(selection.format.key).toBe("cii-d22b-en16931");
+    expect(selection.codec.key).toBe("cii-d22b-en16931");
   });
 
   it("routes a French document over the French process the recipient registered", async () => {
@@ -121,7 +121,7 @@ describe("send document autorouting", () => {
       }),
     });
 
-    expect(selection.format.key).toBe("ubl-france-cius-invoice");
+    expect(selection.codec.key).toBe("ubl-france-cius-invoice");
     expect(selection.processId).toBe(FRANCE_REGULATED_PROCESS_ID);
   });
 
@@ -147,7 +147,7 @@ describe("send document autorouting", () => {
     });
 
     expect(selection.peppolRoutingFailure).toBeDefined();
-    expect(selection.format.key).toBe("peppol-ubl-bis3-invoice");
+    expect(selection.codec.key).toBe("peppol-ubl-bis3-invoice");
     expect(selection.processId).toBe(BILLING_PROCESS_ID);
   });
 
@@ -164,7 +164,7 @@ describe("send document autorouting", () => {
     });
 
     expect(selection.peppolRoutingFailure).toBeUndefined();
-    expect(selection.format.key).toBe("peppol-ubl-bis3-invoice");
+    expect(selection.codec.key).toBe("peppol-ubl-bis3-invoice");
     expect(selection.processId).toBe(FRANCE_NON_REGULATED_PROCESS_ID);
   });
 
@@ -185,7 +185,7 @@ describe("send document autorouting", () => {
     });
 
     expect(selection.peppolRoutingFailure).toContain("0208:987654321");
-    expect(selection.format.key).toBe("peppol-ubl-bis3-invoice");
+    expect(selection.codec.key).toBe("peppol-ubl-bis3-invoice");
     expect(selection.processId).toBe(BILLING_PROCESS_ID);
   });
 
@@ -196,7 +196,7 @@ describe("send document autorouting", () => {
       capabilities: registeredFor({}),
     });
 
-    expect(selection.format.key).toBe("cii-d22b-en16931");
+    expect(selection.codec.key).toBe("cii-d22b-en16931");
     expect(selection.processId).toBe(BILLING_PROCESS_ID);
     expect(selection.peppolRoutingFailure).toBeUndefined();
   });
@@ -212,7 +212,7 @@ describe("send document autorouting", () => {
       }),
     });
 
-    expect(selection.format.key).toBe("ubl-france-cius-invoice");
+    expect(selection.codec.key).toBe("ubl-france-cius-invoice");
     expect(selection.processId).toBe(FRANCE_NON_REGULATED_PROCESS_ID);
   });
 
@@ -225,7 +225,7 @@ describe("send document autorouting", () => {
       }),
     });
 
-    expect(selection.format.key).toBe("si-ubl-invoice");
+    expect(selection.codec.key).toBe("si-ubl-invoice");
     expect(selection.processId).toBe(BILLING_PROCESS_ID);
   });
 

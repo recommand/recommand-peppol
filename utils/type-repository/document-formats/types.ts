@@ -7,6 +7,7 @@ import type {
 import type { DetectionContext, ParsedXmlDocument } from "./xml-detection";
 
 type EncodeContext = {
+  processId?: string;
   senderAddress: string;
   recipientAddress: string;
   isDocumentValidationEnforced: boolean;
@@ -24,47 +25,35 @@ export type DocumentContainer<Document> = {
   requiresPdfA: boolean;
   wrap: (options: {
     xmlDocument: string;
-    document: Document;
+    sourceDocument: Document;
   }) => Promise<Buffer>;
   unwrap: (payload: Buffer) => Promise<string>;
 };
 
-/**
- * One Peppol document type identifier: the syntax a document is written in, the
- * processes it travels over, and the document types it can carry.
- *
- * Parameterised by the document types rather than by a schema pair, because a format
- * may carry more than one of them and they do not share schemas. Listing a document
- * type therefore widens what `encode` accepts and what `decode` returns, which is what
- * keeps the two in step with `supportedDocumentTypes`.
- */
-export type DocumentFormat<DocumentTypes extends readonly AnyDocumentType[]> = {
-  key: string;
-  translatableTitle: string;
-
+export type PeppolBinding<Document> = {
   docTypeId: string;
-  supportedDocumentTypes: DocumentTypes;
   supportedProcessIds: string[];
   smpRegistration?: {
     processId: string;
     translatableTitle: string;
   }[];
-  resolveProcessId?: (
-    document: ParsedDocumentOf<DocumentTypes[number]>
-  ) => string;
+  resolveProcessId?: (document: Document) => string;
+};
+
+export type DocumentCodec<T extends readonly AnyDocumentType[]> = {
+  key: string;
+  translatableTitle: string;
+  supportedDocumentTypes: T;
+  peppol?: PeppolBinding<ParsedDocumentOf<T[number]>>;
 
   encode: (
-    document: ParsedDocumentOf<DocumentTypes[number]>,
-    processId: string,
+    document: ParsedDocumentOf<T[number]>,
     context: EncodeContext
   ) => string;
-  decode: (
-    raw: string | Buffer,
-    processId: string
-  ) => RawDocumentOf<DocumentTypes[number]>;
-  detectDocumentType: (raw: string | Buffer) => DocumentTypes[number];
+  decode: (raw: string | Buffer) => RawDocumentOf<T[number]>;
+  detectDocumentType: (raw: string | Buffer) => T[number];
 
-  isFormat?: (document: ParsedXmlDocument, context: DetectionContext) => boolean;
+  matchesXml?: (document: ParsedXmlDocument, context: DetectionContext) => boolean;
 
   /**
    * The validation profile to validate this format's XML with, for a format whose XML does
@@ -85,7 +74,12 @@ export type DocumentFormat<DocumentTypes extends readonly AnyDocumentType[]> = {
   acceptsEmailEndpoint?: true;
 
   /** Absent for the XML formats, which are transmitted as the bytes `encode` returns. */
-  container?: DocumentContainer<ParsedDocumentOf<DocumentTypes[number]>>;
-}
+  container?: DocumentContainer<ParsedDocumentOf<T[number]>>;
+};
 
-export type AnyDocumentFormat = DocumentFormat<readonly AnyDocumentType[]>;
+export type PeppolCodec<T extends readonly AnyDocumentType[]> = DocumentCodec<T> & {
+  peppol: PeppolBinding<ParsedDocumentOf<T[number]>>;
+};
+
+export type AnyDocumentCodec = DocumentCodec<readonly AnyDocumentType[]>;
+export type AnyPeppolCodec = PeppolCodec<readonly AnyDocumentType[]>;
