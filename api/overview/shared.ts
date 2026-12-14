@@ -68,7 +68,7 @@ const deliveryStatusCountsResponse = z
 
 const documentStatsDayResponse = z
   .object({
-    date: z.string().openapi({ description: "Calendar day in the requested time zone, as YYYY-MM-DD.", examples: ["2026-10-01"] }),
+    date: z.string().date().openapi({ description: "Calendar day in the requested time zone.", examples: ["2026-10-01"] }),
     sent: z.number().int().openapi({ description: "Documents sent that day." }),
     received: z.number().int().openapi({ description: "Documents received that day." }),
     failed: z.number().int().openapi({ description: "Documents sent that day with at least one failed delivery." }),
@@ -115,7 +115,7 @@ export const overviewOnboardingResponse = z
           verification: z
             .object({
               status: z.enum(["opened", "idVerificationRequested", "inReview", "verified", "rejected", "error"]),
-              startedAt: z.string().openapi({ description: "When the session started, as an ISO 8601 timestamp." }),
+              startedAt: z.string().datetime().openapi({ description: "When the session started." }),
             })
             .nullable()
             .openapi({ ref: "OnboardingCompanyVerification", description: "The company's current verification session, or null when none was started." }),
