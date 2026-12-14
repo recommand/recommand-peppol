@@ -20,7 +20,6 @@ import type { TransmittedDocumentWithoutBody } from "@peppol/data/transmitted-do
 import type { TransmittedDocuments } from "@peppol/api/documents";
 import type { Companies } from "@peppol/api/companies";
 import type { Labels } from "@peppol/api/labels";
-import { DataTablePagination } from "@core/components/data-table/pagination";
 import { ColumnHeader } from "@core/components/data-table/column-header";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@core/components/ui/hover-card";
 import {
@@ -44,7 +43,7 @@ import {
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@core/components/ui/context-menu";
 import { isDialogOpen, isInteractiveTarget, isTypingTarget } from "@core/lib/dom";
 import type { Label } from "@peppol/types/label";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DateTime } from "@core/components/date-time";
 import { EntityPanel, useEntityPanel } from "@core/components/entity-panel";
@@ -73,6 +72,14 @@ import { getValidationListText } from "@peppol/lib/client/validation-status";
 import { getDocumentChannelLabel } from "@peppol/components/documents/delivery-recipients";
 import type { TransmittedDocumentOutcome, TransmittedDocumentSort } from "@peppol/data/transmitted-documents";
 import { DocumentDetailPanel } from "@peppol/components/documents/document-detail-panel";
+import { DOCUMENTS_LIST_ID, mergeDocumentPages, removeDocumentsByIds } from "@peppol/lib/client/documents-feed";
+import {
+  type DataTableVirtualSnapshot,
+  getInfiniteListSnapshot,
+  useInfiniteListStore,
+} from "@core/lib/infinite-list-store";
+
+const FEED_BATCH_SIZE = 50;
 
 const client = rc<TransmittedDocuments>("peppol");
 const companiesClient = rc<Companies>("peppol");
@@ -189,20 +196,15 @@ function dateRangeQuery(range: string | undefined): DocumentsQuery {
 export default function Page() {
   const { t, language } = useTranslation();
   const {
-    page,
-    limit,
     columnFilters,
     setColumnFilters,
     columnVisibility,
     setColumnVisibility,
-    paginationState,
-    onPaginationChange,
     sortingState,
     onSortingChange,
     updateSearchParams,
   } = useDataTableState({
     tableId: "documents",
-    defaultLimit: 25,
     defaultSorting: DEFAULT_SORTING,
     defaultColumnVisibility: {
       labels: false,
@@ -217,8 +219,45 @@ export default function Page() {
     urlFilters: URL_FILTERS,
   });
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const activeTeam = useActiveTeam();
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";
   const [counts, setCounts] = useState<Partial<Record<View, number>>>({});
+
+  const sort = useMemo(() => {
+    const [first] = sortingState;
+    const order = first ? SORTS[first.id] : undefined;
+    return order ? (first.desc ? order.desc : order.asc) : undefined;
+  }, [sortingState]);
+
+  const urlQueryKey = useMemo(
+    () =>
+      JSON.stringify({
+        teamId: activeTeam?.id ?? null,
+        view,
+        sort: sort ?? null,
+        columnFilters,
+      }),
+    [activeTeam?.id, view, sort, columnFilters]
+  );
+
+  // Restore the in-memory Zustand snapshot on Back navigation (or breadcrumb return)
+  // when the URL query still matches, so the user lands on the exact same row and scroll offset.
+  const restoredSnapshotRef = useRef<ReturnType<typeof getInfiniteListSnapshot<TransmittedDocumentWithoutBody>> | undefined>(undefined);
+  if (restoredSnapshotRef.current === undefined) {
+    const shouldRestore =
+      navigationType === "POP" ||
+      (location.state as { restoreInfiniteList?: boolean } | null)?.restoreInfiniteList === true;
+    const candidate = shouldRestore
+      ? getInfiniteListSnapshot<TransmittedDocumentWithoutBody>(DOCUMENTS_LIST_ID)
+      : null;
+    const matches =
+      candidate !== null &&
+      candidate.queryKey === JSON.stringify({ urlQueryKey, search: candidate.search ?? "" });
+    restoredSnapshotRef.current = matches ? candidate : null;
+  }
+  const restoredSnapshot = restoredSnapshotRef.current;
 
   const handleColumnFiltersChange = useCallback((updater: Updater<ColumnFiltersState>) => {
     setColumnFilters((prev) => {
@@ -247,10 +286,12 @@ export default function Page() {
   }, [view, columnFilters, setColumnFilters]);
 
   const [documents, setDocuments] = useState<TransmittedDocumentWithoutBody[]>(
-    []
+    () => restoredSnapshot?.items ?? []
   );
-  const [isLoading, setIsLoading] = useState(true);
-  const [globalFilter, setGlobalFilter] = useState("");
+  const documentsRef = useRef(documents);
+  documentsRef.current = documents;
+  const [isLoading, setIsLoading] = useState(() => restoredSnapshot === null);
+  const [globalFilter, setGlobalFilter] = useState(() => restoredSnapshot?.search ?? "");
   const panel = useEntityPanel({
     param: "document",
     fullPageHref: (id) => `/documents/${id}`,
@@ -274,11 +315,23 @@ export default function Page() {
       params.delete("page");
     });
   }, [linkedCompanyId, updateSearchParams]);
-  const [totalPages, setTotalPages] = useState(0);
-  const [totalDocuments, setTotalDocuments] = useState(0);
+  const [hasMore, setHasMore] = useState(() => restoredSnapshot?.hasMore ?? false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [totalDocuments, setTotalDocuments] = useState<number | null>(
+    () => restoredSnapshot?.totalCount ?? null
+  );
+  const feedGenerationRef = useRef(0);
+  const nextCursorRef = useRef<string | null>(restoredSnapshot?.nextCursor ?? null);
+  const virtualSnapshotRef = useRef<DataTableVirtualSnapshot | null>(
+    restoredSnapshot?.virtual ?? null
+  );
+  const initialVirtualSnapshot = restoredSnapshot?.virtual ?? null;
+  const skipInitialFetchKeyRef = useRef<string | null>(restoredSnapshot?.queryKey ?? null);
+  const isLoadingMoreRef = useRef(false);
+  const feedAbortControllerRef = useRef<AbortController | null>(null);
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
   const [labels, setLabels] = useState<Label[]>([]);
-  const activeTeam = useActiveTeam();
   const isPlayground = useIsPlayground();
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -341,17 +394,9 @@ export default function Page() {
     };
   }, [columnFilters, globalFilter]);
 
-  const sort = useMemo(() => {
-    const [first] = sortingState;
-    const order = first ? SORTS[first.id] : undefined;
-    return order ? (first.desc ? order.desc : order.asc) : undefined;
-  }, [sortingState]);
-
-  // A new order starts again from the first page.
   const handleSortingChange = useCallback((updater: Updater<SortingState>) => {
     onSortingChange(updater);
-    onPaginationChange({ pageIndex: 0, pageSize: limit });
-  }, [onSortingChange, onPaginationChange, limit]);
+  }, [onSortingChange]);
 
   // The status and date filters as conditions for a view. A status only counts
   // in a view that offers it, which also keeps the counts on the other tabs
@@ -371,51 +416,165 @@ export default function Page() {
     );
   }, [columnFilters]);
 
-  const fetchDocuments = useCallback(async () => {
+  const feedQueryKey = useMemo(
+    () => JSON.stringify({ urlQueryKey, search: globalFilter }),
+    [urlQueryKey, globalFilter]
+  );
+  const feedQueryKeyRef = useRef(feedQueryKey);
+  feedQueryKeyRef.current = feedQueryKey;
+
+  const handleVirtualSnapshotChange = useCallback((snapshot: DataTableVirtualSnapshot) => {
+    virtualSnapshotRef.current = snapshot;
+    useInfiniteListStore
+      .getState()
+      .updateVirtualSnapshot(DOCUMENTS_LIST_ID, feedQueryKeyRef.current, snapshot);
+  }, []);
+
+  const deserializeDocuments = useCallback(
+    (
+      rawDocuments: Array<
+        Omit<TransmittedDocumentWithoutBody, "readAt" | "createdAt" | "updatedAt"> & {
+          readAt: string | null;
+          createdAt: string;
+          updatedAt: string;
+        }
+      >
+    ): TransmittedDocumentWithoutBody[] =>
+      rawDocuments.map((doc) => ({
+        ...doc,
+        readAt: doc.readAt ? new Date(doc.readAt) : null,
+        createdAt: new Date(doc.createdAt),
+        updatedAt: new Date(doc.updatedAt),
+        labels: doc.labels || [],
+      })),
+    []
+  );
+
+  const fetchInitialDocuments = useCallback(async () => {
+    feedAbortControllerRef.current?.abort();
+    const generation = ++feedGenerationRef.current;
+    nextCursorRef.current = null;
+    isLoadingMoreRef.current = false;
+    setIsLoadingMore(false);
+    setLoadMoreError(null);
+    setHasMore(false);
+
     if (!activeTeam?.id) {
       setDocuments([]);
+      setTotalDocuments(null);
       setIsLoading(false);
       return;
     }
 
+    const controller = new AbortController();
+    feedAbortControllerRef.current = controller;
+
     try {
-      const response = await client[":teamId"]["documents"].$get({
-        param: { teamId: activeTeam.id },
-        query: {
-          ...baseQuery,
-          ...filterQuery(view),
-          sort,
-          page: page,
-          limit: limit,
+      const response = await client[":teamId"]["documents"]["feed"].$get(
+        {
+          param: { teamId: activeTeam.id },
+          query: {
+            ...baseQuery,
+            ...filterQuery(view),
+            sort,
+            limit: FEED_BATCH_SIZE,
+          },
         },
-      });
+        { init: { signal: controller.signal } }
+      );
       const json = await response.json();
+      if (generation !== feedGenerationRef.current) return;
 
       if (!json.success) {
         console.error("Invalid API response format:", json);
         toast.error(t`Failed to load documents`);
         setDocuments([]);
+        setTotalDocuments(null);
+        nextCursorRef.current = null;
+        setHasMore(false);
       } else {
-        setDocuments(
-          json.documents.map((doc) => ({
-            ...doc,
-            readAt: doc.readAt ? new Date(doc.readAt) : null,
-            createdAt: new Date(doc.createdAt),
-            updatedAt: new Date(doc.updatedAt),
-            labels: doc.labels || [],
-          }))
-        );
-        setTotalPages(json.pagination.totalPages);
-        setTotalDocuments(json.pagination.total);
+        setDocuments(mergeDocumentPages([], deserializeDocuments(json.documents)));
+        nextCursorRef.current = json.nextCursor;
+        setHasMore(json.hasMore);
+        setTotalDocuments(json.total);
       }
     } catch (error) {
+      if (controller.signal.aborted || generation !== feedGenerationRef.current) return;
       console.error("Error fetching documents:", error);
       toast.error(t`Failed to load documents`);
       setDocuments([]);
+      setTotalDocuments(null);
+      nextCursorRef.current = null;
+      setHasMore(false);
     } finally {
-      setIsLoading(false);
+      if (generation === feedGenerationRef.current) {
+        setIsLoading(false);
+      }
     }
-  }, [activeTeam?.id, page, limit, baseQuery, filterQuery, view, sort, t]);
+  }, [activeTeam?.id, baseQuery, filterQuery, view, sort, t, deserializeDocuments]);
+
+  const handleLoadMore = useCallback(async () => {
+    if (
+      !activeTeam?.id ||
+      !hasMore ||
+      isLoadingMoreRef.current ||
+      !nextCursorRef.current
+    ) {
+      return;
+    }
+
+    const generation = feedGenerationRef.current;
+    const cursor = nextCursorRef.current;
+    const controller = new AbortController();
+    feedAbortControllerRef.current = controller;
+
+    isLoadingMoreRef.current = true;
+    setIsLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const response = await client[":teamId"]["documents"]["feed"].$get(
+        {
+          param: { teamId: activeTeam.id },
+          query: {
+            ...baseQuery,
+            ...filterQuery(view),
+            sort,
+            limit: FEED_BATCH_SIZE,
+            cursor,
+          },
+        },
+        { init: { signal: controller.signal } }
+      );
+      const json = await response.json();
+      if (generation !== feedGenerationRef.current) return;
+
+      if (!json.success) {
+        console.error("Invalid API response format:", json);
+        setLoadMoreError(t`Failed to load more documents`);
+      } else {
+        const incoming = deserializeDocuments(json.documents);
+        setDocuments((prev) => mergeDocumentPages(prev, incoming));
+        nextCursorRef.current = json.nextCursor;
+        setHasMore(json.hasMore);
+      }
+    } catch (error) {
+      if (controller.signal.aborted || generation !== feedGenerationRef.current) return;
+      console.error("Error fetching more documents:", error);
+      setLoadMoreError(t`Failed to load more documents`);
+    } finally {
+      if (generation === feedGenerationRef.current) {
+        isLoadingMoreRef.current = false;
+        setIsLoadingMore(false);
+      }
+    }
+  }, [activeTeam?.id, hasMore, baseQuery, filterQuery, view, sort, t, deserializeDocuments]);
+
+  useEffect(() => {
+    return () => {
+      feedAbortControllerRef.current?.abort();
+    };
+  }, []);
 
   const fetchCounts = useCallback(async () => {
     if (!activeTeam?.id) return;
@@ -475,8 +634,27 @@ export default function Page() {
   }, [fetchLabels]);
 
   useEffect(() => {
-    fetchDocuments();
-  }, [fetchDocuments]);
+    if (skipInitialFetchKeyRef.current === feedQueryKey) {
+      skipInitialFetchKeyRef.current = null;
+      return;
+    }
+    skipInitialFetchKeyRef.current = null;
+    virtualSnapshotRef.current = null;
+    fetchInitialDocuments();
+  }, [fetchInitialDocuments, feedQueryKey]);
+
+  useEffect(() => {
+    if (isLoading || !activeTeam?.id) return;
+    useInfiniteListStore.getState().saveSnapshot(DOCUMENTS_LIST_ID, {
+      queryKey: feedQueryKey,
+      items: documents,
+      nextCursor: nextCursorRef.current,
+      hasMore,
+      totalCount: totalDocuments,
+      virtual: virtualSnapshotRef.current,
+      search: globalFilter,
+    });
+  }, [isLoading, activeTeam?.id, feedQueryKey, documents, hasMore, totalDocuments, globalFilter]);
 
   useEffect(() => {
     fetchCounts();
@@ -506,11 +684,20 @@ export default function Page() {
     fetchPlaygroundTotal();
   }, [fetchPlaygroundTotal]);
 
-  const refresh = useCallback(() => {
-    fetchDocuments();
+  const refreshCounts = useCallback(() => {
     fetchCounts();
     fetchPlaygroundTotal();
-  }, [fetchDocuments, fetchCounts, fetchPlaygroundTotal]);
+  }, [fetchCounts, fetchPlaygroundTotal]);
+
+  const removeLoadedDocuments = useCallback((ids: readonly string[]) => {
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    const { removedCount } = removeDocumentsByIds(documentsRef.current, idSet);
+    setDocuments((prev) => removeDocumentsByIds(prev, idSet).documents);
+    if (removedCount > 0) {
+      setTotalDocuments((prev) => (prev === null ? null : Math.max(0, prev - removedCount)));
+    }
+  }, []);
 
   useEffect(() => {
     const visibleDocumentIds = new Set(documents.map((document) => document.id));
@@ -694,8 +881,9 @@ export default function Page() {
       throw new Error(stringifyActionFailure(json.errors));
     }
     toast.success(t`Document deleted successfully`);
-    refresh();
-  }, [activeTeam?.id, refresh, t]);
+    removeLoadedDocuments([id]);
+    refreshCounts();
+  }, [activeTeam?.id, removeLoadedDocuments, refreshCounts, t]);
 
   // Throws when the documents are not deleted, so the confirmation shows why.
   const handleDeleteAllDocuments = useCallback(async () => {
@@ -713,8 +901,17 @@ export default function Page() {
     }
     toast.success(t`All documents deleted successfully`);
     closePanel({ force: true });
-    refresh();
-  }, [activeTeam?.id, isPlayground, refresh, t, closePanel]);
+    feedAbortControllerRef.current?.abort();
+    feedGenerationRef.current += 1;
+    nextCursorRef.current = null;
+    isLoadingMoreRef.current = false;
+    setIsLoadingMore(false);
+    setHasMore(false);
+    setLoadMoreError(null);
+    setDocuments([]);
+    setTotalDocuments(0);
+    refreshCounts();
+  }, [activeTeam?.id, isPlayground, refreshCounts, t, closePanel]);
 
   const handleToggleMarkAsRead = useCallback(async (id: string, currentReadAt: Date | null) => {
     if (!activeTeam?.id) return;
@@ -748,7 +945,13 @@ export default function Page() {
         throw new Error(stringifyActionFailure(json.errors));
       }
       toast.success(newReadStatus ? t`Document marked as read` : t`Document marked as unread`);
-      refresh();
+      const leavesReadFilter =
+        (baseQuery.isUnread === "true" && newReadStatus) ||
+        (baseQuery.isUnread === "false" && !newReadStatus);
+      if (leavesReadFilter) {
+        removeLoadedDocuments([id]);
+      }
+      refreshCounts();
     } catch (error) {
       setDocuments((prev) =>
         prev.map((doc) =>
@@ -762,7 +965,7 @@ export default function Page() {
       );
       toast.error(t`Failed to update document read status`);
     }
-  }, [activeTeam?.id, refresh, t]);
+  }, [activeTeam?.id, baseQuery.isUnread, removeLoadedDocuments, refreshCounts, t]);
 
   const handleDownloadDocument = useCallback(async (id: string) => {
     if (!activeTeam?.id) return;
@@ -863,6 +1066,14 @@ export default function Page() {
       if (!json.success) {
         throw new Error(stringifyActionFailure(json.errors));
       }
+      if (baseQuery.labelId && baseQuery.labelId.length > 0) {
+        const remainingLabels = (document.labels || []).filter((l) => l.id !== labelId);
+        const stillMatchesLabelFilter = remainingLabels.some((l) => baseQuery.labelId!.includes(l.id));
+        if (!stillMatchesLabelFilter) {
+          removeLoadedDocuments([documentId]);
+        }
+        refreshCounts();
+      }
     } catch (error) {
       const label = labels.find((l) => l.id === labelId);
       if (label) {
@@ -882,7 +1093,7 @@ export default function Page() {
       }
       toast.error(t`Failed to unassign label`);
     }
-  }, [activeTeam?.id, documents, labels, t]);
+  }, [activeTeam?.id, baseQuery.labelId, documents, labels, removeLoadedDocuments, refreshCounts, t]);
 
   const handleBulkMarkAsRead = useCallback(async (read: boolean) => {
     if (!activeTeam?.id || selectedDocumentIds.length === 0) return;
@@ -932,7 +1143,13 @@ export default function Page() {
             : t`${selectedDocumentIds.length} documents marked as unread`,
         );
       }
-      refresh();
+      const leavesReadFilter =
+        (baseQuery.isUnread === "true" && read) ||
+        (baseQuery.isUnread === "false" && !read);
+      if (leavesReadFilter) {
+        removeLoadedDocuments(selectedDocumentIds);
+      }
+      refreshCounts();
     } catch (error) {
       setDocuments((prev) =>
         prev.map((document) =>
@@ -954,7 +1171,7 @@ export default function Page() {
     } finally {
       setIsBulkMarkingAsRead(false);
     }
-  }, [activeTeam?.id, documents, selectedDocumentIds, refresh, t]);
+  }, [activeTeam?.id, baseQuery.isUnread, documents, selectedDocumentIds, removeLoadedDocuments, refreshCounts, t]);
 
   const handleBulkAssignLabel = useCallback(async (labelId: string) => {
     if (!activeTeam?.id || selectedDocumentIds.length === 0) return;
@@ -1013,7 +1230,7 @@ export default function Page() {
           ? t`Label added to 1 document`
           : t`Label added to ${selectedDocumentIds.length} documents`,
       );
-      refresh();
+      refreshCounts();
     } catch (error) {
       setDocuments((prev) =>
         prev.map((document) =>
@@ -1029,7 +1246,7 @@ export default function Page() {
     } finally {
       setBulkAssigningLabelId(null);
     }
-  }, [activeTeam?.id, documents, labels, selectedDocumentIds, refresh, t]);
+  }, [activeTeam?.id, documents, labels, selectedDocumentIds, refreshCounts, t]);
 
   const handleBulkExport = useCallback(async (outputType: "flat" | "nested") => {
     if (!activeTeam?.id || selectedDocumentIds.length === 0) return;
@@ -1095,25 +1312,27 @@ export default function Page() {
           : t`${selectedDocumentIds.length} documents deleted successfully`,
       );
       if (openDocumentId && selectedDocumentIds.includes(openDocumentId)) closePanel({ force: true });
-      refresh();
+      removeLoadedDocuments(selectedDocumentIds);
+      refreshCounts();
     } catch (error) {
       console.error("Error deleting documents:", error);
       throw error instanceof Error ? error : new Error(t`Failed to delete documents`);
     } finally {
       setIsBulkDeleting(false);
     }
-  }, [activeTeam?.id, selectedDocumentIds, refresh, t, openDocumentId, closePanel]);
+  }, [activeTeam?.id, selectedDocumentIds, removeLoadedDocuments, refreshCounts, t, openDocumentId, closePanel]);
 
+  const returnHref = `${location.pathname}${location.search}`;
   const columns = useMemo<ColumnDef<TransmittedDocumentWithoutBody>[]>(() => [
     {
       id: "select",
       header: ({ table }) => (
         <Checkbox
-          checked={table.getIsAllPageRowsSelected()}
+          checked={table.getIsAllRowsSelected()}
           indeterminate={
-            table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()
+            table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()
           }
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          onCheckedChange={(value) => table.toggleAllRowsSelected(!!value)}
           aria-label={t`Select all rows`}
         />
       ),
@@ -1162,15 +1381,16 @@ export default function Page() {
         const outgoing = row.original.direction === "outgoing";
         const validation = getValidationListText(t, row.original.validation);
         return (
-          <div className="flex flex-col items-start">
+          <div className="flex max-w-full min-w-0 flex-col items-start">
             <Link
               to={`/documents/${row.original.id}`}
-              className="rounded-sm font-mono text-sm outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
+              state={{ from: returnHref }}
+              className="max-w-full truncate rounded-sm font-mono text-sm outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
               title={summary.number ? undefined : row.original.id}
             >
               {summary.number ?? shortenId(row.original.id)}
             </Link>
-            <span className="text-xs whitespace-nowrap text-muted-foreground">
+            <span className="max-w-full truncate text-xs text-muted-foreground">
               <span aria-hidden="true">{outgoing ? "↗" : "↙"}</span>
               <span className="sr-only">{outgoing ? t`Sent` : t`Received`}</span>{" "}
               {getDocumentTypeLabel(t, row.original.type)}
@@ -1214,7 +1434,6 @@ export default function Page() {
                   counterparty={summary.counterparty}
                   onShowDocuments={(search) => {
                     setGlobalFilter(search);
-                    onPaginationChange({ pageIndex: 0, pageSize: limit });
                   }}
                 />
               </HoverCardContent>
@@ -1233,7 +1452,7 @@ export default function Page() {
       header: t`Channel`,
       meta: { label: t`Channel` },
       cell: ({ row }) => (
-        <div className="whitespace-nowrap text-muted-foreground">
+        <div className="truncate text-muted-foreground">
           {getDocumentChannelLabel(row.original, t) ?? "—"}
         </div>
       ),
@@ -1385,13 +1604,12 @@ export default function Page() {
     },
   ], [
     companiesById,
-    limit,
-    onPaginationChange,
     handleAssignLabel,
     handleRowSelectionChange,
     handleUnassignLabel,
     labels,
     language,
+    returnHref,
     t,
   ]);
 
@@ -1411,14 +1629,9 @@ export default function Page() {
       globalFilter,
       columnFilters,
       columnVisibility,
-      pagination: paginationState,
       rowSelection,
     },
     onGlobalFilterChange: setGlobalFilter,
-    onPaginationChange,
-    pageCount: totalPages,
-    rowCount: totalDocuments,
-    manualPagination: true,
     manualFiltering: true,
   });
 
@@ -1666,6 +1879,21 @@ export default function Page() {
                   ],
                 }}
                 isLoading={isLoading}
+                virtualize={{
+                  estimateRowHeight: 53,
+                  overscan: 10,
+                  initialSnapshot: initialVirtualSnapshot,
+                  onSnapshotChange: handleVirtualSnapshotChange,
+                }}
+                infiniteScroll={{
+                  hasMore,
+                  isLoadingMore,
+                  onLoadMore: handleLoadMore,
+                  totalCount: totalDocuments,
+                  error: loadMoreError,
+                  thresholdRows: 12,
+                }}
+                scrollResetKey={feedQueryKey}
               />
             </ContextMenuTrigger>
             <ContextMenuContent className="min-w-48">
@@ -1730,7 +1958,6 @@ export default function Page() {
               </DropdownMenuItem>
             </ContextMenuContent>
           </ContextMenu>
-          {!isLoading && <DataTablePagination table={table} variant="compact" />}
           {/* Floats over the list at the bottom of the screen, so a selection, made
               with a right click among other ways, never moves the rows */}
           {selectedDocumentIds.length > 0 && (

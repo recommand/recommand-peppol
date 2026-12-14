@@ -35,7 +35,7 @@ const verifyDocumentSupportRouteDescription = describeRoute({
             serviceProvider: z.string().nullable().optional().openapi({ description: "Service description from the endpoint metadata. Absent when the lookup failed." }),
             serviceEndpoint: z.string().nullable().optional().openapi({ description: "The endpoint URL the document would be delivered to. Absent when the lookup failed." }),
             technicalContact: z.string().nullable().optional().openapi({ description: "Technical contact URL published by the receiving access point. Absent when the lookup failed." }),
-            certificateExpiry: z.string().nullable().optional().openapi({ description: "Expiry date of the receiving access point's certificate (ISO 8601). Absent when the lookup failed." }),
+            certificateExpiry: z.string().datetime().nullable().optional().openapi({ description: "When the receiving access point's certificate expires. Absent when the lookup failed." }),
         }).openapi({ description: "Whether the recipient can receive this document type over Peppol, and the endpoint it would be delivered to." })),
         ...describeErrorResponse(401, "Unauthorized"),
     },
@@ -45,6 +45,8 @@ const verifyDocumentSupportJsonBodySchema = z.object({
     peppolAddress: z.string().openapi({ description: "The Peppol address of the recipient to verify.", examples: ["0208:987654321"] }),
     documentType: z.string().openapi({ description: "The document type to verify. You can use a full document type ID, or the simplified versions (e.g. \"invoice\", \"creditNote\", \"selfBillingInvoice\", \"selfBillingCreditNote\", ...).", examples: ["urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1"] }),
     processId: z.string().optional().openapi({ description: "Optional process to verify the document type against, with or without its scheme prefix. When omitted, any process published for the document type is accepted.", examples: ["urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"] }),
+}).openapi({
+    description: "The Peppol address to check, and the document type, and optionally the process, it should receive.",
 });
 
 type VerifyDocumentSupportContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { json: z.input<typeof verifyDocumentSupportJsonBodySchema> }, out: { json: z.infer<typeof verifyDocumentSupportJsonBodySchema> } }>;
