@@ -118,6 +118,9 @@ const getConsoleDocumentsQuerySchema = getTransmittedDocumentsQuerySchema.extend
   sort: transmittedDocumentSortSchema.optional(),
   outcome: transmittedDocumentOutcomeSchema.optional(),
   validation: transmittedDocumentValidationFilterSchema.optional(),
+  // For the top bar search: "ranked" puts the documents whose ID, number or
+  // Peppol ID is exactly the search first; "exact" returns only those.
+  searchMode: z.enum(["ranked", "exact"]).optional(),
 });
 
 const getDocumentsFeedQuerySchema = sharedDocumentListQueryFields.extend({
@@ -336,10 +339,11 @@ async function _getTransmittedDocumentsImplementation(
     sort?: TransmittedDocumentSort;
     outcome?: TransmittedDocumentOutcome;
     validation?: "invalid" | "not_supported" | "error";
+    searchMode?: "ranked" | "exact";
   }
 ) {
   try {
-    const { page, limit, companyId, labelId, direction, search, type, from, to, isUnread, envelopeId, deliveryStatus, deliveryFailed, excludeAttachments, sort, outcome, validation } = query;
+    const { page, limit, companyId, labelId, direction, search, type, from, to, isUnread, envelopeId, deliveryStatus, deliveryFailed, excludeAttachments, sort, outcome, validation, searchMode } = query;
     const companies = narrowToReachableCompanies(c, toList(companyId));
     if (!companies.allowed) {
       return c.json(outsideResourceScope("exchange.documents.read"), 403);
@@ -369,6 +373,8 @@ async function _getTransmittedDocumentsImplementation(
         validation,
         excludeAttachments,
         sort,
+        searchMatch: searchMode === "exact" ? "exact" : "contains",
+        rankExactMatches: searchMode !== undefined,
       }
     );
 
