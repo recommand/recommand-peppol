@@ -124,6 +124,9 @@ const VIEW_STATUSES: Record<View, DocumentStatus[]> = {
   notSent: [],
 };
 
+/** The search, kept in the URL like the filters, so a searched list can be linked to. */
+const SEARCH_PARAM = "search";
+
 /** The filters kept in the URL, so a filtered list can be shared and reloaded. */
 const URL_FILTERS = ["status", "type", "validation", "companyId", "createdAt", "isUnread", "labelId"];
 
@@ -254,7 +257,7 @@ export default function Page() {
       : null;
     const matches =
       candidate !== null &&
-      candidate.queryKey === JSON.stringify({ urlQueryKey, search: candidate.search ?? "" });
+      candidate.queryKey === JSON.stringify({ urlQueryKey, search: searchParams.get(SEARCH_PARAM) ?? "" });
     restoredSnapshotRef.current = matches ? candidate : null;
   }
   const restoredSnapshot = restoredSnapshotRef.current;
@@ -291,7 +294,21 @@ export default function Page() {
   const documentsRef = useRef(documents);
   documentsRef.current = documents;
   const [isLoading, setIsLoading] = useState(() => restoredSnapshot === null);
-  const [globalFilter, setGlobalFilter] = useState(() => restoredSnapshot?.search ?? "");
+  // The search lives in the URL, so a searched list can be linked to, such as
+  // from the top bar search's "Show all documents". The URL is replaced rather
+  // than pushed, and the search field already waits for typing to pause.
+  const globalFilter = searchParams.get(SEARCH_PARAM) ?? "";
+  const setGlobalFilter = useCallback(
+    (updater: Updater<string>) => {
+      updateSearchParams((params) => {
+        const current = params.get(SEARCH_PARAM) ?? "";
+        const next = typeof updater === "function" ? updater(current) : updater;
+        if (next) params.set(SEARCH_PARAM, next);
+        else params.delete(SEARCH_PARAM);
+      });
+    },
+    [updateSearchParams]
+  );
   const panel = useEntityPanel({
     param: "document",
     fullPageHref: (id) => `/documents/${id}`,
@@ -305,10 +322,10 @@ export default function Page() {
   const linkedCompanyId = searchParams.get("company");
   useEffect(() => {
     if (!linkedCompanyId) return;
-    setGlobalFilter("");
     // In one step, as two changes of the URL in a row could undo each other
     updateSearchParams((params) => {
       for (const id of URL_FILTERS) params.delete(id);
+      params.delete(SEARCH_PARAM);
       params.set("companyId", linkedCompanyId);
       params.delete("company");
       params.delete("view");
