@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import {
@@ -75,6 +75,7 @@ describe.skipIf(!testDatabaseUrl)("recovering an email fallback against PostgreS
       embedFacturX: async (xml: string, layout: Buffer) => {
         embedded.push(layout.toString());
         if (!xml.includes("CrossIndustryInvoice")) throw new Error("Missing CII");
+        if (layout.toString() === "unusable") return null;
         return Buffer.from("%PDF-hybrid");
       },
     }));
@@ -139,6 +140,37 @@ describe.skipIf(!testDatabaseUrl)("recovering an email fallback against PostgreS
     expect(mailed).toEqual(to);
     expect(files).toEqual([["%PDF-hybrid", "csv"], ["%PDF-hybrid", "csv"]]);
     expect(await billedEmails(pool, id)).toHaveLength(2);
+  });
+
+  it("audits a replaced layout once even when closing the request needs a retry", async () => {
+    const { invoiceDocument } = await import("@peppol/test/e2e/documents");
+    const { invoiceSchema } = await import("@peppol/utils/parsing/invoice/schemas");
+    const { invoiceDocumentType } = await import("@peppol/utils/type-repository/document-types/invoice");
+    const id = "doc_replaced_layout";
+    const to = ["a@example.com", "b@example.com"];
+    const parsed = invoiceSchema.parse(invoiceDocument({ attachments: [{
+      id: "original", filename: "layout.pdf", mimeCode: "application/pdf",
+      embeddedDocument: Buffer.from("unusable").toString("base64"),
+    }] }));
+    await seedDocument(pool, { id, emailFallback: { to, documentProfile: "factur-x-en16931" } });
+    await pool.query("UPDATE peppol_transmitted_documents SET parsed = $1, attachments_location = 'db' WHERE id = $2",
+      [JSON.stringify(parsed), id]);
+    await refuseEventWrites(pool);
+    const render = spyOn(invoiceDocumentType, "render").mockResolvedValue(Buffer.from("replacement"));
+    try {
+      await expect(runEmailFallbackForDocument(id)).rejects.toThrow(/rule_action_deliveries|event storage unavailable/);
+    } finally {
+      render.mockRestore();
+      await allowEventWrites(pool);
+    }
+    await runEmailFallbackForDocument(id);
+    expect(embedded).toEqual(["unusable", "replacement"]);
+    expect(mailed).toEqual(to);
+    const audit = await pool.query(
+      "SELECT metadata FROM audit_events WHERE object_id = $1 AND reason_code = 'email_fallback_sent'", [id],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0].metadata.warnings).toEqual([expect.stringContaining("generated layout")]);
   });
 
   it("records and bills a message the mail service accepted exactly once when the first run could not write the event", async () => {

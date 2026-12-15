@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { EmailFallbackAttempt } from "@peppol/data/deliveries/email-fallback";
 import { transmittedDocuments } from "@peppol/db/schema";
 
 /** When the run holding a document's request started, as the request records it. */
@@ -67,18 +68,18 @@ export function claimEmailFallbackStatement(
     });
 }
 
-/** Notes in a document's open request that `address` is being mailed as `deliveryId`. */
+/** Notes in a document's open request that `address` is being mailed. */
 export function noteEmailFallbackAttemptStatement(
   database: NodePgDatabase<Record<string, unknown>>,
   documentId: string,
   address: string,
-  deliveryId: string
+  attempt: EmailFallbackAttempt
 ) {
   const request = transmittedDocuments.emailFallback;
   return database
     .update(transmittedDocuments)
     .set({
-      emailFallback: sql`jsonb_set(${request}, array['attempts', ${address}], ${JSON.stringify({ deliveryId })}::jsonb, true)`,
+      emailFallback: sql`jsonb_set(${request}, array['attempts', ${address}], ${JSON.stringify(attempt)}::jsonb, true)`,
     })
     .where(and(eq(transmittedDocuments.id, documentId), isNotNull(request)));
 }
