@@ -220,6 +220,68 @@ describe.skipIf(!testDatabaseUrl)("API activity against PostgreSQL", () => {
     expect(await ids("durationMs")).toEqual(["req_b", "req_c", "req_a", "req_d"]);
   });
 
+  it("summarizes the requests the filters select, apart from status", async () => {
+    expect(await apiRequests.summarizeApiRequests(TEAM_ID, {})).toEqual({ requests: 0, errors: 0, p95DurationMs: null });
+
+    for (let i = 1; i <= 20; i++) {
+      await insertRequest({
+        id: `req_${String(i).padStart(2, "0")}`,
+        occurredAt: `2026-12-${10 + (i % 3)}T10:00:00Z`,
+        durationMs: i * 10,
+        status: i % 5 === 0 ? 500 : i % 4 === 0 ? 404 : 200,
+        apiKeyId: i % 2 ? KEY_ID : OTHER_KEY_ID,
+      });
+    }
+
+    // Durations 10 to 200 ms: the 95th percentile lies between the two longest
+    expect(await apiRequests.summarizeApiRequests(TEAM_ID, {})).toEqual({ requests: 20, errors: 8, p95DurationMs: 191 });
+    expect(await apiRequests.summarizeApiRequests(TEAM_ID, { apiKeyId: [OTHER_KEY_ID] })).toEqual({
+      requests: 10,
+      errors: 6,
+      p95DurationMs: 191,
+    });
+    expect((await apiRequests.summarizeApiRequests(TEAM_ID, { from: new Date("2026-12-12T00:00:00Z") })).requests).toBe(7);
+    // A status filter passed along anyway is left out, so the error count keeps its meaning
+    expect(
+      (await apiRequests.summarizeApiRequests(TEAM_ID, { status: ["2xx"] } as Parameters<typeof apiRequests.summarizeApiRequests>[1]))
+        .requests
+    ).toBe(20);
+    expect((await apiRequests.summarizeApiRequests("team_other", {})).requests).toBe(0);
+  });
+
+  it("gives up on a summary that runs into its time limit", async () => {
+    await insertRequest({ id: "req_a", occurredAt: "2026-12-10T10:00:00Z" });
+    // Another connection holds the table, so the summary waits until its time limit ends the wait
+    const blocker = await pool.connect();
+    try {
+      await blocker.query("BEGIN");
+      await blocker.query("LOCK TABLE api_requests IN ACCESS EXCLUSIVE MODE");
+      await expect(apiRequests.summarizeApiRequests(TEAM_ID, {}, { timeoutMs: 200 })).rejects.toBeInstanceOf(
+        apiRequests.ApiRequestSummaryTimeoutError
+      );
+    } finally {
+      await blocker.query("ROLLBACK");
+      blocker.release();
+    }
+    // The limit applied to that query alone
+    expect((await apiRequests.summarizeApiRequests(TEAM_ID, {})).requests).toBe(1);
+  });
+
+  it("serves the summary from a cache for a minute", async () => {
+    const { getApiRequestSummary } = await import("@core/lib/api-request-summary");
+    const filters = { from: new Date("2026-12-01T00:00:00Z"), method: ["PATCH"] };
+    await insertRequest({ id: "req_a", occurredAt: "2026-12-10T10:00:00Z", method: "PATCH", status: 500 });
+
+    const first = await getApiRequestSummary(TEAM_ID, filters);
+    expect(first).toMatchObject({ value: { requests: 1, errors: 1, timedOut: false }, updating: false });
+
+    await insertRequest({ id: "req_b", occurredAt: "2026-12-10T11:00:00Z", method: "PATCH" });
+    // The same filters, given in another order and case, use the same cached figures
+    const second = await getApiRequestSummary(TEAM_ID, { method: ["patch"], from: new Date("2026-12-01T00:00:00Z") });
+    expect(second.value).toEqual(first.value);
+    expect(second.computedAt).toEqual(first.computedAt);
+  });
+
   const logEntry = (id: string, values: Partial<Parameters<typeof apiRequests.recordApiRequest>[0]> = {}) => ({
     id,
     teamId: TEAM_ID,
