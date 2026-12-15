@@ -1534,3 +1534,6 @@ Loading the sending company's details…,De gegevens van het verzendende bedrijf
 The sending company's details could not be loaded: they are added when the document is sent.,De gegevens van het verzendende bedrijf konden niet worden geladen: ze worden aangevuld bij het verzenden.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Het volgende nummer en IBAN voor dit bedrijf konden niet worden geladen: vul ze zelf in.
 Failed to load more documents,Meer documenten laden mislukt
+Search documents and IDs,Zoek documenten en ID's
+Searches IDs\, numbers\, names and VAT,Zoekt op ID's, nummers, namen en btw-nummers
+Show all {0} documents matching “{1}”,Alle {0} documenten voor “{1}” tonen

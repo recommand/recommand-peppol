@@ -1,4 +1,6 @@
 import React, { useEffect } from "react";
+import { SEARCH_UI_CONFIG } from "@core/lib/search-ui-config";
+import { useTopBarSearchConfig } from "@peppol/components/search/top-bar-search-config";
 import {
   BookOpen,
   BookUser,
@@ -53,6 +55,11 @@ export default function Main({ children }: { children: React.ReactNode }) {
   const { registerOnboardingStep } = useOnboardingActions();
   const { setUIConfig } = useUIConfigActions();
   const { t } = useTranslation();
+  const searchConfig = useTopBarSearchConfig();
+
+  useEffect(() => {
+    setUIConfig(SEARCH_UI_CONFIG, searchConfig);
+  }, [setUIConfig, searchConfig]);
 
   useEffect(() => {
     setUIConfig(TOPBAR_ACTIONS_UI_CONFIG, <SendDocumentAction />);
