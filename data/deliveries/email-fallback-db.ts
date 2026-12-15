@@ -62,8 +62,8 @@ const databaseDependencies: EmailFallbackDependencies = {
     };
   },
 
-  async noteAttempt(documentId, address, deliveryId) {
-    await noteEmailFallbackAttemptStatement(db, documentId, address, deliveryId);
+  async noteAttempt(documentId, address, attempt) {
+    await noteEmailFallbackAttemptStatement(db, documentId, address, attempt);
   },
 
   async recordedDelivery(deliveryId) {
@@ -143,7 +143,7 @@ const databaseDependencies: EmailFallbackDependencies = {
     await releaseEmailFallbackStatement(db, documentId);
   },
 
-  async audit({ documentId, teamId, sent, failed }) {
+  async audit({ documentId, teamId, sent, failed, warnings }) {
     await writeAuditEvent({
       action: "update",
       subsystem: "peppol.documents",
@@ -154,6 +154,7 @@ const databaseDependencies: EmailFallbackDependencies = {
       metadata: {
         sent,
         failed: failed.map((entry) => entry.address),
+        ...(warnings && { warnings }),
       },
     });
   },

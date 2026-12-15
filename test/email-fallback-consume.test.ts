@@ -54,14 +54,14 @@ describe("the statement that takes a document's email fallback for a run", () =>
 
 describe("the statement that notes an address before its message leaves", () => {
   const { sql, params } = compact(
-    noteEmailFallbackAttemptStatement(drizzle.mock(), "doc_1", "a@example.com", "dlv_1")
+    noteEmailFallbackAttemptStatement(drizzle.mock(), "doc_1", "a@example.com", { deliveryId: "dlv_1", warnings: ["layout replaced"] })
   );
 
   it("adds the address to the request's attempts without touching the rest of it", () => {
     expect(sql).toContain(
       `set "email_fallback" = jsonb_set("peppol_transmitted_documents"."email_fallback", array['attempts', $1], $2::jsonb, true)`
     );
-    expect(params).toEqual(["a@example.com", JSON.stringify({ deliveryId: "dlv_1" }), "doc_1"]);
+    expect(params).toEqual(["a@example.com", JSON.stringify({ deliveryId: "dlv_1", warnings: ["layout replaced"] }), "doc_1"]);
   });
 
   it("writes nothing once the request is closed", () => {

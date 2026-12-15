@@ -1,3 +1,4 @@
+import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
 import { withTimeout } from "@peppol/utils/timeout";
 import { downloadTextFile, isS3Enabled, uploadFile } from "@core/lib/s3";
 import { documentS3KeyPrefix, S3_OPERATION_TIMEOUT_MS } from "@peppol/data/offload/storage";
@@ -50,9 +51,12 @@ export async function offloadMissingAttachments(doc: Locator, source: FallbackSo
 export async function restoreEmailSource(source: FallbackSource, parsed: unknown) {
   if (!parsed || typeof parsed !== "object") throw new Error("Missing billing document");
   const stored = "attachments" in parsed && Array.isArray(parsed.attachments) ? parsed.attachments : [];
-  const attachments: SourceAttachment[] = source.attachmentKey
-    ? JSON.parse(await downloadTextFile(source.attachmentKey, { timeoutMs: S3_OPERATION_TIMEOUT_MS }))
-    : source.attachments;
+  let attachments = source.attachments;
+  if (source.attachmentKey) {
+    const json = await downloadTextFile(source.attachmentKey, { timeoutMs: S3_OPERATION_TIMEOUT_MS })
+      .catch(() => { throw new SendingFailure("Could not download email attachments.", 503); });
+    attachments = JSON.parse(json);
+  }
   return {
     ...Object.fromEntries(Object.entries(parsed).filter(([name]) => !source.omitted?.includes(name))),
     ...source.fields,

@@ -39,6 +39,7 @@ import type { StoredDocumentType } from "@peppol/utils/type-repository/document-
 export type EmailFallbackAttempt = {
   /** The delivery the message is sent as; its row exists once the service accepted it. */
   deliveryId: string;
+  warnings?: string[];
 };
 
 export type EmailFallbackRequest = EmailAttachmentOptions & {
@@ -125,8 +126,8 @@ export type EmailFallbackDependencies = {
    * none, another run holds it and started after `staleBefore`, or it was finished.
    */
   claim(documentId: string, options: { now: Date; staleBefore: Date }): Promise<EmailFallbackDocument | null>;
-  /** Notes in the request that `address` is being mailed as `deliveryId`, before the message leaves. */
-  noteAttempt(documentId: string, address: string, deliveryId: string): Promise<void>;
+  /** Notes in the request that `address` is being mailed, before the message leaves. */
+  noteAttempt(documentId: string, address: string, attempt: EmailFallbackAttempt): Promise<void>;
   /** The delivery a noted attempt produced, if its message was accepted or refused and recorded. */
   recordedDelivery(deliveryId: string): Promise<EmailFallbackDelivery | null>;
   /** The document's content as sent, with its attachments. */
@@ -167,6 +168,7 @@ export type EmailFallbackDependencies = {
     teamId: string;
     sent: string[];
     failed: { address: string; message: string }[];
+    warnings?: string[];
   }): Promise<void>;
 };
 
@@ -216,19 +218,23 @@ export async function runEmailFallback(
     const payload = await deps.loadPayload(document.id);
     let attachmentOverride: Attachment[] | undefined;
     let structured: { xml: string; parsed: ParsedDocument } | undefined;
+    let warnings: string[] = [];
     let preparationFailure: string | undefined;
     if (document.request.to.some((address) => !document.request.attempts?.[address])) {
       const { request } = document;
       try {
         const parsed = request.source ? await restoreEmailSource(request.source, payload.parsed) : payload.parsed;
-        ({ attachmentOverride, structured } = await prepareEmailAttachments({
+        const prepared = await prepareEmailAttachments({
           documentId: document.id,
           type: document.type,
           parsed,
           senderAddress: document.senderId,
           recipientAddress: document.receiverId,
           emailAddress: request.to[0],
-        }, request));
+        }, request);
+        attachmentOverride = prepared.attachmentOverride;
+        structured = prepared.structured;
+        warnings = prepared.hybrid?.warnings ?? [];
       } catch (error) {
         if (error instanceof SendingFailure && error.status === 503) throw error;
         preparationFailure = error instanceof SendingFailure
@@ -261,10 +267,12 @@ export async function runEmailFallback(
       useTestNetwork: document.useTestNetwork,
     };
 
+    const auditWarnings = new Set(warnings);
     const deliveries: EmailFallbackDelivery[] = [];
     for (const address of document.request.to) {
       const attempt = document.request.attempts?.[address];
       if (attempt) {
+        for (const warning of attempt.warnings ?? []) auditWarnings.add(warning);
         const recorded = await deps.recordedDelivery(attempt.deliveryId);
         if (recorded) {
           deliveries.push(recorded);
@@ -290,7 +298,10 @@ export async function runEmailFallback(
       // Noted before the message leaves, so a run that stops between the two knows
       // that this address may already have been mailed.
       const deliveryId = newDeliveryId();
-      await deps.noteAttempt(document.id, address, deliveryId);
+      await deps.noteAttempt(document.id, address, {
+        deliveryId,
+        ...(warnings.length && { warnings }),
+      });
       if (preparationFailure) {
         deliveries.push(await deps.recordDelivery({
           ...base,
@@ -370,7 +381,10 @@ export async function runEmailFallback(
     if (!finished) {
       return { kind: "none" };
     }
-    await deps.audit({ documentId: document.id, teamId: document.teamId, sent, failed });
+    await deps.audit({
+      documentId: document.id, teamId: document.teamId, sent, failed,
+      ...(auditWarnings.size && { warnings: [...auditWarnings] }),
+    });
     return { kind: "sent", sent, failed, deliveries };
   } catch (error) {
     // Whatever was recorded stays; the request is handed back so the next run,

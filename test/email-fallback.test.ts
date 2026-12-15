@@ -1,4 +1,6 @@
 import { describe, expect, it, spyOn } from "bun:test";
+import { invoiceDocument } from "@peppol/test/e2e/documents";
+import { invoiceSchema } from "@peppol/utils/parsing/invoice/schemas";
 import {
   emailFallbackRequest,
   runEmailFallback,
@@ -96,11 +98,11 @@ function fakeDependencies(options: {
       request = { ...taken, startedAt: now.toISOString() };
       return { ...options.document, request: taken };
     },
-    async noteAttempt(_documentId, address, deliveryId) {
+    async noteAttempt(_documentId, address, attempt) {
       if (!request) {
         return;
       }
-      request = { ...request, attempts: { ...request.attempts, [address]: { deliveryId } } };
+      request = { ...request, attempts: { ...request.attempts, [address]: attempt } };
     },
     async recordedDelivery(deliveryId) {
       return deliveries.get(deliveryId) ?? null;
@@ -161,6 +163,43 @@ function fakeDependencies(options: {
 }
 
 describe("sending the email fallback after a later failure", () => {
+  it("retries a failed source download before attempting any email", async () => {
+    const s3 = await import("@core/lib/s3");
+    const download = spyOn(s3, "downloadTextFile")
+      .mockRejectedValueOnce(new Error("Download timed out"))
+      .mockResolvedValueOnce("[]");
+    try {
+      const source = { fields: {}, attachments: [], attachmentKey: "invoice.email-source.json" };
+      const { deps, sent, request, deliveries } = fakeDependencies({
+        document: { ...document, request: { ...document.request, source } },
+      });
+      deps.loadPayload = async () => ({ xml: "<Invoice/>", parsed: invoiceSchema.parse(invoiceDocument()) });
+      await expect(runEmailFallback(document.id, deps)).rejects.toThrow();
+      expect(request()).toEqual({ ...document.request, source });
+      expect(deliveries.size).toBe(0);
+      expect(sent).toHaveLength(0);
+      await runEmailFallback(document.id, deps);
+      await runEmailFallback(document.id, deps);
+      expect(download).toHaveBeenCalledTimes(2);
+      expect(sent).toEqual(document.request.to);
+    } finally {
+      download.mockRestore();
+    }
+  });
+
+  it("records a missing stored attachment as a permanent failure", async () => {
+    const source = { fields: {}, attachments: [{ id: "layout", filename: "layout.pdf", mimeCode: "application/pdf", storedIndex: 0 }] };
+    const { deps, sent, request } = fakeDependencies({
+      document: { ...document, request: { ...document.request, source } },
+    });
+    deps.loadPayload = async () => ({ xml: "<Invoice/>", parsed: invoiceSchema.parse(invoiceDocument()) });
+    expect(await runEmailFallback(document.id, deps)).toMatchObject({
+      kind: "sent", sent: [], failed: document.request.to.map(address => ({ address })),
+    });
+    expect(request()).toBeNull();
+    expect(sent).toHaveLength(0);
+  });
+
   it("releases a temporary preparation failure before recording any email attempt", async () => {
     const attachments = await import("../utils/pipelines/sending/email-attachments");
     const { SendingFailure } = await import("../utils/pipelines/sending/errors");
