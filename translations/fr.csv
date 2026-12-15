@@ -1591,3 +1591,5 @@ Copy key ID,Copier l'ID de clé
 Key ID copied to clipboard,ID de clé copié dans le presse-papiers
 Copy as cURL,Copier en cURL
 cURL command copied to clipboard,Commande cURL copiée dans le presse-papiers
+Request body,Corps de la requête
+The body of {0} was too large to keep.,Le corps de {0} était trop volumineux pour être conservé.

@@ -1591,3 +1591,5 @@ Copy key ID,Schlüssel-ID kopieren
 Key ID copied to clipboard,Schlüssel-ID in die Zwischenablage kopiert
 Copy as cURL,Als cURL kopieren
 cURL command copied to clipboard,cURL-Befehl in die Zwischenablage kopiert
+Request body,Request-Body
+The body of {0} was too large to keep.,Der Body von {0} war zu groß zum Aufbewahren.

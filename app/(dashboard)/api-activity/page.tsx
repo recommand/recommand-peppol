@@ -1,4 +1,5 @@
 import { useApiKeys, CopyButton } from "@core/components/api-keys/api-key-shared";
+import { CodeBlock } from "@core/components/code-block";
 import { DataTable } from "@core/components/data-table";
 import { ColumnHeader } from "@core/components/data-table/column-header";
 import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
@@ -41,12 +42,39 @@ const SORTS: Record<string, { asc: ApiRequestSort; desc: ApiRequestSort }> = {
 };
 const DEFAULT_SORTING: SortingState = [{ id: "occurredAt", desc: true }];
 
+type ApiRequestDetail = ApiRequest & { requestBody: string | null; requestBodySize: number | null };
+
+const pathWithQuery = (request: Pick<ApiRequest, "path" | "query">) =>
+  request.query ? `${request.path}?${request.query}` : request.path;
+
+/** A kept body, indented when it is JSON. */
+function formatBody(body: string) {
+  try {
+    return JSON.stringify(JSON.parse(body), null, 2);
+  } catch {
+    return body;
+  }
+}
+
+function bodyContentType(body: string) {
+  try {
+    JSON.parse(body);
+    return "application/json";
+  } catch {
+    return body.trimStart().startsWith("<") ? "application/xml" : "text/plain";
+  }
+}
+
+const formatBytes = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
 export type ApiRequest = {
   id: string;
   occurredAt: string;
   method: string;
   route: string;
   path: string;
+  query: string | null;
   status: number;
   durationMs: number;
   apiKeyId: string;
@@ -92,12 +120,12 @@ function Endpoint({ request }: { request: Pick<ApiRequest, "method" | "route"> }
   );
 }
 
-function RequestPath({ request }: { request: Pick<ApiRequest, "method" | "route" | "path"> }) {
+function RequestPath({ request }: { request: Pick<ApiRequest, "method" | "route" | "path" | "query"> }) {
   return (
     <span className="flex min-w-0 items-center gap-2 font-mono text-sm">
       <span className="w-12 shrink-0 text-xs font-medium text-muted-foreground">{request.method}</span>
       <span className="truncate" title={request.route}>
-        {request.path}
+        {pathWithQuery(request)}
       </span>
     </span>
   );
@@ -130,13 +158,19 @@ function RequestTime({ value }: { value: string }) {
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /**
- * The request as a cURL command, to send it again. The log keeps neither the
- * query string nor the body, so a body is read from a file the user supplies.
+ * The request as a cURL command, to send it again. A failed request sends the
+ * body that was kept of it, with its redacted values to fill in; any other
+ * request that has a body reads it from a file the user supplies.
  */
-function toCurl(request: Pick<ApiRequest, "method" | "path" | "apiKeyId">, keyType: "basic" | "jwt" | undefined) {
-  const lines = [`curl -X ${request.method} ${shellQuote(`${window.location.origin}${request.path}`)}`];
+function toCurl(
+  request: Pick<ApiRequest, "method" | "path" | "query" | "apiKeyId"> & { requestBody?: string | null },
+  keyType: "basic" | "jwt" | undefined
+) {
+  const lines = [`curl -X ${request.method} ${shellQuote(`${window.location.origin}${pathWithQuery(request)}`)}`];
   lines.push(keyType === "jwt" ? `-H "Authorization: Bearer $RECOMMAND_API_TOKEN"` : `-u "${request.apiKeyId}:$RECOMMAND_API_SECRET"`);
-  if (["POST", "PUT", "PATCH"].includes(request.method)) {
+  if (request.requestBody) {
+    lines.push(`-H 'Content-Type: ${bodyContentType(request.requestBody)}'`, `-d ${shellQuote(request.requestBody)}`);
+  } else if (["POST", "PUT", "PATCH"].includes(request.method)) {
     lines.push(`-H 'Content-Type: application/json'`, "-d @request.json");
   }
   return lines.join(" \\\n  ");
@@ -466,12 +500,13 @@ function ApiRequestPanel({
 }) {
   const { t } = useTranslation();
   const { format } = useDateFormat();
-  const [fetched, setFetched] = useState<ApiRequest | null>(null);
+  // The list has no bodies, so the request is fetched even when the list has it
+  const [fetched, setFetched] = useState<ApiRequestDetail | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const request = loaded ?? fetched;
+  const request: ApiRequest | null = fetched ?? loaded;
 
   useEffect(() => {
-    if (loaded || !teamId) return;
+    if (!teamId) return;
     let cancelled = false;
     (async () => {
       try {
@@ -489,7 +524,7 @@ function ApiRequestPanel({
     return () => {
       cancelled = true;
     };
-  }, [loaded, teamId, requestId]);
+  }, [teamId, requestId]);
 
   if (!request) {
     return (
@@ -518,7 +553,7 @@ function ApiRequestPanel({
           variant="outline"
           size="sm"
           onClick={() => {
-            navigator.clipboard.writeText(toCurl(request, keyType(request)));
+            navigator.clipboard.writeText(toCurl(fetched ?? request, keyType(request)));
             toast.success(t`cURL command copied to clipboard`);
           }}
         >
@@ -535,7 +570,7 @@ function ApiRequestPanel({
             </span>
           </DetailItem>
           <DetailItem label={t`Path`} mono>
-            <span className="break-all">{request.path}</span>
+            <span className="break-all">{pathWithQuery(request)}</span>
           </DetailItem>
           <DetailItem label={t`Status`}>
             <StatusCell status={request.status} />
@@ -564,6 +599,21 @@ function ApiRequestPanel({
           <p className="text-sm whitespace-pre-wrap text-warning-foreground">{request.errorMessage}</p>
         </DetailSection>
       )}
+      {request.status >= 400 && fetched && (fetched.requestBody || fetched.requestBodySize) ? (
+        <DetailSection title={t`Request body`}>
+          {fetched.requestBody ? (
+            <CodeBlock
+              code={formatBody(fetched.requestBody)}
+              copyable
+              className="[&_pre]:max-h-96 [&_pre]:overflow-y-auto"
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t`The body of ${formatBytes(fetched.requestBodySize ?? 0)} was too large to keep.`}
+            </p>
+          )}
+        </DetailSection>
+      ) : null}
     </SidePanel>
   );
 }
