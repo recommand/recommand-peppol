@@ -1,6 +1,6 @@
 import { companies, companyIdentifiers, companyVerificationLog, teamExtensions } from "@peppol/db/schema";
 import { db } from "@recommand/db";
-import { eq, and, or, isNull, asc, inArray, ilike, sql } from "drizzle-orm";
+import { eq, and, or, isNull, asc, inArray, ilike, sql, type SQL } from "drizzle-orm";
 import { unregisterCompanyRegistrations, upsertCompanyRegistrations } from "./smp-providers";
 import { cleanEnterpriseNumber, cleanVatNumber, UserFacingError } from "@peppol/utils/util";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
@@ -31,31 +31,26 @@ export async function getCompanies(
     enterpriseNumber?: string;
     vatNumber?: string;
     /**
-     * Part of one of the company's Peppol identifiers, as `scheme:value` or as
-     * the value alone, such as `0088:5490000099015` or `5490000099015`.
+     * Finds companies by ID, name, city, VAT or enterprise number or Peppol
+     * identifier, also when a number is typed with spaces, dots or a scheme in
+     * front. Exact matches on a number or identifier come first.
      */
-    identifier?: string;
+    search?: string;
+    limit?: number;
   }
 ): Promise<Company[]> {
   const conditions = [eq(companies.teamId, teamId)];
+  const order: SQL[] = [];
 
-  const identifier = filters?.identifier?.trim();
-  if (identifier) {
-    // The text is matched as written: % and _ are not wildcards
-    const pattern = `%${identifier.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
-    conditions.push(
-      inArray(
-        companies.id,
-        db
-          .select({ companyId: companyIdentifiers.companyId })
-          .from(companyIdentifiers)
-          .where(
-            or(
-              ilike(companyIdentifiers.identifier, pattern),
-              ilike(sql`${companyIdentifiers.scheme} || ':' || ${companyIdentifiers.identifier}`, pattern)
-            )
-          )
-      )
+  const search = filters?.search?.trim().toLowerCase();
+  if (search) {
+    const compact = search.replace(/[^a-z0-9]/g, "");
+    const terms = [...new Set([search, compact].filter((term) => term.length > 0))];
+    conditions.push(or(...terms.map((term) => ilike(companies.searchText, `%${escapeLikePattern(term)}%`)))!);
+    order.push(
+      sql`case when ${or(
+        ...terms.map((term) => sql`(' ' || ${companies.searchText} || ' ') like ${`% ${escapeLikePattern(term)} %`}`)
+      )} then 0 else 1 end`
     );
   }
 
@@ -73,7 +68,17 @@ export async function getCompanies(
     }
   }
 
-  return await db.select().from(companies).where(and(...conditions)).orderBy(asc(companies.name));
+  const query = db
+    .select()
+    .from(companies)
+    .where(and(...conditions))
+    .orderBy(...order, asc(companies.name));
+  return filters?.limit ? await query.limit(filters.limit) : await query;
+}
+
+/** The text matched as written: \\, % and _ are not wildcards. */
+function escapeLikePattern(text: string): string {
+  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 export async function getCompany(
