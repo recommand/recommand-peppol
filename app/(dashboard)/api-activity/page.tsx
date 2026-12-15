@@ -1,5 +1,6 @@
 import { useApiKeys, CopyButton } from "@core/components/api-keys/api-key-shared";
 import { DataTable } from "@core/components/data-table";
+import { ColumnHeader } from "@core/components/data-table/column-header";
 import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { DataTablePagination } from "@core/components/data-table/pagination";
 import { DataTableToolbar, type FilterConfig } from "@core/components/data-table/toolbar";
@@ -17,10 +18,11 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { useActiveTeam } from "@core/hooks/user";
 import { toIntlLocale } from "@core/lib/intl-locale";
 import { parseCustomDateRange } from "@core/lib/custom-date-range";
+import type { ApiRequestSort } from "@core/data/api-requests";
 import type { ApiActivity } from "@peppol/api/api-activity";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { type ColumnDef, getCoreRowModel, type SortingState, type Updater, useReactTable } from "@tanstack/react-table";
 import { Loader2, X } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -31,6 +33,13 @@ const PAGE_SIZE = 50;
 const RETENTION_DAYS = 30;
 const URL_FILTERS = ["apiKeyId", "status", "method", "occurredAt", "documentId"] as const;
 const DATE_RANGES = ["today", "7d", "30d"] as const;
+
+/** The columns the list sorts on, with the order the server sorts them in. */
+const SORTS: Record<string, { asc: ApiRequestSort; desc: ApiRequestSort }> = {
+  duration: { asc: "durationMs", desc: "-durationMs" },
+  occurredAt: { asc: "occurredAt", desc: "-occurredAt" },
+};
+const DEFAULT_SORTING: SortingState = [{ id: "occurredAt", desc: true }];
 
 export type ApiRequest = {
   id: string;
@@ -132,9 +141,12 @@ export default function Page() {
     setColumnFilters,
     columnVisibility,
     setColumnVisibility,
+    sortingState,
+    updateSearchParams,
   } = useDataTableState({
     tableId: "api-activity",
     defaultLimit: PAGE_SIZE,
+    defaultSorting: DEFAULT_SORTING,
     urlFilters: URL_FILTERS,
   });
   const panel = useEntityPanel({ param: "request" });
@@ -152,9 +164,29 @@ export default function Page() {
   );
   const documentId = values("documentId")[0];
 
+  const sort = useMemo(() => {
+    const [first] = sortingState;
+    const order = first ? SORTS[first.id] : undefined;
+    return order ? (first.desc ? order.desc : order.asc) : undefined;
+  }, [sortingState]);
+
+  // A new order starts again on the first page
+  const onSortingChange = useCallback(
+    (updater: Updater<SortingState>) => {
+      const sorting = typeof updater === "function" ? updater(sortingState) : updater;
+      updateSearchParams((params) => {
+        if (sorting.length > 0) params.set("sort", sorting.map((entry) => `${entry.id}.${entry.desc ? "desc" : "asc"}`).join(","));
+        else params.delete("sort");
+        params.delete("page");
+      });
+    },
+    [sortingState, updateSearchParams]
+  );
+
   const query = useMemo(
     () => ({
       page,
+      ...(sort ? { sort } : {}),
       limit: paginationState.pageSize,
       ...(values("apiKeyId").length ? { apiKeyId: values("apiKeyId") } : {}),
       ...(values("status").length ? { status: values("status") } : {}),
@@ -162,7 +194,7 @@ export default function Page() {
       ...(documentId ? { documentId } : {}),
       ...periodQuery(values("occurredAt")[0]),
     }),
-    [page, paginationState.pageSize, values, documentId]
+    [page, paginationState.pageSize, values, documentId, sort]
   );
 
   useEffect(() => {
@@ -231,8 +263,9 @@ export default function Page() {
       },
       {
         id: "duration",
+        accessorFn: (request) => request.durationMs,
         meta: { label: t`Duration` },
-        header: () => <div className="text-right">{t`Duration`}</div>,
+        header: ({ column }) => <ColumnHeader column={column} title={t`Duration`} className="justify-end" />,
         size: 90,
         cell: ({ row }) => (
           <div className="text-right text-sm whitespace-nowrap tabular-nums">{t`${row.original.durationMs} ms`}</div>
@@ -240,8 +273,9 @@ export default function Page() {
       },
       {
         id: "occurredAt",
+        accessorFn: (request) => request.occurredAt,
         meta: { label: t`Time` },
-        header: () => <div className="text-right">{t`Time`}</div>,
+        header: ({ column }) => <ColumnHeader column={column} title={t`Time`} className="justify-end" />,
         size: 160,
         cell: ({ row }) => (
           <div className="text-right">
@@ -267,7 +301,14 @@ export default function Page() {
     onPaginationChange,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
-    state: { pagination: paginationState, columnFilters, columnVisibility: { ...columnVisibility, documentId: false } },
+    manualSorting: true,
+    onSortingChange,
+    state: {
+      sorting: sortingState,
+      pagination: paginationState,
+      columnFilters,
+      columnVisibility: { ...columnVisibility, documentId: false },
+    },
   });
 
   const filterColumns: FilterConfig<ApiRequest>[] = [
