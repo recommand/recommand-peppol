@@ -1572,7 +1572,6 @@ View rule,Voir la règle
 5xx Server error,5xx Erreur serveur
 API key,Clé API
 API requests,Requêtes API
-Copy request ID,Copier l'ID de la requête
 Duration,Durée
 Failed to load API activity,Impossible de charger l'activité API
 Find a request ID…,Rechercher un ID de requête…
@@ -1590,3 +1589,5 @@ The requests made with your API keys · kept for {0} days,Les requêtes effectu�
 Deleted key,Clé supprimée
 Copy key ID,Copier l'ID de clé
 Key ID copied to clipboard,ID de clé copié dans le presse-papiers
+Copy as cURL,Copier en cURL
+cURL command copied to clipboard,Commande cURL copiée dans le presse-papiers

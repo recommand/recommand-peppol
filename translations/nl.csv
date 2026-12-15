@@ -1572,7 +1572,6 @@ View rule,Regel bekijken
 5xx Server error,5xx Serverfout
 API key,API-sleutel
 API requests,API-verzoeken
-Copy request ID,Verzoek-ID kopiëren
 Duration,Duur
 Failed to load API activity,API-activiteit kon niet worden geladen
 Find a request ID…,Zoek een verzoek-ID…
@@ -1590,3 +1589,5 @@ The requests made with your API keys · kept for {0} days,De verzoeken met je AP
 Deleted key,Verwijderde sleutel
 Copy key ID,Sleutel-ID kopiëren
 Key ID copied to clipboard,Sleutel-ID gekopieerd naar klembord
+Copy as cURL,Kopiëren als cURL
+cURL command copied to clipboard,cURL-commando gekopieerd naar klembord
