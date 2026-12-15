@@ -24,6 +24,7 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { captureSendDocumentRecording } from "@peppol/data/send-document-recording";
 import { trackSendDocument } from "@peppol/utils/metrics";
+import { tagSentDocument } from "@peppol/lib/api-request-objects";
 import {
   deliveryChannelSchema,
   deliveryFailureCategorySchema,
@@ -136,6 +137,8 @@ const routeDescription = describeRoute({
 // number of handlers Hono types; it still runs first, so authentication and validation count too
 server.use("/:companyId/sendDocument", trackSendDocument);
 server.use("/:companyId/send", trackSendDocument);
+server.use("/:companyId/sendDocument", tagSentDocument);
+server.use("/:companyId/send", tagSentDocument);
 
 const sendDocument = server.post(
   "/:companyId/sendDocument",

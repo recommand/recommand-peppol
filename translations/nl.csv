@@ -1534,3 +1534,40 @@ Loading the sending company's details…,De gegevens van het verzendende bedrijf
 The sending company's details could not be loaded: they are added when the document is sent.,De gegevens van het verzendende bedrijf konden niet worden geladen: ze worden aangevuld bij het verzenden.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Het volgende nummer en IBAN voor dit bedrijf konden niet worden geladen: vul ze zelf in.
 Failed to load more documents,Meer documenten laden mislukt
+2xx Success,2xx Gelukt
+4xx Client error,4xx Fout van de client
+5xx Server error,5xx Serverfout
+API key,API-sleutel
+API requests,API-verzoeken
+Copy as cURL,Kopiëren als cURL
+cURL command copied to clipboard,cURL-commando gekopieerd naar klembord
+Developer,Ontwikkelaar
+Duration,Duur
+Failed to load API activity,API-activiteit kon niet worden geladen
+Find a request ID…,Zoek een verzoek-ID…
+Method,Methode
+No request with this ID was made with one of this team's API keys in the last {0} days.,Er is de afgelopen {0} dagen geen verzoek met deze ID gedaan met een API-sleutel van dit team.
+No requests match these filters.,Geen verzoeken voldoen aan deze filters.
+No requests yet. Requests made with one of your API keys show up here within a few seconds\, with their status\, duration and error. They are kept for {0} days.,Nog geen verzoeken. Verzoeken met een van je API-sleutels verschijnen hier binnen enkele seconden\, met hun status\, duur en fout. Ze worden {0} dagen bewaard.
+Path,Pad
+Request ID copied to clipboard,Verzoek-ID gekopieerd naar klembord
+Request ID,Verzoek-ID
+Request,Verzoek
+The requests made with your API keys · kept for {0} days,De verzoeken met je API-sleutels · {0} dagen bewaard
+{0} (deleted),{0} (verwijderd)
+{0} ms,{0} ms
+Deleted key,Verwijderde sleutel
+Copy key ID,Sleutel-ID kopiëren
+Key ID copied to clipboard,Sleutel-ID gekopieerd naar klembord
+Request body,Request body
+The body of {0} was too large to keep.,De body van {0} was te groot om te bewaren.
+Requests,Verzoeken
+Error rate,Foutpercentage
+P95 latency,P95-latentie
+Loading,Laden
+Updated {0} · updating…,Bijgewerkt {0} · wordt bijgewerkt…
+These figures took too long to compute. Choose a shorter period or narrow the filters.,Het berekenen van deze cijfers duurde te lang. Kies een kortere periode of verfijn de filters.
+These figures could not be loaded.,Deze cijfers konden niet worden geladen.
+all API keys,alle API-sleutels
+{0} API keys,{0} API-sleutels
+one document,één document

@@ -590,7 +590,16 @@ export default function DocumentDetailPage() {
                 <ValidationDetailText validation={doc.validation as ValidationResponse | null} />
               </DetailItem>
               <DetailItem label={t`Created`}>
-                <DateTime value={doc.createdAt} format="dateTime" />
+                <span className="inline-flex flex-wrap items-center gap-x-2">
+                  <DateTime value={doc.createdAt} format="dateTime" />
+                  {/* The requests that sent or read it with an API key, kept for 30 days */}
+                  <Link
+                    className="text-xs font-medium text-primary hover:underline"
+                    to={`/api-activity?documentId=${encodeURIComponent(doc.id)}`}
+                  >
+                    {t`API requests`}
+                  </Link>
+                </span>
               </DetailItem>
               {doc.readAt && (
                 <DetailItem label={t`Read`}>
