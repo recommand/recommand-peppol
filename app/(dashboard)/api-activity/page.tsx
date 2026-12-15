@@ -354,6 +354,7 @@ export default function Page() {
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              data-table-search=""
               placeholder={t`Find a request ID…`}
               aria-label={t`Request ID`}
               className="w-full font-mono"
@@ -381,6 +382,7 @@ export default function Page() {
               table={table}
               arrangement="edge"
               rowProps={(row) => panel.rowProps(row.original.id)}
+              keyboardNavigation
             />
             <DataTablePagination table={table} variant="compact" />
           </>
