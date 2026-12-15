@@ -89,6 +89,10 @@ describe.skipIf(!testDatabaseUrl)("API activity against PostgreSQL", () => {
     v1.get("/documents/export", fakeAuth, (c) => c.json({ success: true }));
     v1.get("/documents/:documentId", fakeAuth, (c) => c.json({ success: true, id: c.req.param("documentId") }));
     v1.post("/companies", fakeAuth, (c) => c.json({ success: false, errors: { name: ["Required"] } }, 400));
+    v1.post("/webhooks", fakeAuth, async (c) => {
+      const body = await c.req.json<{ url?: string }>();
+      return body.url ? c.json({ success: true }) : c.json({ success: false, errors: { url: ["Required"] } }, 400);
+    });
     app.route("/api/v1", v1);
   }, 60_000);
 
@@ -130,6 +134,30 @@ describe.skipIf(!testDatabaseUrl)("API activity against PostgreSQL", () => {
         error_message: "name: Required",
       },
     ]);
+  });
+
+  it("keeps the query string, and the body of a failed request without its secrets", async () => {
+    const post = (body: unknown) =>
+      app.request("/api/v1/webhooks", {
+        method: "POST",
+        headers: { "x-test-key": KEY_ID, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const failedBody = { secret: "whsec_123", events: ["document.received"] };
+    const failed = await post(failedBody);
+    const succeeded = await post({ url: "https://example.com", secret: "whsec_123" });
+    const read = await app.request("/api/v1/documents/doc_1?includeXml=true", { headers: { "x-test-key": KEY_ID } });
+    await apiRequests.flushApiRequests();
+
+    const kept = (response: Response) => apiRequests.getApiRequest(TEAM_ID, response.headers.get("Recommand-Request-Id")!);
+    expect(await kept(failed)).toMatchObject({
+      status: 400,
+      query: null,
+      requestBody: '{"secret":"[redacted]","events":["document.received"]}',
+      requestBodySize: JSON.stringify(failedBody).length,
+    });
+    expect(await kept(succeeded)).toMatchObject({ status: 200, requestBody: null, requestBodySize: null });
+    expect(await kept(read)).toMatchObject({ path: "/api/v1/documents/doc_1", query: "includeXml=true" });
   });
 
   it("doesn't take a path like /documents/export for a document", async () => {

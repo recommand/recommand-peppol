@@ -8,7 +8,7 @@ import { zodValidator } from "@recommand/lib/zod-validator";
 import { type DescribeRouteOptions, describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
-import { apiRequestResponse, requestIdParamSchema, retentionNote, toApiRequestResponse } from "./shared";
+import { apiRequestDetailResponse, requestIdParamSchema, retentionNote, toApiRequestDetailResponse } from "./shared";
 
 const server = new Server();
 
@@ -17,10 +17,10 @@ const getApiRequestRouteOptions = {
   hide: true,
   operationId: "getTeamApiRequest",
   summary: "Get API Request",
-  description: `One request the team made to the API, by the request ID returned in its \`Recommand-Request-Id\` response header. ${retentionNote}`,
+  description: `One request the team made to the API, by the request ID returned in its \`Recommand-Request-Id\` response header, with the body of a failed request. ${retentionNote}`,
   tags: ["API activity"],
   responses: {
-    ...describeSuccessResponse("Successfully retrieved the API request", z.object({ request: apiRequestResponse })),
+    ...describeSuccessResponse("Successfully retrieved the API request", z.object({ request: apiRequestDetailResponse })),
     ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(404, "No such request was recorded for the team, or it is older than the retention period"),
     ...describeErrorResponse(500, "Failed to load the API request"),
@@ -48,7 +48,7 @@ async function _getApiRequestImplementation(c: GetApiRequestContext) {
     if (!request) {
       return c.json(actionFailure("API request not found"), 404);
     }
-    return c.json(actionSuccess({ request: toApiRequestResponse(request) }));
+    return c.json(actionSuccess({ request: toApiRequestDetailResponse(request) }));
   } catch (error) {
     console.error(error);
     return c.json(actionFailure("Could not load the API request"), 500);
