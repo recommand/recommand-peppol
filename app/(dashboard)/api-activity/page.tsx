@@ -85,8 +85,8 @@ function Endpoint({ request }: { request: Pick<ApiRequest, "method" | "route"> }
 
 function RequestPath({ request }: { request: Pick<ApiRequest, "method" | "route" | "path"> }) {
   return (
-    <span className="flex min-w-0 items-center gap-2 font-mono text-xs">
-      <span className="w-10 shrink-0 text-[11px] font-semibold text-muted-foreground">{request.method}</span>
+    <span className="flex min-w-0 items-center gap-2 font-mono text-sm">
+      <span className="w-12 shrink-0 text-xs font-medium text-muted-foreground">{request.method}</span>
       <span className="truncate" title={request.route}>
         {request.path}
       </span>
