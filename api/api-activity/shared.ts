@@ -125,3 +125,37 @@ export const toApiRequestDetailResponse = (entry: ApiRequestDetail): z.infer<typ
   requestBody: entry.requestBody,
   requestBodySize: entry.requestBodySize,
 });
+
+/** The filters of the list that the summary takes: not status, as the error rate is what it shows, nor sorting or paging. */
+export const apiRequestSummaryQuerySchema = listApiRequestsQuerySchema.pick({
+  apiKeyId: true,
+  method: true,
+  route: true,
+  documentId: true,
+  from: true,
+  to: true,
+});
+
+export const toApiRequestSummaryFilters = (query: z.infer<typeof apiRequestSummaryQuerySchema>) => ({
+  apiKeyId: toList(query.apiKeyId),
+  method: toList(query.method),
+  route: query.route ? fromOpenApiRoute(query.route) : undefined,
+  objectType: query.documentId ? "document" : undefined,
+  objectId: query.documentId,
+  from: query.from,
+  to: query.to,
+});
+
+export const apiRequestSummaryResponse = z.object({
+  requests: z.number().int().nullable().openapi({ description: "How many requests match the filters. Null when the figures took too long to compute." }),
+  errorRate: z.number().nullable().openapi({
+    description: "The share of those requests answered with status 400 and up, from 0 to 1. Null without requests, or when the figures took too long to compute.",
+  }),
+  p95DurationMs: z.number().int().nullable().openapi({
+    description: "The duration 95% of those requests were answered within, in milliseconds. Null without requests, or when the figures took too long to compute.",
+  }),
+  timedOut: z.boolean().openapi({ description: "Whether computing the figures ran into its time limit." }),
+  computedAt: z.string().datetime().openapi({ description: "When the figures were computed. They are cached for up to a minute." }),
+  updating: z.boolean().openapi({ description: "Whether newer figures are being computed; ask again in a few seconds to get them." }),
+})
+  .openapi({ ref: "ApiRequestSummary" });
