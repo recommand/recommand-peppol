@@ -2,7 +2,6 @@ import { useApiKeys, CopyButton } from "@core/components/api-keys/api-key-shared
 import { DataTable } from "@core/components/data-table";
 import { DataTablePagination } from "@core/components/data-table/pagination";
 import { DataTableToolbar, type FilterConfig } from "@core/components/data-table/toolbar";
-import { DateTime } from "@core/components/date-time";
 import { DetailItem, DetailList, DetailSection } from "@core/components/detail-list";
 import { EntityPanel, useEntityPanel } from "@core/components/entity-panel";
 import { PageTemplate } from "@core/components/page-template";
@@ -15,6 +14,7 @@ import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useActiveTeam } from "@core/hooks/user";
+import { toIntlLocale } from "@core/lib/intl-locale";
 import { parseCustomDateRange } from "@core/lib/custom-date-range";
 import type { ApiActivity } from "@peppol/api/api-activity";
 import { rc } from "@recommand/lib/client";
@@ -82,11 +82,56 @@ function Endpoint({ request }: { request: Pick<ApiRequest, "method" | "route"> }
   );
 }
 
+function RequestPath({ request }: { request: Pick<ApiRequest, "method" | "route" | "path"> }) {
+  return (
+    <span className="flex max-w-md min-w-0 items-center gap-2 font-mono text-xs">
+      <span className="w-10 shrink-0 text-[11px] font-semibold text-muted-foreground">{request.method}</span>
+      <span className="truncate" title={request.route}>
+        {request.path}
+      </span>
+    </span>
+  );
+}
+
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+/** The time of a request with its day: Today 14:03:27, Yesterday 09:12:44, Dec 13 09:12:44. */
+function RequestTime({ value }: { value: string }) {
+  const { language, format } = useDateFormat();
+  const date = new Date(value);
+  const days = Math.round((startOfDay(date) - startOfDay(new Date())) / 86_400_000);
+  const locale = toIntlLocale(language);
+  const day =
+    days === 0 || days === -1
+      ? capitalize(new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(days, "day"))
+      : format(date, "compact");
+  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(date);
+  return (
+    <time
+      dateTime={date.toISOString()}
+      title={format(date, "dateTimeFull")}
+      className="text-sm whitespace-nowrap text-muted-foreground tabular-nums"
+    >
+      {day} {time}
+    </time>
+  );
+}
+
+const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+
 export default function Page() {
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   const { apiKeys } = useApiKeys(activeTeam?.id);
-  const { page, paginationState, onPaginationChange, columnFilters, setColumnFilters } = useDataTableState({
+  const {
+    page,
+    paginationState,
+    onPaginationChange,
+    columnFilters,
+    setColumnFilters,
+    columnVisibility,
+    setColumnVisibility,
+  } = useDataTableState({
     tableId: "api-activity",
     defaultLimit: PAGE_SIZE,
     urlFilters: URL_FILTERS,
@@ -149,47 +194,21 @@ export default function Page() {
   const columns = useMemo<ColumnDef<ApiRequest>[]>(
     () => [
       {
-        id: "occurredAt",
-        header: t`Time`,
-        size: 130,
-        cell: ({ row }) => (
-          <DateTime
-            value={row.original.occurredAt}
-            format="eventTime"
-            className="text-sm whitespace-nowrap text-muted-foreground tabular-nums"
-          />
-        ),
+        id: "status",
+        header: t`Status`,
+        size: 90,
+        enableHiding: false,
+        cell: ({ row }) => <StatusCell status={row.original.status} />,
       },
       {
         id: "method",
         header: t`Request`,
-        cell: ({ row }) => (
-          <div className="flex max-w-md min-w-0 flex-col gap-0.5">
-            <Endpoint request={row.original} />
-            {row.original.path !== row.original.route && (
-              <span className="truncate pl-14 font-mono text-xs text-muted-foreground" title={row.original.path}>
-                {row.original.path}
-              </span>
-            )}
-          </div>
-        ),
-      },
-      {
-        id: "status",
-        header: t`Status`,
-        size: 90,
-        cell: ({ row }) => <StatusCell status={row.original.status} />,
-      },
-      {
-        id: "duration",
-        header: () => <div className="text-right">{t`Duration`}</div>,
-        size: 90,
-        cell: ({ row }) => (
-          <div className="text-right text-sm whitespace-nowrap tabular-nums">{t`${row.original.durationMs} ms`}</div>
-        ),
+        enableHiding: false,
+        cell: ({ row }) => <RequestPath request={row.original} />,
       },
       {
         id: "apiKeyId",
+        meta: { label: t`API key` },
         header: t`API key`,
         cell: ({ row }) => (
           <span className="block max-w-48 truncate text-sm" title={row.original.apiKeyId}>
@@ -198,16 +217,24 @@ export default function Page() {
         ),
       },
       {
-        id: "error",
-        header: t`Error`,
-        cell: ({ row }) =>
-          row.original.errorMessage ? (
-            <span className="line-clamp-2 max-w-sm text-sm whitespace-normal text-warning-foreground" title={row.original.errorMessage}>
-              {row.original.errorMessage}
-            </span>
-          ) : (
-            <span className="text-sm text-muted-foreground">—</span>
-          ),
+        id: "duration",
+        meta: { label: t`Duration` },
+        header: () => <div className="text-right">{t`Duration`}</div>,
+        size: 90,
+        cell: ({ row }) => (
+          <div className="text-right text-sm whitespace-nowrap tabular-nums">{t`${row.original.durationMs} ms`}</div>
+        ),
+      },
+      {
+        id: "occurredAt",
+        meta: { label: t`Time` },
+        header: () => <div className="text-right">{t`Time`}</div>,
+        size: 160,
+        cell: ({ row }) => (
+          <div className="text-right">
+            <RequestTime value={row.original.occurredAt} />
+          </div>
+        ),
       },
       // Filtered on, never shown
       { id: "documentId", enableHiding: false },
@@ -226,7 +253,8 @@ export default function Page() {
     rowCount: total,
     onPaginationChange,
     onColumnFiltersChange: setColumnFilters,
-    state: { pagination: paginationState, columnFilters, columnVisibility: { documentId: false } },
+    onColumnVisibilityChange: setColumnVisibility,
+    state: { pagination: paginationState, columnFilters, columnVisibility: { ...columnVisibility, documentId: false } },
   });
 
   const filterColumns: FilterConfig<ApiRequest>[] = [
