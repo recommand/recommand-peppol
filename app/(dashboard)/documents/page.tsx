@@ -125,6 +125,9 @@ const VIEW_STATUSES: Record<View, DocumentStatus[]> = {
   notSent: [],
 };
 
+/** The search, kept in the URL like the filters, so a searched list can be linked to. */
+const SEARCH_PARAM = "search";
+
 /** The filters kept in the URL, so a filtered list can be shared and reloaded. */
 const URL_FILTERS = ["status", "type", "validation", "companyId", "createdAt", "isUnread", "labelId"];
 
@@ -280,7 +283,7 @@ function DocumentsPage() {
       : null;
     const matches =
       candidate !== null &&
-      candidate.queryKey === JSON.stringify({ urlQueryKey, search: candidate.search ?? "" });
+      candidate.queryKey === JSON.stringify({ urlQueryKey, search: searchParams.get(SEARCH_PARAM) ?? "" });
     restoredSnapshotRef.current = matches ? candidate : null;
   }
   const restoredSnapshot = restoredSnapshotRef.current;
@@ -317,11 +320,25 @@ function DocumentsPage() {
   const documentsRef = useRef(documents);
   documentsRef.current = documents;
   const [isLoading, setIsLoading] = useState(() => restoredSnapshot === null);
-  const [globalFilter, setGlobalFilter] = useState(() => restoredSnapshot?.search ?? "");
+  // The search lives in the URL, so a searched list can be linked to, such as
+  // from the top bar search's "Show all documents". The URL is replaced rather
+  // than pushed, and the search field already waits for typing to pause.
+  const globalFilter = searchParams.get(SEARCH_PARAM) ?? "";
+  const setGlobalFilter = useCallback(
+    (updater: Updater<string>) => {
+      updateSearchParams((params) => {
+        const current = params.get(SEARCH_PARAM) ?? "";
+        const next = typeof updater === "function" ? updater(current) : updater;
+        if (next) params.set(SEARCH_PARAM, next);
+        else params.delete(SEARCH_PARAM);
+      });
+    },
+    [updateSearchParams]
+  );
   // The view, search and filters the rows were loaded with: a restored list was
   // loaded with the ones it's restored with.
   const [loadedFilters, setLoadedFilters] = useState(() =>
-    restoredSnapshot ? listFilters(view, restoredSnapshot.search ?? "", columnFilters) : UNFILTERED
+    restoredSnapshot ? listFilters(view, globalFilter, columnFilters) : UNFILTERED
   );
   // Only part of the documents is loaded, so one opened from a link is often not
   // among them. Without filters, the list has every document, the open one too.
@@ -346,10 +363,10 @@ function DocumentsPage() {
   const linkedCompanyId = searchParams.get("company");
   useEffect(() => {
     if (!linkedCompanyId) return;
-    setGlobalFilter("");
     // In one step, as two changes of the URL in a row could undo each other
     updateSearchParams((params) => {
       for (const id of URL_FILTERS) params.delete(id);
+      params.delete(SEARCH_PARAM);
       params.set("companyId", linkedCompanyId);
       params.delete("company");
       params.delete("view");
