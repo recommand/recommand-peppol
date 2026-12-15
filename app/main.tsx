@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import {
+  Activity,
   BookOpen,
   BookUser,
   Building2,
@@ -85,6 +86,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
     setUIConfig(API_KEYS_UI_CONFIG, {
       team: (team) => <TeamEnvironment team={team} place="inline" />,
       tryItPath: "/api/v1/companies",
+      activityHref: (apiKeyId) => `/api-activity?apiKeyId=${encodeURIComponent(apiKeyId)}`,
       goodPractice: [
         {
           title: t`One key per system`,
@@ -143,6 +145,15 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Labels`,
       icon: Tag,
       href: "/labels",
+      order: 1,
+    });
+
+    registerMenuItem({
+      id: "developer.api_activity",
+      groupId: "developer",
+      title: t`API activity`,
+      icon: Activity,
+      href: "/api-activity",
       order: 1,
     });
 

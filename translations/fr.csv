@@ -1534,3 +1534,24 @@ Loading the sending company's details…,Chargement des données de l'entreprise
 The sending company's details could not be loaded: they are added when the document is sent.,Les données de l'entreprise émettrice n'ont pas pu être chargées : elles seront ajoutées à l'envoi.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Le numéro suivant et l'IBAN de cette entreprise n'ont pas pu être chargés : saisissez-les vous-même.
 Failed to load more documents,Échec du chargement de documents supplémentaires
+2xx Success,2xx Succès
+4xx Client error,4xx Erreur client
+5xx Server error,5xx Erreur serveur
+API key,Clé API
+API requests,Requêtes API
+Copy request ID,Copier l'ID de la requête
+Developer,Développeur
+Duration,Durée
+Failed to load API activity,Impossible de charger l'activité API
+Find a request ID…,Rechercher un ID de requête…
+Method,Méthode
+No request with this ID was made with one of this team's API keys in the last {0} days.,Aucune requête avec cet ID n'a été effectuée avec une clé API de cette équipe au cours des {0} derniers jours.
+No requests match these filters.,Aucune requête ne correspond à ces filtres.
+No requests yet. Requests made with one of your API keys show up here within a few seconds\, with their status\, duration and error. They are kept for {0} days.,Aucune requête pour l'instant. Les requêtes effectuées avec l'une de vos clés API apparaissent ici en quelques secondes\, avec leur statut\, leur durée et leur erreur. Elles sont conservées {0} jours.
+Path,Chemin
+Request ID copied to clipboard,ID de la requête copié dans le presse-papiers
+Request ID,ID de la requête
+Request,Requête
+The requests made with your API keys · kept for {0} days,Les requêtes effectuées avec vos clés API · conservées {0} jours
+{0} (deleted),{0} (supprimée)
+{0} ms,{0} ms

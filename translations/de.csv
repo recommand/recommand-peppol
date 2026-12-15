@@ -1534,3 +1534,24 @@ Loading the sending company's details…,Die Daten des sendenden Unternehmens we
 The sending company's details could not be loaded: they are added when the document is sent.,Die Daten des sendenden Unternehmens konnten nicht geladen werden: Sie werden beim Senden ergänzt.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Die nächste Nummer und IBAN für dieses Unternehmen konnten nicht geladen werden: Füllen Sie sie selbst aus.
 Failed to load more documents,Weitere Dokumente konnten nicht geladen werden
+2xx Success,2xx Erfolgreich
+4xx Client error,4xx Client-Fehler
+5xx Server error,5xx Serverfehler
+API key,API-Schlüssel
+API requests,API-Anfragen
+Copy request ID,Anfrage-ID kopieren
+Developer,Entwickler
+Duration,Dauer
+Failed to load API activity,API-Aktivität konnte nicht geladen werden
+Find a request ID…,Anfrage-ID suchen…
+Method,Methode
+No request with this ID was made with one of this team's API keys in the last {0} days.,In den letzten {0} Tagen wurde mit keinem API-Schlüssel dieses Teams eine Anfrage mit dieser ID gestellt.
+No requests match these filters.,Keine Anfragen entsprechen diesen Filtern.
+No requests yet. Requests made with one of your API keys show up here within a few seconds\, with their status\, duration and error. They are kept for {0} days.,Noch keine Anfragen. Anfragen mit einem Ihrer API-Schlüssel erscheinen hier innerhalb weniger Sekunden\, mit Status\, Dauer und Fehler. Sie werden {0} Tage aufbewahrt.
+Path,Pfad
+Request ID copied to clipboard,Anfrage-ID in die Zwischenablage kopiert
+Request ID,Anfrage-ID
+Request,Anfrage
+The requests made with your API keys · kept for {0} days,Die Anfragen mit Ihren API-Schlüsseln · {0} Tage aufbewahrt
+{0} (deleted),{0} (gelöscht)
+{0} ms,{0} ms
