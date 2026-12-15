@@ -576,6 +576,17 @@ describe("ZUGFeRD email", () => {
     expect(recorded[0].delivery.emailFallback).toBeNull();
   });
 
+  for (const status of [422, 503]) {
+    it(`keeps an uncertain Peppol outcome when PDF generation returns ${status}`, async () => {
+      sendAs4.mockResolvedValueOnce({ ok: false, outcomeUnknown: true });
+      stub(globalThis, "fetch").mockResolvedValueOnce(new Response("unavailable", { status }));
+      const response = await send(peppol);
+      expect(response.status).toBe(422);
+      expect(response.body.outcomeUnknown).toBe(true);
+      expect(sentEmails).toHaveLength(0);
+    });
+  }
+
   it("does not trigger fallback on uncertain handover", async () => {
     stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
     const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);

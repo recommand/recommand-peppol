@@ -294,6 +294,13 @@ export async function sendingPipeline(c: SendingContext) {
         markRefused(c);
       }
 
+      if (outcomeUnknown && error.details.outcomeUnknown !== true) {
+        return c.json({
+          ...actionFailure("Peppol delivery could not be confirmed and email preparation failed. Check delivery before retrying."),
+          outcomeUnknown: true,
+        }, 422);
+      }
+
       const failure =
         typeof error.payload === "string"
           ? actionFailure(error.payload)
