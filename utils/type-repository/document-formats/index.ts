@@ -15,6 +15,7 @@ import { siUblCreditnoteFormat } from "./si-ubl-creditnote";
 import { xrechnungUblInvoiceFormat } from "./xrechnung-ubl-invoice";
 import { xrechnungUblCreditnoteFormat } from "./xrechnung-ubl-creditnote";
 import { xrechnungCiiFormat } from "./xrechnung-cii";
+import { ciiD16bEn16931Format } from "./cii-d16b-en16931";
 import { ciiD22bEn16931Format } from "./cii-d22b-en16931";
 import { ciiD22bFranceCiusFormat } from "./cii-d22b-france-cius";
 import { ciiD22bFranceExtendedFormat } from "./cii-d22b-france-extended";
@@ -41,6 +42,7 @@ export const documentFormats: readonly AnyDocumentFormat[] = [
   ublFranceCiusCreditnoteFormat,
   ublFranceExtendedInvoiceFormat,
   ublFranceExtendedCreditnoteFormat,
+  ciiD16bEn16931Format,
   ciiD22bEn16931Format,
   xrechnungCiiFormat,
   ciiD22bFranceCiusFormat,

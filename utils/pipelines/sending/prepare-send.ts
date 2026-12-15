@@ -4,6 +4,8 @@ import { getRecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import type { SendDocumentRecordingRouting } from "@peppol/data/send-document-recording";
 import type { ExtendedTeam } from "@peppol/data/teams";
 import { normalizePeppolAddress } from "@peppol/utils/parsing/peppol-address";
+import { ciiD16bEn16931Format } from "@peppol/utils/type-repository/document-formats/cii-d16b-en16931";
+import { ciiD22bEn16931Format } from "@peppol/utils/type-repository/document-formats/cii-d22b-en16931";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { ulid } from "ulid";
 import {
@@ -149,7 +151,18 @@ export const prepareSend = async ({
     });
   }
 
-  // We want to ensure French regulated flows are only supported for companies in France and over the AT access point.
+  if (
+    recipientAddress !== null &&
+    (prepared.docTypeId === ciiD22bEn16931Format.docTypeId ||
+      (prepared.docTypeId === ciiD16bEn16931Format.docTypeId &&
+        !ciiD16bEn16931Format.supportedProcessIds.includes(prepared.processId)))
+  ) {
+    throw new SendingFailure(
+      "Generic EN 16931 CII over Peppol requires D16B with the en16931:any process. For French CII D22B, specify the French CIUS or Extended document type.",
+      400,
+    );
+  }
+
   assertFranceRegulatedSendingSupported({
     company,
     docTypeId: prepared.docTypeId,

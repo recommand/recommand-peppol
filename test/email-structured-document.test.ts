@@ -143,7 +143,7 @@ describe("the receiving party's electronic address on a document emailed in a na
     await expect(refused).rejects.toMatchObject({
       status: 400,
       message:
-        "Peppol BIS Billing 3.0 Invoice needs the buyer's electronic address, and does not accept an email address for it. The buyer's VAT number cannot be used as a Peppol identifier. Provide its enterpriseNumber and enterpriseNumberScheme, or choose a doctypeId whose format accepts an email address: SI-UBL 2.0 Invoice, XRechnung 3.0 UBL Invoice, EN 16931 CII Invoice + Credit Note D22B or XRechnung 3.0 CII Invoice + Credit Note.",
+        "Peppol BIS Billing 3.0 Invoice needs the buyer's electronic address, and does not accept an email address for it. The buyer's VAT number cannot be used as a Peppol identifier. Provide its enterpriseNumber and enterpriseNumberScheme, or choose a doctypeId whose format accepts an email address: SI-UBL 2.0 Invoice, XRechnung 3.0 UBL Invoice, EN 16931 CII Invoice + Credit Note D16B, EN 16931 CII Invoice + Credit Note D22B or XRechnung 3.0 CII Invoice + Credit Note.",
     });
   });
 
@@ -178,7 +178,7 @@ describe("the receiving party's electronic address on a document emailed in a na
     await expect(refused).rejects.toMatchObject({
       status: 400,
       message:
-        "Peppol BIS Billing 3.0 Invoice needs the buyer's electronic address, and does not accept an email address for it. Provide the buyer's vatNumber, or its enterpriseNumber and enterpriseNumberScheme, or choose a doctypeId whose format accepts an email address: SI-UBL 2.0 Invoice, XRechnung 3.0 UBL Invoice, EN 16931 CII Invoice + Credit Note D22B or XRechnung 3.0 CII Invoice + Credit Note.",
+        "Peppol BIS Billing 3.0 Invoice needs the buyer's electronic address, and does not accept an email address for it. Provide the buyer's vatNumber, or its enterpriseNumber and enterpriseNumberScheme, or choose a doctypeId whose format accepts an email address: SI-UBL 2.0 Invoice, XRechnung 3.0 UBL Invoice, EN 16931 CII Invoice + Credit Note D16B, EN 16931 CII Invoice + Credit Note D22B or XRechnung 3.0 CII Invoice + Credit Note.",
     });
   });
 
@@ -265,6 +265,7 @@ describe("the receiving party's electronic address on a document emailed in a na
         ["XRechnung UBL, email address", () => invoiceInput(party(), XRECHNUNG_UBL_INVOICE)],
         ["XRechnung CII, email address", () => invoiceInput(party(), XRECHNUNG_CII)],
         ["XRechnung UBL, Leitweg-ID", toAuthority],
+        ["EN 16931 CII D16B, email address", () => invoiceInput(party(), docTypeId("cii-d16b-en16931"))],
         ["EN 16931 CII, email address", () => invoiceInput(party(), docTypeId("cii-d22b-en16931"))],
         ["SI-UBL invoice, email address", () => invoiceInput(party(), docTypeId("si-ubl-invoice"))],
         ["SI-UBL credit note, email address", () => creditNote(docTypeId("si-ubl-creditnote"))],
@@ -293,6 +294,7 @@ describe("the formats that accept an email address as electronic address", () =>
     const accepting = documentFormats.filter((format) => format.acceptsEmailEndpoint).map((format) => format.key);
 
     expect(accepting.sort()).toEqual([
+      "cii-d16b-en16931",
       "cii-d22b-en16931",
       "si-ubl-creditnote",
       "si-ubl-invoice",

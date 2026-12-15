@@ -103,6 +103,7 @@ export async function selectFormatAndProcess(options: {
   }
 
   for (const format of candidateFormats) {
+    if (format.key === "cii-d22b-en16931") continue;
     if (!capabilities.supportsDocType(format.docTypeId)) continue;
 
     const registeredProcessIds = await capabilities.getProcessIds(

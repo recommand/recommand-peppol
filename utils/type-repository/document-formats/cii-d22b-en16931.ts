@@ -21,13 +21,6 @@ export const ciiD22bEn16931Format: DocumentFormat<
   supportedDocumentTypes: [invoiceDocumentType, creditNoteDocumentType],
   supportedProcessIds: [processId],
   acceptsEmailEndpoint: true,
-  smpRegistration: [
-    {
-      processId,
-      translatableTitle: "EN 16931 CII Invoice + Credit Note D22B",
-    },
-  ],
-
   encode: (document, processId, context) =>
     "creditNoteNumber" in document
       ? creditNoteToCII({

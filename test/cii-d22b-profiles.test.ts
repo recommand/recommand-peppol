@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { Invoice } from "../utils/parsing/invoice/schemas";
+import { ciiD16bEn16931Format } from "../utils/type-repository/document-formats/cii-d16b-en16931";
 import { ciiD22bEn16931Format } from "../utils/type-repository/document-formats/cii-d22b-en16931";
 import { ciiD22bFranceCiusFormat } from "../utils/type-repository/document-formats/cii-d22b-france-cius";
 import { ciiD22bFranceExtendedFormat } from "../utils/type-repository/document-formats/cii-d22b-france-extended";
@@ -271,7 +272,7 @@ describe("CII D22B profiles", () => {
         detectDocumentFormat(toXml(format), { processId: FRANCE_REGULATED_PROCESS_ID })?.key
       ).toBe(format.key);
     }
-    expect(detectDocumentFormat(toXml(ciiD22bFranceCiusFormat))?.key).toBe(ciiD22bEn16931Format.key);
+    expect(detectDocumentFormat(toXml(ciiD22bFranceCiusFormat))?.key).toBe(ciiD16bEn16931Format.key);
   });
 
   it("supports credit notes for both EXTENDED syntaxes", () => {

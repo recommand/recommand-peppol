@@ -5,6 +5,7 @@ import { peppolUblBis3InvoiceFormat } from "../utils/type-repository/document-fo
 import { peppolUblBis3CreditnoteFormat } from "../utils/type-repository/document-formats/peppol-ubl-bis3-creditnote";
 import { peppolUblSelfbillingInvoiceFormat } from "../utils/type-repository/document-formats/peppol-ubl-selfbilling-invoice";
 import { peppolUblSelfbillingCreditnoteFormat } from "../utils/type-repository/document-formats/peppol-ubl-selfbilling-creditnote";
+import { ciiD16bEn16931Format } from "../utils/type-repository/document-formats/cii-d16b-en16931";
 import { ciiD22bEn16931Format } from "../utils/type-repository/document-formats/cii-d22b-en16931";
 import type { AnyDocumentFormat } from "../utils/type-repository/document-formats/types";
 import { validateXmlDocument } from "../data/validation/client";
@@ -78,6 +79,8 @@ const cases: { title: string; format: AnyDocumentFormat; document: () => Invoice
   { title: "UBL credit note", format: peppolUblBis3CreditnoteFormat, document: creditNote },
   { title: "UBL self-billing invoice", format: peppolUblSelfbillingInvoiceFormat, document: invoice },
   { title: "UBL self-billing credit note", format: peppolUblSelfbillingCreditnoteFormat, document: creditNote },
+  { title: "CII D16B invoice", format: ciiD16bEn16931Format, document: invoice },
+  { title: "CII D16B credit note", format: ciiD16bEn16931Format, document: creditNote },
   { title: "CII invoice", format: ciiD22bEn16931Format, document: invoice },
   { title: "CII credit note", format: ciiD22bEn16931Format, document: creditNote },
 ];

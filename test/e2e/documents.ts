@@ -317,13 +317,14 @@ export const DOC_TYPE_ID = {
   messageLevelResponse:
     "urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2::ApplicationResponse##urn:fdc:peppol.eu:poacc:trns:mlr:3::2.1",
   ciiInvoice:
-    "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017::D22B",
+    "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017::D16B",
   /** The French CIUS of the CII doctype above, which travels over the French processes. */
   franceCiusCiiInvoice:
     "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017#compliant#urn:peppol:france:billing:cius:1.0::D22B",
 } as const;
 
 export const PROCESS_ID = {
+  cii: "urn:fdc:peppol.eu:poacc:en16931:any",
   billing: "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
   selfBilling: "urn:fdc:peppol.eu:2017:poacc:selfbilling:01:1.0",
   messageLevelResponse: "urn:fdc:peppol.eu:poacc:bis:mlr:3",
