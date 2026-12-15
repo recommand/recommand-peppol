@@ -1555,3 +1555,6 @@ Request,Verzoek
 The requests made with your API keys · kept for {0} days,De verzoeken met je API-sleutels · {0} dagen bewaard
 {0} (deleted),{0} (verwijderd)
 {0} ms,{0} ms
+Deleted key,Verwijderde sleutel
+Copy key ID,Sleutel-ID kopiëren
+Key ID copied to clipboard,Sleutel-ID gekopieerd naar klembord

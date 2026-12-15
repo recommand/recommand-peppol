@@ -1555,3 +1555,6 @@ Request,Requête
 The requests made with your API keys · kept for {0} days,Les requêtes effectuées avec vos clés API · conservées {0} jours
 {0} (deleted),{0} (supprimée)
 {0} ms,{0} ms
+Deleted key,Clé supprimée
+Copy key ID,Copier l'ID de clé
+Key ID copied to clipboard,ID de clé copié dans le presse-papiers

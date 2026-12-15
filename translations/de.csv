@@ -1555,3 +1555,6 @@ Request,Anfrage
 The requests made with your API keys · kept for {0} days,Die Anfragen mit Ihren API-Schlüsseln · {0} Tage aufbewahrt
 {0} (deleted),{0} (gelöscht)
 {0} ms,{0} ms
+Deleted key,Gelöschter Schlüssel
+Copy key ID,Schlüssel-ID kopieren
+Key ID copied to clipboard,Schlüssel-ID in die Zwischenablage kopiert

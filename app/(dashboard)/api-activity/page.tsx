@@ -1,5 +1,6 @@
 import { useApiKeys, CopyButton } from "@core/components/api-keys/api-key-shared";
 import { DataTable } from "@core/components/data-table";
+import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { DataTablePagination } from "@core/components/data-table/pagination";
 import { DataTableToolbar, type FilterConfig } from "@core/components/data-table/toolbar";
 import { DetailItem, DetailList, DetailSection } from "@core/components/detail-list";
@@ -211,9 +212,19 @@ export default function Page() {
         meta: { label: t`API key` },
         header: t`API key`,
         cell: ({ row }) => (
-          <span className="block max-w-48 truncate text-sm" title={row.original.apiKeyId}>
-            {row.original.apiKeyName ?? <span className="font-mono text-xs text-muted-foreground">{row.original.apiKeyId}</span>}
-          </span>
+          <div className="flex max-w-48 min-w-0 flex-col gap-0.5">
+            {row.original.apiKeyName ? (
+              <span className="truncate text-sm">{row.original.apiKeyName}</span>
+            ) : (
+              <span className="truncate text-sm text-muted-foreground">{t`Deleted key`}</span>
+            )}
+            <CopyIdCell
+              value={row.original.apiKeyId}
+              label={t`Copy key ID`}
+              message={t`Key ID copied to clipboard`}
+              className="self-start text-xs text-muted-foreground"
+            />
+          </div>
         ),
       },
       {
