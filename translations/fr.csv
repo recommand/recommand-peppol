@@ -1567,3 +1567,6 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Aucun libellé
 The company is not registered yet.,L'entreprise n'est pas encore enregistrée.
 View rule,Voir la règle
+Search documents and IDs,Rechercher des documents et des identifiants
+Searches IDs\, numbers\, names and VAT,Recherche par identifiants\, numéros\, noms et numéros de TVA
+Show all {0} documents matching “{1}”,Afficher les {0} documents pour « {1} »
