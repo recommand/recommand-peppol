@@ -59,6 +59,7 @@ export function getDocumentSummary(document: SummaryInput): {
   counterparty: CounterpartyDetails;
   amount: number | null;
   amountExcludingVat: number | null;
+  amountDue: number | null;
   currency: string;
 } {
   const parsed = (document.parsed ?? null) as ParsedBilling | null;
@@ -69,7 +70,9 @@ export function getDocumentSummary(document: SummaryInput): {
   const receiver = isBilling ? parsed?.buyer : isSelfBilling ? parsed?.seller : undefined;
   const outgoing = document.direction === "outgoing";
 
-  const amount = toAmount(parsed?.totals?.payableAmount ?? parsed?.totals?.taxInclusiveAmount);
+  // The amount is the document's total including VAT. What is still to be paid can be
+  // lower, down to zero for a prepaid invoice, so it is kept apart as `amountDue`.
+  const amount = toAmount(parsed?.totals?.taxInclusiveAmount ?? parsed?.totals?.payableAmount);
   const party = outgoing ? receiver : sender;
   const counterpartyName = party?.name ?? null;
   const counterpartyAddress = outgoing
@@ -91,6 +94,7 @@ export function getDocumentSummary(document: SummaryInput): {
     },
     amount,
     amountExcludingVat: toAmount(parsed?.totals?.taxExclusiveAmount),
+    amountDue: toAmount(parsed?.totals?.payableAmount),
     currency: parsed?.currency || "EUR",
   };
 }

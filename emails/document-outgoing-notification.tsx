@@ -17,6 +17,7 @@ export interface DocumentOutgoingNotificationProps {
   documentType: string;
   documentNumber?: string;
   amount?: string;
+  amountDue?: string;
   currency?: string;
   documentUrl?: string;
   /** The recipient's Peppol address, such as 0208:0123456789. */
@@ -49,6 +50,7 @@ export const DocumentOutgoingNotification = ({
   documentType,
   documentNumber,
   amount,
+  amountDue,
   currency,
   documentUrl,
   recipientAddress,
@@ -104,6 +106,7 @@ export const DocumentOutgoingNotification = ({
           { label: isReport ? t`Reference` : t`Document number`, value: documentNumber, mono: true },
           { label: t`Recipient`, value: recipientAddress, mono: true },
           amount && currency ? { label: t`Amount`, value: `${amount} ${currency}`, strong: true } : null,
+          amountDue && currency ? { label: t`Amount due`, value: `${amountDue} ${currency}` } : null,
         ]}
       />
       <EmailAction href={documentUrl} note={attachmentNote(t, attachmentNames, documentXmlName)}>
