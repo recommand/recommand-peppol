@@ -908,7 +908,23 @@ describe("France CDAR JSON sending", () => {
     ).toBe(false);
   });
 
-  it("serializes and parses complete MEN collected amounts for status 212", () => {
+  it("requires the actual collection date and two-decimal precision on each outgoing MEN", () => {
+    const entry = { amount: "-15.25", currency: "EUR", vatPercent: "5.5", collectionDate: "2026-07-22" };
+    const send = (change: Partial<typeof entry>) => sendFranceCdarSchema.safeParse({
+      ...request.document,
+      issuerRole: "SE",
+      statusCode: "212",
+      collectedAmounts: [entry, { ...entry, ...change }],
+    });
+    expect(send({ amount: "12" }).success).toBe(true);
+    expect(send({ collectionDate: undefined }).success).toBe(false);
+    expect(send({ collectionDate: "2026-02-29" }).success).toBe(false);
+    expect(send({ amount: "1.123" }).success).toBe(false);
+    expect(send({ amount: "-12345678901234567.89" }).success).toBe(false);
+    expect(send({ currency: "BGN" }).success).toBe(false);
+  });
+
+  it("serializes and parses complete MEN collected amounts for status 212", async () => {
     const document = franceCdarSchema.parse({
       ...request.document,
       id: "CDAR-2026-212",
@@ -919,8 +935,8 @@ describe("France CDAR JSON sending", () => {
       recipientElectronicAddressScheme:
         parsePeppolAddress(request.recipient).schemeId,
       collectedAmounts: [
-        { amount: "100.00", currency: "EUR", vatPercent: "20.00" },
-        { amount: "-25.123456", currency: "EUR", vatPercent: "5.5" },
+        { amount: "100.00", currency: "EUR", vatPercent: "20.00", collectionDate: "2026-07-20" },
+        { amount: "-25.12", currency: "EUR", vatPercent: "5.5", collectionDate: "2026-07-21" },
       ],
     });
 
@@ -931,6 +947,9 @@ describe("France CDAR JSON sending", () => {
       '<ram:ValueAmount currencyID="EUR">100.00</ram:ValueAmount>'
     );
     expect(xml).toContain("<ram:ValuePercent>20.00</ram:ValuePercent>");
+    expect(xml).toContain('<udt:DateTimeString format="102">20260720</udt:DateTimeString>');
+    expect(xml).toContain('<udt:DateTimeString format="102">20260721</udt:DateTimeString>');
+    await validateXml(xml, "CDAR 212 with separate collection dates");
     expect(parseFranceCdarFromXML(xml)).toEqual(document);
   });
 
