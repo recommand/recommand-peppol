@@ -12,7 +12,6 @@ export const CURRENCIES = [
     { code: "AFN", name: "Afghani" },
     { code: "ALL", name: "Lek" },
     { code: "AMD", name: "Armenian Dram" },
-    { code: "ANG", name: "Netherlands Antillean Guilder" },
     { code: "AOA", name: "Kwanza" },
     { code: "ARS", name: "Argentine Peso" },
     { code: "AUD", name: "Australian Dollar" },
@@ -21,7 +20,6 @@ export const CURRENCIES = [
     { code: "BAM", name: "Convertible Mark" },
     { code: "BBD", name: "Barbados Dollar" },
     { code: "BDT", name: "Taka" },
-    { code: "BGN", name: "Bulgarian Lev" },
     { code: "BHD", name: "Bahraini Dinar" },
     { code: "BIF", name: "Burundi Franc" },
     { code: "BMD", name: "Bermudian Dollar" },
@@ -41,6 +39,7 @@ export const CURRENCIES = [
     { code: "CHW", name: "WIR Franc" },
     { code: "CLF", name: "Unidad de Fomento" },
     { code: "CLP", name: "Chilean Peso" },
+    { code: "CNH", name: "Chinese Yuan (Offshore)" },
     { code: "CNY", name: "Yuan Renminbi" },
     { code: "COP", name: "Colombian Peso" },
     { code: "COU", name: "Unidad de Valor Real" },
@@ -173,6 +172,7 @@ export const CURRENCIES = [
     { code: "XBC", name: "Bond Markets Unit European Unit of Account 9 (E.U.A.-9)" },
     { code: "XBD", name: "Bond Markets Unit European Unit of Account 17 (E.U.A.-17)" },
     { code: "XCD", name: "East Caribbean Dollar" },
+    { code: "XCG", name: "Caribbean Guilder" },
     { code: "XDR", name: "SDR (Special Drawing Right)" },
     { code: "XOF", name: "CFA Franc BCEAO" },
     { code: "XPD", name: "Palladium" },
@@ -188,8 +188,15 @@ export const CURRENCIES = [
     { code: "XXX", name: "The codes assigned for transactions where no currency is involved" },
 ].sort((a, b) => a.name.localeCompare(b.name));
 
+const codes = CURRENCIES.map((currency) => currency.code) as [string, ...string[]];
+
+export const zReceivedCurrencies = z.enum([...codes, "ANG", "BGN"]).openapi({
+  description: "Currency code, including withdrawn codes in older documents.",
+  ref: "ReceivedCurrency",
+});
+
 export const zCurrencies = z
-  .enum(CURRENCIES.map((currency) => currency.code) as [string, ...string[]])
+  .enum(codes)
   .openapi({
     description: "A currency, as an ISO 4217 three-letter code.",
     ref: "Currency",
