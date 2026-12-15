@@ -1534,3 +1534,6 @@ Loading the sending company's details…,Die Daten des sendenden Unternehmens we
 The sending company's details could not be loaded: they are added when the document is sent.,Die Daten des sendenden Unternehmens konnten nicht geladen werden: Sie werden beim Senden ergänzt.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Die nächste Nummer und IBAN für dieses Unternehmen konnten nicht geladen werden: Füllen Sie sie selbst aus.
 Failed to load more documents,Weitere Dokumente konnten nicht geladen werden
+Search documents and IDs,Dokumente und IDs suchen
+Searches IDs\, numbers\, names and VAT,Sucht nach IDs, Nummern, Namen und USt-IdNr.
+Show all {0} documents matching “{1}”,Alle {0} Dokumente zu „{1}“ anzeigen

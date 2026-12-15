@@ -28,9 +28,10 @@ const getCompaniesRouteDescription = describeRoute({
 
 const getCompaniesQuerySchema = companyFilters;
 
-// The dashboard's list also finds companies by part of a Peppol identifier.
+// The Console searches a team's companies and asks for the best few matches.
 const getTeamCompaniesQuerySchema = companyFilters.extend({
-    identifier: z.string().optional(),
+    search: z.string().optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 const getCompaniesParamSchemaWithTeamId = z.object({
@@ -60,11 +61,12 @@ const _getCompanies = server.get(
 
 async function _getCompaniesImplementation(c: GetCompaniesContext) {
     try {
-        const { enterpriseNumber, vatNumber, identifier } = c.req.valid("query");
+        const query: z.infer<typeof getTeamCompaniesQuerySchema> = c.req.valid("query");
         const allCompanies = await getCompanies(c.var.team.id, {
-            enterpriseNumber,
-            vatNumber,
-            identifier,
+            enterpriseNumber: query.enterpriseNumber,
+            vatNumber: query.vatNumber,
+            search: query.search,
+            limit: query.limit,
         });
         return c.json(actionSuccess({ companies: allCompanies.map(toCompanyResponse) }));
     } catch (error) {

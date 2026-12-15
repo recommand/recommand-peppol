@@ -53,39 +53,20 @@ type View = (typeof VIEWS)[number];
 
 type CompanyRow = Company & {
   peppolStatus: CompanyPeppolStatus;
-  /** The search, as typed, that one of the company's Peppol identifiers matched on the server. */
-  identifierMatch: string | null;
+  /** Whether the server found the company for the current search. */
+  matchesSearch: boolean;
 };
 
 /** A non-breaking space, which keeps the description's line while the counts load. */
 const LOADING_DESCRIPTION = "\u00a0";
 
-/** The shortest search that is also looked up among the companies' Peppol identifiers. */
-const MIN_IDENTIFIER_SEARCH = 3;
-
-const normalize = (value: string | null | undefined) => (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-
 /**
- * Finds a company by name, ID, city, VAT or enterprise number, also when the
- * number is written as a Peppol ID with its scheme in front (such as
- * 0208:0123456789), or by any of its other Peppol identifiers, which the
- * server looks up.
+ * The server matches the search on name, ID, city, VAT and enterprise number
+ * and every Peppol identifier (see getCompanies); the table only keeps the
+ * companies it found.
  */
-const companySearch: FilterFn<CompanyRow> = (row, _columnId, value) => {
-  const typed = String(value ?? "").trim();
-  const query = typed.toLowerCase();
-  if (!query) return true;
-  const company = row.original;
-  if (company.identifierMatch !== null && company.identifierMatch === typed) return true;
-  if ([company.name, company.id, company.city].some((value) => (value ?? "").toLowerCase().includes(query))) {
-    return true;
-  }
-  const numbers = [company.vatNumber, company.enterpriseNumber].map(normalize).filter(Boolean);
-  const candidates = [normalize(query)];
-  const schemeMatch = query.match(/^\s*\d{4}\s*:\s*(.+)$/);
-  if (schemeMatch) candidates.push(normalize(schemeMatch[1]));
-  return candidates.some((candidate) => candidate.length > 0 && numbers.some((number) => number.includes(candidate)));
-};
+const companySearch: FilterFn<CompanyRow> = (row, _columnId, value) =>
+  String(value ?? "").trim() === "" || row.original.matchesSearch;
 
 export default function Page() {
   const navigate = useNavigate();
@@ -125,9 +106,9 @@ export default function Page() {
   const [isLoading, setIsLoading] = useState(true);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
-  // The companies with a Peppol identifier that matches the search, as the
-  // server found them for that search.
-  const [identifierMatches, setIdentifierMatches] = useState<{ search: string; ids: Set<string> } | null>(null);
+  // The companies the server found for the search. Until the answer to a new
+  // search arrives, the table keeps showing the previous one's.
+  const [searchMatches, setSearchMatches] = useState<Set<string> | null>(null);
   const activeTeam = useActiveTeam();
 
   const fetchCompanies = useCallback(async () => {
@@ -166,8 +147,8 @@ export default function Page() {
   const search = globalFilter.trim();
   useEffect(() => {
     const teamId = activeTeam?.id;
-    if (!teamId || search.length < MIN_IDENTIFIER_SEARCH) {
-      setIdentifierMatches(null);
+    if (!teamId || !search) {
+      setSearchMatches(null);
       return;
     }
     let cancelled = false;
@@ -175,15 +156,15 @@ export default function Page() {
       try {
         const response = await client[":teamId"]["companies"].$get({
           param: { teamId },
-          query: { identifier: search },
+          query: { search },
         });
         const json = await response.json();
         if (cancelled || !json.success || !Array.isArray(json.companies)) return;
-        setIdentifierMatches({ search, ids: new Set(json.companies.map((company: { id: string }) => company.id)) });
+        setSearchMatches(new Set(json.companies.map((company: { id: string }) => company.id)));
       } catch (error) {
-        console.error("Error searching companies by Peppol identifier:", error);
+        console.error("Error searching companies:", error);
       }
-    }, 300);
+    }, 250);
     return () => {
       cancelled = true;
       clearTimeout(timeout);
@@ -195,9 +176,9 @@ export default function Page() {
       companies.map((company) => ({
         ...company,
         peppolStatus: getCompanyPeppolStatus(company, settings),
-        identifierMatch: identifierMatches?.ids.has(company.id) ? identifierMatches.search : null,
+        matchesSearch: searchMatches === null || searchMatches.has(company.id),
       })),
-    [companies, settings, identifierMatches]
+    [companies, settings, searchMatches]
   );
   const counts = useMemo(
     () => ({

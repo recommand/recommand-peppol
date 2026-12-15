@@ -258,6 +258,23 @@ export interface TransmittedDocumentListFilters {
   deliveryFailed?: boolean;
   outcome?: TransmittedDocumentOutcome;
   validation?: "invalid" | "not_supported" | "error";
+  /**
+   * How the search matches: anywhere in the document's search text (the
+   * default), or only a document whose ID, number or sender or receiver
+   * Peppol ID is exactly the search, ignoring case.
+   */
+  searchMatch?: "contains" | "exact";
+}
+
+/** A document whose ID, number or sender or receiver Peppol ID is exactly `search`, ignoring case. */
+function exactSearchCondition(search: string): SQL {
+  const lowered = search.toLowerCase();
+  return or(
+    eq(transmittedDocuments.id, search),
+    sql`lower(${transmittedDocuments.documentNumber}) = ${lowered}`,
+    sql`lower(${transmittedDocuments.senderId}) = ${lowered}`,
+    sql`lower(${transmittedDocuments.receiverId}) = ${lowered}`
+  )!;
 }
 
 const listTransmittedDocumentSelect = {
@@ -346,7 +363,11 @@ async function buildTransmittedDocumentWhereClause(
     whereClause.push(eq(transmittedDocuments.type, type));
   }
   if (trimmedSearch) {
-    whereClause.push(ilike(transmittedDocuments.searchText, `%${trimmedSearch}%`));
+    whereClause.push(
+      filters.searchMatch === "exact"
+        ? exactSearchCondition(trimmedSearch)
+        : ilike(transmittedDocuments.searchText, `%${trimmedSearch}%`)
+    );
   }
   if (from) {
     whereClause.push(gte(transmittedDocuments.createdAt, from));
@@ -495,9 +516,15 @@ export async function getTransmittedDocuments(
     limit?: number;
     excludeAttachments?: boolean;
     sort?: TransmittedDocumentSort;
+    /** Puts the documents the search names exactly (see `searchMatch`) before the others. */
+    rankExactMatches?: boolean;
   } = {}
 ): Promise<{ documents: TransmittedDocumentWithoutBody[]; total: number }> {
-  const { page = 1, limit = 10, excludeAttachments = false, sort = "-createdAt", ...filters } = options;
+  const { page = 1, limit = 10, excludeAttachments = false, sort = "-createdAt", rankExactMatches = false, ...filters } = options;
+  const trimmedSearch = filters.search?.trim();
+  const rank = rankExactMatches && trimmedSearch
+    ? [sql`case when ${exactSearchCondition(trimmedSearch)} then 0 else 1 end`]
+    : [];
   const offset = (page - 1) * limit;
 
   const whereClause = await buildTransmittedDocumentWhereClause(teamId, filters);
@@ -515,7 +542,7 @@ export async function getTransmittedDocuments(
     .select(listTransmittedDocumentSelect)
     .from(transmittedDocuments)
     .where(and(...whereClause))
-    .orderBy(...sortOrder(sort))
+    .orderBy(...rank, ...sortOrder(sort))
     .limit(limit)
     .offset(offset);
 
