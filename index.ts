@@ -114,6 +114,10 @@ For some endpoints, you will need to provide a team or company ID.
 - You can find your team ID [here](https://app.recommand.eu/api-keys).
 - You can find your company IDs [here](https://app.recommand.eu/companies).
 
+## Request IDs
+
+Every response carries a \`Recommand-Request-Id\` header with an ID we give the request, such as \`req_01JFB3Q4ZK8M2N6P7R9S0T1V2W\`. A failed request also returns it in its body as \`requestId\`. Log it with your own records: it finds the request on the API activity page of the dashboard, and it lets our support team find it when you contact us. A \`Recommand-Request-Id\` header you send yourself is ignored.
+
 ## Support
 
 For additional support or questions, don't hesitate to contact our support team.`,
