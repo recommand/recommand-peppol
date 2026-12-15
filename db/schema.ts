@@ -132,11 +132,19 @@ export const companies = pgTable("peppol_companies", {
     .default("recommand-smp1"),
   isVerified: boolean("is_verified").notNull().default(false),
   verificationProofReference: text("verification_proof_reference"),
+  // What the Console's company search matches: the ID, name and city, the VAT
+  // and enterprise numbers and every Peppol identifier, each also without
+  // spaces, dots or a scheme separator. Database triggers keep it current when
+  // the company or one of its identifiers changes (see the migration that adds
+  // this column), so writes do not have to maintain it.
+  searchText: text("search_text"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
   updatedAt: autoUpdateTimestamp(),
-});
+}, (table) => [
+  index("peppol_companies_search_text_idx").using("gin", table.searchText.op("gin_trgm_ops")),
+]);
 
 /** Who withdrew a verification session, when, why and for which earlier session. */
 export type VerificationWithdrawal = {

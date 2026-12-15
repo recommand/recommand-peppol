@@ -10,7 +10,7 @@ import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import { companyFilters, companyResponse, toCompanyResponse } from "./shared";
-import { type CompanyAccessContext, requireIntegrationSupportedTeamAccess, requirePermission, reachesCompany } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireIntegrationSupportedTeamAccess, requirePermission, narrowToReachableCompanies } from "@peppol/utils/auth-middleware";
 import { getTeamExtension } from "@peppol/data/teams";
 import { availableDocumentProfiles } from "@peppol/utils/pipelines/sending/sending-policy";
 
@@ -29,12 +29,10 @@ const getCompaniesRouteDescription = describeRoute({
 
 const getCompaniesQuerySchema = companyFilters;
 
-// The dashboard's list also finds companies by part of a Peppol identifier.
+// The Console searches a team's companies and asks for the best few matches.
 const getTeamCompaniesQuerySchema = companyFilters.extend({
-    identifier: z.string().optional().openapi({
-        description: "Filter companies by part of one of their Peppol identifiers, as `scheme:value` or as the value alone, ignoring case",
-        examples: ["0208:1234567894"],
-    }),
+    search: z.string().optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 const getCompaniesParamSchemaWithTeamId = z.object({
@@ -64,13 +62,16 @@ const _getCompanies = server.get(
 
 async function _getCompaniesImplementation(c: GetCompaniesContext) {
     try {
-        const { enterpriseNumber, vatNumber, identifier } = c.req.valid("query");
+        const query: z.infer<typeof getTeamCompaniesQuerySchema> = c.req.valid("query");
         // A credential limited to some companies lists those only
-        const allCompanies = (await getCompanies(c.var.team.id, {
-            enterpriseNumber,
-            vatNumber,
-            identifier,
-        })).filter((company) => reachesCompany(c, company.id));
+        const reachable = narrowToReachableCompanies(c);
+        const allCompanies = await getCompanies(c.var.team.id, {
+            enterpriseNumber: query.enterpriseNumber,
+            vatNumber: query.vatNumber,
+            search: query.search,
+            limit: query.limit,
+            companyIds: reachable.allowed ? reachable.companyIds : [],
+        });
         if (!c.req.param("teamId")) {
             return c.json(actionSuccess({ companies: allCompanies.map(toCompanyResponse) }));
         }
