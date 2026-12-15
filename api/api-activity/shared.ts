@@ -1,4 +1,4 @@
-import { API_REQUEST_RETENTION_DAYS, API_REQUEST_SORTS } from "@core/data/api-requests";
+import { API_REQUEST_RETENTION_DAYS, API_REQUEST_SORTS, type ApiRequestDetail, type ApiRequestEntry } from "@core/data/api-requests";
 import { paginationQuery } from "@core/lib/api-docs";
 import { z } from "zod";
 import "zod-openapi/extend";
@@ -21,6 +21,10 @@ export const apiRequestResponse = z
       examples: ["/api/v1/{companyId}/send"],
     }),
     path: z.string().openapi({ description: "The path that was requested, without the query string.", examples: ["/api/v1/c_01JFB3/send"] }),
+    query: z.string().nullable().openapi({
+      description: "The query string that was requested, without its `?`. Null when there was none.",
+      examples: ["companyId=c_01JFB3&limit=25"],
+    }),
     status: z.number().int().openapi({ description: "The HTTP status of the response.", examples: [200] }),
     durationMs: z.number().int().openapi({ description: "How long the request took to answer, in milliseconds.", examples: [182] }),
     apiKeyId: z.string().openapi({ description: "The API key the request was made with." }),
@@ -34,6 +38,20 @@ export const apiRequestResponse = z
     }),
   })
   .openapi({ ref: "ApiRequest" });
+
+export const apiRequestDetailResponse = apiRequestResponse
+  .extend({
+    requestBody: z.string().nullable().openapi({
+      description:
+        "The body of a failed request (status 400 and up) as it was sent, with the values of fields that hold credentials, such as `secret` or `password`, replaced by `[redacted]` and files left out. Null for a request that succeeded, had no body, or whose body was larger than 64 KB without its files.",
+      examples: ['{"recipient":"0208:0659689080","documentType":"invoice","document":{"invoiceNumber":"INV-1"}}'],
+    }),
+    requestBodySize: z.number().int().nullable().openapi({
+      description: "The size of a failed request's body as it was sent, in bytes, also when the body was too large to keep. Null for a request that succeeded.",
+      examples: [1832],
+    }),
+  })
+  .openapi({ ref: "ApiRequestDetail" });
 
 export const listApiRequestsQuerySchema = paginationQuery({ defaultLimit: 50, maxLimit: 200 }).extend({
   apiKeyId: stringOrList.optional().openapi({ description: "Only requests made with this API key. Repeat to match any of several." }),
@@ -87,29 +105,23 @@ export const toApiRequestFilters = (query: z.infer<typeof listApiRequestsQuerySc
   to: query.to,
 });
 
-export const toApiRequestResponse = (entry: {
-  id: string;
-  occurredAt: Date;
-  method: string;
-  route: string;
-  path: string;
-  status: number;
-  durationMs: number;
-  apiKeyId: string;
-  apiKeyName: string | null;
-  objectType: string | null;
-  objectId: string | null;
-  errorMessage: string | null;
-}): z.infer<typeof apiRequestResponse> => ({
+export const toApiRequestResponse = (entry: ApiRequestEntry): z.infer<typeof apiRequestResponse> => ({
   id: entry.id,
   occurredAt: entry.occurredAt.toISOString(),
   method: entry.method,
   route: toOpenApiRoute(entry.route),
   path: entry.path,
+  query: entry.query,
   status: entry.status,
   durationMs: entry.durationMs,
   apiKeyId: entry.apiKeyId,
   apiKeyName: entry.apiKeyName,
   documentId: entry.objectType === "document" ? entry.objectId : null,
   errorMessage: entry.errorMessage,
+});
+
+export const toApiRequestDetailResponse = (entry: ApiRequestDetail): z.infer<typeof apiRequestDetailResponse> => ({
+  ...toApiRequestResponse(entry),
+  requestBody: entry.requestBody,
+  requestBodySize: entry.requestBodySize,
 });
