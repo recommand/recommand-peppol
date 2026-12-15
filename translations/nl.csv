@@ -1539,7 +1539,8 @@ Failed to load more documents,Meer documenten laden mislukt
 5xx Server error,5xx Serverfout
 API key,API-sleutel
 API requests,API-verzoeken
-Copy request ID,Verzoek-ID kopiëren
+Copy as cURL,Kopiëren als cURL
+cURL command copied to clipboard,cURL-commando gekopieerd naar klembord
 Developer,Ontwikkelaar
 Duration,Duur
 Failed to load API activity,API-activiteit kon niet worden geladen

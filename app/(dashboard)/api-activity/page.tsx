@@ -127,6 +127,21 @@ function RequestTime({ value }: { value: string }) {
   );
 }
 
+const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+
+/**
+ * The request as a cURL command, to send it again. The log keeps neither the
+ * query string nor the body, so a body is read from a file the user supplies.
+ */
+function toCurl(request: Pick<ApiRequest, "method" | "path" | "apiKeyId">, keyType: "basic" | "jwt" | undefined) {
+  const lines = [`curl -X ${request.method} ${shellQuote(`${window.location.origin}${request.path}`)}`];
+  lines.push(keyType === "jwt" ? `-H "Authorization: Bearer $RECOMMAND_API_TOKEN"` : `-u "${request.apiKeyId}:$RECOMMAND_API_SECRET"`);
+  if (["POST", "PUT", "PATCH"].includes(request.method)) {
+    lines.push(`-H 'Content-Type: application/json'`, "-d @request.json");
+  }
+  return lines.join(" \\\n  ");
+}
+
 const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 
 export default function Page() {
@@ -383,6 +398,7 @@ export default function Page() {
               requestId={panel.openId}
               loaded={openRequest}
               teamId={activeTeam?.id}
+              keyType={(request: ApiRequest) => apiKeys.find((key) => key.id === request.apiKeyId)?.type}
               onClose={() => panel.close()}
             />
           )}
@@ -437,12 +453,15 @@ function ApiRequestPanel({
   requestId,
   loaded,
   teamId,
+  keyType,
   onClose,
 }: {
   requestId: string;
   /** The request as the list loaded it, when it is on the current page. */
   loaded: ApiRequest | null;
   teamId?: string;
+  /** How the request's key authenticates, when the key still exists. */
+  keyType: (request: ApiRequest) => "basic" | "jwt" | undefined;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -494,7 +513,18 @@ function ApiRequestPanel({
       title={<Endpoint request={request} />}
       subtitle={format(request.occurredAt, "dateTimeFull")}
       onClose={onClose}
-      footer={<CopyButton value={request.id} message={t`Request ID copied to clipboard`} label={t`Copy request ID`} />}
+      footer={
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            navigator.clipboard.writeText(toCurl(request, keyType(request)));
+            toast.success(t`cURL command copied to clipboard`);
+          }}
+        >
+          {t`Copy as cURL`}
+        </Button>
+      }
     >
       <DetailSection title={t`Request`}>
         <DetailList>

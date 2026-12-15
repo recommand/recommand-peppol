@@ -1539,7 +1539,8 @@ Failed to load more documents,Échec du chargement de documents supplémentaires
 5xx Server error,5xx Erreur serveur
 API key,Clé API
 API requests,Requêtes API
-Copy request ID,Copier l'ID de la requête
+Copy as cURL,Copier en cURL
+cURL command copied to clipboard,Commande cURL copiée dans le presse-papiers
 Developer,Développeur
 Duration,Durée
 Failed to load API activity,Impossible de charger l'activité API
