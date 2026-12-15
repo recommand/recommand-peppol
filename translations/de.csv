@@ -1559,3 +1559,5 @@ The requests made with your API keys · kept for {0} days,Die Anfragen mit Ihren
 Deleted key,Gelöschter Schlüssel
 Copy key ID,Schlüssel-ID kopieren
 Key ID copied to clipboard,Schlüssel-ID in die Zwischenablage kopiert
+Request body,Request-Body
+The body of {0} was too large to keep.,Der Body von {0} war zu groß zum Aufbewahren.

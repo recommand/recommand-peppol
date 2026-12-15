@@ -1559,3 +1559,5 @@ The requests made with your API keys · kept for {0} days,De verzoeken met je AP
 Deleted key,Verwijderde sleutel
 Copy key ID,Sleutel-ID kopiëren
 Key ID copied to clipboard,Sleutel-ID gekopieerd naar klembord
+Request body,Request body
+The body of {0} was too large to keep.,De body van {0} was te groot om te bewaren.
