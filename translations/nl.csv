@@ -1561,3 +1561,13 @@ Copy key ID,Sleutel-ID kopiëren
 Key ID copied to clipboard,Sleutel-ID gekopieerd naar klembord
 Request body,Request body
 The body of {0} was too large to keep.,De body van {0} was te groot om te bewaren.
+Requests,Verzoeken
+Error rate,Foutpercentage
+P95 latency,P95-latentie
+Loading,Laden
+Updated {0} · updating…,Bijgewerkt {0} · wordt bijgewerkt…
+These figures took too long to compute. Choose a shorter period or narrow the filters.,Het berekenen van deze cijfers duurde te lang. Kies een kortere periode of verfijn de filters.
+These figures could not be loaded.,Deze cijfers konden niet worden geladen.
+all API keys,alle API-sleutels
+{0} API keys,{0} API-sleutels
+one document,één document

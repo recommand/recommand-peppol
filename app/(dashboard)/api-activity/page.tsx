@@ -21,6 +21,7 @@ import { toIntlLocale } from "@core/lib/intl-locale";
 import { parseCustomDateRange } from "@core/lib/custom-date-range";
 import type { ApiRequestSort } from "@core/data/api-requests";
 import type { ApiActivity } from "@peppol/api/api-activity";
+import { ApiActivitySummary, type ApiActivitySummaryQuery } from "@peppol/components/api-activity/api-activity-summary";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { type ColumnDef, getCoreRowModel, type SortingState, type Updater, useReactTable } from "@tanstack/react-table";
@@ -180,6 +181,7 @@ const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.s
 
 export default function Page() {
   const { t } = useTranslation();
+  const { formatDateRange } = useDateFormat();
   const activeTeam = useActiveTeam();
   const { apiKeys } = useApiKeys(activeTeam?.id);
   const {
@@ -245,6 +247,38 @@ export default function Page() {
     }),
     [page, paginationState.pageSize, values, documentId, sort]
   );
+
+  // The list's filters apart from status, sorting and paging: the summary's own reloads follow these alone
+  const summaryQuery = useMemo<ApiActivitySummaryQuery>(
+    () => ({
+      ...(values("apiKeyId").length ? { apiKeyId: values("apiKeyId") } : {}),
+      ...(values("method").length ? { method: values("method") } : {}),
+      ...(documentId ? { documentId } : {}),
+      ...periodQuery(values("occurredAt")[0]),
+    }),
+    [values, documentId]
+  );
+
+  // What the figures cover, such as "Last 7 days · all API keys"
+  const summaryScope = useMemo(() => {
+    const period = values("occurredAt")[0];
+    const custom = parseCustomDateRange(period);
+    const keys = values("apiKeyId");
+    const methods = values("method");
+    const keyName = (id: string) => apiKeys.find((key) => key.id === id)?.name || t`Deleted key`;
+    return [
+      custom
+        ? formatDateRange(custom.from, custom.to)
+        : period === "today"
+          ? t`Today`
+          : period === "7d"
+            ? t`Last 7 days`
+            : t`Last ${RETENTION_DAYS} days`,
+      keys.length === 0 ? t`all API keys` : keys.length === 1 ? keyName(keys[0]) : t`${keys.length} API keys`,
+      ...(methods.length ? [methods.join(", ")] : []),
+      ...(documentId ? [t`one document`] : []),
+    ].join(" · ");
+  }, [values, documentId, apiKeys, formatDateRange, t]);
 
   useEffect(() => {
     if (!activeTeam?.id) return;
@@ -440,6 +474,7 @@ export default function Page() {
       }
     >
       <div className="flex flex-col gap-4">
+        <ApiActivitySummary teamId={activeTeam?.id} query={summaryQuery} scope={summaryScope} />
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
           <form onSubmit={onSearch} className="w-full sm:w-[250px] sm:min-w-36 sm:shrink">
             <Input

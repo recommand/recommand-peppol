@@ -1561,3 +1561,13 @@ Copy key ID,Copier l'ID de clé
 Key ID copied to clipboard,ID de clé copié dans le presse-papiers
 Request body,Corps de la requête
 The body of {0} was too large to keep.,Le corps de {0} était trop volumineux pour être conservé.
+Requests,Requêtes
+Error rate,Taux d'erreur
+P95 latency,Latence P95
+Loading,Chargement
+Updated {0} · updating…,Mis à jour {0} · mise à jour…
+These figures took too long to compute. Choose a shorter period or narrow the filters.,Le calcul de ces chiffres a pris trop de temps. Choisissez une période plus courte ou affinez les filtres.
+These figures could not be loaded.,Ces chiffres n'ont pas pu être chargés.
+all API keys,toutes les clés API
+{0} API keys,{0} clés API
+one document,un document
