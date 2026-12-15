@@ -37,10 +37,18 @@ const rows = async () =>
     )
   ).rows;
 
-const insertRequest = (values: { id: string; apiKeyId?: string; status?: number; occurredAt: string; method?: string; documentId?: string }) =>
+const insertRequest = (values: {
+  id: string;
+  apiKeyId?: string;
+  status?: number;
+  occurredAt: string;
+  method?: string;
+  documentId?: string;
+  durationMs?: number;
+}) =>
   pool.query(
     `INSERT INTO api_requests (id, team_id, api_key_id, occurred_at, method, route, path, status, duration_ms, object_type, object_id)
-     VALUES ($1, $2, $3, $4, $5, '/api/v1/companies', '/api/v1/companies', $6, 10, $7, $8)`,
+     VALUES ($1, $2, $3, $4, $5, '/api/v1/companies', '/api/v1/companies', $6, $9, $7, $8)`,
     [
       values.id,
       TEAM_ID,
@@ -50,6 +58,7 @@ const insertRequest = (values: { id: string; apiKeyId?: string; status?: number;
       values.status ?? 200,
       values.documentId ? "document" : null,
       values.documentId ?? null,
+      values.durationMs ?? 10,
     ]
   );
 
@@ -165,6 +174,22 @@ describe.skipIf(!testDatabaseUrl)("API activity against PostgreSQL", () => {
     expect((await apiRequests.getApiRequest(TEAM_ID, "req_c"))?.apiKeyName).toBe("Webshop");
     expect((await apiRequests.getApiRequest(TEAM_ID, "req_d"))?.apiKeyName).toBeNull();
     expect(await apiRequests.getApiRequest("team_other", "req_c")).toBeNull();
+  });
+
+  it("sorts requests by time or duration, either way", async () => {
+    await insertRequest({ id: "req_a", occurredAt: "2026-12-10T10:00:00Z", durationMs: 300 });
+    await insertRequest({ id: "req_b", occurredAt: "2026-12-11T10:00:00Z", durationMs: 40 });
+    await insertRequest({ id: "req_c", occurredAt: "2026-12-12T10:00:00Z", durationMs: 300 });
+    await insertRequest({ id: "req_d", occurredAt: "2026-12-13T10:00:00Z", durationMs: 1200 });
+
+    const ids = async (sort: (typeof apiRequests.API_REQUEST_SORTS)[number]) =>
+      (await apiRequests.listApiRequests(TEAM_ID, {}, { page: 1, limit: 10, sort })).requests.map((request) => request.id);
+
+    expect(await ids("-occurredAt")).toEqual(["req_d", "req_c", "req_b", "req_a"]);
+    expect(await ids("occurredAt")).toEqual(["req_a", "req_b", "req_c", "req_d"]);
+    // Requests that took as long stay newest first
+    expect(await ids("-durationMs")).toEqual(["req_d", "req_c", "req_a", "req_b"]);
+    expect(await ids("durationMs")).toEqual(["req_b", "req_c", "req_a", "req_d"]);
   });
 
   const logEntry = (id: string, values: Partial<Parameters<typeof apiRequests.recordApiRequest>[0]> = {}) => ({

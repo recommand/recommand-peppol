@@ -55,6 +55,7 @@ async function _listApiRequestsImplementation(c: ListApiRequestsContext) {
     const { requests, pagination } = await listApiRequests(c.var.team.id, toApiRequestFilters(query), {
       page: query.page,
       limit: query.limit,
+      sort: query.sort,
     });
     return c.json(actionSuccess({ requests: requests.map(toApiRequestResponse), pagination }));
   } catch (error) {

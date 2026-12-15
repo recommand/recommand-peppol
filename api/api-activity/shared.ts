@@ -1,4 +1,4 @@
-import { API_REQUEST_RETENTION_DAYS } from "@core/data/api-requests";
+import { API_REQUEST_RETENTION_DAYS, API_REQUEST_SORTS } from "@core/data/api-requests";
 import { paginationQuery } from "@core/lib/api-docs";
 import { z } from "zod";
 import "zod-openapi/extend";
@@ -55,6 +55,13 @@ export const listApiRequestsQuerySchema = paginationQuery({ defaultLimit: 50, ma
     description: "Only requests received before this time (exclusive). ISO 8601 format.",
     examples: ["2026-12-31T23:59:59Z"],
   }),
+  sort: z
+    .enum(API_REQUEST_SORTS)
+    .default("-occurredAt")
+    .openapi({
+      description: "The order requests are sorted in: by `occurredAt` or `durationMs`, with a leading `-` for descending. Newest first by default.",
+      ref: "ApiRequestSort",
+    }),
 });
 
 export const requestIdParamSchema = z.object({
