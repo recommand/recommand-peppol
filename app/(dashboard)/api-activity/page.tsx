@@ -85,7 +85,7 @@ function Endpoint({ request }: { request: Pick<ApiRequest, "method" | "route"> }
 
 function RequestPath({ request }: { request: Pick<ApiRequest, "method" | "route" | "path"> }) {
   return (
-    <span className="flex max-w-md min-w-0 items-center gap-2 font-mono text-xs">
+    <span className="flex min-w-0 items-center gap-2 font-mono text-xs">
       <span className="w-10 shrink-0 text-[11px] font-semibold text-muted-foreground">{request.method}</span>
       <span className="truncate" title={request.route}>
         {request.path}
@@ -205,6 +205,8 @@ export default function Page() {
         id: "method",
         header: t`Request`,
         enableHiding: false,
+        // Takes the width the other columns leave, and truncates the path only when it does not fit
+        meta: { widthPercent: 100, cellStyle: { maxWidth: 0 } },
         cell: ({ row }) => <RequestPath request={row.original} />,
       },
       {
@@ -347,18 +349,18 @@ export default function Page() {
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start gap-2">
-          <form onSubmit={onSearch} className="w-full sm:w-auto">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+          <form onSubmit={onSearch} className="w-full sm:w-[250px] sm:min-w-36 sm:shrink">
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t`Find a request ID…`}
               aria-label={t`Request ID`}
-              className="w-full font-mono sm:w-[280px]"
+              className="w-full font-mono"
             />
           </form>
           <div className="min-w-0 flex-1">
-            <DataTableToolbar table={table} filterColumns={filterColumns} />
+            <DataTableToolbar table={table} filterColumns={filterColumns} wrap={false} />
           </div>
         </div>
 
