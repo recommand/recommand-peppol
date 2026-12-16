@@ -14,6 +14,11 @@ const fetchTransaction = mock(async (_path: string, _options: unknown) => ({
   id: "tx-1", apId: testAp, docInstanceId: "env-1",
 }));
 let sentOutcome = "sent-by-us";
+const alerts: string[] = [];
+const alertMessages: string[] = [];
+let storedIncoming: { id: string }[] = [];
+let downloaded: { body: string; contentType: string } | null = null;
+let receive: (options: unknown) => Promise<void> = async () => {};
 
 mock.module("@recommand/lib/api", () => ({ Server: Hono }));
 mock.module("@recommand/lib/utils", () => ({
@@ -22,8 +27,10 @@ mock.module("@recommand/lib/utils", () => ({
 }));
 mock.module("@peppol/utils/util", () => ({ UserFacingError: class extends Error {} }));
 mock.module("@peppol/db/schema", () => ({ transmittedDocuments: { id: "id", apTransactionId: "ap", direction: "direction" } }));
-mock.module("@recommand/db", () => ({ db: {} }));
-mock.module("@peppol/data/at/ap", () => ({ downloadBusinessDocument: async () => null }));
+mock.module("@recommand/db", () => ({
+  db: { select: () => ({ from: () => ({ where: () => ({ limit: async () => storedIncoming }) }) }) },
+}));
+mock.module("@peppol/data/at/ap", () => ({ downloadBusinessDocument: async () => downloaded }));
 mock.module("@peppol/data/at/client", () => ({
   fetchArratechJson: fetchTransaction,
   getArratechConfig: (useTestNetwork: boolean) => ({ orgId: "org", apRef: useTestNetwork ? testAp : productionAp }),
@@ -45,7 +52,15 @@ mock.module("@peppol/data/deliveries", () => ({
     return "applied";
   },
 }));
-mock.module("@peppol/utils/pipelines/receiving", () => ({ receivingPipeline: async () => {} }));
+mock.module("@peppol/utils/pipelines/receiving", () => ({
+  receivingPipeline: (options: unknown) => receive(options),
+}));
+mock.module("@peppol/utils/system-notifications/telegram", () => ({
+  sendSystemAlert: (title: string, message: string) => {
+    alerts.push(title);
+    alertMessages.push(message);
+  },
+}));
 
 const { default: server } = await import("../../api/internal/arratech-webhook");
 
@@ -80,6 +95,11 @@ beforeEach(() => {
   reports.length = 0;
   sent.length = 0;
   sentOutcome = "sent-by-us";
+  alerts.length = 0;
+  alertMessages.length = 0;
+  storedIncoming = [];
+  downloaded = null;
+  receive = async () => {};
   process.env.ARRATECH_WEBHOOK_SECRET = productionSecret;
   process.env.ARRATECH_TEST_WEBHOOK_SECRET = testSecret;
 });
@@ -256,5 +276,90 @@ describe("other transaction events", () => {
     expect(result.body.message).toBe("Transaction not completed");
     expect(sent).toEqual([]);
     expect(reports).toEqual([]);
+  });
+});
+
+describe("transaction.received", () => {
+  const receivedPayload = {
+    id: "tx-6",
+    apId: productionAp,
+    senderId: "0225:123456789",
+    receiverId: "0225:987654321",
+    docTypeId: "doc-type",
+    processId: "process",
+    transactionStatus: "COMPLETED",
+  };
+
+  it("receives the document the provider delivered", async () => {
+    downloaded = { body: "<Invoice />", contentType: "application/xml" };
+    const received: unknown[] = [];
+    receive = async (options) => {
+      received.push(options);
+    };
+
+    const result = await post(event(receivedPayload, "transaction.received"), productionSecret);
+
+    expect(result.status).toBe(200);
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({ apTransactionId: "tx-6", receiverId: "0225:987654321", useTestNetwork: false });
+    expect(alerts).toEqual([]);
+  });
+
+  it("answers a receipt it cannot complete as a server error and alerts, so the provider retries", async () => {
+    downloaded = { body: "<Invoice />", contentType: "application/xml" };
+    receive = async () => {
+      // What the pipeline throws for an address no company of ours holds, which used
+      // to be answered as a bad request.
+      const { UserFacingError } = await import("@peppol/utils/util");
+      throw new UserFacingError("Company not found");
+    };
+
+    const result = await post(event(receivedPayload, "transaction.received"), productionSecret);
+
+    expect(result.status).toBe(500);
+    expect(alerts).toEqual(["Arratech Receipt Failed"]);
+  });
+
+  it("acknowledges a concurrent receipt only when the incoming transaction was stored", async () => {
+    downloaded = { body: "<Invoice />", contentType: "application/xml" };
+    receive = async () => {
+      storedIncoming = [{ id: "doc_other_request" }];
+      throw new Error("Insert failed", { cause: { code: "23505" } });
+    };
+
+    const result = await post(event(receivedPayload, "transaction.received"), productionSecret);
+
+    expect(result.status).toBe(200);
+    expect(result.body.message).toBe("Already processed");
+    expect(alerts).toEqual([]);
+  });
+
+  it("retries unrelated unique violations without disclosing query parameters", async () => {
+    downloaded = { body: "<Invoice />", contentType: "application/xml" };
+    receive = async () => {
+      throw Object.assign(new Error("params: private-invoice-xml"), { code: "23505" });
+    };
+
+    const result = await post(event(receivedPayload, "transaction.received"), productionSecret);
+
+    expect(result.status).toBe(500);
+    expect(alertMessages).toHaveLength(1);
+    expect(alertMessages[0]).toContain("tx-6");
+    expect(alertMessages[0]).not.toContain("private-invoice-xml");
+    expect(JSON.stringify(result.body)).not.toContain("private-invoice-xml");
+  });
+
+  it("acknowledges a transaction it already received without receiving it again", async () => {
+    storedIncoming = [{ id: "doc_1" }];
+    let received = 0;
+    receive = async () => {
+      received++;
+    };
+
+    const result = await post(event(receivedPayload, "transaction.received"), productionSecret);
+
+    expect(result.status).toBe(200);
+    expect(result.body.message).toBe("Already processed");
+    expect(received).toBe(0);
   });
 });
