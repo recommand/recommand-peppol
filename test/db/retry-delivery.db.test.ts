@@ -225,6 +225,50 @@ describe.skipIf(!testDatabaseUrl)("retrying a delivery against PostgreSQL", () =
     expect(usage).toEndWith(result.kind === "retried" ? result.delivery.id : "");
   });
 
+  it("writes the retried email as the send wrote it: its subject, body and reply-to", async () => {
+    await seedSentDocument();
+    await pool.query(
+      `UPDATE peppol_transmitted_documents SET email_content = $1 WHERE id = 'doc_1'`,
+      [JSON.stringify({ subject: "Invoice 42 from Acme", htmlBody: "<p>Hello</p>", replyTo: "books@acme.example" })]
+    );
+    await seedDelivery(pool, { id: "dlv_mail", documentId: "doc_1", channel: "email", address: "ap@example.com", status: "failed" });
+    const mails: Record<string, unknown>[] = [];
+    const recording = channels({
+      async sendEmail(options) {
+        mails.push(options);
+        return { messageId: "postmark-retry" };
+      },
+    });
+
+    await retry.retryDocumentDelivery(input("dlv_mail"), recording);
+
+    expect(mails[0]).toMatchObject({ subject: "Invoice 42 from Acme", htmlBody: "<p>Hello</p>", replyTo: "books@acme.example" });
+  });
+
+  it("uses what a waiting fallback holds for a document sent before the email was kept, else the defaults", async () => {
+    await seedSentDocument();
+    await pool.query(
+      `UPDATE peppol_transmitted_documents SET email_fallback = $1 WHERE id = 'doc_1'`,
+      [JSON.stringify({ to: ["ap@example.com"], subject: "Fallback subject", replyTo: "books@acme.example" })]
+    );
+    await seedSentDocument("doc_2");
+    await seedDelivery(pool, { id: "dlv_mail_1", documentId: "doc_1", channel: "email", address: "ap@example.com", status: "failed" });
+    await seedDelivery(pool, { id: "dlv_mail_2", documentId: "doc_2", channel: "email", address: "ap@example.com", status: "failed" });
+    const mails: Record<string, unknown>[] = [];
+    const recording = channels({
+      async sendEmail(options) {
+        mails.push(options);
+        return { messageId: `postmark-retry-${mails.length}` };
+      },
+    });
+
+    await retry.retryDocumentDelivery(input("dlv_mail_1"), recording);
+    await retry.retryDocumentDelivery(input("dlv_mail_2", { documentId: "doc_2" }), recording);
+
+    expect(mails[0]).toMatchObject({ subject: "Fallback subject", replyTo: "books@acme.example" });
+    expect(mails[1]).toMatchObject({ subject: undefined, htmlBody: undefined, replyTo: undefined });
+  });
+
   it("refuses a delivery that is still being checked, and the one it would overlap", async () => {
     await seedSentDocument();
     await seedDelivery(pool, { id: "dlv_failed", documentId: "doc_1", status: "failed" });

@@ -22,7 +22,7 @@ import { getDocumentStatus, getDocumentStatusPixel } from "@peppol/lib/client/do
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 const client = rc<TransmittedDocuments>("peppol");
 
@@ -60,6 +60,9 @@ export function RetryDeliveryDialog({
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  // Whether an email retry has only the default subject and text: the document was
+  // sent before the sender's own were kept.
+  const [defaultEmailContent, setDefaultEmailContent] = useState(false);
 
   const summary = getDocumentSummary(document as never);
   const recipient = summary.counterpartyName ?? delivery.address;
@@ -108,6 +111,21 @@ export function RetryDeliveryDialog({
   });
   const earlierLabel = arrived ? t`Delivered` : unknown ? t`Unknown outcome` : t`Failed`;
 
+  useEffect(() => {
+    if (!open || !isEmail || !activeTeam?.id) return;
+    let cancelled = false;
+    client[":teamId"].documents[":documentId"].deliveries[":deliveryId"].retry
+      .$get({ param: { teamId: activeTeam.id, documentId: document.id, deliveryId: delivery.id } })
+      .then(async (response) => {
+        const json = (await response.json()) as { success: boolean; defaultEmailContent?: boolean };
+        if (!cancelled && json.success) setDefaultEmailContent(json.defaultEmailContent === true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, isEmail, activeTeam?.id, document.id, delivery.id]);
+
   const setOpen = (next: boolean) => {
     if (!next && isRunning) return;
     onOpenChange(next);
@@ -153,6 +171,7 @@ export function RetryDeliveryDialog({
         setAcknowledged(false);
         setError(null);
         setIdempotencyKey(crypto.randomUUID());
+        setDefaultEmailContent(false);
       }}
     >
       <AlertDialogContent className="sm:max-w-md">
@@ -180,6 +199,12 @@ export function RetryDeliveryDialog({
             </dd>
           </div>
         </dl>
+
+        {isEmail && defaultEmailContent && (
+          <p className="text-xs text-muted-foreground">
+            {t`This document was sent before its email's own subject and text were kept, so the email is sent again with the default subject and text.`}
+          </p>
+        )}
 
         {needsAcknowledgement && (
           <label

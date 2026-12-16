@@ -33,6 +33,7 @@ import type { ParsedDocument } from "@peppol/utils/document-filename";
 import type { StoredDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { db } from "@recommand/db";
 import { and, eq } from "drizzle-orm";
+import { storedEmailContent } from "./email-content";
 import { applyStagedDeliveryReports, selectDeliveryRows } from "./index";
 import {
   deliveryRetryability,
@@ -373,8 +374,9 @@ async function retryEmail(
   channels: RetryChannels
 ): Promise<RetryOutcome> {
   const parsed = (await resolveDocumentParsedWithAttachments(document)) as ParsedDocument | null;
-  // The message is written as the document's own send writes it, without the
-  // subject and body the sender may have given then: those are not kept.
+  // The message the send wrote: its subject, body and reply-to, or the defaults for
+  // a document sent before those were kept.
+  const content = storedEmailContent(document) ?? {};
   const mail: DocumentEmailSender = ({ to, metadata }) =>
     channels.sendEmail({
       to,
@@ -382,6 +384,9 @@ async function retryEmail(
       type: document.type as StoredDocumentType,
       parsedDocument: parsed ?? null,
       isPlayground: input.team.isPlayground,
+      subject: content.subject,
+      htmlBody: content.htmlBody,
+      replyTo: content.replyTo,
       metadata,
     });
   const send = input.team.isPlayground

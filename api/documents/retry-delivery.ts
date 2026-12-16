@@ -14,7 +14,8 @@ import type { AuthenticatedTeamContext, AuthenticatedUserContext } from "@core/l
 import { getCompanyById } from "@peppol/data/companies";
 import { getExtendedTeam } from "@peppol/data/teams";
 import { retryDocumentDelivery, type RetryStarter } from "@peppol/data/deliveries/retry";
-import { transmittedDocuments } from "@peppol/db/schema";
+import { documentDeliveries, transmittedDocuments } from "@peppol/db/schema";
+import { storedEmailContent } from "@peppol/data/deliveries/email-content";
 import {
   type CompanyAccessContext,
   documentCompany,
@@ -168,6 +169,83 @@ async function retryDeliveryImplementation(c: RetryContext) {
   }
 }
 
-export type RetryDelivery = typeof _retryDelivery | typeof _retryDeliveryMinimal;
+// What a retry would send, for the Console's dialog to say so before anyone confirms.
+// Today only whether an email retry has the sender's own subject and body, or only
+// the defaults because the document was sent before those were kept. The content
+// itself is not returned.
+type RetryPreviewContext = Context<
+  AuthenticatedUserContext & AuthenticatedTeamContext,
+  string,
+  { in: { param: z.input<typeof paramSchemaWithTeamId> }; out: { param: z.infer<typeof paramSchemaWithTeamId> } }
+>;
+
+const retryPreviewRouteDescription = describeRoute({
+  hide: true,
+  operationId: "previewDeliveryRetry",
+  summary: "Preview retrying a delivery",
+  description: "What retrying the delivery would send. Sends nothing.",
+  tags: ["Documents"],
+  responses: {
+    ...describeSuccessResponse("What a retry would send", z.object({
+      defaultEmailContent: z.boolean().openapi({ description: "Whether an email retry would use the default content, because the document was sent before its own was kept. Always false for a Peppol delivery." }),
+    })),
+    ...describeValidationErrorResponse("Invalid document or delivery ID"),
+    ...describeErrorResponse(404, "Document or delivery not found"),
+  },
+});
+
+const _retryPreviewMinimal = server.get(
+  "/documents/:documentId/deliveries/:deliveryId/retry",
+  requireIntegrationSupportedTeamAccess(),
+  requireDocumentAccess(),
+  requirePermission("exchange.documents.send", { company: documentCompany }),
+  retryPreviewRouteDescription,
+  zodValidator("param", paramSchema),
+  retryPreviewImplementation
+);
+
+const _retryPreview = server.get(
+  "/:teamId/documents/:documentId/deliveries/:deliveryId/retry",
+  requireIntegrationSupportedTeamAccess(),
+  requireDocumentAccess(),
+  requirePermission("exchange.documents.send", { company: documentCompany }),
+  describeRoute({ hide: true }),
+  zodValidator("param", paramSchemaWithTeamId),
+  retryPreviewImplementation
+);
+
+async function retryPreviewImplementation(c: RetryPreviewContext) {
+  const { documentId, deliveryId } = c.req.valid("param");
+  const [found] = await db
+    .select({
+      channel: documentDeliveries.channel,
+      emailContent: transmittedDocuments.emailContent,
+      emailFallback: transmittedDocuments.emailFallback,
+    })
+    .from(documentDeliveries)
+    .innerJoin(transmittedDocuments, eq(transmittedDocuments.id, documentDeliveries.transmittedDocumentId))
+    .where(
+      and(
+        eq(documentDeliveries.id, deliveryId),
+        eq(documentDeliveries.transmittedDocumentId, documentId),
+        eq(transmittedDocuments.teamId, c.var.team.id)
+      )
+    )
+    .limit(1);
+  if (!found) {
+    return c.json(actionFailure("Delivery not found"), 404);
+  }
+  return c.json(
+    actionSuccess({
+      defaultEmailContent: found.channel === "email" && storedEmailContent(found) === null,
+    })
+  );
+}
+
+export type RetryDelivery =
+  | typeof _retryDelivery
+  | typeof _retryDeliveryMinimal
+  | typeof _retryPreview
+  | typeof _retryPreviewMinimal;
 
 export default server;

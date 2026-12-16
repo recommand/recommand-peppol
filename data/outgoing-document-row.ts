@@ -7,6 +7,7 @@ import {
   type DeliveryStatus,
 } from "@peppol/data/deliveries/model";
 import type { EmailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
+import type { DocumentEmailContent } from "@peppol/data/deliveries/email-content";
 import type {
   FailedDocumentEmail,
   SentDocumentEmail,
@@ -63,6 +64,11 @@ export type OutgoingDocumentDelivery =
        * email was asked for, or when it went out in the send itself.
        */
       emailFallback?: EmailFallbackRequest | null;
+      /**
+       * The subject, body and reply-to of the email the send asked for, for a retry
+       * of an email delivery. Null or absent when it asked for no email.
+       */
+      emailContent?: DocumentEmailContent | null;
     }
   | {
       kind: "reporting";
@@ -111,6 +117,7 @@ export function deliveryFacts(delivery: OutgoingDocumentDelivery) {
     apTransactionId: as4Response?.apTransactionId ?? null,
     peppolFailure: isReporting ? null : delivery.peppolFailure ?? null,
     emailFallback: isReporting ? null : delivery.emailFallback ?? null,
+    emailContent: isReporting ? null : delivery.emailContent ?? null,
     emailMessages: isReporting ? [] : delivery.emailMessages ?? [],
     emailFailures: isReporting ? [] : delivery.emailFailures ?? [],
   };
@@ -177,6 +184,7 @@ export function buildOutgoingDocumentRow(options: {
     sentOverEmail: facts.sentOverEmail,
     emailRecipients: facts.emailRecipients,
     emailFallback: facts.emailFallback,
+    emailContent: facts.emailContent,
 
     type: document.type,
     parsed: document.parsed,

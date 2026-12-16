@@ -34,6 +34,7 @@ import type { DocumentFileFormat } from "@peppol/utils/document-files";
 import { zodValidIsoIcdSchemeIdentifiers } from "@peppol/utils/iso-icd-scheme-identifiers";
 import type { Representative } from "@peppol/data/cbe-public-search/types";
 import type { EmailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
+import type { DocumentEmailContent } from "@peppol/data/deliveries/email-content";
 
 export const zodValidCountryCodes = z.enum(
   COUNTRIES.map((c) => c.code) as [string, ...string[]]
@@ -545,6 +546,10 @@ export const transmittedDocuments = pgTable(
     // reported twice sends it once and a run that stops can be resumed (see
     // data/deliveries/email-fallback).
     emailFallback: jsonb("email_fallback").$type<EmailFallbackRequest>(),
+    // The subject, HTML body and reply-to the send asked for, whenever it asked for
+    // an email, so retrying an email delivery writes the same message. Null for a
+    // document sent without email, or before these were kept. Not returned by the API.
+    emailContent: jsonb("email_content").$type<DocumentEmailContent>(),
 
     type: supportedDocumentTypeEnum("type").notNull().default("unknown"),
     parsed: jsonb("parsed").$type<ParsedDocument>(),

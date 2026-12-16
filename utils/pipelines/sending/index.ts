@@ -22,6 +22,7 @@ import type { DeliveryFailureCategory } from "@peppol/data/deliveries/model";
 import { sendDocumentResponseBody } from "./response";
 import { emailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
 import { accessPointConfirmsDeliveryOnSend } from "@peppol/data/peppol-providers";
+import { documentEmailContent } from "@peppol/data/deliveries/email-content";
 import { recordOutgoingDocument } from "@peppol/data/record-outgoing-document";
 import { isParticipantUnregistered } from "@peppol/data/recipient";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
@@ -251,6 +252,8 @@ export async function sendingPipeline(c: SendingContext) {
         emailFallback: emailFallbackRequest(input.email,
           pendingHandover || (sentPeppol && expectsReport),
           emailOptions, prepared),
+        // Kept whatever happens to the email, so a retry of it writes the same message.
+        emailContent: documentEmailContent(input.email),
       },
       originalPayload: prepared.originalPayload,
     });

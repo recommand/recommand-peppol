@@ -1596,3 +1596,4 @@ no reason given,geen reden opgegeven
 {0} may receive this document twice,{0} ontvangt dit document mogelijk twee keer
 {0} will receive this document twice,{0} ontvangt dit document twee keer
 {0} will receive this email twice,{0} ontvangt deze e-mail twee keer
+This document was sent before its email's own subject and text were kept\, so the email is sent again with the default subject and text.,Dit document is verzonden voordat het eigen onderwerp en de tekst van de e-mail werden bewaard\, dus de e-mail wordt opnieuw verzonden met het standaardonderwerp en de standaardtekst.

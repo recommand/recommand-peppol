@@ -1596,3 +1596,4 @@ no reason given,aucune raison indiquée
 {0} may receive this document twice,{0} pourrait recevoir ce document deux fois
 {0} will receive this document twice,{0} recevra ce document deux fois
 {0} will receive this email twice,{0} recevra cet e-mail deux fois
+This document was sent before its email's own subject and text were kept\, so the email is sent again with the default subject and text.,Ce document a été envoyé avant que l'objet et le texte propres de l'e-mail ne soient conservés\, l'e-mail est donc renvoyé avec l'objet et le texte par défaut.
