@@ -12,6 +12,7 @@ export const CURRENCIES = [
     { code: "AFN", name: "Afghani" },
     { code: "ALL", name: "Lek" },
     { code: "AMD", name: "Armenian Dram" },
+    { code: "ANG", name: "Netherlands Antillean Guilder" },
     { code: "AOA", name: "Kwanza" },
     { code: "ARS", name: "Argentine Peso" },
     { code: "AUD", name: "Australian Dollar" },
@@ -20,6 +21,7 @@ export const CURRENCIES = [
     { code: "BAM", name: "Convertible Mark" },
     { code: "BBD", name: "Barbados Dollar" },
     { code: "BDT", name: "Taka" },
+    { code: "BGN", name: "Bulgarian Lev" },
     { code: "BHD", name: "Bahraini Dinar" },
     { code: "BIF", name: "Burundi Franc" },
     { code: "BMD", name: "Bermudian Dollar" },
@@ -188,15 +190,8 @@ export const CURRENCIES = [
     { code: "XXX", name: "The codes assigned for transactions where no currency is involved" },
 ].sort((a, b) => a.name.localeCompare(b.name));
 
-const codes = CURRENCIES.map((currency) => currency.code) as [string, ...string[]];
-
-export const zReceivedCurrencies = z.enum([...codes, "ANG", "BGN"]).openapi({
-  description: "Currency code, including withdrawn codes in older documents.",
-  ref: "ReceivedCurrency",
-});
-
 export const zCurrencies = z
-  .enum(codes)
+  .enum(CURRENCIES.map((currency) => currency.code) as [string, ...string[]])
   .openapi({
     description: "A currency, as an ISO 4217 three-letter code.",
     ref: "Currency",
