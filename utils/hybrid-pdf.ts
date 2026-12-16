@@ -22,7 +22,7 @@ export async function buildHybridPdf(options: {
     if (pdf) return { pdf, warnings: [] };
   }
 
-  const rendered = await renderPdfBytes(documentId, type, parsed, true);
+  const rendered = await renderPdfBytes(documentId, type, parsed);
   const pdf = await embedFacturX(xmlDocument, rendered);
   if (!pdf) {
     throw new SendingFailure("The generated PDF failed PDF/A-3 verification.", 422, {

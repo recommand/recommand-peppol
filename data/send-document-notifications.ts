@@ -134,7 +134,7 @@ export async function sendIncomingDocumentNotifications(
   if (documentType?.email?.areEmailNotificationsSupported === false) {
     return [];
   }
-  const { documentNumber, amount, currency, senderName, receiverName } =
+  const { documentNumber, amount, amountDue, currency, senderName, receiverName } =
     documentType?.email && options.parsedDocument
       ? documentType.email.extractDocumentDetails(options.parsedDocument)
       : {};
@@ -205,6 +205,7 @@ export async function sendIncomingDocumentNotifications(
             documentType: documentTypeLabel,
             documentNumber: documentNumber,
             amount: amount,
+            amountDue: amountDue,
             currency: currency,
             documentUrl: appDocumentUrl(options.transmittedDocumentId),
             senderAddress: options.counterpartyAddress,
@@ -243,7 +244,7 @@ export async function sendOutgoingDocumentNotifications(
   if (documentType?.email?.areEmailNotificationsSupported === false) {
     return [];
   }
-  const { documentNumber, amount, currency, receiverName } =
+  const { documentNumber, amount, amountDue, currency, receiverName } =
     documentType?.email && options.parsedDocument
       ? documentType.email.extractDocumentDetails(options.parsedDocument)
       : {};
@@ -314,6 +315,7 @@ export async function sendOutgoingDocumentNotifications(
           documentType: documentTypeLabel,
           documentNumber: documentNumber,
           amount: amount,
+          amountDue: amountDue,
           currency: currency,
           documentUrl: appDocumentUrl(options.transmittedDocumentId),
           recipientAddress: options.counterpartyAddress,

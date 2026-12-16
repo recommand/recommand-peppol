@@ -6,7 +6,6 @@ import type { AnyDocumentType } from "@peppol/utils/type-repository/document-typ
 
 type RepositoryPdfOptions = {
   customPdfFilename?: string;
-  pdfa?: boolean;
 };
 
 export async function generateAndAttachRepositoryPdf(
@@ -21,7 +20,7 @@ export async function generateAndAttachRepositoryPdf(
   }
 
   const filename = ensureFileExtension(options.customPdfFilename || documentType.generateFilename(documentToRender), "pdf");
-  const pdf = await documentType.render(documentToRender, { format: "pdf", pdfa: options.pdfa }, { documentId });
+  const pdf = await documentType.render(documentToRender, { format: "pdf" }, { documentId });
   const attachment = pdfAttachment(filename, Buffer.from(pdf));
   return documentType.pdfGeneration.attachGeneratedPdf(documentToAttachTo, attachment);
 }
@@ -34,10 +33,9 @@ export async function renderPdfBytes(
   documentId: string,
   type: AnyDocumentType,
   document: unknown,
-  pdfa = false,
 ) {
   try {
-    const bytes = await type.render(document, pdfa ? { format: "pdf", pdfa } : { format: "pdf" }, { documentId });
+    const bytes = await type.render(document, { format: "pdf" }, { documentId });
     return Buffer.from(bytes);
   } catch {
     throw new SendingFailure("PDF rendering unavailable. Try again later.", 503);

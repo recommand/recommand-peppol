@@ -18,6 +18,8 @@ export type DocumentTypeClass = "billing" | "transactionMessaging" | "reporting"
 export type DocumentDetails = {
   documentNumber?: string;
   amount?: string;
+  /** What is still to be paid, only when it differs from `amount`. */
+  amountDue?: string;
   currency?: string;
   senderName?: string;
   /** The issuer's email address as the document states it, where a reply to the document belongs. */
