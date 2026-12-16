@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import type { Company } from "@peppol/data/companies";
+import { prepareIncomingDocument } from "@peppol/utils/pipelines/receiving/prepare-document";
 import type { Invoice } from "../utils/parsing/invoice/schemas";
 import { ciiD16bEn16931Codec, ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
 import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
@@ -274,6 +276,21 @@ describe("CII D22B profiles", () => {
         ),
       ).toBe(true);
     }
+  });
+
+  it("keeps a non-regulated French corrective credit note through reception", async () => {
+    const body = toXml(ciiD22bFranceCiusCodec).replace(
+      "<ram:TypeCode>380</ram:TypeCode>", "<ram:TypeCode>502</ram:TypeCode>",
+    );
+    const received = await prepareIncomingDocument({
+      body,
+      company: { name: "Receiver" } as Company,
+      senderId: "0225:303265045",
+      docTypeId: ciiD22bFranceCiusCodec.peppol.docTypeId,
+      processId: FRANCE_NON_REGULATED_PROCESS_ID,
+    });
+    expect(received.type).toBe("creditNote");
+    expect(received.parsedDocument.countrySpecific.businessProcess).toBe("NON_REGULATED");
   });
 
   it("reads a received document's business process from the process it travelled over", () => {

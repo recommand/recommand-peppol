@@ -48,7 +48,7 @@ export type DocumentCodec<T extends readonly AnyDocumentType[]> = {
     document: ParsedDocumentOf<T[number]>,
     context: EncodeContext
   ) => string;
-  decode: (raw: string | Buffer) => RawDocumentOf<T[number]>;
+  decode: (raw: string | Buffer, processId?: string) => RawDocumentOf<T[number]>;
   detectDocumentType: (raw: string | Buffer) => T[number];
 
   matchesXml?: (document: ParsedXmlDocument, context: DetectionContext) => boolean;

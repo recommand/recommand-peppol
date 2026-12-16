@@ -27,7 +27,7 @@ export async function prepareIncomingDocument(
     const documentType = payload.codec.detectDocumentType(payload.xmlDocument);
     result.documentType = documentType;
     result.probableType = documentType.key as DocumentTypeKey;
-    result.parsedDocument = payload.codec.decode(payload.xmlDocument);
+    result.parsedDocument = payload.codec.decode(payload.xmlDocument, input.processId);
     result.type = documentType.key as DocumentTypeKey;
   } catch (error) {
     console.error(
