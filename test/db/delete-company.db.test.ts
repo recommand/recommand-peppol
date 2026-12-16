@@ -14,6 +14,10 @@ const participant = {
 };
 let participants: typeof participant[] = [];
 let failUnregister = false;
+let incomplete = false;
+let testNetwork = false;
+let lookups = 0;
+let searchReturnsExternal = false;
 
 async function companyExists() {
   const { rows } = await pool.query("SELECT id FROM peppol_companies WHERE id = $1", [COMPANY_ID]);
@@ -43,15 +47,17 @@ describe.skipIf(!testDatabaseUrl)("deleting a company against PostgreSQL", () =>
       ...client,
       getArratechConfig: () => ({ orgId: "org", smpRef: "smp", apRef: "ap" }),
       fetchArratech: async (path: string, options: RequestInit & { useTestNetwork: boolean }) => {
-        expect(options.useTestNetwork).toBe(false);
+        expect(options.useTestNetwork).toBe(testNetwork);
         const url = new URL(path, "https://example.test");
         expect(url.pathname).toBe("/orgs/org/participants");
-        expect(url.searchParams.getAll("filter")).toContain("environment:eq:PROD");
+        lookups++;
+        expect(url.searchParams.getAll("filter")).toContain(testNetwork ? "environment:eq:TEST" : "environment:eq:PROD");
+        if (incomplete) return Response.json({ items: [], pagination: { hasMore: true } });
         if (url.searchParams.get("lastEvaluatedKey") === "next") return Response.json({ items: participants });
         return Response.json({ items: [], pagination: { hasMore: true, lastEvaluatedKey: "next" } });
       },
       fetchArratechJson: async (path: string, options: RequestInit & { useTestNetwork: boolean }) => {
-        expect(options.useTestNetwork).toBe(false);
+        expect(options.useTestNetwork).toBe(testNetwork);
         if (path === "/orgs/org/participants/batch-delete" && options.method === "POST") {
           if (failUnregister) throw new Error("platform unavailable");
           deleted.push(...JSON.parse(String(options.body)).ids);
@@ -59,7 +65,9 @@ describe.skipIf(!testDatabaseUrl)("deleting a company against PostgreSQL", () =>
         }
         const url = new URL(path, "https://example.test");
         expect(url.pathname).toBe("/orgs/org/participants");
-        // Some searches also return external participants. Receiving companies must leave them alone.
+        lookups++;
+        // Search is unreliable for EXTERNAL participants. The sending path must list them.
+        if (participants.some(p => p.participantClass === "EXTERNAL") && !searchReturnsExternal) return { items: [] };
         return { items: participants };
       },
     }));
@@ -73,10 +81,14 @@ describe.skipIf(!testDatabaseUrl)("deleting a company against PostgreSQL", () =>
   beforeEach(async () => {
     deleted.length = 0;
     failUnregister = false;
+    incomplete = false;
+    testNetwork = false;
+    lookups = 0;
+    searchReturnsExternal = false;
     participants = [participant];
     await pool.query("TRUNCATE peppol_companies CASCADE");
     await seedTeamAndCompany(pool);
-    await pool.query("UPDATE peppol_team_extensions SET verification_requirements = 'strict' WHERE id = $1", [TEAM_ID]);
+    await pool.query("UPDATE peppol_team_extensions SET verification_requirements = 'strict', is_playground = false, use_test_network = false WHERE id = $1", [TEAM_ID]);
     await pool.query("UPDATE peppol_companies SET is_verified = false, is_smp_recipient = true WHERE id = $1", [COMPANY_ID]);
     await pool.query("INSERT INTO peppol_company_identifiers (id, company_id, scheme, identifier) VALUES ('cid', $1, '0225', '732829320')", [COMPANY_ID]);
   });
@@ -120,6 +132,7 @@ describe.skipIf(!testDatabaseUrl)("deleting a company against PostgreSQL", () =>
   });
 
   it("leaves an external participant alone when deleting a receiving company", async () => {
+    searchReturnsExternal = true;
     participants = [{ ...participant, participantClass: "EXTERNAL" }];
     await remove();
     expect(deleted).toEqual([]);
@@ -151,6 +164,48 @@ describe.skipIf(!testDatabaseUrl)("deleting a company against PostgreSQL", () =>
     await remove();
     expect(deleted).toEqual([]);
     expect(await companyExists()).toBe(false);
+  });
+
+  it("does not unregister while the verification worker holds the session lock", async () => {
+    await pool.query("INSERT INTO company_verification_log (id, company_id, status) VALUES ('busy', $1, 'inReview')", [COMPANY_ID]);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended('arratech-kyc:busy', 0))");
+      await expect(remove()).rejects.toThrow("Verification is already being processed");
+      expect(lookups).toBe(0);
+      expect(await companyExists()).toBe(true);
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+    await remove();
+    expect(deleted).toEqual(["p1"]);
+  });
+
+  it("keeps the company if the participant listing ends without the promised cursor", async () => {
+    await makeSendOnly();
+    incomplete = true;
+    await expect(remove()).rejects.toThrow("Incomplete participant listing");
+    expect(await companyExists()).toBe(true);
+    expect(deleted).toEqual([]);
+  });
+
+  it("does not contact the platform for a company using a different sending access point", async () => {
+    await makeSendOnly();
+    await pool.query("UPDATE peppol_companies SET access_point_provider = 'recommand-ap1' WHERE id = $1", [COMPANY_ID]);
+    await remove();
+    expect(lookups).toBe(0);
+    expect(deleted).toEqual([]);
+  });
+
+  it("only touches the test network for a test-network playground", async () => {
+    await makeSendOnly();
+    testNetwork = true;
+    await pool.query("UPDATE peppol_team_extensions SET is_playground = true, use_test_network = true WHERE id = $1", [TEAM_ID]);
+    participants.push({ ...participants[0], id: "test", environment: "TEST" });
+    await remove();
+    expect(deleted).toEqual(["test"]);
   });
 
   it("keeps the company when its participant cannot be removed", async () => {

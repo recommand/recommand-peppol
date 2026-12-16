@@ -19,6 +19,7 @@ import { resolveDefaultPeppolProviders } from "./peppol-providers";
 import { getSmpProviderDescriptor } from "./smp-providers/descriptors";
 import { planCompanyCountryChange } from "./company-country-change";
 import { lockCompanyRow } from "./company-row-lock";
+import { lockVerificationSession } from "./verification-lock";
 import { getPartnerRegisteredFrenchReportingDeclarants } from "./fr-reporting-declarants";
 import { registerReleasingDerivedIdentifiers } from "./derived-identifiers";
 
@@ -666,12 +667,17 @@ export async function deleteCompany({
   const teamExtension = await getTeamExtension(teamId);
   const isPlaygroundTeam = teamExtension?.isPlayground ?? false;
   const useTestNetwork = teamExtension?.useTestNetwork ?? false;
-  if (shouldUnregisterOnDelete({ isPlayground: isPlaygroundTeam, useTestNetwork, isSmpRecipient: company.isSmpRecipient, isVerified: company.isVerified, verificationRequirements: teamExtension?.verificationRequirements ?? undefined, smpProvider: company.smpProvider })) {
-    await unregisterCompanyRegistrations({
-      companyId,
-      useTestNetwork,
-      deletingCompany: { isSmpRecipient: company.isSmpRecipient, accessPointProvider: company.accessPointProvider },
-    });
+  const unregister = shouldUnregisterOnDelete({
+    isPlayground: isPlaygroundTeam,
+    useTestNetwork,
+    isSmpRecipient: company.isSmpRecipient,
+    isVerified: company.isVerified,
+    verificationRequirements: teamExtension?.verificationRequirements ?? undefined,
+    smpProvider: company.smpProvider,
+  });
+  const french = company.smpProvider === "at-shared-smp-fr";
+  if (unregister && !french) {
+    await unregisterCompanyRegistrations({ companyId, useTestNetwork });
   }
 
   // A French e-reporting registration is never removed automatically: removing a
@@ -679,6 +685,38 @@ export async function deleteCompany({
   // with the company; support removes the partner registration once the last
   // period has been filed.
   const declarants = await getPartnerRegisteredFrenchReportingDeclarants(companyId);
+  // The company's documents are deleted by the FK cascade; their S3 objects
+  // all live under the company's prefix and are removed by the background
+  // deletion worker. Enqueueing in the same transaction as the delete means
+  // the objects can never be orphaned, and the request doesn't wait on S3.
+  await db.transaction(async (tx) => {
+    if (unregister && french) {
+      // Prevent new verification sessions and exclude the worker until the row
+      // is gone. Otherwise it could recreate the participant after cleanup.
+      const current = await lockCompanyRow(tx, companyId, "update");
+      if (!current || current.teamId !== teamId || current.smpProvider !== company.smpProvider ||
+          current.isSmpRecipient !== company.isSmpRecipient || current.accessPointProvider !== company.accessPointProvider) {
+        throw new UserFacingError("Company changed during deletion. Please retry.");
+      }
+      const sessions = await tx.select({ id: companyVerificationLog.id })
+        .from(companyVerificationLog)
+        .where(eq(companyVerificationLog.companyId, companyId));
+      for (const session of sessions) await lockVerificationSession(tx, session.id);
+
+      await unregisterCompanyRegistrations({
+        companyId,
+        useTestNetwork,
+        deletingCompany: { isSmpRecipient: current.isSmpRecipient, accessPointProvider: current.accessPointProvider },
+      });
+    }
+    await enqueueS3PrefixDeletions(tx, [
+      companyDocumentsS3Prefix(teamId, companyId),
+    ]);
+    await tx
+      .delete(companies)
+      .where(and(eq(companies.teamId, teamId), eq(companies.id, companyId)));
+  });
+
   if (declarants.length > 0) {
     sendSystemAlert(
       "Company With French Reporting Declarant Deleted",
@@ -688,19 +726,6 @@ export async function deleteCompany({
       "warning"
     );
   }
-
-  // The company's documents are deleted by the FK cascade; their S3 objects
-  // all live under the company's prefix and are removed by the background
-  // deletion worker. Enqueueing in the same transaction as the delete means
-  // the objects can never be orphaned, and the request doesn't wait on S3.
-  await db.transaction(async (tx) => {
-    await enqueueS3PrefixDeletions(tx, [
-      companyDocumentsS3Prefix(teamId, companyId),
-    ]);
-    await tx
-      .delete(companies)
-      .where(and(eq(companies.teamId, teamId), eq(companies.id, companyId)));
-  });
 }
 
 export async function verifyCompany({
