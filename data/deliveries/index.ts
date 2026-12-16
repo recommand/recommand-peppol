@@ -1,3 +1,4 @@
+import { resolveArratechEnvelope } from "@peppol/data/at/transaction-envelope";
 import { notifyRecoveredSend, publishDocumentSent, sentDocumentFields } from "@peppol/data/outgoing-document-sent";
 import { enqueueS3PrefixDeletions } from "@peppol/data/s3-deletion";
 import { emailSourceKey } from "@peppol/data/offload/storage";
@@ -15,7 +16,7 @@ import { db } from "@recommand/db";
 import type { Logger } from "@recommand/lib/logger";
 import { buildOutgoingTransferEvents } from "@peppol/data/outgoing-document-row";
 import { recordUsageEvents } from "@peppol/data/usage";
-import { and, eq, exists, inArray, isNull, isNotNull, lt, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, gt, inArray, isNull, isNotNull, lt, notExists, or, sql, type SQL } from "drizzle-orm";
 import { runEmailFallbackForDocument } from "./email-fallback-db";
 import {
   attachDeliveries,
@@ -522,7 +523,54 @@ function matchingStagedDelivery() {
     ));
 }
 
+const ENVELOPE_RETRY_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+async function recoverMissingEnvelopes(logger: Logger) {
+  const reports = providerDeliveryReports;
+  const missingEnvelope = sql`nullif(${reports.payload}->>'docInstanceId', '') is null`;
+  const pending = db.select({ id: documentDeliveries.id })
+    .from(documentDeliveries)
+    .where(and(
+      eq(documentDeliveries.provider, reports.provider),
+      eq(documentDeliveries.useTestNetwork, reports.useTestNetwork),
+      eq(documentDeliveries.channel, "peppol"),
+      eq(documentDeliveries.status, "pending"),
+      isNull(documentDeliveries.providerTransactionId),
+    ));
+  const unmatched = await db.select({
+    transactionId: reports.providerTransactionId,
+    useTestNetwork: reports.useTestNetwork,
+  }).from(reports).where(and(
+    eq(reports.provider, "at-shared-ap-fr"),
+    eq(reports.channel, "peppol"),
+    eq(reports.status, "failed"),
+    eq(reports.eventType, "transaction.send_failed"),
+    gt(reports.reportedAt, new Date(Date.now() - ENVELOPE_RETRY_WINDOW_MS)),
+    missingEnvelope,
+    exists(pending),
+    notExists(matchingStagedDelivery()),
+  )).orderBy(sql`random()`).limit(20);
+
+  for (const { transactionId, useTestNetwork } of unmatched) {
+    try {
+      const envelope = await resolveArratechEnvelope(transactionId, useTestNetwork);
+      if (!envelope) continue;
+      await db.update(reports).set({
+        payload: sql`jsonb_set(${reports.payload}, '{docInstanceId}', to_jsonb(${envelope}::text))`,
+      }).where(and(
+        eq(reports.provider, "at-shared-ap-fr"),
+        eq(reports.providerTransactionId, transactionId),
+        eq(reports.useTestNetwork, useTestNetwork),
+        missingEnvelope,
+      ));
+    } catch (error) {
+      logger.warn(`Could not recover the envelope for transaction ${transactionId}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
 export async function drainStagedDeliveryReports(logger: Logger): Promise<number> {
+  await recoverMissingEnvelopes(logger);
   const reports = await db
     .select({
       provider: providerDeliveryReports.provider,
