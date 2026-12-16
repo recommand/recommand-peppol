@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Decimal } from "decimal.js";
 import "zod-openapi/extend";
-import { zCurrencies, zReceivedCurrencies } from "@peppol/utils/currencies";
+import { zCurrencies } from "@peppol/utils/currencies";
 import { PAYMENT_MEANS } from "@peppol/utils/payment-means";
 import { ITEM_TYPE_IDENTIFICATION_CODES } from "@peppol/utils/item-type-identification-codes";
 import { zodValidIsoIcdSchemeIdentifiers } from "@peppol/utils/iso-icd-scheme-identifiers";
@@ -697,7 +697,7 @@ export const baseInvoiceSchema = z.object({
     .array(attachmentSchema)
     .nullish()
     .openapi({ description: "Optional attachments to the invoice" }),
-  currency: zReceivedCurrencies.default("EUR").openapi({
+  currency: zCurrencies.default("EUR").openapi({
     examples: ["EUR"],
     description: "The currency of the invoice. Defaults to EUR.",
   }),
@@ -745,7 +745,6 @@ export const sendVatTotalsSchema = z.union([
 ]);
 
 export const _sendInvoiceSchema = invoiceSchema.extend({
-  currency: zCurrencies.default("EUR").openapi({ description: "The currency of the invoice. Defaults to EUR.", examples: ["EUR"] }),
   issueDate: z.string().date().nullish().openapi({
     examples: ["2024-03-20"],
     description: "If not provided, the issue date will be the current date.",
