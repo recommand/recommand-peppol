@@ -4,7 +4,7 @@ import { derivedDefaultIdentifiers, hasOptionalPrefix, isSiren, normalizeIdentif
 import { LEITWEG_ID_SCHEME } from "@peppol/utils/parsing/buyer-reference";
 import { sameParticipant, type PeppolParticipant } from "@peppol/utils/parsing/peppol-address";
 import { UserFacingError } from "@peppol/utils/util";
-import { shouldRegisterWithSmp } from "@peppol/utils/playground";
+import { shouldInteractWithPeppolNetwork, shouldRegisterWithSmp } from "@peppol/utils/playground";
 import { db } from "@recommand/db";
 import { eq, and, asc, ne, or, isNull, like, inArray } from "drizzle-orm";
 import { unregisterCompanyIdentifier, upsertCompanyRegistration } from "./smp-providers";
@@ -662,4 +662,23 @@ export async function isIdentifierPublishedByAnotherCompany({
     console.warn(`Left ${identifier.scheme}:${identifier.identifier} on the SMP for company ${identifier.companyId}: another published company holds it`);
   }
   return published;
+}
+
+/** External participants are shared by senders and never published on an SMP. */
+export async function anotherFrenchSenderUses(identifier: CompanyIdentifier, useTestNetwork: boolean): Promise<boolean> {
+  const holders = await db
+    .select({ isPlayground: teamExtensions.isPlayground, useTestNetwork: teamExtensions.useTestNetwork })
+    .from(companyIdentifiers)
+    .innerJoin(companies, eq(companies.id, companyIdentifiers.companyId))
+    .leftJoin(teamExtensions, eq(companies.teamId, teamExtensions.id))
+    .where(and(
+      ne(companies.id, identifier.companyId),
+      eq(companies.accessPointProvider, "at-shared-ap-fr"),
+      eq(companies.isSmpRecipient, false),
+      eq(companyIdentifiers.scheme, identifier.scheme),
+      eq(companyIdentifiers.identifier, identifier.identifier),
+    ));
+  return holders.some(holder =>
+    (holder.useTestNetwork ?? false) === useTestNetwork && shouldInteractWithPeppolNetwork(holder)
+  );
 }

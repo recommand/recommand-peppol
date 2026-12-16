@@ -667,7 +667,11 @@ export async function deleteCompany({
   const isPlaygroundTeam = teamExtension?.isPlayground ?? false;
   const useTestNetwork = teamExtension?.useTestNetwork ?? false;
   if (shouldUnregisterOnDelete({ isPlayground: isPlaygroundTeam, useTestNetwork, isSmpRecipient: company.isSmpRecipient, isVerified: company.isVerified, verificationRequirements: teamExtension?.verificationRequirements ?? undefined, smpProvider: company.smpProvider })) {
-    await unregisterCompanyRegistrations({ companyId, useTestNetwork });
+    await unregisterCompanyRegistrations({
+      companyId,
+      useTestNetwork,
+      deletingCompany: { isSmpRecipient: company.isSmpRecipient, accessPointProvider: company.accessPointProvider },
+    });
   }
 
   // A French e-reporting registration is never removed automatically: removing a
