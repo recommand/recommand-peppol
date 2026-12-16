@@ -20,7 +20,7 @@ import {
 } from "@peppol/data/playground/recipients";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { peppolProfileSchema } from "@peppol/utils/parsing/send-document";
-import { getPeppolProfilePairs, resolveDocTypeId } from "@peppol/utils/type-repository/peppol";
+import { getPeppolProfilePairs, resolveDocTypeId, resolveTechnicalPair } from "@peppol/utils/type-repository/peppol";
 
 const server = new Server();
 
@@ -50,7 +50,7 @@ const verifyDocumentSupportJsonBodySchema = z.object({
         description: "Use a business document type and check the exact Peppol registrations for this profile.",
     }),
     documentType: z.string().openapi({ description: "The document type to verify. You can use a full document type ID, or the simplified versions (e.g. \"invoice\", \"creditNote\", \"selfBillingInvoice\", \"selfBillingCreditNote\", ...).", examples: ["urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1"] }),
-    processId: z.string().optional().openapi({ description: "Optional process to verify the document type against, with or without its scheme prefix. When omitted, any process published for the document type is accepted.", examples: ["urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"] }),
+    processId: z.string().optional().openapi({ description: "Optional process to verify the document type against, with or without its scheme prefix. When omitted, any published process is accepted except for generic EN 16931 CII, which requires D16B and urn:fdc:peppol.eu:poacc:en16931:any.", examples: ["urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"] }),
 }).openapi({
     description: "The Peppol address to check, and the document type, and optionally the process, it should receive.",
 });
@@ -76,8 +76,12 @@ const _verifyDocumentSupport = server.post(
 async function _verifyDocumentSupportImplementation(c: VerifyDocumentSupportContext) {
     const { peppolAddress, documentType, processId, documentProfile } = c.req.valid("json");
     const type = getDocumentType(documentType);
-    const pairs = !documentProfile ? [{ docTypeId: resolveDocTypeId(documentType), processId }]
-        : type ? getPeppolProfilePairs({ documentProfile, documentType: type.key, operation: "verify" }) : [];
+    const technical = !documentProfile && resolveTechnicalPair(resolveDocTypeId(documentType), processId);
+    if (technical === null) {
+        return c.json(actionFailure({ documentType: ["Generic EN 16931 CII requires D16B with the en16931:any process."] }), 400);
+    }
+    const pairs = technical ? [technical]
+        : type && documentProfile ? getPeppolProfilePairs({ documentProfile, documentType: type.key, operation: "verify" }) : [];
     if (!pairs.length) {
         return c.json(actionFailure({ documentProfile: ["Choose a Peppol profile supported by this business document type."] }), 400);
     }

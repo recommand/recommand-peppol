@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { Invoice } from "../utils/parsing/invoice/schemas";
-import { ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
+import { ciiD16bEn16931Codec, ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
 import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
 import { ciiD22bFranceExtendedCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-extended";
 import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
@@ -260,7 +260,7 @@ describe("CII D22B profiles", () => {
         detectPeppolCodec(toXml(format), { processId: FRANCE_REGULATED_PROCESS_ID })?.key
       ).toBe(format.key);
     }
-    expect(detectPeppolCodec(toXml(ciiD22bFranceCiusCodec))?.key).toBe(ciiD22bEn16931Codec.key);
+    expect(detectPeppolCodec(toXml(ciiD22bFranceCiusCodec))?.key).toBe(ciiD16bEn16931Codec.key);
   });
 
   it("supports credit notes for both EXTENDED syntaxes", () => {

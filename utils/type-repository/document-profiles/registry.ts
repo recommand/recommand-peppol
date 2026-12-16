@@ -17,7 +17,7 @@ import { siUblCreditnoteCodec } from "@peppol/utils/type-repository/document-cod
 import { xrechnungUblInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/xrechnung-invoice";
 import { xrechnungUblCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/xrechnung-creditnote";
 import { xrechnungCiiCodec } from "@peppol/utils/type-repository/document-codecs/cii/xrechnung";
-import { ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
+import { ciiD16bEn16931Codec, ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
 import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
 import { ciiD22bFranceExtendedCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-extended";
 import { ublFranceCiusInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-invoice";
@@ -43,6 +43,7 @@ export const documentCodecs: AnyDocumentCodec[] = [
   ublFranceCiusCreditnoteCodec,
   ublFranceExtendedInvoiceCodec,
   ublFranceExtendedCreditnoteCodec,
+  ciiD16bEn16931Codec,
   ciiD22bEn16931Codec,
   xrechnungCiiCodec,
   ciiD22bFranceCiusCodec,

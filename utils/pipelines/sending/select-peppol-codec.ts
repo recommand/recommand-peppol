@@ -105,6 +105,7 @@ export async function selectPeppolCodecAndProcess(options: {
   }
 
   for (const codec of candidateCodecs) {
+    if (codec.key === "cii-d22b-en16931") continue;
     if (!capabilities.supportsDocType(codec.peppol.docTypeId)) continue;
 
     const registeredProcessIds = await capabilities.getProcessIds(

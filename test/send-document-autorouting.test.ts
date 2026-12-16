@@ -20,7 +20,8 @@ const FRANCE_CIUS_DOC_TYPE_ID =
 const NLCIUS_DOC_TYPE_ID =
   "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0::2.1";
 const CII_DOC_TYPE_ID =
-  "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017::D22B";
+  "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017::D16B";
+const CII_PROCESS_ID = "urn:fdc:peppol.eu:poacc:en16931:any";
 
 const BILLING_PROCESS_ID = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 const FRANCE_REGULATED_PROCESS_ID = "urn:peppol:france:billing:regulated";
@@ -81,7 +82,7 @@ describe("send document autorouting", () => {
     const selection = await select({
       capabilities: registeredFor({
         [NLCIUS_DOC_TYPE_ID]: [BILLING_PROCESS_ID],
-        [CII_DOC_TYPE_ID]: [BILLING_PROCESS_ID],
+        [CII_DOC_TYPE_ID]: [CII_PROCESS_ID],
       }),
     });
 
@@ -92,7 +93,7 @@ describe("send document autorouting", () => {
   it("prefers the format we rank highest over the others the recipient receives", async () => {
     const selection = await select({
       capabilities: registeredFor({
-        [CII_DOC_TYPE_ID]: [BILLING_PROCESS_ID],
+        [CII_DOC_TYPE_ID]: [CII_PROCESS_ID],
         [BIS3_DOC_TYPE_ID]: [BILLING_PROCESS_ID],
         [NLCIUS_DOC_TYPE_ID]: [BILLING_PROCESS_ID],
       }),
@@ -105,11 +106,20 @@ describe("send document autorouting", () => {
     const selection = await select({
       capabilities: registeredFor({
         [BIS3_DOC_TYPE_ID]: ["urn:fdc:peppol.eu:poacc:bis:invoice_response:3"],
-        [CII_DOC_TYPE_ID]: [BILLING_PROCESS_ID],
+        [CII_DOC_TYPE_ID]: [CII_PROCESS_ID],
       }),
     });
 
-    expect(selection.codec.key).toBe("cii-d22b-en16931");
+    expect(selection.codec.key).toBe("cii-d16b-en16931");
+  });
+
+  it("does not automatically route generic CII over the unlisted D22B pairing", async () => {
+    const selection = await select({
+      capabilities: registeredFor({
+        [CII_DOC_TYPE_ID.replace("D16B", "D22B")]: [BILLING_PROCESS_ID],
+      }),
+    });
+    expect(selection.peppolRoutingFailure).toBeDefined();
   });
 
   it("routes a French document over the French process the recipient registered", async () => {
@@ -192,12 +202,12 @@ describe("send document autorouting", () => {
   it("takes a caller that states both at its word, without a lookup", async () => {
     const selection = await select({
       doctypeId: CII_DOC_TYPE_ID,
-      processId: BILLING_PROCESS_ID,
+      processId: CII_PROCESS_ID,
       capabilities: registeredFor({}),
     });
 
-    expect(selection.codec.key).toBe("cii-d22b-en16931");
-    expect(selection.processId).toBe(BILLING_PROCESS_ID);
+    expect(selection.codec.key).toBe("cii-d16b-en16931");
+    expect(selection.processId).toBe(CII_PROCESS_ID);
     expect(selection.peppolRoutingFailure).toBeUndefined();
   });
 

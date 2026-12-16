@@ -82,6 +82,7 @@ describe("document profile catalogue", () => {
       "ubl-france-cius-creditnote",
       "ubl-france-extended-invoice",
       "ubl-france-extended-creditnote",
+      "cii-d16b-en16931",
       "cii-d22b-en16931",
       "xrechnung-cii",
       "cii-d22b-france-cius",
@@ -90,18 +91,23 @@ describe("document profile catalogue", () => {
       "france-cdar",
       "peppol-ubl-invoice-response",
     ]);
-    expect(documentCodecs).toHaveLength(21);
+    expect(documentCodecs).toHaveLength(22);
     expect(new Set(documentCodecs.map(({ key }) => key)).size).toBe(documentCodecs.length);
     for (const { id, codecs, capabilities } of registeredProfiles) {
       expect(codecs.map((codec) => codec.key)).toEqual([...getDocumentProfile(id)!.codecs]);
       const types = codecs.flatMap((codec) => codec.supportedDocumentTypes.map(({ key }) => key));
-      expect(Object.keys(capabilities).sort(), id).toEqual(types.sort());
+      expect(Object.keys(capabilities).sort(), id).toEqual([...new Set(types)].sort());
     }
     for (const format of documentCodecs) {
       const id = getDocumentProfileId(format)!;
       expect(id, format.key).toBeDefined();
       for (const { key } of format.supportedDocumentTypes) {
-        expect(getDocumentCodecForProfile(id, key)).toBe(format);
+        if (format.key === "cii-d16b-en16931") {
+          expect(id).toBe("en16931-cii");
+          expect(getDocumentCodecForProfile(id, key)?.key).toBe("cii-d22b-en16931");
+        } else {
+          expect(getDocumentCodecForProfile(id, key)).toBe(format);
+        }
         expect(getDocumentProfile(id)?.capabilities[key]).toBeDefined();
       }
     }
@@ -115,6 +121,7 @@ describe("document profile catalogue", () => {
         "de-xrechnung-3-ubl",
         "fr-cius-ubl",
         "fr-extended-ubl",
+        "en16931-cii",
         "en16931-cii",
         "de-xrechnung-3-cii",
         "fr-cius-cii",
@@ -270,13 +277,16 @@ describe("Peppol document profile pairs", () => {
     expect(pairs[0].docTypeId).toEndWith("::D16B");
   });
 
-  it("does not turn a standalone profile into a network choice or remove a legacy registration", () => {
+  it("keeps generic CII profile selection standalone and advertises only the D16B pairing", () => {
     for (const documentProfile of ["en16931-cii", "factur-x-en16931"]) {
       for (const operation of ["peppolSend", "peppolReceive", "verify"] as const) {
         expect(getPeppolProfilePairs({ ...invoice, operation, documentProfile })).toEqual([]);
       }
     }
-    expect(receivingCapabilities.some((c) => c.formatKey === "cii-d22b-en16931")).toBe(true);
+    expect(receivingCapabilities.some((c) => c.formatKey === "cii-d22b-en16931")).toBe(false);
+    expect(receivingCapabilities.filter((c) => c.formatKey === "cii-d16b-en16931")).toEqual([
+      expect.objectContaining({ docTypeId: expect.stringMatching(/::D16B$/), processId: "urn:fdc:peppol.eu:poacc:en16931:any" }),
+    ]);
   });
 
   it("keeps response processes with their own document type and registration direction", () => {

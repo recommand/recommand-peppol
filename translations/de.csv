@@ -121,6 +121,7 @@ Email attachment format,Format des E-Mail-Anhangs
 Email is required,E-Mail-Adresse ist erforderlich
 Email-only delivery is only supported for (self-billing) invoices and credit notes,Die ausschließliche Zustellung per E-Mail wird nur für Self-Billing-Rechnungen und -Gutschriften unterstützt
 Embed the invoice XML in the first attached PDF or a generated layout. Peppol delivery stays unchanged.,Die Rechnungs-XML wird in das erste angehängte PDF oder ein generiertes Layout eingebettet. Der Peppol-Versand bleibt unverändert.
+EN 16931 CII Invoice + Credit Note D16B,EN-16931-CII-Rechnung + Gutschrift D16B
 EN 16931 CII Invoice + Credit Note D22B,EN-16931-CII-Rechnung + Gutschrift D22B
 Enable or disable integration capabilities,Integrationsfunktionen aktivieren oder deaktivieren
 End datetime must be after start datetime,Der Endzeitpunkt muss nach dem Startzeitpunkt liegen

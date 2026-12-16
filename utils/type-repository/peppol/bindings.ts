@@ -1,5 +1,6 @@
 import type { ValidationProfile } from "@peppol/types/validation";
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
+import { ciiD16bEn16931Codec, ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
 import { detectXmlCodec } from "@peppol/utils/type-repository/document-codecs/detection";
 import type {
   AnyDocumentCodec,
@@ -42,6 +43,16 @@ export function getPeppolCodecsForType(documentTypeKey: string): AnyCodecWithPep
 
 export function detectPeppolCodec(xml: string, context: DetectionContext = {}) {
   return detectXmlCodec(codecsWithPeppolBinding, xml, context);
+}
+
+export function resolveTechnicalPair(docTypeId: string, processId?: string) {
+  const id = docTypeId.trim().replace(/^busdox-docid-qns::/i, "");
+  if (id === ciiD22bEn16931Codec.peppol.docTypeId) return null;
+  if (id !== ciiD16bEn16931Codec.peppol.docTypeId) return { docTypeId, processId };
+
+  const published = ciiD16bEn16931Codec.peppol.supportedProcessIds[0];
+  if (processId !== undefined && normalizeProcessId(processId) !== published) return null;
+  return { docTypeId: id, processId: published };
 }
 
 export function getPeppolProfilePairs(options: {

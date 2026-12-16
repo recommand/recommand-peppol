@@ -63,7 +63,7 @@ const profiles = [
   },
   {
     id: "en16931-cii",
-    codecs: ["cii-d22b-en16931"],
+    codecs: ["cii-d22b-en16931", "cii-d16b-en16931"],
     title: "EN 16931 CII",
     format: "cii",
     capabilities: invoices(...standalone, "parse"),

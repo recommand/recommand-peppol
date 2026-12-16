@@ -22,12 +22,6 @@ export const ciiD22bEn16931Codec: CodecWithPeppolBinding<
   peppol: {
     docTypeId: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017::D22B",
     supportedProcessIds: [defaultProcessId],
-    smpRegistration: [
-      {
-        processId: defaultProcessId,
-        translatableTitle: "EN 16931 CII Invoice + Credit Note D22B",
-      },
-    ],
   },
 
   encode: (document, { processId = defaultProcessId, ...context }) =>
@@ -59,6 +53,22 @@ export const ciiD22bEn16931Codec: CodecWithPeppolBinding<
 
   matchesXml: (document) =>
     ciiGuidelineId(document.CrossIndustryInvoice) === guidelineId,
+};
+
+const en16931Process = "urn:fdc:peppol.eu:poacc:en16931:any";
+const d16bTitle = "EN 16931 CII Invoice + Credit Note D16B";
+
+export const ciiD16bEn16931Codec: typeof ciiD22bEn16931Codec = {
+  ...ciiD22bEn16931Codec,
+  key: "cii-d16b-en16931",
+  translatableTitle: d16bTitle,
+  peppol: {
+    docTypeId: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017::D16B",
+    supportedProcessIds: [en16931Process],
+    smpRegistration: [{ processId: en16931Process, translatableTitle: d16bTitle }],
+  },
+  encode: (document, context) =>
+    ciiD22bEn16931Codec.encode(document, { ...context, processId: context.processId ?? en16931Process }),
 };
 
 export default ciiD22bEn16931Codec;

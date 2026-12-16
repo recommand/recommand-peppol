@@ -4,6 +4,7 @@ export {
   getPeppolCodecByDocTypeId,
   getPeppolCodecsForType,
   getPeppolProfilePairs,
+  resolveTechnicalPair,
   getValidationProfile,
   hasPeppolBinding,
   codecsWithPeppolBinding,

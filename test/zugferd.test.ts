@@ -81,6 +81,29 @@ describe("v1 document formats", () => {
     });
   });
 
+  it("verifies generic CII only under the published technical pairing", async () => {
+    const { default: verify } = await import("../api/recipients/verify-document.support");
+    const coreTeams = await import("@core/data/teams");
+    stub(coreTeams, "getTeam").mockResolvedValue({ id: "team_1" });
+    stub(teams, "getTeamExtension").mockResolvedValue(null);
+    const lookup = stub(recipient, "verifyDocumentSupport").mockResolvedValue({ smpUrl: "https://example.org" });
+    const check = (documentType: string, processId?: string) => verify.request("/verify-document-support", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-integration" },
+      body: JSON.stringify({ peppolAddress: invoice.recipient, documentType, processId }),
+    });
+    const legacy = cii.peppol.docTypeId;
+    const published = legacy.replace("D22B", "D16B");
+    const process = "urn:fdc:peppol.eu:poacc:en16931:any";
+    expect((await check(legacy)).status).toBe(400);
+    expect((await check(published, cii.peppol.supportedProcessIds[0])).status).toBe(400);
+    expect(lookup).not.toHaveBeenCalled();
+    for (const id of [undefined, "cenbii-procid-ubl::" + process]) {
+      expect(await (await check(published, id)).json()).toMatchObject({ isValid: true });
+      expect(lookup.mock.calls.at(-1)?.[0]).toMatchObject({ documentType: published, processId: process });
+    }
+  });
+
   it("keeps the original XML fields and reports the actual selection", async () => {
     const initial = await generateRequest(invoice);
     expect(initial.status).toBe(200);

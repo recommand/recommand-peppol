@@ -84,6 +84,7 @@ Edit,Bewerken
 Email,E-mail
 Email attachment format,Formaat van de e-mailbijlage
 Embed the invoice XML in the first attached PDF or a generated layout. Peppol delivery stays unchanged.,Voeg de factuur-XML in de eerste pdf-bijlage of een gegenereerde lay-out in. De Peppol-verzending blijft ongewijzigd.
+EN 16931 CII Invoice + Credit Note D16B,EN 16931 CII-factuur + creditnota D16B
 EN 16931 CII Invoice + Credit Note D22B,EN 16931 CII-factuur + creditnota D22B
 Enable or disable integration capabilities,Integratiefunctionaliteiten inschakelen of uitschakelen
 Enter the name of the person authorised to represent this company.,Voer de naam in van de persoon die is gemachtigd om dit bedrijf te vertegenwoordigen.

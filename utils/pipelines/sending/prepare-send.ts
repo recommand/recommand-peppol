@@ -7,6 +7,7 @@ import { isRegulatedFrenchBilling } from "@peppol/utils/parsing/country-specific
 import { selectOutput, invalidSelection } from "./profile-selection";
 import { planEmailAttachments, prepareEmailAttachments } from "@peppol/utils/pipelines/sending/email-attachments";
 import { normalizePeppolAddress } from "@peppol/utils/parsing/peppol-address";
+import { resolveTechnicalPair } from "@peppol/utils/type-repository/peppol";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { ulid } from "ulid";
 import {
@@ -49,6 +50,13 @@ export const prepareSend = async ({
   const useTestNetwork = team.useTestNetwork ?? false;
   const documentId = `doc_${ulid()}`;
   const recipientAddress = normalizePeppolAddress(input.recipient?.trim() || null);
+
+  if (recipientAddress && input.doctypeId) {
+    const pair = resolveTechnicalPair(input.doctypeId, input.processId);
+    if (pair && pair.docTypeId !== input.doctypeId) {
+      input = { ...input, doctypeId: pair.docTypeId };
+    }
+  }
 
   const emailFormat = input.email?.format;
   const emailProfile = input.email?.documentProfile;
@@ -191,6 +199,13 @@ export const prepareSend = async ({
       docTypeId: prepared.docTypeId,
       processId: prepared.processId,
     });
+  }
+
+  if (recipientAddress !== null && !resolveTechnicalPair(prepared.docTypeId, prepared.processId)) {
+    throw new SendingFailure(
+      "Generic EN 16931 CII over Peppol requires D16B with the en16931:any process. For French CII D22B, specify the French CIUS or Extended document type.",
+      400,
+    );
   }
 
   assertSendingSupported({
