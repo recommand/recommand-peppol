@@ -23,7 +23,6 @@ type EncodeContext = {
 export type DocumentContainer = {
   contentType: string;
   containerFormat: "pdf";
-  requiresPdfA: boolean;
   splitLayout: typeof splitHybridLayout;
   wrap: typeof buildHybridPdf;
   unwrap: (payload: Buffer) => Promise<string>;

@@ -499,7 +499,7 @@ describe("ZUGFeRD email", () => {
     const render = stub(invoiceDocumentType, "render").mockResolvedValue(Buffer.from("render"));
     const response = await send(request);
     expect(response.body.warnings).toHaveLength(1);
-    expect(render.mock.calls[0][1]).toEqual({ format: "pdf", pdfa: true });
+    expect(render.mock.calls[0][1]).toEqual({ format: "pdf" });
   });
 
   it("keeps Peppol independent and prepares one hybrid only after a definitive report", async () => {

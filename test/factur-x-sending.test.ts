@@ -75,7 +75,7 @@ describe("France Factur-X delivery", () => {
     expect(result.body.warnings).toHaveLength(1);
     expect(recorded[0].document.parsed.attachments[0].embeddedDocument).toBe(Buffer.from("rendered").toString("base64"));
     expect(render).toHaveBeenCalledTimes(1);
-    expect(render.mock.calls[0][2]).toMatchObject({ pdfa: true });
+    expect(render.mock.calls[0][2]).not.toMatchObject({ pdfa: true });
     expect(embed).toHaveBeenCalledTimes(2);
     expect(embed.mock.calls[1]).toEqual([recorded[0].document.xml, Buffer.from("rendered")]);
     expect(recorded[0].document.xml).not.toContain(layout.embeddedDocument);
@@ -86,6 +86,18 @@ describe("France Factur-X delivery", () => {
     stub(fx, "embedFacturX").mockResolvedValue(null);
     stub(renderer, "renderTailwindTemplate").mockResolvedValue(Buffer.from("failed"));
     expect((await send(request)).status).toBe(422);
+    expect(sendAs4).not.toHaveBeenCalled();
+    expect(recorded).toHaveLength(0);
+  });
+
+  it("never substitutes a protected layout or sends a replacement", async () => {
+    const render = stub(renderer, "renderTailwindTemplate");
+    const fetch = stub(globalThis, "fetch").mockResolvedValue(
+      Response.json({ error: "Provide an unsigned layout" }, { status: 422 }),
+    );
+    expect((await send(request)).status).toBe(422);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(render).not.toHaveBeenCalled();
     expect(sendAs4).not.toHaveBeenCalled();
     expect(recorded).toHaveLength(0);
   });
@@ -107,7 +119,7 @@ describe("France Factur-X delivery", () => {
     const result = await send({ ...request, document: frenchInvoiceDocument() });
     expect(result.status).toBe(200);
     expect(result.body.warnings).toBeUndefined();
-    expect(render.mock.calls[0][2]).toMatchObject({ pdfa: true });
+    expect(render.mock.calls[0][2]).not.toMatchObject({ pdfa: true });
     expect(embed).toHaveBeenCalledTimes(1);
     expect(recorded[0].document.xml).not.toContain("AttachmentBinaryObject");
   });

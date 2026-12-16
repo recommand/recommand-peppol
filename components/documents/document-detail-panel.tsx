@@ -175,6 +175,11 @@ export function DocumentDetailPanel({
       <span className="text-3xl font-semibold">
         {summary.amount !== null ? formatAmount(summary.amount, summary.currency, language) : "—"}
       </span>
+      {summary.amountDue !== null && summary.amountDue !== summary.amount && (
+        <span className="text-sm text-muted-foreground">
+          {t`Amount due`}: {formatAmount(summary.amountDue, summary.currency, language)}
+        </span>
+      )}
 
       {failures.map((delivery) => (
         <DeliveryFailureCallout key={delivery.id} delivery={delivery} />
