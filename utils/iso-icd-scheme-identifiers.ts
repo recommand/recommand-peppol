@@ -237,6 +237,14 @@ export const ISO_ICD_SCHEME_IDENTIFIERS: { key: string, name: string }[] = [
   { key: '0238', name: 'Plateforme.s agréée.s à la facturation électronique (PPF/PDP)' },
   { key: '0239', name: 'EAEU' },
   { key: '0240', name: 'Register of legal persons (in French : Répertoire des personnes morales)' },
+  { key: '0241', name: 'Hitachi Rail' },
+  { key: '0242', name: 'OpenPeppol Service Provider Identification Scheme (SPIS)' },
+  { key: '0243', name: 'Business Partner Number (Catena-X)' },
+  { key: '0244', name: 'Tax Identification (Tax ID), Nigeria' },
+  { key: '0245', name: 'Tax identification number (DIČ), Slovakia' },
+  { key: '0246', name: 'German Electronic Business Address' },
+  { key: '0247', name: 'Name unknown' },
+  { key: '0248', name: 'Oman Value Added Tax Identification Number (VATIN)' },
 ]
 
 

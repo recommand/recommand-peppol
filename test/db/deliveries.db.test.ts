@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import {
@@ -267,6 +267,41 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     const unavailable = async () => { throw new Error("Timeout"); };
     expect(await deliveries.applyProviderDeliveryReport(report, unavailable)).toBe("staged");
     expect(mailed).toEqual([]);
+  });
+
+  it("retries a missing envelope after a timeout and sends the fallback only once", async () => {
+    await record("doc_retry_envelope", null);
+    const report = peppolReport({ payload: {} });
+    const unavailable = async () => { throw new Error("Timeout"); };
+    expect(await deliveries.applyProviderDeliveryReport(report, unavailable)).toBe("staged");
+
+    const client = await import("@peppol/data/at/client");
+    const config = spyOn(client, "getArratechConfig").mockReturnValue({
+      orgId: "org", apRef: "production", endpoint: "https://example.invalid", smpRef: "smp", apiKey: "test",
+    });
+    const lookup = spyOn(client, "fetchArratechJson").mockResolvedValue({
+      id: "tx-1", apId: "production", docInstanceId: "env-1",
+    });
+    try {
+      const { runDeliveryReconciliationTick } = await import("../../data/deliveries/reconcile");
+      const logger = { info: () => {}, warn: () => {}, error: () => {} } as never;
+      lookup.mockRejectedValueOnce(new Error("Temporary outage"));
+      lookup.mockResolvedValueOnce({ id: "tx-1", apId: "other", docInstanceId: "env-1" });
+      await runDeliveryReconciliationTick(logger);
+      await runDeliveryReconciliationTick(logger);
+      expect(mailed).toEqual([]);
+      await runDeliveryReconciliationTick(logger);
+      await runDeliveryReconciliationTick(logger);
+      expect(lookup).toHaveBeenCalledTimes(3);
+      expect(lookup).toHaveBeenCalledWith("/orgs/org/transactions/tx-1", expect.objectContaining({ useTestNetwork: false }));
+      expect(mailed).toEqual(["buyer@example.com"]);
+      expect((await pool.query("SELECT * FROM peppol_provider_delivery_reports")).rows).toEqual([]);
+      expect(await deliveries.applyProviderDeliveryReport(report)).toBe("unchanged");
+      expect(mailed).toEqual(["buyer@example.com"]);
+    } finally {
+      config.mockRestore();
+      lookup.mockRestore();
+    }
   });
 
   it("alerts once for a lost transaction reference without guessing the outcome", async () => {
