@@ -11,6 +11,7 @@ let company: any;
 let team: any;
 let acquired: boolean;
 let failSync: boolean;
+let directoryFailure: number | null | undefined;
 let failEmail: boolean;
 let failSupport: boolean;
 let mandateNotes: string[];
@@ -21,6 +22,7 @@ let networkRegistered: boolean;
 let createdClass: string;
 let externalStatus: string;
 let kycMetaData: Record<string, string>;
+let registrationRefusal: number | null;
 const state = (): ArratechOnboarding => ({
   phase: 'submit',
   attempts: 0,
@@ -93,11 +95,22 @@ mock.module('@peppol/data/at/smp', () => ({
   getParticipantByIdentifier: async () => ({ id: 'participant', status: participantStatus }),
   upsertCompanyRegistrations: async (options: any) => {
     if (options.includeCapabilities === false) {
+      if (registrationRefusal) {
+        const { ArratechHttpError } = await import('../../data/at/request-error');
+        throw new ArratechHttpError(registrationRefusal, 'refused');
+      }
       expect(options.siret).toBe('30326504500011');
       events.push('register');
     } else {
       events.push('sync');
       if (failSync) throw new Error('SMP temporarily unavailable');
+      const { assertPublished } = await import('../../data/at/directory-publication');
+      const result = directoryFailure === undefined
+        ? { succeeded: ['participant'] }
+        : directoryFailure === null
+          ? null
+          : { failed: [{ id: 'participant', error: { code: directoryFailure } }] };
+      assertPublished(result, 'participant');
     }
   },
 }));
@@ -187,6 +200,7 @@ beforeEach(() => {
   kycStatus = 'PENDING';
   acquired = true;
   failSync = false;
+  directoryFailure = undefined;
   failEmail = false;
   failSupport = false;
   mandateNotes = [];
@@ -197,6 +211,7 @@ beforeEach(() => {
   createdClass = 'EXTERNAL';
   externalStatus = 'ACTIVE';
   kycMetaData = { siren: '303265045', siret: '30326504500011' };
+  registrationRefusal = null;
 });
 
 const sendOnly = () => {
@@ -233,6 +248,25 @@ describe('durable Arratech onboarding', () => {
       if (previous === undefined) delete process.env.RUN_CRON;
       else process.env.RUN_CRON = previous;
     }
+  });
+
+  it('retries when the provider is unavailable or rate limits, and blocks on any other refusal', async () => {
+    for (const status of [503, 429, 408]) {
+      log.arratechOnboarding = state();
+      events.length = 0;
+      registrationRefusal = status;
+      await processArratechOnboarding(log.id);
+      expect(log.arratechOnboarding.phase).toBe('submit');
+      expect(log.arratechOnboarding.attempts).toBe(1);
+      expect(events).not.toContain('support');
+    }
+
+    log.arratechOnboarding = state();
+    events.length = 0;
+    registrationRefusal = 400;
+    await processArratechOnboarding(log.id);
+    expect(log.arratechOnboarding.phase).toBe('blocked');
+    expect(events).toEqual(['support']);
   });
 
   it('blocks a mismatched country before any provider writes', async () => {
@@ -401,6 +435,30 @@ describe('durable Arratech onboarding', () => {
     expect(log.status).toBe('verified');
     await processArratechOnboarding(log.id);
     expect(events.filter((event) => event === 'email')).toHaveLength(1);
+  });
+
+  it.each([2402, null])('retries directory publication (%s) before verifying, without repeating approval', async failure => {
+    await processArratechOnboarding(log.id);
+    participantStatus = 'ACTIVE';
+    directoryFailure = failure;
+    await processArratechOnboarding(log.id);
+    expect(log.status).toBe('inReview');
+    expect(log.arratechOnboarding.phase).toBe('activation');
+    expect(events).toEqual(['register', 'upload', 'approve', 'sync']);
+
+    directoryFailure = undefined;
+    await processArratechOnboarding(log.id);
+    expect(log.status).toBe('verified');
+    expect(events).toEqual(['register', 'upload', 'approve', 'sync', 'sync', 'finalize', 'audit', 'email']);
+  });
+
+  it('blocks a permanent Directory refusal before verification', async () => {
+    participantStatus = 'ACTIVE';
+    directoryFailure = 1148;
+    await processArratechOnboarding(log.id);
+    expect(log.arratechOnboarding.phase).toBe('blocked');
+    expect(events).toContain('support');
+    expect(events).not.toContain('finalize');
   });
 
   it('retries a capability synchronization failure without approving again', async () => {

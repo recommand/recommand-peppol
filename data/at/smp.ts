@@ -1,8 +1,10 @@
+import { assertPublished, type PdPublishResult } from "./directory-publication";
 import { UserFacingError } from "@peppol/utils/util";
 import { type Company, getCompanyById, type InsertCompany } from "@peppol/data/companies";
 import { type CompanyDocumentType, getCompanyDocumentTypes } from "@peppol/data/company-document-types";
 import { type CompanyIdentifier, anotherFrenchCompanyUsesParticipant, canUpsertCompanyIdentifier, getCompanyIdentifiers, isIdentifierPublishedByAnotherCompany } from "@peppol/data/company-identifiers";
 import { DOCUMENT_SCHEME, PROCESS_SCHEME } from "@peppol/data/phoss-smp/service-metadata";
+import { type ArratechDocumentType, getArratechDocumentTypes } from "./document-types";
 import { fetchArratech, fetchArratechJson, getArratechConfig } from "./client";
 import { findOrganisationParticipant } from "./external-participant";
 import type { UnregisterCompanyOptions } from "../smp-providers";
@@ -43,19 +45,6 @@ type ArratechParticipant = {
   supportedDocumentTypes?: ArratechSupportedDocumentType[] | null;
 };
 
-type ArratechDocumentType = {
-  id: string;
-  scheme?: string;
-  value?: string;
-  "document-type-id"?: string;
-  "process-ids"?: Array<{
-    scheme?: string;
-    value?: string;
-  }>;
-};
-
-const documentTypesCache = new Map<boolean, Promise<ArratechDocumentType[]>>();
-
 function participantIdentifier(identifier: MinimalCompanyIdentifier): string {
   return `${identifier.scheme}:${identifier.identifier}`;
 }
@@ -86,23 +75,6 @@ function businessCard(company: Company | InsertCompany): ArratechBusinessCard {
 
 function arratechEnvironment(useTestNetwork: boolean): "PROD" | "TEST" {
   return useTestNetwork ? "TEST" : "PROD";
-}
-
-async function getArratechDocumentTypes(useTestNetwork: boolean): Promise<ArratechDocumentType[]> {
-  if (!documentTypesCache.has(useTestNetwork)) {
-    documentTypesCache.set(
-      useTestNetwork,
-      fetchArratechJson<{ items: ArratechDocumentType[] }>(
-        "/document_types",
-        {
-          method: "GET",
-          useTestNetwork,
-        }
-      ).then((result) => result.items)
-    );
-  }
-
-  return documentTypesCache.get(useTestNetwork)!;
 }
 
 function getDocumentTypeValue(documentType: ArratechDocumentType): string | null {
@@ -137,11 +109,12 @@ async function resolveArratechDocumentType(
 ): Promise<ArratechSupportedDocumentType> {
   const docTypeId = documentTypeIdentifier(documentType.docTypeId);
   const processId = processIdentifier(documentType.processId);
-  const documentTypes = await getArratechDocumentTypes(useTestNetwork);
-  const matchingDocumentType = documentTypes.find((arratechDocumentType) => {
-    return getDocumentTypeValue(arratechDocumentType) === docTypeId
-      && supportsProcess(arratechDocumentType, processId);
-  });
+  const matches = (arratechDocumentType: ArratechDocumentType) =>
+    getDocumentTypeValue(arratechDocumentType) === docTypeId && supportsProcess(arratechDocumentType, processId);
+  // A type the cached list lacks may have been added since it was read, so a miss
+  // reads the list again before the type is refused.
+  const matchingDocumentType = (await getArratechDocumentTypes(useTestNetwork)).find(matches)
+    ?? (await getArratechDocumentTypes(useTestNetwork, { maxAgeMs: 60_000 })).find(matches);
 
   const documentId = matchingDocumentType?.id;
   if (!documentId) {
@@ -254,7 +227,7 @@ async function publishParticipant({
   useTestNetwork: boolean;
 }): Promise<void> {
   const config = getArratechConfig(useTestNetwork);
-  await fetchArratechJson(
+  const result = await fetchArratechJson<PdPublishResult>(
     `/orgs/${config.orgId}/participants/request-pd-publish`,
     {
       method: "POST",
@@ -263,6 +236,7 @@ async function publishParticipant({
       signal: AbortSignal.timeout(30_000),
     }
   );
+  assertPublished(result, participantId);
 }
 
 async function registerCompanyIdentifier({

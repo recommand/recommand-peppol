@@ -1,10 +1,6 @@
-import { UserFacingError } from "@peppol/utils/util";
+import { ArratechHttpError } from "./request-error";
 
-export class ArratechHttpError extends UserFacingError {
-  constructor(readonly status: number, message: string) {
-    super(`AT request failed: ${message}`);
-  }
-}
+export { ArratechHttpError };
 
 type ArratechConfig = {
   endpoint: string;
