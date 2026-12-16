@@ -3,10 +3,10 @@ import "zod-openapi/extend";
 import {
   getFranceBillingProcessId,
   isFranceBillingProcessId,
-} from "@peppol/utils/type-repository/document-formats/france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 import type { CountrySpecificProcessResolver } from "./process";
 
-export { isFranceBillingProcessId } from "@peppol/utils/type-repository/document-formats/france-process";
+export { isFranceBillingProcessId } from "@peppol/utils/type-repository/peppol/france-process";
 
 const frenchBusinessProcessDescription = `Determines which French Peppol process the document is sent over. Defaults to \`REGULATED\`.
 
@@ -143,3 +143,8 @@ export const resolveFrenchProcessId: CountrySpecificProcessResolver = (
   const businessProcess = getFrenchBusinessProcess(document);
   return businessProcess ? getFranceBillingProcessId(businessProcess) : undefined;
 };
+
+export function isRegulatedFrenchBilling(document: unknown) {
+  const carrier = frenchBusinessProcessCarrierSchema.safeParse(document);
+  return carrier.success && carrier.data.countrySpecific.businessProcess !== "NON_REGULATED";
+}

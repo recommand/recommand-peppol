@@ -11,7 +11,7 @@ import { rc } from "@recommand/lib/client";
 import type { CompanyDocumentTypes } from "@peppol/api/companies/document-types";
 import type { ReceivingCapabilities } from "@peppol/api/receiving-capabilities";
 import type { CompanyDocumentType } from "@peppol/data/company-document-types";
-import type { ReceivingCapability } from "@peppol/utils/type-repository/receiving-capabilities/types";
+import type { ReceivingCapability } from "@peppol/utils/type-repository/peppol";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useDateFormat } from "@core/hooks/use-date-format";

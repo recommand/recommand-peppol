@@ -1,6 +1,6 @@
 import { partyElectronicAddress, type AddressableParty } from "@peppol/utils/identifiers/electronic-address";
-import { getDocumentFormatsByDocumentTypeKey } from "@peppol/utils/type-repository/document-formats";
-import type { AnyDocumentFormat } from "@peppol/utils/type-repository/document-formats/types";
+import { getPeppolCodecsForType } from "@peppol/utils/type-repository/peppol";
+import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { SendingFailure } from "./errors";
 
@@ -22,10 +22,10 @@ const SELF_BILLING_TYPES = new Set(["selfBillingInvoice", "selfBillingCreditNote
 export function emailRecipientAddress(options: {
   documentType: AnyDocumentType;
   document: { buyer?: AddressableParty; seller?: AddressableParty };
-  format: AnyDocumentFormat;
+  codec: AnyDocumentCodec;
   emailTo: string[];
 }): string {
-  const { documentType, document, format, emailTo } = options;
+  const { documentType, document, codec, emailTo } = options;
   const isSelfBilling = SELF_BILLING_TYPES.has(documentType.key);
   const party = isSelfBilling ? document.seller : document.buyer;
 
@@ -34,9 +34,12 @@ export function emailRecipientAddress(options: {
     return address;
   }
 
-  // The pipeline only gets here with at least one email address.
+  // Generate has no delivery address to fall back to.
+  if (!emailTo.length) {
+    throw new SendingFailure({ recipient: ["Provide a Peppol recipient or a usable electronic address in the document."] }, 400);
+  }
   const email = emailTo[0]?.trim();
-  if (email && format.acceptsEmailEndpoint) {
+  if (email && codec.acceptsEmailEndpoint) {
     return `EM:${email}`;
   }
 
@@ -47,14 +50,14 @@ export function emailRecipientAddress(options: {
       : `Provide the ${field}'s vatNumber, or its enterpriseNumber and enterpriseNumberScheme`,
   ];
   // Only formats that carry this document type are a way out.
-  const formatsAcceptingEmail = getDocumentFormatsByDocumentTypeKey(documentType.key)
+  const formatsAcceptingEmail = getPeppolCodecsForType(documentType.key)
     .filter((candidate) => candidate.acceptsEmailEndpoint)
     .map((candidate) => candidate.translatableTitle);
   if (formatsAcceptingEmail.length > 0) {
     remedies.push(`choose a doctypeId whose format accepts an email address: ${listOf(formatsAcceptingEmail)}`);
   }
   throw new SendingFailure(
-    `${format.translatableTitle} needs the ${field}'s electronic address, and does not accept an email address for it. ${remedies.join(", or ")}.`,
+    `${codec.translatableTitle} needs the ${field}'s electronic address, and does not accept an email address for it. ${remedies.join(", or ")}.`,
     400,
   );
 }

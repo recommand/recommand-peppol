@@ -115,10 +115,11 @@ exports[`the MCP tools stay as models know them 1`] = `
           "description": "Only received (\`incoming\`) or sent (\`outgoing\`) documents.",
         },
         "from": {
-          "description": "Only documents sent or received from this moment on, in ISO 8601.",
+          "description": "Only documents sent or received from this moment on.",
           "examples": [
             "2024-01-01T00:00:00Z",
           ],
+          "format": "date-time",
           "type": "string",
         },
         "labelId": {
@@ -150,10 +151,11 @@ exports[`the MCP tools stay as models know them 1`] = `
           "type": "string",
         },
         "to": {
-          "description": "Only documents sent or received before this moment, in ISO 8601.",
+          "description": "Only documents sent or received before this moment.",
           "examples": [
             "2024-12-31T23:59:59Z",
           ],
+          "format": "date-time",
           "type": "string",
         },
         "type": {

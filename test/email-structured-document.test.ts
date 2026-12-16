@@ -9,11 +9,14 @@
 
 import { describe, expect, it } from "bun:test";
 import { SendingFailure } from "../utils/pipelines/sending/errors";
-import { assertNotFranceRegulatedByEmailOnly } from "../utils/pipelines/sending/france-regulated-guard";
+import { assertEmailOnlySupported } from "../utils/pipelines/sending/sending-policy";
 import { prepareJsonDocument } from "../utils/pipelines/sending/prepare-json-document";
 import { validateDocument } from "../utils/pipelines/sending/validate-document";
-import { documentFormats, getDocumentFormat } from "../utils/type-repository/document-formats";
-import { getReceivingCapability } from "../utils/type-repository/receiving-capabilities";
+import {
+  codecsWithPeppolBinding,
+  getPeppolCodec,
+  getReceivingCapability,
+} from "@peppol/utils/type-repository/peppol";
 
 const BIS3_INVOICE =
   "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1";
@@ -243,7 +246,7 @@ describe("the receiving party's electronic address on a document emailed in a na
 
   describe.skipIf(!VALIDATE)("against the validation rules", () => {
     it("writes valid documents, with an email address in every format that accepts one", async () => {
-      const docTypeId = (key: string) => getDocumentFormat(key)!.docTypeId;
+      const docTypeId = (key: string) => getPeppolCodec(key)!.peppol.docTypeId;
       const creditNote = (doctypeId: string) => ({
         documentType: "creditNote",
         recipient: null,
@@ -291,7 +294,7 @@ describe("the receiving party's electronic address on a document emailed in a na
 
 describe("the formats that accept an email address as electronic address", () => {
   it("are the ones confirmed against their rules, and never a Peppol BIS format", () => {
-    const accepting = documentFormats.filter((format) => format.acceptsEmailEndpoint).map((format) => format.key);
+    const accepting = codecsWithPeppolBinding.filter((format) => format.acceptsEmailEndpoint).map((format) => format.key);
 
     expect(accepting.sort()).toEqual([
       "cii-d16b-en16931",
@@ -307,7 +310,7 @@ describe("the formats that accept an email address as electronic address", () =>
 
 describe("the Peppol BIS format names", () => {
   it("name the format in messages and in the receiving document types", () => {
-    const title = (key: string) => documentFormats.find((format) => format.key === key)?.translatableTitle;
+    const title = (key: string) => codecsWithPeppolBinding.find((format) => format.key === key)?.translatableTitle;
     expect(title("peppol-ubl-bis3-invoice")).toBe("Peppol BIS Billing 3.0 Invoice");
     expect(title("peppol-ubl-selfbilling-creditnote")).toBe("Peppol BIS Self-Billing 3.0 Credit Note");
 
@@ -328,29 +331,29 @@ describe("French regulated documents delivered by email only", () => {
 
   it("are refused in a French format", () => {
     expect(() =>
-      assertNotFranceRegulatedByEmailOnly({ docTypeId: FRANCE_CIUS_INVOICE, processId: BILLING_PROCESS_ID })
+      assertEmailOnlySupported({ docTypeId: FRANCE_CIUS_INVOICE, processId: BILLING_PROCESS_ID })
     ).toThrow(expect.objectContaining(refusal));
   });
 
   it("are refused over the regulated process", () => {
     expect(() =>
-      assertNotFranceRegulatedByEmailOnly({ docTypeId: BIS3_INVOICE, processId: "urn:peppol:france:billing:regulated" })
+      assertEmailOnlySupported({ docTypeId: BIS3_INVOICE, processId: "urn:peppol:france:billing:regulated" })
     ).toThrow(expect.objectContaining(refusal));
   });
 
   it("are recognised by a process id written with its scheme", () => {
     expect(() =>
-      assertNotFranceRegulatedByEmailOnly({ processId: "cenbii-procid-ubl::urn:peppol:france:billing:regulated" })
+      assertEmailOnlySupported({ processId: "cenbii-procid-ubl::urn:peppol:france:billing:regulated" })
     ).toThrow(expect.objectContaining(refusal));
   });
 
   it("are not assumed when the request names neither", () => {
-    expect(() => assertNotFranceRegulatedByEmailOnly({})).not.toThrow();
+    expect(() => assertEmailOnlySupported({})).not.toThrow();
   });
 
   it("leave a Peppol BIS document alone, over the non-regulated process too", () => {
     for (const processId of [BILLING_PROCESS_ID, "urn:peppol:france:billing:non-regulated"]) {
-      expect(() => assertNotFranceRegulatedByEmailOnly({ docTypeId: BIS3_INVOICE, processId })).not.toThrow();
+      expect(() => assertEmailOnlySupported({ docTypeId: BIS3_INVOICE, processId })).not.toThrow();
     }
   });
 });

@@ -13,7 +13,7 @@ import { SendingFailure } from "../utils/pipelines/sending/errors";
 import { prepareJsonDocument } from "../utils/pipelines/sending/prepare-json-document";
 import { prepareXmlDocument } from "../utils/pipelines/sending/prepare-xml-document";
 import { sendDocumentSchema } from "../utils/parsing/send-document";
-import * as xmlDetection from "../utils/type-repository/document-formats/xml-detection";
+import * as xmlDetection from "@peppol/utils/type-repository/document-codecs/xml-detection";
 
 const BILLING = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 const SELF_BILLING = "urn:fdc:peppol.eu:2017:poacc:selfbilling:01:1.0";
