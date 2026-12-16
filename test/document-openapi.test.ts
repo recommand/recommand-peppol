@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { generateSpecs } from "hono-openapi";
 import { createSchema } from "zod-openapi";
 import { transmittedDocumentResponse } from "../api/documents/shared";
 
@@ -9,4 +10,56 @@ test("document OpenAPI includes invoice delivery details and document delivery s
   expect(components.DocumentDelivery.properties).toHaveProperty("status");
   expect(components.DocumentDelivery.properties).toHaveProperty("references");
   expect(JSON.stringify(result)).toContain("#/components/schemas/DocumentDelivery");
+});
+
+const defaults = {
+  DATABASE_URL: "postgres://openapi-test/openapi-test",
+  JWT_SECRET: "openapi-test",
+};
+const missing = Object.entries(defaults).filter(([name]) => process.env[name] === undefined);
+
+beforeAll(() => {
+  for (const [name, value] of missing) process.env[name] = value;
+});
+
+afterAll(() => {
+  for (const [name] of missing) delete process.env[name];
+});
+
+function documentVariants(mapping: Record<string, string>) {
+  return {
+    oneOf: Object.values(mapping).map(($ref) => ({ $ref })),
+    discriminator: { propertyName: "documentType", mapping },
+  };
+}
+
+test("generate names each request after its document type", async () => {
+  const { default: api } = await import("../api/generate-document");
+  const { paths } = await generateSpecs(api);
+  const schema = documentVariants({
+    invoice: "#/components/schemas/InvoiceGenerateRequest",
+    creditNote: "#/components/schemas/CreditNoteGenerateRequest",
+    selfBillingInvoice: "#/components/schemas/SelfBillingInvoiceGenerateRequest",
+    selfBillingCreditNote: "#/components/schemas/SelfBillingCreditNoteGenerateRequest",
+    messageLevelResponse: "#/components/schemas/MessageLevelResponseGenerateRequest",
+    invoiceResponse: "#/components/schemas/InvoiceResponseGenerateRequest",
+    frenchInvoicingCdar: "#/components/schemas/FrenchInvoicingCdarGenerateRequest",
+  });
+  expect(paths["/{companyId}/generate"]?.post?.requestBody).toMatchObject({
+    content: { "application/json": { schema } },
+  });
+});
+
+test("ParseResponse covers all four document types", async () => {
+  const { default: api } = await import("../api/parse-document");
+  const { paths, components } = await generateSpecs(api);
+  expect(paths["/{companyId}/parse"]?.post?.responses?.[200]).toMatchObject({
+    content: { "application/json": { schema: { $ref: "#/components/schemas/ParseResponse" } } },
+  });
+  expect(components?.schemas?.ParseResponse).toMatchObject(documentVariants({
+    invoice: "#/components/schemas/InvoiceParseResponse",
+    creditNote: "#/components/schemas/CreditNoteParseResponse",
+    selfBillingInvoice: "#/components/schemas/SelfBillingInvoiceParseResponse",
+    selfBillingCreditNote: "#/components/schemas/SelfBillingCreditNoteParseResponse",
+  }));
 });

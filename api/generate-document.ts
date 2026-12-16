@@ -70,6 +70,7 @@ const { email: _email, ...generateBaseShape } = {
 const generateSchema = documentRequestSchema(
   generateBaseShape,
   generateDocumentTypes,
+  (type) => `${type.charAt(0).toUpperCase()}${type.slice(1)}GenerateRequest`,
 ).openapi({
   description: "The document to generate, as for sending it, without the email delivery options or a raw XML document.",
 });

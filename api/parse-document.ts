@@ -30,8 +30,9 @@ const server = new Server();
 
 const result = z.object({
   success: z.literal(true),
-  format: z.enum(["ubl", "cii", "pdf"]),
+  format: z.enum(["ubl", "cii", "pdf"]).openapi({ ref: "ParseResponseFormat" }),
   documentProfile: profileSchema("parse").nullable().openapi({
+    ref: "ParseResponseDocumentProfile",
     description:
       "The identified profile, or null for a PDF with generic EN 16931 CII and no confirmed hybrid profile.",
   }),
@@ -41,20 +42,20 @@ const parseResponse = z.discriminatedUnion("documentType", [
   result.extend({
     documentType: z.literal("invoice"),
     document: invoiceSchema,
-  }),
+  }).openapi({ ref: "InvoiceParseResponse" }),
   result.extend({
     documentType: z.literal("creditNote"),
     document: creditNoteSchema,
-  }),
+  }).openapi({ ref: "CreditNoteParseResponse" }),
   result.extend({
     documentType: z.literal("selfBillingInvoice"),
     document: selfBillingInvoiceSchema,
-  }),
+  }).openapi({ ref: "SelfBillingInvoiceParseResponse" }),
   result.extend({
     documentType: z.literal("selfBillingCreditNote"),
     document: selfBillingCreditNoteSchema,
-  }),
-]);
+  }).openapi({ ref: "SelfBillingCreditNoteParseResponse" }),
+]).openapi({ ref: "ParseResponse" });
 
 type UploadStatus = keyof typeof uploadErrors;
 
