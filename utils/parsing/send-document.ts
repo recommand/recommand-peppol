@@ -97,7 +97,11 @@ type DocumentRequestVariant<
 export function documentRequestSchema<
   Base extends z.ZodRawShape,
   Types extends readonly DocumentType[],
->(base: Base, types: Types) {
+>(
+  base: Base,
+  types: Types,
+  variantRef?: (type: Types[number]) => string,
+) {
   const variants = types.map((type) =>
     z
       .object({
@@ -108,7 +112,10 @@ export function documentRequestSchema<
         }),
         document: documentRequestTypes[type].sendSchema,
       })
-      .openapi({ title: documentRequestTypes[type].translatableTitle }),
+      .openapi({
+        title: documentRequestTypes[type].translatableTitle,
+        ...(variantRef && { ref: variantRef(type) }),
+      }),
   ) as unknown as [
     DocumentRequestVariant<Base, Types[number]>,
     ...DocumentRequestVariant<Base, Types[number]>[],
