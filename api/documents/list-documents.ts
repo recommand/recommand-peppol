@@ -88,7 +88,7 @@ const sharedDocumentListQueryFields = transmittedDocumentFilters.extend({
     description: "Filter documents by envelope ID (Standard Business Document Header Instance Identifier). Finds an outgoing document by the envelope of any of its Peppol deliveries.",
   }),
   deliveryFailed: booleanQuerySchema.optional().openapi({
-    description: "When true, only documents with at least one failed delivery, whatever their other deliveries did. Use it to find the sends that need attention.",
+    description: "When true, only documents with a failed delivery, whatever their other deliveries did. A failed delivery no longer counts once a later delivery to the same address exists. Use it to find the sends that need attention.",
   }),
   excludeAttachments: z
     .preprocess(

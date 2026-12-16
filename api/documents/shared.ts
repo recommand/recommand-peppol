@@ -125,6 +125,11 @@ export const deliveryFailureResponse = z.object({
     }),
 }).openapi({ ref: "DeliveryFailure" });
 
+export const deliveryNotRetryableReasonSchema = z.enum(["being_checked", "retry_in_progress"]).openapi({
+    description: "Why a delivery cannot be sent again right now: `being_checked` while the channel is still asked whether it arrived, `retry_in_progress` while a later delivery to the same address is.",
+    ref: "DeliveryNotRetryableReason",
+});
+
 export const deliveryResponse = z.object({
     id: z.string().openapi({
         description: "The delivery ID. It identifies this delivery in `document.delivery_status_changed` webhook events.",
@@ -156,6 +161,31 @@ export const deliveryResponse = z.object({
     }).openapi({
         description: "The identifiers the delivery is known by on its channel: the AS4 and envelope IDs for `peppol` deliveries, the mail service's `messageId` for `email` deliveries.",
         ref: "DeliveryReferences",
+    }),
+    createdAt: z.string().datetime().openapi({
+        description: "When the delivery was handed to its channel.",
+    }),
+    beingChecked: z.boolean().openapi({
+        description: "Whether the channel is still asked whether a `pending` delivery arrived. False for a delivery that is no longer pending, and for a pending one whose outcome stays unknown because the channel stopped answering.",
+    }),
+    lastCheckedAt: z.string().datetime().nullable().openapi({
+        description: "When the channel was last asked about a `pending` delivery. Null once the delivery is no longer pending, or when it was not asked about yet.",
+    }),
+    retryOfDeliveryId: z.string().nullable().openapi({
+        description: "The delivery this one sent again, over the same channel to the same address. Null for a delivery of the document's own send.",
+    }),
+    startedBy: z.object({
+        type: openEnum(z.enum(["member", "apiKey", "support"])).openapi({ description: "Whether a team member, an API key or Recommand support started the delivery." }),
+        name: z.string().nullable().openapi({ description: "The member's email address or the API key's name. Null for Recommand support." }),
+    }).nullable().openapi({
+        description: "Who sent the document again, for a delivery that retried another. Null for a delivery of the document's own send.",
+        ref: "DeliveryStarter",
+    }),
+    retryable: z.boolean().openapi({
+        description: "Whether the document can be sent again over this delivery's channel to its address right now. See `notRetryableReason` when it cannot.",
+    }),
+    notRetryableReason: openEnum(deliveryNotRetryableReasonSchema).nullable().openapi({
+        description: "Why the delivery cannot be sent again right now: `being_checked` while the channel is still asked whether it arrived, `retry_in_progress` while a later delivery to the same address is. Null when it can.",
     }),
 }).openapi({ ref: "DocumentDelivery" });
 

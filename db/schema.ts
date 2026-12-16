@@ -842,6 +842,14 @@ export const documentDeliveries = pgTable(
     peppolConversationId: text("peppol_conversation_id"),
     envelopeId: text("envelope_id"),
     receivedPeppolSignalMessage: text("received_peppol_signal_message"),
+    // The delivery this one retries, sent again over the same channel to the same
+    // address. Null for a delivery of the document's own send.
+    retryOfDeliveryId: text("retry_of_delivery_id"),
+    // Who started a retry: a member, an API key, or Recommand support. Null for a
+    // delivery of the document's own send.
+    startedByUserId: text("started_by_user_id"),
+    startedByApiKeyId: text("started_by_api_key_id"),
+    startedBySupport: boolean("started_by_support").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
