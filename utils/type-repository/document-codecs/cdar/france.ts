@@ -2,7 +2,7 @@ import { franceCdarToXML } from "@peppol/utils/parsing/france-cdar/to-xml";
 import { parseFranceCdarFromXML } from "@peppol/utils/parsing/france-cdar/from-xml";
 import { frenchInvoicingCdarDocumentType } from "@peppol/utils/type-repository/document-types/frenchInvoicingCdar";
 import { ciiGuidelineId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import {
   assertFranceCdarProcessId,
   getFranceCdarProcessId,
@@ -15,7 +15,7 @@ const lifecycleStatusGuidelineId = "urn.cpro.gouv.fr:1p0:CDV:messageCDV";
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const franceCdarCodec: PeppolCodec<
+export const franceCdarCodec: CodecWithPeppolBinding<
   [typeof frenchInvoicingCdarDocumentType]
 > = {
   key: "france-cdar",

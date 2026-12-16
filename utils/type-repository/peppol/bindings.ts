@@ -3,7 +3,7 @@ import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import { detectXmlCodec } from "@peppol/utils/type-repository/document-codecs/detection";
 import type {
   AnyDocumentCodec,
-  AnyPeppolCodec,
+  AnyCodecWithPeppolBinding,
 } from "@peppol/utils/type-repository/document-codecs/types";
 import type { DetectionContext } from "@peppol/utils/type-repository/document-codecs/xml-detection";
 import {
@@ -13,14 +13,14 @@ import {
 import type { DocumentTypeKey } from "@peppol/utils/type-repository/document-types/keys";
 import { resolvePeppolProcessIdCandidates } from "@peppol/utils/type-repository/peppol/processes";
 
-export function hasPeppolBinding(codec: AnyDocumentCodec): codec is AnyPeppolCodec {
+export function hasPeppolBinding(codec: AnyDocumentCodec): codec is AnyCodecWithPeppolBinding {
   return codec.peppol !== undefined;
 }
 
-export const peppolCodecs = documentCodecs.filter(hasPeppolBinding);
+export const codecsWithPeppolBinding = documentCodecs.filter(hasPeppolBinding);
 
-export function getPeppolCodec(key: string): AnyPeppolCodec | undefined {
-  return peppolCodecs.find((codec) => codec.key === key);
+export function getPeppolCodec(key: string): AnyCodecWithPeppolBinding | undefined {
+  return codecsWithPeppolBinding.find((codec) => codec.key === key);
 }
 
 /** The validation profile for a document transmitted under this doc type id, if it needs one. */
@@ -29,19 +29,19 @@ export function getValidationProfile(docTypeId: string): ValidationProfile | und
 }
 
 /** The doc type id is what an incoming transmission names, so reception looks up by it. */
-export function getPeppolCodecByDocTypeId(docTypeId: string): AnyPeppolCodec | undefined {
-  return peppolCodecs.find((codec) => codec.peppol.docTypeId === docTypeId);
+export function getPeppolCodecByDocTypeId(docTypeId: string): AnyCodecWithPeppolBinding | undefined {
+  return codecsWithPeppolBinding.find((codec) => codec.peppol.docTypeId === docTypeId);
 }
 
 /** The document type key is what an outgoing transmission names, so sending looks up by it. */
-export function getPeppolCodecsForType(documentTypeKey: string): AnyPeppolCodec[] {
-  return peppolCodecs.filter((codec) =>
+export function getPeppolCodecsForType(documentTypeKey: string): AnyCodecWithPeppolBinding[] {
+  return codecsWithPeppolBinding.filter((codec) =>
     codec.supportedDocumentTypes.some((type) => type.key === documentTypeKey),
   );
 }
 
 export function detectPeppolCodec(xml: string, context: DetectionContext = {}) {
-  return detectXmlCodec(peppolCodecs, xml, context);
+  return detectXmlCodec(codecsWithPeppolBinding, xml, context);
 }
 
 export function getPeppolProfilePairs(options: {

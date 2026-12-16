@@ -6,7 +6,7 @@ export {
   getPeppolProfilePairs,
   getValidationProfile,
   hasPeppolBinding,
-  peppolCodecs,
+  codecsWithPeppolBinding,
 } from "@peppol/utils/type-repository/peppol/bindings";
 export {
   resolvePeppolProcessId,

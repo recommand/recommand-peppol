@@ -8,7 +8,7 @@ import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/documen
 import { ublFranceCiusInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-invoice";
 import { ublFranceExtendedCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-creditnote";
 import { ublFranceExtendedInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-invoice";
-import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { AnyCodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import { detectPeppolCodec } from "@peppol/utils/type-repository/peppol";
 import {
   FRANCE_NON_REGULATED_PROCESS_ID,
@@ -62,7 +62,7 @@ const invoice: Invoice = {
   ],
 };
 
-function toXml(format: AnyPeppolCodec): string {
+function toXml(format: AnyCodecWithPeppolBinding): string {
   return format.encode(invoice, {
     senderAddress: "0225:303265045",
     recipientAddress: "0225:341815675",

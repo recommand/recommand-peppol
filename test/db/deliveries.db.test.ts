@@ -250,6 +250,25 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     }));
   });
 
+  it("looks up a missing envelope only for an unmatched report and sends once", async () => {
+    await record("doc_missing_envelope", null);
+    const report = peppolReport({ payload: {} });
+    let calls = 0;
+    const resolve = async () => { calls++; return "env-1"; };
+    expect(await deliveries.applyProviderDeliveryReport(report, resolve)).toBe("applied");
+    expect(await deliveries.applyProviderDeliveryReport(report, resolve)).toBe("unchanged");
+    expect(calls).toBe(1);
+    expect(mailed).toEqual(["buyer@example.com"]);
+  });
+
+  it("stages an unidentified report when the transaction lookup fails", async () => {
+    await record("doc_missing_both", null);
+    const report = peppolReport({ payload: {} });
+    const unavailable = async () => { throw new Error("Timeout"); };
+    expect(await deliveries.applyProviderDeliveryReport(report, unavailable)).toBe("staged");
+    expect(mailed).toEqual([]);
+  });
+
   it("alerts once for a lost transaction reference without guessing the outcome", async () => {
     const { stopReconcilingExpiredDeliveries } = await import("../../data/deliveries/reconcile");
     const logger = { warn: () => {} } as never;

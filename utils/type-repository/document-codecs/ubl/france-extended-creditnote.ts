@@ -2,7 +2,7 @@ import { frenchRegulatedCreditNoteToUBL } from "@peppol/utils/parsing/creditnote
 import { parseFrenchRegulatedCreditNoteFromUBL } from "@peppol/utils/parsing/creditnote/ubl-france-regulated/from-xml";
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import {
   resolveFranceBillingProcessId,
   FRANCE_EXTENDED_CUSTOMIZATION_ID,
@@ -15,7 +15,7 @@ const docTypeId =
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const ublFranceExtendedCreditnoteCodec: PeppolCodec<
+export const ublFranceExtendedCreditnoteCodec: CodecWithPeppolBinding<
   [typeof creditNoteDocumentType]
 > = {
   key: "ubl-france-extended-creditnote",

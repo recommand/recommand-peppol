@@ -6,7 +6,7 @@ import { invoiceDocumentType } from "@peppol/utils/type-repository/document-type
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 import { ciiDocumentType } from "@peppol/utils/type-repository/document-codecs/cii/document-type";
 import { ciiGuidelineId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import {
   resolveFranceBillingProcessId,
   FRANCE_EXTENDED_CUSTOMIZATION_ID,
@@ -19,7 +19,7 @@ const docTypeId =
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const ciiD22bFranceExtendedCodec: PeppolCodec<
+export const ciiD22bFranceExtendedCodec: CodecWithPeppolBinding<
   [typeof invoiceDocumentType, typeof creditNoteDocumentType]
 > = {
   key: "cii-d22b-france-extended",

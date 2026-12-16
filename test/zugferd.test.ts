@@ -262,6 +262,16 @@ describe("v1 document formats", () => {
     expect(sentEmails).toHaveLength(0);
   });
 
+  it("does not record a pending handover without a fallback address", async () => {
+    stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
+    sendAs4.mockResolvedValueOnce({ ok: false, outcomeUnknown: true, sbdhInstanceIdentifier: "env-lost" });
+    const result = await send({ ...invoice, email: { to: [] } });
+    expect(result.status).toBe(422);
+    expect(result.body.outcomeUnknown).toBe(true);
+    expect(recorded).toHaveLength(0);
+    expect(sentEmails).toHaveLength(0);
+  });
+
   it("waits for confirmation on a timeout even when both selectors are omitted", async () => {
     stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
     sendAs4.mockResolvedValueOnce({ ok: false, outcomeUnknown: true, sbdhInstanceIdentifier: "env-lost" });

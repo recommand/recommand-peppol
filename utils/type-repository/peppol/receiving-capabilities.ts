@@ -1,6 +1,6 @@
 import {
   getPeppolCodecsForType,
-  peppolCodecs,
+  codecsWithPeppolBinding,
 } from "@peppol/utils/type-repository/peppol/bindings";
 
 export type ReceivingCapability = {
@@ -10,7 +10,7 @@ export type ReceivingCapability = {
   processId: string;
 };
 
-export const receivingCapabilities: readonly ReceivingCapability[] = peppolCodecs.flatMap((codec) =>
+export const receivingCapabilities: readonly ReceivingCapability[] = codecsWithPeppolBinding.flatMap((codec) =>
   (codec.peppol.smpRegistration ?? []).map((registration) => ({
     formatKey: codec.key,
     docTypeId: codec.peppol.docTypeId,

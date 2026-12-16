@@ -18,7 +18,8 @@ type ProfileDefinition = {
   readonly id: string;
   readonly title: string;
   readonly format: DocumentFormat;
-  readonly requiresFrenchAccessPoint?: boolean;
+  readonly codecs: readonly [string, ...string[]];
+  readonly restriction?: "fr-regulated";
   readonly capabilities: Capabilities;
 };
 
@@ -34,96 +35,111 @@ function invoices(...operations: ProfileOperation[]): Capabilities {
 const profiles = [
   {
     id: "peppol-bis-billing-3-ubl",
+    codecs: ["peppol-ubl-bis3-invoice", "peppol-ubl-bis3-creditnote"],
     title: "Peppol BIS Billing 3.0 UBL",
     format: "ubl",
     capabilities: invoices(...billing),
   },
   {
     id: "peppol-bis-self-billing-3",
+    codecs: ["peppol-ubl-selfbilling-invoice", "peppol-ubl-selfbilling-creditnote"],
     title: "Peppol BIS Self-Billing 3.0",
     format: "ubl",
     capabilities: { selfBillingInvoice: billing, selfBillingCreditNote: billing },
   },
   {
     id: "peppol-bis-invoice-response-3",
+    codecs: ["peppol-ubl-invoice-response"],
     title: "Peppol BIS Invoice Response 3",
     format: "ubl",
     capabilities: { invoiceResponse: networkDocument },
   },
   {
     id: "peppol-bis-message-level-response-3",
+    codecs: ["peppol-ubl-mlr"],
     title: "Peppol BIS Message Level Response 3",
     format: "ubl",
     capabilities: { messageLevelResponse: networkDocument },
   },
   {
     id: "en16931-cii",
+    codecs: ["cii-d22b-en16931"],
     title: "EN 16931 CII",
     format: "cii",
     capabilities: invoices(...standalone, "parse"),
   },
   {
     id: "factur-x-en16931",
+    codecs: ["facturx-en16931"],
     title: "ZUGFeRD / Factur-X EN 16931",
     format: "pdf",
     capabilities: invoices(...standalone, "parse"),
   },
   {
     id: "de-xrechnung-3-ubl",
+    codecs: ["xrechnung-ubl-invoice", "xrechnung-ubl-creditnote"],
     title: "XRechnung 3.0 UBL",
     format: "ubl",
     capabilities: invoices(...billing),
   },
   {
     id: "de-xrechnung-3-cii",
+    codecs: ["xrechnung-cii"],
     title: "XRechnung 3.0 CII",
     format: "cii",
     capabilities: invoices(...billing),
   },
   {
     id: "nl-si-ubl-2",
+    codecs: ["si-ubl-invoice", "si-ubl-creditnote"],
     title: "SI-UBL 2.0 (NLCIUS)",
     format: "ubl",
     capabilities: invoices(...billing),
   },
   {
     id: "fr-cius-ubl",
-    requiresFrenchAccessPoint: true,
+    codecs: ["ubl-france-cius-invoice", "ubl-france-cius-creditnote"],
+    restriction: "fr-regulated",
     title: "France CIUS UBL",
     format: "ubl",
     capabilities: invoices(...networkDocument),
   },
   {
     id: "fr-cius-cii",
-    requiresFrenchAccessPoint: true,
+    codecs: ["cii-d22b-france-cius"],
+    restriction: "fr-regulated",
     title: "France CIUS CII",
     format: "cii",
     capabilities: invoices(...networkDocument),
   },
   {
     id: "fr-extended-ubl",
-    requiresFrenchAccessPoint: true,
+    codecs: ["ubl-france-extended-invoice", "ubl-france-extended-creditnote"],
+    restriction: "fr-regulated",
     title: "France EXTENDED-CTC-FR UBL",
     format: "ubl",
     capabilities: invoices(...networkDocument),
   },
   {
     id: "fr-extended-cii",
-    requiresFrenchAccessPoint: true,
+    codecs: ["cii-d22b-france-extended"],
+    restriction: "fr-regulated",
     title: "France EXTENDED-CTC-FR CII",
     format: "cii",
     capabilities: invoices(...networkDocument),
   },
   {
     id: "fr-factur-x-en16931",
-    requiresFrenchAccessPoint: true,
+    codecs: ["facturx-france"],
+    restriction: "fr-regulated",
     title: "France Factur-X EN 16931",
     format: "pdf",
     capabilities: invoices(...peppol),
   },
   {
     id: "fr-cdar",
-    requiresFrenchAccessPoint: true,
+    codecs: ["france-cdar"],
+    restriction: "fr-regulated",
     title: "France CDAR",
     format: "cdar",
     capabilities: { frenchInvoicingCdar: networkDocument },

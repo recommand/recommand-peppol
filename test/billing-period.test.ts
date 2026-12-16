@@ -6,7 +6,7 @@ import { peppolUblBis3CreditnoteCodec } from "@peppol/utils/type-repository/docu
 import { peppolUblSelfbillingInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-self-billing-invoice";
 import { peppolUblSelfbillingCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-self-billing-creditnote";
 import { ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
-import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { AnyCodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import { validateXmlDocument } from "../data/validation/client";
 
 // The billing period (BG-14) and the line billing period (BG-26) are carried by
@@ -67,13 +67,13 @@ const creditNote = (overrides: Record<string, unknown> = {}): CreditNote =>
     ...overrides,
   });
 
-const encode = (format: AnyPeppolCodec, document: Invoice | CreditNote) =>
+const encode = (format: AnyCodecWithPeppolBinding, document: Invoice | CreditNote) =>
   format.encode(document as any, context);
 
-const decode = (format: AnyPeppolCodec, xml: string) =>
+const decode = (format: AnyCodecWithPeppolBinding, xml: string) =>
   format.decode(xml) as Invoice | CreditNote;
 
-const cases: { title: string; format: AnyPeppolCodec; document: () => Invoice | CreditNote }[] = [
+const cases: { title: string; format: AnyCodecWithPeppolBinding; document: () => Invoice | CreditNote }[] = [
   { title: "UBL invoice", format: peppolUblBis3InvoiceCodec, document: invoice },
   { title: "UBL credit note", format: peppolUblBis3CreditnoteCodec, document: creditNote },
   { title: "UBL self-billing invoice", format: peppolUblSelfbillingInvoiceCodec, document: invoice },

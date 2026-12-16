@@ -3,10 +3,10 @@ import { parseInvoiceFromXML } from "@peppol/utils/parsing/invoice/peppol-ubl-bi
 import { assertXRechnungRequirements } from "@peppol/utils/parsing/xrechnung/requirements";
 import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
 import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "@peppol/utils/type-repository/document-codecs/xrechnung";
 
-export const xrechnungUblInvoiceCodec: PeppolCodec<
+export const xrechnungUblInvoiceCodec: CodecWithPeppolBinding<
   [typeof invoiceDocumentType]
 > = {
   key: "xrechnung-ubl-invoice",

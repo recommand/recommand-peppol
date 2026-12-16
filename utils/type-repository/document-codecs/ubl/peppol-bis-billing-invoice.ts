@@ -2,7 +2,7 @@ import { invoiceToUBL } from "@peppol/utils/parsing/invoice/peppol-ubl-bis3/to-x
 import { parseInvoiceFromXML } from "@peppol/utils/parsing/invoice/peppol-ubl-bis3/from-xml";
 import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
 import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import {
   assertFranceBillingProcessId,
   isFranceBillingProcessId,
@@ -14,7 +14,7 @@ const billingProcessId = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const peppolUblBis3InvoiceCodec: PeppolCodec<
+export const peppolUblBis3InvoiceCodec: CodecWithPeppolBinding<
   [typeof invoiceDocumentType]
 > = {
   key: "peppol-ubl-bis3-invoice",

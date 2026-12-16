@@ -6,7 +6,7 @@ import type { ProfileOperation } from "@peppol/utils/type-repository/document-pr
 import { isBillingDocumentTypeKey } from "@peppol/utils/type-repository/document-types/keys";
 import { hasPeppolBinding, resolvePeppolProcessIdCandidates } from "@peppol/utils/type-repository/peppol";
 import { SendingFailure } from "./errors";
-import { isFranceRegulatedSendingSupported } from "./france-regulated-guard";
+import { isSendingSupported } from "./sending-policy";
 
 export function invalidSelection(field: string, message: string): never {
   throw new SendingFailure({ [field]: [message] }, 400);
@@ -50,7 +50,7 @@ export function selectOutput(options: {
     invalidSelection("processId", "This process does not match the selected profile and document.");
   }
   const docTypeId = codec.peppol.docTypeId;
-  if (!isFranceRegulatedSendingSupported({ docTypeId, processId: process, company, isPlayground })) {
+  if (!isSendingSupported({ docTypeId, processId: process, company, isPlayground })) {
     invalidSelection(field, "The company is not set up for this profile and process.");
   }
   return { kind: "structured", codec } as const;

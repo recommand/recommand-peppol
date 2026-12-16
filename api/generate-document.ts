@@ -28,9 +28,9 @@ import {
   visualPdfSchema,
 } from "@peppol/utils/parsing/send-document";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
-import { assertFranceRegulatedSendingSupported } from "@peppol/utils/pipelines/sending/france-regulated-guard";
+import { assertSendingSupported } from "@peppol/utils/pipelines/sending/sending-policy";
 import { prepareJsonDocument } from "@peppol/utils/pipelines/sending/prepare-json-document";
-import { buildZugferd, zugferdSource } from "@peppol/utils/pipelines/sending/zugferd";
+import { buildHybridInvoice, hybridInvoiceSource } from "@peppol/utils/pipelines/sending/hybrid-invoice";
 import type { SendingInput } from "@peppol/utils/pipelines/sending/types";
 import type { Company } from "@peppol/data/companies";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
@@ -175,10 +175,10 @@ async function generatePdf(options: {
 }) {
   const { input, documentId } = options;
   if (options.hybrid) {
-    const { pdf, filename, prepared, warnings } = await buildZugferd({
+    const { pdf, filename, prepared, warnings } = await buildHybridInvoice({
       ...options,
       type: input.documentType,
-      parsed: zugferdSource(input, options.company),
+      parsed: hybridInvoiceSource(input, options.company),
       filename: input.pdfGeneration?.filename,
     });
     return { bytes: pdf, filename, xml: prepared.xml, warnings };
@@ -306,7 +306,7 @@ async function generateImplementation(c: GenerateContext) {
 
     // The guard sending applies to the company's own setup: a French regulated
     // combination this company cannot send is not one to write a document for either.
-    assertFranceRegulatedSendingSupported({
+    assertSendingSupported({
       docTypeId: prepared.docTypeId,
       processId: prepared.processId,
       company,

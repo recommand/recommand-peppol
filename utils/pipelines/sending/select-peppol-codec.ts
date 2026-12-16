@@ -8,14 +8,14 @@ import {
   resolvePeppolProcessId,
   resolvePeppolProcessIdCandidates,
 } from "@peppol/utils/type-repository/peppol";
-import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { AnyCodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { buyerLeitwegId } from "@peppol/utils/parsing/buyer-reference";
 import { SendingFailure } from "./errors";
-import { isFranceRegulatedSendingSupported } from "./france-regulated-guard";
+import { isSendingSupported } from "./sending-policy";
 
 export type PeppolSelection = {
-  codec: AnyPeppolCodec;
+  codec: AnyCodecWithPeppolBinding;
   processId: string;
   /**
    * Set when the recipient was looked up and turned out not to be registered for
@@ -125,7 +125,7 @@ export async function selectPeppolCodecAndProcess(options: {
       // A combination this company may not send over is not one to route it over: it
       // would be turned down before it ever reached the recipient.
       if (
-        !isFranceRegulatedSendingSupported({
+        !isSendingSupported({
           docTypeId: codec.peppol.docTypeId,
           processId,
           company,
@@ -155,13 +155,13 @@ export async function selectPeppolCodecAndProcess(options: {
  * registry order, which puts Peppol BIS first.
  */
 function orderCodecsForRecipient(
-  codecs: AnyPeppolCodec[],
+  codecs: AnyCodecWithPeppolBinding[],
   recipientAddress: string | null,
-): AnyPeppolCodec[] {
+): AnyCodecWithPeppolBinding[] {
   if (buyerLeitwegId(recipientAddress) === null) {
     return codecs;
   }
-  const isXRechnung = (codec: AnyPeppolCodec) => {
+  const isXRechnung = (codec: AnyCodecWithPeppolBinding) => {
     const profile = getDocumentProfileId(codec);
     return profile === "de-xrechnung-3-ubl" || profile === "de-xrechnung-3-cii";
   };

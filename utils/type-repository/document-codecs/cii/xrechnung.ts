@@ -8,7 +8,7 @@ import { invoiceDocumentType } from "@peppol/utils/type-repository/document-type
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 import { ciiDocumentType } from "@peppol/utils/type-repository/document-codecs/cii/document-type";
 import { ciiGuidelineId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "@peppol/utils/type-repository/document-codecs/xrechnung";
 
 /**
@@ -16,7 +16,7 @@ import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "@peppol/utils/
  * binds CII to, which is what XRechnung validates against. The document is written
  * with the D22B writer, which only uses elements D16B has as well.
  */
-export const xrechnungCiiCodec: PeppolCodec<
+export const xrechnungCiiCodec: CodecWithPeppolBinding<
   [typeof invoiceDocumentType, typeof creditNoteDocumentType]
 > = {
   key: "xrechnung-cii",

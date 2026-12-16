@@ -12,7 +12,7 @@ import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-do
 import { companyFilters, companyResponse, toCompanyResponse } from "./shared";
 import { type CompanyAccessContext, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
 import { getTeamExtension } from "@peppol/data/teams";
-import { canUseFrenchProfiles } from "@peppol/utils/pipelines/sending/france-regulated-guard";
+import { availableDocumentProfiles } from "@peppol/utils/pipelines/sending/sending-policy";
 
 const server = new Server();
 
@@ -71,11 +71,10 @@ async function _getCompaniesImplementation(c: GetCompaniesContext) {
         if (!c.req.param("teamId")) {
             return c.json(actionSuccess({ companies: allCompanies.map(toCompanyResponse) }));
         }
-        const team = allCompanies.some(company => company.country.toUpperCase() === "FR")
-            ? await getTeamExtension(c.var.team.id) : null;
+        const team = await getTeamExtension(c.var.team.id);
         return c.json(actionSuccess({ companies: allCompanies.map(company => ({
             ...toCompanyResponse(company),
-            canUseFrenchProfiles: canUseFrenchProfiles(company, team?.isPlayground ?? false),
+            availableDocumentProfiles: availableDocumentProfiles(company, team?.isPlayground ?? false),
         })) }));
     } catch (error) {
         return c.json(actionFailure("Could not fetch companies"), 500);
