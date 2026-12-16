@@ -4,10 +4,10 @@ import { isHybridProfile, type DocumentProfileId } from "@peppol/utils/type-repo
 import { hasPeppolBinding, resolveDocumentCodec } from "@peppol/utils/type-repository/document-profiles/registry";
 import { resolvePeppolProcessId } from "@peppol/utils/type-repository/document-formats";
 import { validateDocument } from "./validate-document";
-import { assertNotFranceRegulatedByEmailOnly } from "./france-regulated-guard";
+import { assertEmailOnlySupported } from "./sending-policy";
 import { pdfAttachment, pdfFilename, renderPdfBytes } from "@peppol/utils/pdf-attachment-helper";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
-import { prepareZugferd, type buildZugferd } from "@peppol/utils/pipelines/sending/zugferd";
+import { prepareHybridInvoice, type buildHybridInvoice } from "@peppol/utils/pipelines/sending/hybrid-invoice";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 
 export type EmailAttachmentOptions = {
@@ -27,7 +27,7 @@ export type EmailSource = {
 };
 
 type EmailAttachments = {
-  hybrid?: Awaited<ReturnType<typeof buildZugferd>>;
+  hybrid?: Awaited<ReturnType<typeof buildHybridInvoice>>;
   structured?: { xml: string; parsed: ParsedDocument };
   attachmentOverride?: Attachment[];
 };
@@ -47,7 +47,7 @@ export async function planEmailAttachments(
   }
   const parsed = type.documentSchema.parse(source.parsed);
   if (isHybridProfile(profile)) {
-    const render = await prepareZugferd({ ...source, parsed, filename });
+    const render = await prepareHybridInvoice({ ...source, parsed, filename });
     return async () => {
       const hybrid = await render();
       return {
@@ -62,7 +62,7 @@ export async function planEmailAttachments(
       throw new SendingFailure({ "email.documentProfile": ["Unsupported email profile for this document."] }, 400);
     }
     const processId = resolvePeppolProcessId(codec, parsed);
-    assertNotFranceRegulatedByEmailOnly({ docTypeId: codec.peppol.docTypeId, processId });
+    assertEmailOnlySupported({ docTypeId: codec.peppol.docTypeId, processId });
     const xml = codec.encode(parsed, {
       processId,
       senderAddress: source.senderAddress,

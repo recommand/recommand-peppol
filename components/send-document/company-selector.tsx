@@ -18,13 +18,13 @@ interface CompanySelectorProps {
   value: string;
   onChange: (value: string) => void;
   id?: string;
-  onFrenchProfilesChange?: (allowed: boolean) => void;
+  onProfilesChange?: (profiles: string[] | undefined) => void;
 }
 
-export function CompanySelector({ value, onChange, id, onFrenchProfilesChange }: CompanySelectorProps) {
+export function CompanySelector({ value, onChange, id, onProfilesChange }: CompanySelectorProps) {
   const { t } = useTranslation();
   const [companies, setCompanies] = useState<
-    { id: string; name: string; canUseFrenchProfiles: boolean; peppolAddress: string | null }[]
+    { id: string; name: string; availableDocumentProfiles?: string[]; peppolAddress: string | null }[]
   >([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasAutoSelected, setHasAutoSelected] = useState(false);
@@ -56,13 +56,13 @@ export function CompanySelector({ value, onChange, id, onFrenchProfilesChange }:
             (company: {
               id: string;
               name: string;
-              canUseFrenchProfiles?: boolean;
+              availableDocumentProfiles?: string[];
               enterpriseNumber: string | null;
               enterpriseNumberScheme: string | null;
             }) => ({
               id: company.id,
               name: company.name,
-              canUseFrenchProfiles: company.canUseFrenchProfiles ?? false,
+              availableDocumentProfiles: company.availableDocumentProfiles,
               peppolAddress:
                 company.enterpriseNumberScheme && company.enterpriseNumber
                   ? `${company.enterpriseNumberScheme}:${company.enterpriseNumber}`
@@ -93,7 +93,7 @@ export function CompanySelector({ value, onChange, id, onFrenchProfilesChange }:
 
   const selectedCompany = companies.find((company) => company.id === value);
 
-  useEffect(() => onFrenchProfilesChange?.(selectedCompany?.canUseFrenchProfiles ?? false), [selectedCompany?.canUseFrenchProfiles, onFrenchProfilesChange]);
+  useEffect(() => onProfilesChange?.(selectedCompany?.availableDocumentProfiles), [selectedCompany?.availableDocumentProfiles, onProfilesChange]);
 
   if (isLoading) {
     return (

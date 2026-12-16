@@ -22,7 +22,7 @@ import { receivingCapabilities } from "../utils/type-repository/receiving-capabi
 import { peppolUblBis3InvoiceCodec } from "../utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
 import { ublFranceCiusInvoiceCodec } from "../utils/type-repository/document-formats/ubl-france-cius-invoice";
 import { facturXFranceCodec } from "../utils/type-repository/document-formats/facturx-france";
-import { isFranceRegulatedSendingSupported } from "../utils/pipelines/sending/france-regulated-guard";
+import { isSendingSupported } from "../utils/pipelines/sending/sending-policy";
 
 const PEPPOL_BILLING_PROCESS_ID =
   "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
@@ -235,7 +235,7 @@ describe("France sending guard on the non-regulated process", () => {
     processId: string,
     company: typeof belgianCompany | typeof frenchCompany,
   ) =>
-    isFranceRegulatedSendingSupported({ docTypeId, processId, company, isPlayground: false });
+    isSendingSupported({ docTypeId, processId, company, isPlayground: false });
 
   it("lets a company outside France send Peppol BIS 3 over the non-regulated process", () => {
     expect(allowed(bis3, FRANCE_NON_REGULATED_PROCESS_ID, belgianCompany)).toBe(true);

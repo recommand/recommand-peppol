@@ -78,7 +78,7 @@ export type ApiResponse = {
 };
 
 type Outcome =
-  | { kind: "validated"; zugferd?: boolean; peppol?: boolean }
+  | { kind: "validated"; hybrid?: boolean; peppol?: boolean }
   | {
       kind: "failed";
       errors: SendErrors;
@@ -132,7 +132,7 @@ export function DocumentForm({
 }: DocumentFormProps) {
   const { t } = useTranslation();
   const readable = useReadableMessage();
-  const [canUseFrenchProfiles, setCanUseFrenchProfiles] = useState(false);
+  const [availableProfiles, setAvailableProfiles] = useState<string[]>();
   const [downloadChoice, setDownloadChoice] = useState<OutputChoice>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [companyDetailsLoad, setCompanyDetailsLoad] = useState<CompanyDetailsLoad | null>(null);
@@ -581,12 +581,12 @@ export function DocumentForm({
     companyDetailsStatus(companyDetailsLoad, selectedCompanyId) === "loading";
 
   const billingType = payload.documentType === "xml" ? undefined : payload.documentType;
-  const eligible = (profile: DocumentProfile) => !profile.requiresFrenchAccessPoint || canUseFrenchProfiles;
+  const eligible = (profile: DocumentProfile) => availableProfiles?.includes(profile.id) ?? !profile.restriction;
   const peppolProfiles = billingType ? getDocumentProfilesFor(billingType, "peppolSend").filter(eligible) : [];
   const downloadProfiles = billingType ? getDocumentProfilesFor(billingType, "generate").filter(eligible) : [];
   const emailProfiles = billingType ? getDocumentProfilesFor(billingType,
     !payload.recipient ? "emailOnly" : payload.email?.when === "always" ? "emailCopy" : "emailFallback",
-  ) : [];
+  ).filter(eligible) : [];
 
   useEffect(() => {
     if (downloadChoice && downloadChoice !== "pdf" && !downloadProfiles.some((p) => p.id === downloadChoice)) {
@@ -603,7 +603,7 @@ export function DocumentForm({
           : prev.email,
       }));
     }
-  }, [billingType, canUseFrenchProfiles, payload.recipient, payload.documentProfile, payload.email, downloadChoice]);
+  }, [billingType, availableProfiles, payload.recipient, payload.documentProfile, payload.email, downloadChoice]);
 
   const generateFile = async (choice: OutputChoice, download: boolean) => {
     if (!billingType || !selectedCompanyId) return false;
@@ -675,8 +675,8 @@ export function DocumentForm({
         }
       }
       if (attachment && !await generateFile(attachment, false)) return;
-      const zugferd = isHybridProfile(attachment);
-      setOutcome({ kind: "validated", zugferd, peppol: zugferd && !!payload.recipient });
+      const hybrid = isHybridProfile(attachment);
+      setOutcome({ kind: "validated", hybrid, peppol: hybrid && !!payload.recipient });
     } catch {
       fail({ root: [t`The document could not be validated`] }, payload);
     } finally {
@@ -841,7 +841,7 @@ export function DocumentForm({
               id="company"
               value={selectedCompanyId}
               onChange={onCompanyChange}
-              onFrenchProfilesChange={setCanUseFrenchProfiles}
+              onProfilesChange={setAvailableProfiles}
             />
           </FormField>
           <FormField label={t`To · Peppol ID`} htmlFor="recipient" error={recipientError}>
@@ -949,7 +949,7 @@ export function DocumentForm({
 
             {outcome?.kind === "validated" && (
               <StatusLabel tone="positive" className="text-xs font-normal">
-                {outcome.peppol ? t`Peppol and ZUGFeRD validated` : outcome.zugferd
+                {outcome.peppol ? t`Peppol and ZUGFeRD validated` : outcome.hybrid
                   ? t`ZUGFeRD PDF and XML validated`
                   : t`Document validated`}
               </StatusLabel>

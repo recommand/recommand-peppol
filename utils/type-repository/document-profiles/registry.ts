@@ -31,33 +31,41 @@ import { facturXFranceCodec } from "@peppol/utils/type-repository/document-forma
 import { franceCdarCodec } from "@peppol/utils/type-repository/document-formats/france-cdar";
 import { peppolUblInvoiceResponseCodec } from "@peppol/utils/type-repository/document-formats/peppol-ubl-invoice-response";
 
-const codecsByProfile: Record<DocumentProfileId, readonly AnyDocumentCodec[]> = {
-  "peppol-bis-billing-3-ubl": [peppolUblBis3InvoiceCodec, peppolUblBis3CreditnoteCodec],
-  "peppol-bis-self-billing-3": [
-    peppolUblSelfbillingInvoiceCodec,
-    peppolUblSelfbillingCreditnoteCodec,
-  ],
-  "peppol-bis-message-level-response-3": [peppolUblMlrCodec],
-  "nl-si-ubl-2": [siUblInvoiceCodec, siUblCreditnoteCodec],
-  "de-xrechnung-3-ubl": [xrechnungUblInvoiceCodec, xrechnungUblCreditnoteCodec],
-  "fr-cius-ubl": [ublFranceCiusInvoiceCodec, ublFranceCiusCreditnoteCodec],
-  "fr-extended-ubl": [ublFranceExtendedInvoiceCodec, ublFranceExtendedCreditnoteCodec],
-  "en16931-cii": [ciiD22bEn16931Codec],
-  "de-xrechnung-3-cii": [xrechnungCiiCodec],
-  "fr-cius-cii": [ciiD22bFranceCiusCodec],
-  "fr-extended-cii": [ciiD22bFranceExtendedCodec],
-  "fr-factur-x-en16931": [facturXFranceCodec],
-  "fr-cdar": [franceCdarCodec],
-  "peppol-bis-invoice-response-3": [peppolUblInvoiceResponseCodec],
-  "factur-x-en16931": [facturXEn16931Codec],
-};
+// Keep routing preference independent of the order displayed in the console.
+export const documentCodecs: AnyDocumentCodec[] = [
+  peppolUblBis3InvoiceCodec,
+  peppolUblBis3CreditnoteCodec,
+  peppolUblSelfbillingInvoiceCodec,
+  peppolUblSelfbillingCreditnoteCodec,
+  peppolUblMlrCodec,
+  siUblInvoiceCodec,
+  siUblCreditnoteCodec,
+  xrechnungUblInvoiceCodec,
+  xrechnungUblCreditnoteCodec,
+  ublFranceCiusInvoiceCodec,
+  ublFranceCiusCreditnoteCodec,
+  ublFranceExtendedInvoiceCodec,
+  ublFranceExtendedCreditnoteCodec,
+  ciiD22bEn16931Codec,
+  xrechnungCiiCodec,
+  ciiD22bFranceCiusCodec,
+  ciiD22bFranceExtendedCodec,
+  facturXFranceCodec,
+  franceCdarCodec,
+  peppolUblInvoiceResponseCodec,
+  facturXEn16931Codec,
+];
+
+const codecsByKey = new Map(documentCodecs.map((codec) => [codec.key, codec]));
 
 export const registeredProfiles = documentProfiles.map((profile) => ({
   ...profile,
-  codecs: codecsByProfile[profile.id],
+  codecs: profile.codecs.map((key) => {
+    const codec = codecsByKey.get(key);
+    if (!codec) throw new Error(`Unknown codec ${key} for ${profile.id}`);
+    return codec;
+  }),
 }));
-
-export const documentCodecs = Object.values(codecsByProfile).flat();
 
 export function hasPeppolBinding(codec: AnyDocumentCodec): codec is AnyPeppolCodec {
   return codec.peppol !== undefined;
