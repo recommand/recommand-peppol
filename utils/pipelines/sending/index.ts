@@ -21,7 +21,6 @@ import {
 import type { DeliveryFailureCategory } from "@peppol/data/deliveries/model";
 import { sendDocumentResponseBody } from "./response";
 import { emailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
-import { accessPointConfirmsDeliveryOnSend } from "@peppol/data/peppol-providers";
 import { recordOutgoingDocument } from "@peppol/data/record-outgoing-document";
 import { isParticipantUnregistered } from "@peppol/data/recipient";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
@@ -55,9 +54,6 @@ export async function sendingPipeline(c: SendingContext) {
       senderAddress,
       useTestNetwork,
       validation,
-      immediateEmail,
-      prepareEmail,
-      emailOptions,
       xmlDocument,
     } = await prepareSend({
       company,
@@ -149,7 +145,7 @@ export async function sendingPipeline(c: SendingContext) {
         }
       }
 
-      if (!sentPeppol && !input.email?.to.length) {
+      if (!sentPeppol && !input.email) {
         throw new SendingFailure(
           `Failed to send document over Peppol network. ${peppolFailure}`,
           422,
@@ -161,28 +157,20 @@ export async function sendingPipeline(c: SendingContext) {
       }
     }
 
-    const expectsReport = !!as4Response && !accessPointConfirmsDeliveryOnSend(company.accessPointProvider);
-    const pendingHandover = expectsReport && outcomeUnknown &&
-      input.email?.when === "on_peppol_failure" && input.email.to.length > 0 &&
-      !!(as4Response?.apTransactionId || as4Response?.sbdhInstanceIdentifier);
     let emailMessages: SentDocumentEmail[] = [];
     let emailFailures: FailedDocumentEmail[] = [];
     let emailFailure = "";
-    const warnings = new Set(prepared.warnings);
-    if (input.email && !pendingHandover && (input.email.when === "always" || !sentPeppol)) {
+    if (input.email && (input.email.when === "always" || !sentPeppol)) {
       const email = input.email;
-      const { attachmentOverride, hybrid, structured } = immediateEmail ?? await prepareEmail();
-      for (const warning of hybrid?.warnings ?? []) warnings.add(warning);
       const mail: DocumentEmailSender = ({ to, metadata }) =>
         sendDocumentEmail({
           to,
           subject: email.subject,
           htmlBody: email.htmlBody,
           replyTo: email.replyTo,
-          attachmentOverride,
-          xmlDocument: structured?.xml ?? xmlDocument,
+          xmlDocument,
           type: prepared.type as any,
-          parsedDocument: structured?.parsed ?? prepared.parsed,
+          parsedDocument: prepared.parsed,
           isPlayground,
           metadata,
         });
@@ -198,7 +186,7 @@ export async function sendingPipeline(c: SendingContext) {
     }
     const emailRecipients = emailMessages.map((message) => message.address);
 
-    if (!sentPeppol && !pendingHandover && emailRecipients.length === 0) {
+    if (!sentPeppol && emailRecipients.length === 0) {
       throw new SendingFailure(
         `Failed to send document over Peppol network and email. ${peppolFailure} ${emailFailure}`,
         422,
@@ -238,7 +226,7 @@ export async function sendingPipeline(c: SendingContext) {
         emailFailures,
         as4Response,
         peppolFailure:
-          recipientAddress !== null && !sentPeppol && !pendingHandover
+          recipientAddress !== null && !sentPeppol
             ? {
                 category: peppolFailureCategory ?? "other",
                 message: peppolFailure || null,
@@ -248,20 +236,10 @@ export async function sendingPipeline(c: SendingContext) {
         // An email asked for only on failure has not gone out when the transmission
         // was accepted; it is kept with the document in case the access point
         // reports the transmission failed later.
-        emailFallback: emailFallbackRequest(input.email,
-          pendingHandover || (sentPeppol && expectsReport),
-          emailOptions, prepared),
+        emailFallback: emailFallbackRequest(input.email, sentPeppol),
       },
       originalPayload: prepared.originalPayload,
     });
-
-    if (pendingHandover) {
-      throw new SendingFailure(
-        "Peppol handover could not be confirmed. Check the document before retrying.",
-        422,
-        { outcomeUnknown: true, id: transmittedDocument.id },
-      );
-    }
 
     recordSendDocumentDelivery({
       documentType: prepared.type,
@@ -274,7 +252,6 @@ export async function sendingPipeline(c: SendingContext) {
     return c.json(
       actionSuccess(
         sendDocumentResponseBody({
-          warnings: [...warnings],
           teamId: team.id,
           companyId: company.id,
           documentId: transmittedDocument.id,
@@ -293,13 +270,6 @@ export async function sendingPipeline(c: SendingContext) {
       // already have delivered the document
       if (!outcomeUnknown) {
         markRefused(c);
-      }
-
-      if (outcomeUnknown && error.details.outcomeUnknown !== true) {
-        return c.json({
-          ...actionFailure("Peppol delivery could not be confirmed and email preparation failed. Check delivery before retrying."),
-          outcomeUnknown: true,
-        }, 422);
       }
 
       const failure =

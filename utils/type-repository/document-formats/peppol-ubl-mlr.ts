@@ -2,27 +2,25 @@ import { messageLevelResponseToXML } from "@peppol/utils/parsing/message-level-r
 import { parseMessageLevelResponseFromXML } from "@peppol/utils/parsing/message-level-response/from-xml";
 import { messageLevelResponseDocumentType } from "../document-types/messageLevelResponse";
 import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import type { DocumentFormat } from "./types";
 
 const customizationId = "urn:fdc:peppol.eu:poacc:trns:mlr:3";
-const defaultProcessId = "urn:fdc:peppol.eu:poacc:bis:mlr:3";
+const processId = "urn:fdc:peppol.eu:poacc:bis:mlr:3";
 
-export const peppolUblMlrCodec: PeppolCodec<
+export const peppolUblMlrFormat: DocumentFormat<
   [typeof messageLevelResponseDocumentType]
 > = {
   key: "peppol-ubl-mlr",
   translatableTitle: "Message Level Response",
 
+  docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2::ApplicationResponse##urn:fdc:peppol.eu:poacc:trns:mlr:3::2.1",
   supportedDocumentTypes: [messageLevelResponseDocumentType],
-  peppol: {
-    docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2::ApplicationResponse##urn:fdc:peppol.eu:poacc:trns:mlr:3::2.1",
-    supportedProcessIds: [defaultProcessId],
-    smpRegistration: [
-      { processId: defaultProcessId, translatableTitle: "Message Level Response" },
-    ],
-  },
+  supportedProcessIds: [processId],
+  smpRegistration: [
+    { processId, translatableTitle: "Message Level Response" },
+  ],
 
-  encode: (document, { processId = defaultProcessId, ...context }) =>
+  encode: (document, processId, context) =>
     messageLevelResponseToXML({
       messageLevelResponse: document,
       senderAddress: context.senderAddress,
@@ -35,8 +33,8 @@ export const peppolUblMlrCodec: PeppolCodec<
 
   detectDocumentType: () => messageLevelResponseDocumentType,
 
-  matchesXml: (document) =>
+  isFormat: (document) =>
     ublCustomizationId(document.ApplicationResponse) === customizationId,
 };
 
-export default peppolUblMlrCodec;
+export default peppolUblMlrFormat;

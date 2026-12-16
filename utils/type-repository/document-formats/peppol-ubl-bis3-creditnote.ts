@@ -2,7 +2,7 @@ import { creditNoteToUBL } from "@peppol/utils/parsing/creditnote/peppol-ubl-bis
 import { parseCreditNoteFromXML } from "@peppol/utils/parsing/creditnote/peppol-ubl-bis3/from-xml";
 import { creditNoteDocumentType } from "../document-types/creditNote";
 import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import type { DocumentFormat } from "./types";
 import {
   assertFranceBillingProcessId,
   isFranceBillingProcessId,
@@ -14,35 +14,33 @@ const billingProcessId = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const peppolUblBis3CreditnoteCodec: PeppolCodec<
+export const peppolUblBis3CreditnoteFormat: DocumentFormat<
   [typeof creditNoteDocumentType]
 > = {
   key: "peppol-ubl-bis3-creditnote",
   translatableTitle: "Peppol BIS Billing 3.0 Credit Note",
 
+  docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1",
   supportedDocumentTypes: [creditNoteDocumentType],
-  peppol: {
-    docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1",
-    supportedProcessIds: [
-      billingProcessId,
-      regulatedProcessId,
-      nonRegulatedProcessId,
-    ],
-    smpRegistration: [
-      { processId: billingProcessId, translatableTitle: "Peppol BIS Billing 3.0 Credit Note" },
-      {
-        processId: regulatedProcessId,
-        translatableTitle: "France Peppol BIS Billing 3.0 UBL Credit Note",
-      },
-      {
-        processId: nonRegulatedProcessId,
-        translatableTitle:
-          "France Peppol BIS Billing 3.0 UBL Credit Note (Non-Regulated)",
-      },
-    ],
-  },
+  supportedProcessIds: [
+    billingProcessId,
+    regulatedProcessId,
+    nonRegulatedProcessId,
+  ],
+  smpRegistration: [
+    { processId: billingProcessId, translatableTitle: "Peppol BIS Billing 3.0 Credit Note" },
+    {
+      processId: regulatedProcessId,
+      translatableTitle: "France Peppol BIS Billing 3.0 UBL Credit Note",
+    },
+    {
+      processId: nonRegulatedProcessId,
+      translatableTitle:
+        "France Peppol BIS Billing 3.0 UBL Credit Note (Non-Regulated)",
+    },
+  ],
 
-  encode: (document, { processId = billingProcessId, ...context }) => {
+  encode: (document, processId, context) => {
     if (isFranceBillingProcessId(processId)) {
       assertFranceBillingProcessId(
         processId,
@@ -67,10 +65,10 @@ export const peppolUblBis3CreditnoteCodec: PeppolCodec<
   detectDocumentType: () => creditNoteDocumentType,
 
   // A BIS 3 billing document is the one that may leave the customization id out.
-  matchesXml: (document) =>
+  isFormat: (document) =>
     document.CreditNote !== undefined &&
     (ublCustomizationId(document.CreditNote) || customizationId) ===
       customizationId,
 };
 
-export default peppolUblBis3CreditnoteCodec;
+export default peppolUblBis3CreditnoteFormat;

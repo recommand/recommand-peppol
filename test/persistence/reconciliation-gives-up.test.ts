@@ -25,9 +25,8 @@ mock.module("@recommand/db", () => ({
     select: () => chain(expired),
     update: () => ({
       set: (patch: unknown) => ({
-        where: () => {
+        where: async () => {
           updates.push(patch);
-          return chain(expired);
         },
       }),
     }),

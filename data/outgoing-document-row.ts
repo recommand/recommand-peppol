@@ -101,7 +101,6 @@ export function deliveryFacts(delivery: OutgoingDocumentDelivery) {
     isReporting,
     emailRecipients,
     sentOverPeppol: isReporting ? false : delivery.sentPeppol,
-    pendingHandover: !isReporting && !delivery.sentPeppol && !!delivery.emailFallback,
     sentOverEmail: emailRecipients.length > 0,
     externalReferenceId: isReporting ? delivery.externalReferenceId : null,
     peppolMessageId: as4Response?.peppolMessageId ?? null,
@@ -291,9 +290,7 @@ export function buildOutgoingDocumentDeliveries(options: {
     // simulated one has neither a transaction nor a provider.
     const transmitted = options.delivery.kind === "peppol" && options.delivery.as4Response !== null;
     let status: DeliveryStatus;
-    if (facts.pendingHandover) {
-      status = "pending";
-    } else if (!facts.sentOverPeppol) {
+    if (!facts.sentOverPeppol) {
       status = "failed";
     } else if (transmitted && !accessPointConfirmsDeliveryOnSend(company.accessPointProvider)) {
       status = "pending";

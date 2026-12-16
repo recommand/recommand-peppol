@@ -1,4 +1,3 @@
-import type { ParsedBillingDocument } from "@peppol/utils/document-renderer";
 import type {
   AuthenticatedTeamContext,
   AuthenticatedUserContext,
@@ -26,8 +25,6 @@ export type SendingInput = z.infer<typeof sendDocumentSchema>;
 export type PreparedDocument = {
   type: string;
   parsed: any;
-  emailSource?: ParsedBillingDocument;
-  warnings?: string[];
   xml: string;
   docTypeId: string;
   processId: string;

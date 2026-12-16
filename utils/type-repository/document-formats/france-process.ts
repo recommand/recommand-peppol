@@ -80,21 +80,16 @@ function assertProcessId(
   }
 }
 
-export function resolveFranceBillingProcessId(
-  processId: string | undefined,
-  businessProcess: FranceBillingBusinessProcess | undefined,
-): string {
-  if (processId === undefined) return getFranceBillingProcessId(businessProcess ?? "REGULATED");
-  assertFranceBillingProcessId(processId, businessProcess);
-  return processId;
-}
-
 export function assertFranceBillingProcessId(
   processId: string,
   businessProcess: FranceBillingBusinessProcess | undefined,
 ): void {
   if (businessProcess) {
-    assertProcessId(processId, getFranceBillingProcessId(businessProcess), businessProcess);
+    assertProcessId(
+      processId,
+      getFranceBillingProcessId(businessProcess),
+      businessProcess,
+    );
   }
 }
 

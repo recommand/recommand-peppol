@@ -1,12 +1,14 @@
-import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
-import { getPeppolCodecsForType } from "../document-formats";
+import {
+  documentFormats,
+  getDocumentFormatsByDocumentTypeKey,
+} from "../document-formats";
 import type { ReceivingCapability } from "./types";
 
 export const receivingCapabilities: readonly ReceivingCapability[] =
-  peppolCodecs.flatMap((codec) =>
-    (codec.peppol.smpRegistration ?? []).map((registration) => ({
-      formatKey: codec.key,
-      docTypeId: codec.peppol.docTypeId,
+  documentFormats.flatMap((format) =>
+    (format.smpRegistration ?? []).map((registration) => ({
+      formatKey: format.key,
+      docTypeId: format.docTypeId,
       ...registration,
     })),
   );
@@ -28,7 +30,7 @@ export function getReceivingCapability(
 }
 
 export function resolveDocTypeId(value: string): string {
-  return getPeppolCodecsForType(value)[0]?.peppol.docTypeId ?? value;
+  return getDocumentFormatsByDocumentTypeKey(value)[0]?.docTypeId ?? value;
 }
 
 export type { ReceivingCapability } from "./types";

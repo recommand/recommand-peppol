@@ -1,4 +1,3 @@
-import type { buildHybridPdf, splitHybridLayout } from "@peppol/utils/hybrid-pdf";
 import type { ValidationProfile } from "@peppol/types/validation";
 import type {
   AnyDocumentType,
@@ -8,7 +7,6 @@ import type {
 import type { DetectionContext, ParsedXmlDocument } from "./xml-detection";
 
 type EncodeContext = {
-  processId?: string;
   senderAddress: string;
   recipientAddress: string;
   isDocumentValidationEnforced: boolean;
@@ -20,38 +18,53 @@ type EncodeContext = {
  * archived as the original payload; the XML stays what is validated, parsed and stored.
  * A format without a container is an XML format, end to end.
  */
-export type DocumentContainer = {
+export type DocumentContainer<Document> = {
   contentType: string;
   containerFormat: "pdf";
-  splitLayout: typeof splitHybridLayout;
-  wrap: typeof buildHybridPdf;
+  requiresPdfA: boolean;
+  wrap: (options: {
+    xmlDocument: string;
+    document: Document;
+  }) => Promise<Buffer>;
   unwrap: (payload: Buffer) => Promise<string>;
 };
 
-export type PeppolBinding<Document> = {
+/**
+ * One Peppol document type identifier: the syntax a document is written in, the
+ * processes it travels over, and the document types it can carry.
+ *
+ * Parameterised by the document types rather than by a schema pair, because a format
+ * may carry more than one of them and they do not share schemas. Listing a document
+ * type therefore widens what `encode` accepts and what `decode` returns, which is what
+ * keeps the two in step with `supportedDocumentTypes`.
+ */
+export type DocumentFormat<DocumentTypes extends readonly AnyDocumentType[]> = {
+  key: string;
+  translatableTitle: string;
+
   docTypeId: string;
+  supportedDocumentTypes: DocumentTypes;
   supportedProcessIds: string[];
   smpRegistration?: {
     processId: string;
     translatableTitle: string;
   }[];
-  resolveProcessId?: (document: Document) => string;
-};
-
-export type DocumentCodec<T extends readonly AnyDocumentType[]> = {
-  key: string;
-  translatableTitle: string;
-  supportedDocumentTypes: T;
-  peppol?: PeppolBinding<ParsedDocumentOf<T[number]>>;
+  resolveProcessId?: (
+    document: ParsedDocumentOf<DocumentTypes[number]>
+  ) => string;
 
   encode: (
-    document: ParsedDocumentOf<T[number]>,
+    document: ParsedDocumentOf<DocumentTypes[number]>,
+    processId: string,
     context: EncodeContext
   ) => string;
-  decode: (raw: string | Buffer) => RawDocumentOf<T[number]>;
-  detectDocumentType: (raw: string | Buffer) => T[number];
+  decode: (
+    raw: string | Buffer,
+    processId: string
+  ) => RawDocumentOf<DocumentTypes[number]>;
+  detectDocumentType: (raw: string | Buffer) => DocumentTypes[number];
 
-  matchesXml?: (document: ParsedXmlDocument, context: DetectionContext) => boolean;
+  isFormat?: (document: ParsedXmlDocument, context: DetectionContext) => boolean;
 
   /**
    * The validation profile to validate this format's XML with, for a format whose XML does
@@ -72,12 +85,7 @@ export type DocumentCodec<T extends readonly AnyDocumentType[]> = {
   acceptsEmailEndpoint?: true;
 
   /** Absent for the XML formats, which are transmitted as the bytes `encode` returns. */
-  container?: DocumentContainer;
-};
+  container?: DocumentContainer<ParsedDocumentOf<DocumentTypes[number]>>;
+}
 
-export type PeppolCodec<T extends readonly AnyDocumentType[]> = DocumentCodec<T> & {
-  peppol: PeppolBinding<ParsedDocumentOf<T[number]>>;
-};
-
-export type AnyDocumentCodec = DocumentCodec<readonly AnyDocumentType[]>;
-export type AnyPeppolCodec = PeppolCodec<readonly AnyDocumentType[]>;
+export type AnyDocumentFormat = DocumentFormat<readonly AnyDocumentType[]>;

@@ -1,12 +1,13 @@
 import { sendEmail } from "@core/lib/email";
-import type { Attachment as DocumentAttachment } from "@peppol/utils/parsing/invoice/schemas";
+import { Attachment } from "postmark";
 import type { StoredDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import {
   getDocumentFilename,
   type ParsedDocument,
 } from "@peppol/utils/document-filename";
 import {
-  buildDocumentEmailAttachments,
+  documentXmlAttachmentFilename,
+  extractDocumentAttachments,
 } from "@peppol/data/email/document-attachments";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { z } from "zod";
@@ -14,7 +15,6 @@ import { z } from "zod";
 export { extractDocumentAttachments } from "@peppol/data/email/document-attachments";
 
 export async function sendDocumentEmail(options: {
-  attachmentOverride?: DocumentAttachment[];
   type: StoredDocumentType;
   parsedDocument: ParsedDocument | null;
   xmlDocument: string | null;
@@ -57,7 +57,21 @@ export async function sendDocumentEmail(options: {
     ? `[PLAYGROUND/TEST] ${subject}`
     : subject;
 
-  const attachments = buildDocumentEmailAttachments(filename, options);
+  const xmlFilename = documentXmlAttachmentFilename(filename);
+  const attachments = extractDocumentAttachments(
+    options.parsedDocument,
+    options.xmlDocument ? [xmlFilename] : [],
+  );
+
+  if (options.xmlDocument) {
+    const xmlAttachment: Attachment = {
+      Content: Buffer.from(options.xmlDocument, "utf-8").toString("base64"),
+      ContentID: null,
+      ContentType: "application/xml",
+      Name: xmlFilename,
+    };
+    attachments.push(xmlAttachment);
+  }
 
   const result = await sendEmail({
     from: documentEmailFrom(details?.senderName),

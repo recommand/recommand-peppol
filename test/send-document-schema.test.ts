@@ -10,7 +10,7 @@ describe("send document schema", () => {
   it("pairs every document type with its own registry entry", () => {
     // The registry types `key` as the union of all keys, so TypeScript cannot
     // catch a variant wired up to the wrong entry. This can.
-    for (const option of sendDocumentSchema.innerType().options) {
+    for (const option of sendDocumentSchema.options) {
       const documentType = option.shape.documentType.value;
       if (documentType === DocumentType.XML) continue;
 
@@ -23,7 +23,7 @@ describe("send document schema", () => {
   });
 
   it("accepts every document type the enum lists", () => {
-    expect(sendDocumentSchema.innerType().options.map((o) => o.shape.documentType.value))
+    expect(sendDocumentSchema.options.map((o) => o.shape.documentType.value))
       .toEqual([...documentTypeSchema.options]);
   });
 

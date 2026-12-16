@@ -4,8 +4,8 @@ import {
   FRANCE_REGULATED_PROCESS_ID,
   getFranceCdarProcessId,
 } from "../utils/type-repository/document-formats/france-process";
-import { franceCdarCodec } from "../utils/type-repository/document-formats/france-cdar";
-import { detectPeppolCodec } from "../utils/type-repository/document-formats";
+import { franceCdarFormat } from "../utils/type-repository/document-formats/france-cdar";
+import { detectDocumentFormat } from "../utils/type-repository/document-formats";
 import { franceCdarToXML } from "../utils/parsing/france-cdar/to-xml";
 import { parseFranceCdarFromXML } from "../utils/parsing/france-cdar/from-xml";
 import {
@@ -608,10 +608,10 @@ describe("France CDAR JSON sending", () => {
       "urn:example:generic:cdar"
     );
 
-    expect(detectPeppolCodec(frenchXml)?.peppol.docTypeId).toBe(
-      franceCdarCodec.peppol.docTypeId
+    expect(detectDocumentFormat(frenchXml)?.docTypeId).toBe(
+      franceCdarFormat.docTypeId
     );
-    expect(detectPeppolCodec(genericXml)).toBeUndefined();
+    expect(detectDocumentFormat(genericXml)).toBeUndefined();
   });
 
   it("selects the Peppol process from the business-process classification", () => {
@@ -641,8 +641,7 @@ describe("France CDAR JSON sending", () => {
     });
 
     expect(() =>
-      franceCdarCodec.encode(document, {
-        processId: FRANCE_NON_REGULATED_PROCESS_ID,
+      franceCdarFormat.encode(document, FRANCE_NON_REGULATED_PROCESS_ID, {
         senderAddress: "0225:303265045",
         recipientAddress: request.recipient,
         isDocumentValidationEnforced: true,
@@ -1312,7 +1311,7 @@ describe("France CDAR JSON sending", () => {
         "Provide information : Missing information requested without re-issuing invoice",
     });
     expect(
-      detectPeppolCodec(lifecycleStatusRejection, {})?.key
+      detectDocumentFormat(lifecycleStatusRejection, {})?.key
     ).toBe("france-cdar");
     // The rejection a platform sends is a transmission status, so it is not billed.
     expect(getFranceCdarPhaseForStatus("601")).toBe("305");
@@ -1355,7 +1354,7 @@ describe("France CDAR JSON sending", () => {
 
     expect(xml).not.toContain("BusinessProcessSpecifiedDocumentContextParameter");
     expect(parseFranceCdarFromXML(xml)).toEqual(document);
-    expect(franceCdarCodec.peppol.resolveProcessId!(document)).toBe(
+    expect(franceCdarFormat.resolveProcessId!(document)).toBe(
       FRANCE_REGULATED_PROCESS_ID
     );
   });

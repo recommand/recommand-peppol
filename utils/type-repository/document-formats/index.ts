@@ -4,37 +4,80 @@ import {
   resolveCountrySpecificProcessId,
 } from "@peppol/utils/parsing/country-specific/process";
 import { parseXmlForDetection, type DetectionContext } from "./xml-detection";
-import type { AnyDocumentCodec, AnyPeppolCodec } from "./types";
-import { documentCodecs, peppolCodecs } from "../document-profiles/registry";
+import type { AnyDocumentFormat } from "./types";
+import { peppolUblBis3InvoiceFormat } from "./peppol-ubl-bis3-invoice";
+import { peppolUblBis3CreditnoteFormat } from "./peppol-ubl-bis3-creditnote";
+import { peppolUblSelfbillingInvoiceFormat } from "./peppol-ubl-selfbilling-invoice";
+import { peppolUblSelfbillingCreditnoteFormat } from "./peppol-ubl-selfbilling-creditnote";
+import { peppolUblMlrFormat } from "./peppol-ubl-mlr";
+import { siUblInvoiceFormat } from "./si-ubl-invoice";
+import { siUblCreditnoteFormat } from "./si-ubl-creditnote";
+import { xrechnungUblInvoiceFormat } from "./xrechnung-ubl-invoice";
+import { xrechnungUblCreditnoteFormat } from "./xrechnung-ubl-creditnote";
+import { xrechnungCiiFormat } from "./xrechnung-cii";
+import { ciiD22bEn16931Format } from "./cii-d22b-en16931";
+import { ciiD22bFranceCiusFormat } from "./cii-d22b-france-cius";
+import { ciiD22bFranceExtendedFormat } from "./cii-d22b-france-extended";
+import { ublFranceCiusInvoiceFormat } from "./ubl-france-cius-invoice";
+import { ublFranceCiusCreditnoteFormat } from "./ubl-france-cius-creditnote";
+import { ublFranceExtendedInvoiceFormat } from "./ubl-france-extended-invoice";
+import { ublFranceExtendedCreditnoteFormat } from "./ubl-france-extended-creditnote";
+import { facturxFranceFormat } from "./facturx-france";
+import { franceCdarFormat } from "./france-cdar";
+import { peppolUblInvoiceResponseFormat } from "./peppol-ubl-invoice-response";
 
-export function getPeppolCodec(key: string): AnyPeppolCodec | undefined {
-  return peppolCodecs.find((codec) => codec.key === key);
+/** Every document format the platform can write and read, ordered by preference. */
+export const documentFormats: readonly AnyDocumentFormat[] = [
+  peppolUblBis3InvoiceFormat,
+  peppolUblBis3CreditnoteFormat,
+  peppolUblSelfbillingInvoiceFormat,
+  peppolUblSelfbillingCreditnoteFormat,
+  peppolUblMlrFormat,
+  siUblInvoiceFormat,
+  siUblCreditnoteFormat,
+  xrechnungUblInvoiceFormat,
+  xrechnungUblCreditnoteFormat,
+  ublFranceCiusInvoiceFormat,
+  ublFranceCiusCreditnoteFormat,
+  ublFranceExtendedInvoiceFormat,
+  ublFranceExtendedCreditnoteFormat,
+  ciiD22bEn16931Format,
+  xrechnungCiiFormat,
+  ciiD22bFranceCiusFormat,
+  ciiD22bFranceExtendedFormat,
+  facturxFranceFormat,
+  franceCdarFormat,
+  peppolUblInvoiceResponseFormat,
+];
+
+export function getDocumentFormat(key: string): AnyDocumentFormat | undefined {
+  return documentFormats.find((format) => format.key === key);
 }
 
 /** The validation profile for a document transmitted under this doc type id, if it needs one. */
 export function getValidationProfile(docTypeId: string): ValidationProfile | undefined {
-  return getPeppolCodecByDocTypeId(docTypeId)?.validationProfile;
+  return getDocumentFormatByDocTypeId(docTypeId)?.validationProfile;
 }
 
 /** The doc type id is what an incoming transmission names, so reception looks up by it. */
-export function getPeppolCodecByDocTypeId(
+export function getDocumentFormatByDocTypeId(
   docTypeId: string
-): AnyPeppolCodec | undefined {
-  return peppolCodecs.find((codec) => codec.peppol.docTypeId === docTypeId);
+): AnyDocumentFormat | undefined {
+  return documentFormats.find((format) => format.docTypeId === docTypeId);
 }
 
 /** The document type key is what an outgoing transmission names, so sending looks up by it. */
-export function getPeppolCodecsForType(documentTypeKey: string): AnyPeppolCodec[] {
-  return peppolCodecs.filter((codec) => codec.supportedDocumentTypes.some((type) => type.key === documentTypeKey));
+export function getDocumentFormatsByDocumentTypeKey(documentTypeKey: string): AnyDocumentFormat[] {
+  return documentFormats.filter((format) => format.supportedDocumentTypes.some((type) => type.key === documentTypeKey));
 }
 
-export function resolvePeppolProcessId(
-  codec: AnyPeppolCodec,
+export function resolveFormatProcessId(
+  format: AnyDocumentFormat,
   document: unknown
 ): string {
   return (
-    codec.peppol.resolveProcessId?.(document) ??
-    resolveCountrySpecificProcessId(codec.peppol.supportedProcessIds[0], document)
+    format.resolveProcessId?.(document) ??
+    resolveCountrySpecificProcessId(format.supportedProcessIds[0], document)
   );
 }
 
@@ -45,20 +88,20 @@ export function resolvePeppolProcessId(
  * process from the document offers no alternatives — the resolved one is the only process
  * that matches what the document says it is.
  */
-export function resolvePeppolProcessIdCandidates(
-  codec: AnyPeppolCodec,
+export function resolveFormatProcessIdCandidates(
+  format: AnyDocumentFormat,
   document: unknown
 ): string[] {
-  const resolved = codec.peppol.resolveProcessId?.(document);
+  const resolved = format.resolveProcessId?.(document as any);
   if (resolved) return [resolved];
 
   const preferred = resolveCountrySpecificProcessId(
-    codec.peppol.supportedProcessIds[0],
+    format.supportedProcessIds[0],
     document
   );
   return [
     preferred,
-    ...codec.peppol.supportedProcessIds.filter(
+    ...format.supportedProcessIds.filter(
       (processId) =>
         processId !== preferred &&
         isCountrySpecificProcessIdAllowed(processId, document)
@@ -68,29 +111,20 @@ export function resolvePeppolProcessIdCandidates(
 
 /**
  * The format a raw XML document is written in. When more than one format recognises it,
- * one that travels over the requested process wins, then the order of `peppolCodecs`:
+ * one that travels over the requested process wins, then the order of `documentFormats`:
  * a plain EN 16931 CII is generic EN 16931, unless it is sent over a French billing process.
  */
-function detectXmlCodec<T extends AnyDocumentCodec>(
-  codecs: readonly T[],
+export function detectDocumentFormat(
   xml: string,
-  context: DetectionContext,
-): T | undefined {
+  context: DetectionContext = {}
+): AnyDocumentFormat | undefined {
   const parsed = parseXmlForDetection(xml);
   if (!parsed) return undefined;
-  const matches = codecs.filter((codec) => codec.matchesXml?.(parsed, context));
-  const { processId } = context;
+  const matches = documentFormats.filter((format) => format.isFormat?.(parsed, context));
+  const processId = context.processId;
   return (
     (processId
-      ? matches.find((codec) => codec.peppol?.supportedProcessIds.includes(processId))
+      ? matches.find((format) => format.supportedProcessIds.includes(processId))
       : undefined) ?? matches[0]
   );
-}
-
-export function detectDocumentCodec(xml: string, context: DetectionContext = {}) {
-  return detectXmlCodec(documentCodecs, xml, context);
-}
-
-export function detectPeppolCodec(xml: string, context: DetectionContext = {}) {
-  return detectXmlCodec(peppolCodecs, xml, context);
 }

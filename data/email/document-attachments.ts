@@ -1,5 +1,4 @@
 import type { Attachment } from "postmark";
-import type { Attachment as DocumentAttachment } from "@peppol/utils/parsing/invoice/schemas";
 import {
   createAttachmentFilenameAllocator,
   sanitizeAttachmentFilename,
@@ -43,27 +42,4 @@ export function extractDocumentAttachments(
  */
 export function documentXmlAttachmentFilename(base: string): string {
   return `${sanitizeAttachmentFilename(base) ?? "document"}.xml`;
-}
-
-export function buildDocumentEmailAttachments(
-  filename: string,
-  options: {
-    parsedDocument: unknown;
-    xmlDocument: string | null;
-    attachmentOverride?: DocumentAttachment[];
-  },
-): Attachment[] {
-  if (options.attachmentOverride) {
-    return extractDocumentAttachments({ attachments: options.attachmentOverride });
-  }
-  if (!options.xmlDocument) return extractDocumentAttachments(options.parsedDocument);
-  const name = documentXmlAttachmentFilename(filename);
-  const attachments = extractDocumentAttachments(options.parsedDocument, [name]);
-  attachments.push({
-    Content: Buffer.from(options.xmlDocument, "utf-8").toString("base64"),
-    ContentID: null,
-    ContentType: "application/xml",
-    Name: name,
-  });
-  return attachments;
 }
