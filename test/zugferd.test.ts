@@ -669,6 +669,7 @@ for (const documentType of ["invoice", "creditNote"] as const) {
       const files = buildDocumentEmailAttachments("test", { ...sentEmails[0], parsedDocument: billing });
       expect(files).toHaveLength(1);
       const xml = recorded[0].document.xml;
+      const { default: parse } = await import("@peppol/api/parse-document");
       for (const pdf of [await response.arrayBuffer(), Buffer.from(files[0].Content, "base64")]) {
         const form = new FormData();
         form.append("pdf", new Blob([new Uint8Array(pdf)]), "test.pdf");
@@ -677,6 +678,20 @@ for (const documentType of ["invoice", "creditNote"] as const) {
           body: form,
         });
         expect(await result.text()).toEqual(xml);
+        const upload = new FormData();
+        upload.append("file", new Blob([new Uint8Array(pdf)]), "test.pdf");
+        const parsed = await parse.request("/c_1/parse", {
+          method: "POST",
+          headers: { Authorization: "Bearer test-integration" },
+          body: upload,
+        });
+        expect(parsed.status).toBe(200);
+        expect(await parsed.json()).toMatchObject({
+          documentType,
+          documentProfile: "factur-x-en16931",
+          format: "pdf",
+          validation: { result: "valid" },
+        });
       }
       const parsed = cii.decode(xml);
       expect(parsed.currency).toBe(document.currency);

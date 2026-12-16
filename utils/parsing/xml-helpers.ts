@@ -1,3 +1,5 @@
+export class XmlDecodeError extends Error {}
+
 export function getTextContent(value: any): string {
   if (!value) return "";
   if (typeof value === "string") return value;

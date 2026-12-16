@@ -1,6 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { invoiceSchema, type Invoice } from "../schemas";
-import { getTextContent, getNumberContent, getPercentage, getNullableTextContent, getNullableNumberContent } from "../../xml-helpers";
+import { XmlDecodeError, getTextContent, getNumberContent, getPercentage, getNullableTextContent, getNullableNumberContent } from "@peppol/utils/parsing/xml-helpers";
 import type { SelfBillingInvoice } from "../../self-billing-invoice/schemas";
 import { getPaymentKeyByCode } from "@peppol/utils/payment-means";
 import { parseUblBillingPeriod } from "../../billing-period";
@@ -32,7 +32,7 @@ export function parseInvoiceFromXML(xml: string): Invoice & SelfBillingInvoice {
   const invoice = parsed.Invoice;
 
   if (!invoice) {
-    throw new Error("Invalid XML: No Invoice element found");
+    throw new XmlDecodeError("Invalid XML: No Invoice element found");
   }
 
   // Extract basic invoice information
@@ -60,7 +60,7 @@ export function parseInvoiceFromXML(xml: string): Invoice & SelfBillingInvoice {
   // Extract seller information
   const sellerParty = invoice.AccountingSupplierParty?.Party;
   if (!sellerParty) {
-    throw new Error("Invalid XML: No seller party information found");
+    throw new XmlDecodeError("Invalid XML: No seller party information found");
   }
 
   const seller = {
@@ -84,7 +84,7 @@ export function parseInvoiceFromXML(xml: string): Invoice & SelfBillingInvoice {
   // Extract buyer information
   const buyerParty = invoice.AccountingCustomerParty?.Party;
   if (!buyerParty) {
-    throw new Error("Invalid XML: No buyer party information found");
+    throw new XmlDecodeError("Invalid XML: No buyer party information found");
   }
 
   const buyer = {
@@ -182,7 +182,7 @@ export function parseInvoiceFromXML(xml: string): Invoice & SelfBillingInvoice {
   // Extract VAT information
   const taxTotal = invoice.TaxTotal;
   if (!taxTotal) {
-    throw new Error("Invalid XML: No tax total information found");
+    throw new XmlDecodeError("Invalid XML: No tax total information found");
   }
 
   const vat = {
@@ -200,7 +200,7 @@ export function parseInvoiceFromXML(xml: string): Invoice & SelfBillingInvoice {
   // Extract totals
   const legalMonetaryTotal = invoice.LegalMonetaryTotal;
   if (!legalMonetaryTotal) {
-    throw new Error("Invalid XML: No legal monetary total information found");
+    throw new XmlDecodeError("Invalid XML: No legal monetary total information found");
   }
 
   const totals = {
