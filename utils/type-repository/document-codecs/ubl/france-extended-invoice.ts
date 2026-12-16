@@ -7,6 +7,7 @@ import {
   resolveFranceBillingProcessId,
   FRANCE_EXTENDED_CUSTOMIZATION_ID,
   isFranceExtendedCustomizationId,
+  withFranceBusinessProcess,
 } from "@peppol/utils/type-repository/peppol/france-process";
 
 const docTypeId =
@@ -53,8 +54,11 @@ export const ublFranceExtendedInvoiceCodec: CodecWithPeppolBinding<
     });
   },
 
-  decode: (raw) =>
-    parseFrenchRegulatedInvoiceFromUBL(typeof raw === "string" ? raw : raw.toString("utf8")),
+  decode: (raw, processId) =>
+    withFranceBusinessProcess(
+      parseFrenchRegulatedInvoiceFromUBL(typeof raw === "string" ? raw : raw.toString("utf8")),
+      processId,
+    ),
 
   detectDocumentType: () => invoiceDocumentType,
 

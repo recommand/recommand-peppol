@@ -7,6 +7,7 @@ import {
   resolveFranceBillingProcessId,
   FRANCE_EXTENDED_CUSTOMIZATION_ID,
   isFranceExtendedCustomizationId,
+  withFranceBusinessProcess,
 } from "@peppol/utils/type-repository/peppol/france-process";
 
 const docTypeId =
@@ -54,8 +55,11 @@ export const ublFranceExtendedCreditnoteCodec: CodecWithPeppolBinding<
     });
   },
 
-  decode: (raw) =>
-    parseFrenchRegulatedCreditNoteFromUBL(typeof raw === "string" ? raw : raw.toString("utf8")),
+  decode: (raw, processId) =>
+    withFranceBusinessProcess(
+      parseFrenchRegulatedCreditNoteFromUBL(typeof raw === "string" ? raw : raw.toString("utf8")),
+      processId,
+    ),
 
   detectDocumentType: () => creditNoteDocumentType,
 

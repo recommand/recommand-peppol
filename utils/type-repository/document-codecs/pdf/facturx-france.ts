@@ -7,7 +7,7 @@ import { invoiceDocumentType } from "@peppol/utils/type-repository/document-type
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 import { ciiDocumentType } from "@peppol/utils/type-repository/document-codecs/cii/document-type";
 import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
-import { resolveFranceBillingProcessId } from "@peppol/utils/type-repository/peppol/france-process";
+import { resolveFranceBillingProcessId, withFranceBusinessProcess } from "@peppol/utils/type-repository/peppol/france-process";
 
 const docTypeId =
   "urn:peppol:doctype:pdf+xml##urn:cen.eu:en16931:2017#conformant#urn:peppol:france:billing:Factur-X:1.0::D22B";
@@ -63,11 +63,14 @@ export const facturXFranceCodec: CodecWithPeppolBinding<
         });
   },
 
-  decode: (raw) => {
+  decode: (raw, processId) => {
     const xml = typeof raw === "string" ? raw : raw.toString("utf8");
-    return ciiDocumentType(xml) === creditNoteDocumentType
-      ? parseFrenchRegulatedCreditNoteFromCII(xml)
-      : parseFrenchRegulatedInvoiceFromCII(xml);
+    return withFranceBusinessProcess(
+      ciiDocumentType(xml) === creditNoteDocumentType
+        ? parseFrenchRegulatedCreditNoteFromCII(xml)
+        : parseFrenchRegulatedInvoiceFromCII(xml),
+      processId,
+    );
   },
 
   // The container is the PDF, but `decode` and this both read the CII inside it, so a

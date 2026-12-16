@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import type { Company } from "@peppol/data/companies";
+import { prepareIncomingDocument } from "@peppol/utils/pipelines/receiving/prepare-document";
 import type { Invoice } from "../utils/parsing/invoice/schemas";
 import { ciiD16bEn16931Codec, ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
 import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
@@ -273,6 +275,55 @@ describe("CII D22B profiles", () => {
           (documentType) => documentType.key === "creditNote",
         ),
       ).toBe(true);
+    }
+  });
+
+  it("keeps a non-regulated French corrective credit note through reception", async () => {
+    const body = toXml(ciiD22bFranceCiusCodec).replace(
+      "<ram:TypeCode>380</ram:TypeCode>", "<ram:TypeCode>502</ram:TypeCode>",
+    );
+    const received = await prepareIncomingDocument({
+      body,
+      company: { name: "Receiver" } as Company,
+      senderId: "0225:303265045",
+      docTypeId: ciiD22bFranceCiusCodec.peppol.docTypeId,
+      processId: FRANCE_NON_REGULATED_PROCESS_ID,
+    });
+    expect(received.type).toBe("creditNote");
+    expect(received.parsedDocument.countrySpecific.businessProcess).toBe("NON_REGULATED");
+  });
+
+  it("reads a received document's business process from the process it travelled over", () => {
+    for (const format of [
+      ublFranceCiusInvoiceCodec,
+      ublFranceExtendedInvoiceCodec,
+      ciiD22bFranceCiusCodec,
+      ciiD22bFranceExtendedCodec,
+    ]) {
+      const xml = toXml(format);
+      const decode = (processId: string) =>
+        (format.decode(xml, processId) as Invoice).countrySpecific?.businessProcess;
+
+      expect(decode(FRANCE_NON_REGULATED_PROCESS_ID)).toBe("NON_REGULATED");
+      expect(decode(FRANCE_REGULATED_PROCESS_ID)).toBe("REGULATED");
+      // Read outside a French transport, the document keeps the regulated default.
+      expect(decode("urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")).toBe("REGULATED");
+    }
+  });
+
+  it("reads every credit note type code as a credit note, and any other code as an invoice", () => {
+    const xml = toXml(ciiD22bFranceCiusCodec);
+    const withTypeCode = (code: string) =>
+      xml.replace("<ram:TypeCode>380</ram:TypeCode>", `<ram:TypeCode>${code}</ram:TypeCode>`);
+    expect(xml).toContain("<ram:TypeCode>380</ram:TypeCode>");
+
+    for (const code of ["381", "261", "262", "396", "502", "503"]) {
+      const parsed = ciiD22bFranceCiusCodec.decode(withTypeCode(code), FRANCE_REGULATED_PROCESS_ID);
+      expect(ciiD22bFranceCiusCodec.detectDocumentType(withTypeCode(code)).key, code).toBe("creditNote");
+      expect(parsed, code).toHaveProperty("creditNoteNumber", "INV-FR-001");
+    }
+    for (const code of ["380", "384", "389", "386"]) {
+      expect(ciiD22bFranceCiusCodec.detectDocumentType(withTypeCode(code)).key, code).toBe("invoice");
     }
   });
 });

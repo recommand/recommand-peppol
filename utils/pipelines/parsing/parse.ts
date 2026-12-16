@@ -15,7 +15,13 @@ type BillingSource = Awaited<ReturnType<typeof readBillingSource>>;
 function resolveReader({ xml, cii, kind }: BillingSource) {
   const codec = detectDocumentCodec(xml);
   const id = codec && getDocumentProfileId(codec);
-  if (!codec || !id || (cii && !getCiiTypeCode(xml))) throw new ParseFailure("unsupported_format");
+  if (!codec || !id) throw new ParseFailure("unsupported_format");
+  // The standalone parse API only accepts the two CII types it can map
+  // without losing the original type code. Network reception is broader.
+  if (cii) {
+    const code = getCiiTypeCode(xml);
+    if (code !== "380" && code !== "381") throw new ParseFailure("unsupported_format");
+  }
   const type = codec.detectDocumentType(xml);
   const profile = resolveDocumentProfile(id, type.key, "parse");
   if (!profile) throw new ParseFailure("unsupported_format");

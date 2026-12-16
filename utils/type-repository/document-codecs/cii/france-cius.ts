@@ -11,6 +11,7 @@ import {
   resolveFranceBillingProcessId,
   FRANCE_CIUS_CUSTOMIZATION_ID,
   isFranceCiusCustomizationId,
+  withFranceBusinessProcess,
 } from "@peppol/utils/type-repository/peppol/france-process";
 
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
@@ -66,11 +67,14 @@ export const ciiD22bFranceCiusCodec: CodecWithPeppolBinding<
         });
   },
 
-  decode: (raw) => {
+  decode: (raw, processId) => {
     const xml = typeof raw === "string" ? raw : raw.toString("utf8");
-    return ciiDocumentType(xml) === creditNoteDocumentType
-      ? parseFrenchRegulatedCreditNoteFromCII(xml)
-      : parseFrenchRegulatedInvoiceFromCII(xml);
+    return withFranceBusinessProcess(
+      ciiDocumentType(xml) === creditNoteDocumentType
+        ? parseFrenchRegulatedCreditNoteFromCII(xml)
+        : parseFrenchRegulatedInvoiceFromCII(xml),
+      processId,
+    );
   },
 
   detectDocumentType: (raw) =>
