@@ -251,6 +251,7 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
       "GET /mcp/downloads/:token",
       "GET /playgrounds/current",
       "GET /receivingCapabilities",
+      "GET /vat-lookup",
       "POST /:teamId/verify",
       "POST /companies/verification/:companyVerificationLogId/continue",
       "POST /companies/verification/:companyVerificationLogId/forward",
