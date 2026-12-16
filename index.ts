@@ -5,16 +5,19 @@ import { withSortedParameters } from "./utils/openapi";
 import reportingServer from "./api/reporting";
 import companiesServer from "./api/companies";
 import labelsServer from "@peppol/api/labels";
+import mcpDownloadsServer from "./api/mcp-downloads";
 import sendDocumentServer from "./api/send-document";
 import documentDefaultsServer from "./api/document-defaults";
 import previewDocumentServer from "./api/preview-document";
 import generateDocumentServer from "./api/generate-document";
+import parseDocumentServer from "./api/parse-document";
 import receiveDocumentServer from "./api/internal/receive-document";
 import diditWebhookServer from "./api/internal/didit-webhook";
 import mollieVerificationWebhookServer from "./api/internal/mollie-verification-webhook";
 import arratechWebhookServer from "./api/internal/arratech-webhook";
 import postmarkWebhookServer from "./api/internal/postmark-webhook";
 import transmittedDocumentsServer from "./api/documents";
+import overviewServer from "./api/overview";
 import { generateSpecs, type GenerateSpecOptions } from "hono-openapi";
 import type { Context } from "hono";
 import webhooksServer from "./api/webhooks";
@@ -30,6 +33,7 @@ import { initializeIntegrationCronJobs } from "./data/integrations/cron";
 import { initializeOffloadCronJobs } from "./data/offload/cron";
 import { initializeProviderSentCronJobs } from "./data/provider-sent/cron";
 import { initializeS3DeletionCronJobs } from "./data/s3-deletion/cron";
+import { initializeMcpCronJobs } from "./data/mcp-cron";
 import { initializeArratechOnboardingCron } from "./data/at/kyc-onboarding";
 import { initializeFrenchReportingDeclarantCron } from "./data/fr-reporting-declarants";
 import { initializeFrenchReportingStatusCron } from "./data/fr-reporting-submissions";
@@ -39,8 +43,10 @@ import { initializeDeletedNorwegianOrganisationsCron } from "./data/bronnoysund/
 import { createMarkdownFromOpenApi } from "@scalar/openapi-to-markdown";
 import { onTeamCreated, onTeamBeforeDelete } from "./lib/backend-events";
 import { addBackendEventListener, CORE_BACKEND_EVENTS } from "@core/lib/backend-events";
+import { oauth2SecurityScheme } from "@core/lib/oauth/security-scheme";
 import { registerPeppolEventTypes } from "./lib/event-types";
-import { initializeMetricsServer } from "./utils/metrics";
+import "./lib/permissions";
+import "./mcp";
 
 export let logger: Logger;
 
@@ -83,6 +89,12 @@ export function registerOpenApiRoutes(server: Server) {
       info: {
         title: "Recommand Peppol API",
         version: "1.0.0",
+        contact: {
+          email: "support@recommand.eu",
+          name: "Recommand support",
+          url: "https://recommand.eu/en/contact",
+        },
+        termsOfService: "https://recommand.eu/en/legal/terms",
         description: `
 Welcome to the Recommand Peppol API documentation. This API provides a comprehensive set of endpoints for managing and interacting with the Recommand Peppol platform.
 
@@ -96,7 +108,7 @@ To get started with the API:
 
 ## Authentication
 
-All API requests must be authenticated using Basic Authentication, JWT bearer authentication, or OAuth2. More information on the authentication methods can be found [in the Recommand authentication guide](https://recommand.eu/en/docs/authentication-guide).
+All API requests must be authenticated using Basic Authentication, JWT bearer authentication, or OAuth2. More information on the authentication methods can be found [in the Recommand authentication guide](https://docs.recommand.eu/docs/authentication).
 
 > [!TIP]
 > If you are signed in to the Recommand dashboard in this browser, you can use the API client that is embedded below without creating an API key, you will be authenticated via a session cookie.
@@ -128,6 +140,7 @@ For additional support or questions, don't hesitate to contact our support team.
             description:
               "JWT authentication. Create a new JWT token in the Recommand dashboard.",
           },
+          oauth2: oauth2SecurityScheme(),
         },
       },
       security: [{ httpBasic: [] }, { jwt: [] }],
@@ -234,14 +247,13 @@ export function start() {
   initializeOffloadCronJobs(logger);
   initializeProviderSentCronJobs(logger);
   initializeS3DeletionCronJobs(logger);
+  initializeMcpCronJobs(logger);
   initializeArratechOnboardingCron(logger);
   initializeFrenchReportingDeclarantCron(logger);
   initializeFrenchReportingStatusCron(logger);
   initializeDeliveryReconciliationCron(logger);
   initializeEmailDeliveryReconciliationCron(logger);
   initializeDeletedNorwegianOrganisationsCron(logger);
-
-  initializeMetricsServer(logger);
 }
 
 for (const prefix of ["/peppol/", "/v1/"]) {
@@ -249,8 +261,10 @@ for (const prefix of ["/peppol/", "/v1/"]) {
   server.route(prefix, documentDefaultsServer);
   server.route(prefix, previewDocumentServer);
   server.route(prefix, generateDocumentServer);
+  server.route(prefix, parseDocumentServer);
   server.route(prefix, companiesServer);
   server.route(prefix, transmittedDocumentsServer);
+  server.route(prefix, overviewServer);
   server.route(prefix, recipientServer);
   server.route(prefix, receivingCapabilitiesServer);
   server.route(prefix + "internal/", receiveDocumentServer);
@@ -266,6 +280,7 @@ for (const prefix of ["/peppol/", "/v1/"]) {
   server.route(prefix, suppliersServer);
   server.route(prefix, customersServer);
   server.route(prefix, labelsServer);
+  server.route(prefix, mcpDownloadsServer);
 
   server.route(prefix, reportingServer);
   server.route(prefix, teamsServer);

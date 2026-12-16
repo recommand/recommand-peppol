@@ -3,21 +3,14 @@ import { z } from "zod";
 import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { actionFailure } from "@recommand/lib/utils";
+import type { UnofficialStatusCode } from "hono/utils/http-status";
 import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { describeRoute } from "hono-openapi";
 import { pdfGenerationModeSchema } from "./shared";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
-import {
-    hydrateDocumentParsedAttachments,
-    originalPayloadFilename,
-    resolveDocumentOriginalPayload,
-    resolveDocumentXmlAndAttachments,
-} from "@peppol/data/offload/storage";
 import { describeErrorResponse } from "@core/lib/api-docs";
-import { requireDocumentAccess, requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
-import JSZip from "jszip";
-import { renderDocumentPdf } from "@peppol/utils/document-renderer";
-import { createAttachmentFilenameAllocator } from "@peppol/utils/attachment-filenames";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { buildDocumentPackage } from "@peppol/utils/document-files";
 
 const server = new Server();
 
@@ -75,6 +68,7 @@ const _downloadPackageMinimal = server.get(
     "/documents/:documentId/download-package",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
+    requirePermission("exchange.documents.read"),
     downloadPackageRouteDescription,
     zodValidator("param", downloadPackageParamSchema),
     zodValidator("query", downloadPackageQuerySchema),
@@ -85,14 +79,21 @@ const _downloadPackage = server.get(
     "/:teamId/documents/:documentId/downloadPackage",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
+    requirePermission("exchange.documents.read"),
     describeRoute({hide: true}),
     zodValidator("param", downloadPackageParamSchemaWithTeamId),
     zodValidator("query", downloadPackageQuerySchema),
     _downloadPackageImplementation,
 );
 
+// Answers a request whose client has gone, as the proxy in front logs it. Nobody receives it.
+const CLIENT_CLOSED_REQUEST = 499 as UnofficialStatusCode;
+
 async function _downloadPackageImplementation(c: DownloadPackageContext) {
+    // Aborts when the client disconnects, so a package nobody waits for anymore isn't built
+    const signal = c.req.raw.signal;
     try {
+        signal.throwIfAborted();
         const { documentId } = c.req.valid("param");
         const { generatePdf } = c.req.valid("query");
         const document = await getTransmittedDocument(c.var.team.id, documentId);
@@ -101,81 +102,17 @@ async function _downloadPackageImplementation(c: DownloadPackageContext) {
             return c.json(actionFailure("Document not found"), 404);
         }
 
-        // Create a new zip file
-        const zip = new JSZip();
-
-        const [{ xml, attachments }, originalPayload] = await Promise.all([
-            resolveDocumentXmlAndAttachments(document),
-            resolveDocumentOriginalPayload(document),
-        ]);
-
-        const parsed = hydrateDocumentParsedAttachments(document.parsed, attachments);
-
-        // Add document metadata as JSON
-        const {
-            xml: _xml,
-            xmlLocation,
-            attachmentsLocation,
-            originalPayloadLocation,
-            originalPayloadContainerFormat,
-            s3KeyPrefix,
-            ...documentMetadata
-        } = { ...document, parsed };
-        zip.file("document.json", JSON.stringify(documentMetadata, null, 2));
-
-        // Add XML if available
-        if (xml) {
-            zip.file("document.xml", xml);
-        }
-
-        if (originalPayload) {
-            zip.file(originalPayloadFilename(document.originalPayloadContainerFormat), originalPayload);
-        }
-
-        // If there are attachments, add them to the zip
-        let hasPdfAttachment = false;
-        if (attachments) {
-            const attachmentFilename = createAttachmentFilenameAllocator([
-                "document.json",
-                "document.xml",
-                originalPayloadFilename(document.originalPayloadContainerFormat),
-                "auto-generated.pdf",
-            ]);
-            for (const attachment of attachments) {
-                const base64 = attachment.embeddedDocument;
-                const mimeCode = attachment.mimeCode;
-
-                if (base64 && mimeCode) {
-                    zip.file(attachmentFilename(attachment), Buffer.from(base64, 'base64'));
-                    if (mimeCode === "application/pdf") {
-                        hasPdfAttachment = true;
-                    }
-                }
-            }
-        }
-
-        // Conditionally generate and add PDF based on the generatePdf flag
-        const shouldgeneratePdf = generatePdf === "always" || (generatePdf === "when_no_pdf_attachment" && !hasPdfAttachment);
-        
-        if (shouldgeneratePdf) {
-            try {
-                const pdfBuffer = await renderDocumentPdf(document);
-                zip.file("auto-generated.pdf", pdfBuffer);
-            } catch (error) {
-                // If PDF generation fails, we still want to return the rest of the package
-                console.error("Failed to generate PDF for document package:", error);
-            }
-        }
-
-        // Generate the zip file
-        const zipBuffer = await zip.generateAsync({ type: "nodebuffer" });
+        const zipBuffer = await buildDocumentPackage(document, { generatePdf, signal });
 
         // Set headers for file download
         c.header("Content-Type", "application/zip");
         c.header("Content-Disposition", `attachment; filename="${documentId}.zip"`);
 
-        return c.body(new Uint8Array(zipBuffer));
+        return c.body(zipBuffer);
     } catch (error) {
+        if (signal.aborted) {
+            return c.body(null, CLIENT_CLOSED_REQUEST);
+        }
         return c.json(actionFailure("Failed to download document"), 500);
     }
 }

@@ -146,9 +146,11 @@ export async function notifyVerificationCompletion(
     await saveState(id, state);
   }
   try {
-    const sendEmail =
-      status === 'verified' ? sendManualVerificationEmail : sendManualVerificationDeclinedEmail;
-    await sendEmail({ teamId: company.teamId, companyName: company.name });
+    if (status === 'verified') {
+      await sendManualVerificationEmail({ teamId: company.teamId, companyName: company.name, isSmpRecipient: company.isSmpRecipient });
+    } else {
+      await sendManualVerificationDeclinedEmail({ teamId: company.teamId, companyName: company.name });
+    }
   } catch (error) {
     console.error(`Could not send verification email for ${id}:`, error);
   }

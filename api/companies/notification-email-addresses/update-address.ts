@@ -5,7 +5,7 @@ import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { requireCompanyAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireCompanyAccess, requirePermission } from "@peppol/utils/auth-middleware";
 import { companyNotificationEmailAddressResponse } from "./shared";
 import type { AuthenticatedUserContext, AuthenticatedTeamContext } from "@core/lib/auth-middleware";
 import { updateCompanyNotificationEmailAddress } from "@peppol/data/company-notification-emails";
@@ -60,6 +60,8 @@ const updateAddressJsonBodySchema = z.object({
     includeDocumentJsonOutgoing: z.boolean().optional().openapi({
         description: "Whether to include the document.json attachment for outgoing document notifications",
     }),
+}).openapi({
+    description: "The address's settings, which replace its current ones. An attachment you leave out is turned off.",
 });
 
 type UpdateAddressContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { param: z.input<typeof updateAddressParamSchemaWithTeamId>, json: z.input<typeof updateAddressJsonBodySchema> }, out: { param: z.infer<typeof updateAddressParamSchemaWithTeamId>, json: z.infer<typeof updateAddressJsonBodySchema> } }>;
@@ -67,6 +69,7 @@ type UpdateAddressContext = Context<AuthenticatedUserContext & AuthenticatedTeam
 const _updateAddressMinimal = server.put(
     "/companies/:companyId/notification-email-addresses/:notificationEmailAddressId",
     requireCompanyAccess(),
+    requirePermission("exchange.notification_email_addresses.write"),
     updateAddressRouteDescription,
     zodValidator("param", updateAddressParamSchema),
     zodValidator("json", updateAddressJsonBodySchema),
@@ -76,6 +79,7 @@ const _updateAddressMinimal = server.put(
 const _updateAddress = server.put(
     "/:teamId/companies/:companyId/notification-email-addresses/:notificationEmailAddressId",
     requireCompanyAccess(),
+    requirePermission("exchange.notification_email_addresses.write"),
     describeRoute({hide: true}),
     zodValidator("param", updateAddressParamSchemaWithTeamId),
     zodValidator("json", updateAddressJsonBodySchema),

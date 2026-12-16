@@ -11,7 +11,7 @@ import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import { UserFacingError } from "@peppol/utils/util";
 import { supplierResponse } from "./shared";
-import { requireIntegrationSupportedTeamAccess } from "@peppol/utils/auth-middleware";
+import { requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -44,6 +44,8 @@ const upsertSupplierJsonBodySchema = z.object({
   peppolAddresses: z.array(z.string()).optional().default([]).openapi({
     description: "The supplier's Peppol addresses, each as `scheme:identifier`. An incoming invoice or credit note sent from one of these addresses is matched to the supplier. Leaving them out on an update clears them.",
   }),
+}).openapi({
+  description: "The supplier to create or update. With an `id`, that supplier is updated; with an `externalId`, the supplier with that external ID, which is created when there is none; with neither, a new supplier is created.",
 });
 
 const upsertSupplierParamSchema = z.object({
@@ -54,7 +56,8 @@ type UpsertSupplierContext = Context<AuthenticatedUserContext & AuthenticatedTea
 
 const _upsertSupplierMinimal = server.post(
   "/suppliers",
-  requireIntegrationSupportedTeamAccess(),
+  requireIntegrationSupportedTeamAccess({ documentTeamHeader: true }),
+  requirePermission("exchange.suppliers.write"),
   upsertSupplierRouteDescription,
   zodValidator("json", upsertSupplierJsonBodySchema),
   _upsertSupplierImplementation,
@@ -63,6 +66,7 @@ const _upsertSupplierMinimal = server.post(
 const _upsertSupplier = server.post(
   "/:teamId/suppliers",
   requireIntegrationSupportedTeamAccess(),
+  requirePermission("exchange.suppliers.write"),
   describeRoute({hide: true}),
   zodValidator("param", upsertSupplierParamSchema),
   zodValidator("json", upsertSupplierJsonBodySchema),

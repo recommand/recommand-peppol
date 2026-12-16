@@ -4,7 +4,7 @@ import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requirePermission } from "@peppol/utils/auth-middleware";
 import { webhookResponse } from "./shared";
 import { type AuthenticatedUserContext, type AuthenticatedTeamContext, requireTeamAccess } from "@core/lib/auth-middleware";
 import { createWebhook } from "@peppol/data/webhooks";
@@ -41,6 +41,8 @@ const createWebhookJsonBodySchema = z.object({
     ).openapi({
         description: "Optional secret used to send X-Signature: sha256=<hex>, computed with HMAC-SHA256 over the raw request body. Leave it out to have deliveries sent unsigned.",
     }),
+}).openapi({
+    description: "Where to post events, optionally only one company's, and the secret to sign deliveries with.",
 });
 
 const createWebhookParamSchemaWithTeamId = z.object({
@@ -51,7 +53,8 @@ type CreateWebhookContext = Context<AuthenticatedUserContext & AuthenticatedTeam
 
 const _createWebhookMinimal = server.post(
     "/webhooks",
-    requireTeamAccess(),
+    requireTeamAccess({ documentTeamHeader: true }),
+    requirePermission("exchange.webhooks.write"),
     createWebhookRouteDescription,
     zodValidator("json", createWebhookJsonBodySchema),
     _createWebhookImplementation,
@@ -60,6 +63,7 @@ const _createWebhookMinimal = server.post(
 const _createWebhook = server.post(
     "/:teamId/webhooks",
     requireTeamAccess(),
+    requirePermission("exchange.webhooks.write"),
     describeRoute({hide: true}),
     zodValidator("param", createWebhookParamSchemaWithTeamId),
     zodValidator("json", createWebhookJsonBodySchema),

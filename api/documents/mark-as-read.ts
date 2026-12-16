@@ -12,7 +12,7 @@ import {
     describeErrorResponse,
     describeSuccessResponse,
 } from "@core/lib/api-docs";
-import { requireDocumentAccess, requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -44,6 +44,8 @@ const markAsReadJsonBodySchema = z.object({
         description: "Whether to mark the document as read (true) or unread (false). If not provided, defaults to true.",
         examples: [true],
     }),
+}).openapi({
+    description: "Whether to mark the document as read or unread. Leaving the body or `read` out marks it as read.",
 }).optional();
 
 type MarkAsReadContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { param: z.input<typeof markAsReadParamSchemaWithTeamId>, json: z.input<typeof markAsReadJsonBodySchema> }, out: { param: z.infer<typeof markAsReadParamSchemaWithTeamId>, json: z.infer<typeof markAsReadJsonBodySchema> } }>;
@@ -52,6 +54,7 @@ const _markAsReadMinimal = server.post(
     "/documents/:documentId/mark-as-read",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
+    requirePermission("exchange.documents.mark_as_read"),
     markAsReadRouteDescription,
     zodValidator("param", markAsReadParamSchema),
     zodValidator("json", markAsReadJsonBodySchema),
@@ -62,6 +65,7 @@ const _markAsRead = server.post(
     "/:teamId/documents/:documentId/markAsRead",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
+    requirePermission("exchange.documents.mark_as_read"),
     describeRoute({hide: true}),
     zodValidator("param", markAsReadParamSchemaWithTeamId),
     zodValidator("json", markAsReadJsonBodySchema),

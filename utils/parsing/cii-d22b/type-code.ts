@@ -12,12 +12,12 @@ const parser = new XMLParser({
  * apart by the document type code on the exchanged document. Reading it is what lets a
  * reader pick between the two without a separate identifier to dispatch on.
  *
- * Returns null for any other type code, which the callers read as "not one of ours".
+ * Returns the code as written, or null when the document has none.
  */
-export function getCiiTypeCode(xml: string): "380" | "381" | null {
+export function getCiiTypeCode(xml: string): string | null {
   const parsed = parser.parse(xml);
   const typeCode = getTextContent(
     parsed.CrossIndustryInvoice?.ExchangedDocument?.TypeCode
   );
-  return typeCode === "380" || typeCode === "381" ? typeCode : null;
+  return typeCode || null;
 }

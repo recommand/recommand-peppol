@@ -2,7 +2,7 @@ import { Server } from "@recommand/lib/api";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { describeRoute } from "hono-openapi";
 import { requireAuth } from "@core/lib/auth-middleware";
-import { receivingCapabilities } from "@peppol/utils/type-repository/receiving-capabilities";
+import { receivingCapabilities } from "@peppol/utils/type-repository/peppol";
 
 const server = new Server();
 

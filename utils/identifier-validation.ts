@@ -387,7 +387,7 @@ export function validateIdentifierBelongsToCompany({
   const companyNumber = clean(company[national.number]);
 
   if (!companyNumber) {
-    throw new UserFacingError(`Company identifier with scheme ${scheme} requires a company ${label} to be set.`);
+    throw new UserFacingError(`Company identifier with scheme ${scheme} requires a company ${label} to be set. Add the ${label} to the company first.`);
   }
 
   const cleanedIdentifier = clean(identifier);

@@ -1,17 +1,15 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { FormField, FormGrid } from "@core/components/form-section";
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
 import { Textarea } from "@core/components/ui/textarea";
-import { Button } from "@core/components/ui/button";
 import { LineItemsEditor } from "./line-items-editor";
-import { PartyForm } from "./party-form";
-import { PaymentMeansForm } from "./payment-means-form";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@core/components/ui/collapsible";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+  CreditedInvoicesSection,
+  PaymentSection,
+  ReferencesSection,
+} from "./document-sections";
+import { useFieldError } from "./send-errors";
+import type { CompanyDetailsRequest, CompanyDetailsStatus } from "./company-details";
 import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
 import type { Party } from "@peppol/utils/parsing/invoice/schemas";
 import { format } from "date-fns";
@@ -19,12 +17,13 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
 import { useActiveTeam } from "@core/hooks/user";
-import { AttachmentsEditor } from "./attachments-editor";
 import { isTaxExemptionReasonRequired } from "@peppol/utils/parsing/invoice/calculations";
 import type { DocumentDefaults } from "@peppol/api/document-defaults";
 import { DocumentType } from "@peppol/utils/parsing/send-document";
 import {
   applyCustomerParty,
+  fillDefaults,
+  releaseCompanyDetails,
   type DocumentDraft,
   type Updater,
 } from "./document-updates";
@@ -37,50 +36,69 @@ interface CreditNoteFormProps {
   /** Receives an updater, applied to the latest document. */
   onChange: (update: Updater<DocumentDraft>) => void;
   companyId: string;
+  /** Told how far the requests for the sending company's details have come. */
+  onCompanyDetailsChange?: (
+    companyId: string,
+    request: CompanyDetailsRequest,
+    status: CompanyDetailsStatus
+  ) => void;
   isSelfBilling?: boolean;
   customerParty?: Party;
-  mode: "billing" | "developer";
-  groupedCounterpartyKey: "buyer" | "seller" | null;
+  /** Rows of the shared form shown before and after this document's own. */
+  rowsBefore?: ReactNode;
+  rowsAfter?: ReactNode;
 }
 
 export function CreditNoteForm({
   document,
   onChange,
   companyId,
+  onCompanyDetailsChange,
   isSelfBilling = false,
   customerParty,
-  mode,
-  groupedCounterpartyKey,
+  rowsBefore,
+  rowsAfter,
 }: CreditNoteFormProps) {
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   // The page owns the document; this form only renders it and sends updates.
   const creditNote = document as Partial<CreditNote>;
   const setCreditNote = onChange;
-  const [openSections, setOpenSections] = useState(() => ({
-    buyer: false,
-    seller: false,
-    payment: mode === "billing",
-    notes: false,
-    lines: true,
-    creditedInvoices: false,
-    attachments: false,
-  }));
   const lastAutoCreditNoteNumberRef = useRef<string | null>(null);
   const lastAutoIbanRef = useRef<string | null>(null);
-  // A new document for each team, company and document type. The page starts
-  // an empty one when the type changes; this fills in the defaults.
+  // A new document for each team and document type. The page starts an empty
+  // one when the type changes; this fills in the defaults. Choosing another
+  // sending company keeps what was entered: the effects below replace the
+  // company's details and any number or IBAN that was filled in for it.
   useEffect(() => {
-    setCreditNote(() => ({
+    setCreditNote(fillDefaults(() => ({
       creditNoteNumber: "",
       issueDate: format(new Date(), "yyyy-MM-dd"),
       lines: [],
       invoiceReferences: [],
       attachments: [],
-    }));
+    })));
     lastAutoCreditNoteNumberRef.current = null;
     lastAutoIbanRef.current = null;
-  }, [activeTeam?.id, companyId, isSelfBilling]);
+  }, [activeTeam?.id, isSelfBilling]);
+
+  // What was filled in for the previous company goes at once, so that a
+  // document sent before the new company's details arrive, or after they
+  // failed to, does not carry the previous company's name, number or IBAN.
+  useEffect(() => {
+    setCreditNote(
+      fillDefaults(
+        releaseCompanyDetails({
+          companyKey: isSelfBilling ? "buyer" : "seller",
+          iban: lastAutoIbanRef.current,
+          number: lastAutoCreditNoteNumberRef.current,
+          numberField: "creditNoteNumber",
+        })
+      )
+    );
+    lastAutoCreditNoteNumberRef.current = null;
+    lastAutoIbanRef.current = null;
+  }, [companyId]);
 
   // Auto-populate company info when company changes
   useEffect(() => {
@@ -90,6 +108,7 @@ export function CreditNoteForm({
     const loadCompanyInfo = async () => {
       if (!companyId || !activeTeam?.id) return;
 
+      onCompanyDetailsChange?.(companyId, "company", "loading");
       try {
         const response = await companiesClient[":teamId"]["companies"][
           ":companyId"
@@ -102,7 +121,7 @@ export function CreditNoteForm({
         if (json.success && json.company) {
           const company = json.company;
           const companyInfo = {
-            vatNumber: company.vatNumber || "",
+            vatNumber: company.vatNumber || null,
             enterpriseNumber: company.enterpriseNumber || null,
             enterpriseNumberScheme: company.enterpriseNumberScheme || null,
             name: company.name,
@@ -120,9 +139,15 @@ export function CreditNoteForm({
               ? { buyer: companyInfo }
               : { seller: companyInfo }),
           }));
+          onCompanyDetailsChange?.(companyId, "company", "loaded");
+        } else {
+          onCompanyDetailsChange?.(companyId, "company", "failed");
         }
       } catch (error) {
         console.error("Failed to load company info:", error);
+        if (!cancelled) {
+          onCompanyDetailsChange?.(companyId, "company", "failed");
+        }
       }
     };
 
@@ -137,6 +162,7 @@ export function CreditNoteForm({
     const run = async () => {
       if (!companyId) return;
 
+      onCompanyDetailsChange?.(companyId, "defaults", "loading");
       const documentType = isSelfBilling
         ? DocumentType.SELF_BILLING_CREDIT_NOTE
         : DocumentType.CREDIT_NOTE;
@@ -149,7 +175,11 @@ export function CreditNoteForm({
           query: { documentType },
         });
         const json: any = await response.json();
-        if (cancelled || !json?.success) return;
+        if (cancelled) return;
+        if (!json?.success) {
+          onCompanyDetailsChange?.(companyId, "defaults", "failed");
+          return;
+        }
 
         const suggestedNumberRaw = json?.documentNumber;
         const suggestedNumber =
@@ -161,7 +191,7 @@ export function CreditNoteForm({
         const suggestedIban =
           typeof suggestedIbanRaw === "string" ? suggestedIbanRaw.trim() : "";
 
-        setCreditNote((prev) => {
+        setCreditNote(fillDefaults((prev) => {
           let next = prev;
 
           // Handle credit note number suggestion
@@ -226,9 +256,12 @@ export function CreditNoteForm({
           }
 
           return next;
-        });
+        }));
+        onCompanyDetailsChange?.(companyId, "defaults", "loaded");
       } catch {
-        return;
+        if (!cancelled) {
+          onCompanyDetailsChange?.(companyId, "defaults", "failed");
+        }
       }
     };
 
@@ -236,7 +269,7 @@ export function CreditNoteForm({
     return () => {
       cancelled = true;
     };
-  }, [companyId, isSelfBilling, mode]);
+  }, [companyId, isSelfBilling]);
 
   useEffect(() => {
     if (!customerParty) return;
@@ -245,29 +278,9 @@ export function CreditNoteForm({
     );
   }, [customerParty, isSelfBilling]);
 
-  useEffect(() => {
-    if (mode !== "billing") {
-      return;
-    }
-    setOpenSections((prev) => ({
-      ...prev,
-      payment: true,
-      attachments: false,
-    }));
-  }, [mode]);
-
   const handleFieldChange = (field: keyof CreditNote, value: any) => {
     setCreditNote((prev) => ({ ...prev, [field]: value }));
   };
-
-  const toggleSection = (section: keyof typeof openSections) => {
-    setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
-  };
-
-  const showBuyerOutsideGroup =
-    mode === "developer" && groupedCounterpartyKey === "seller";
-  const showSellerOutsideGroup =
-    mode === "developer" && groupedCounterpartyKey === "buyer";
 
   const requiresExemptionReason = useMemo(() => {
     return (creditNote.lines || []).some(
@@ -303,293 +316,97 @@ export function CreditNoteForm({
       ? (creditNote.vat.exemptionReason as string) || ""
       : "";
 
+  const errors = {
+    creditNoteNumber: useFieldError("document.creditNoteNumber"),
+    issueDate: useFieldError("document.issueDate"),
+    exemptionReason: useFieldError("document.vat.exemptionReason"),
+    vat: useFieldError("document.vat"),
+  };
+  const isSuggestedNumber =
+    !!creditNote.creditNoteNumber &&
+    creditNote.creditNoteNumber === lastAutoCreditNoteNumberRef.current;
+
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4">
-        <div>
-          <Label htmlFor="creditNoteNumber">{t`Credit Note Number *`}</Label>
+    <div className="flex flex-col gap-6">
+      <FormGrid>
+        <FormField
+          label={t`Credit note number`}
+          htmlFor="creditNoteNumber"
+          help={isSuggestedNumber ? t`Follows the last number you sent. You can change it.` : undefined}
+          error={errors.creditNoteNumber}
+        >
           <Input
             id="creditNoteNumber"
+            className="font-mono"
             value={creditNote.creditNoteNumber || ""}
             onChange={(e) =>
               handleFieldChange("creditNoteNumber", e.target.value)
             }
-            placeholder="CN-2026-001"
             required
+            aria-describedby={isSuggestedNumber ? "creditNoteNumber-help" : undefined}
+            aria-invalid={!!errors.creditNoteNumber || undefined}
           />
-        </div>
-
-        <div>
-          <Label htmlFor="issueDate">{t`Issue Date`}</Label>
-          <Input
-            id="issueDate"
-            type="date"
-            value={creditNote.issueDate || ""}
-            onChange={(e) =>
-              handleFieldChange(
-                "issueDate",
-                e.target.value?.trim() ? e.target.value.trim() : null
-              )
-            }
-          />
-        </div>
-
-        <div>
-          <Label htmlFor="buyerReference">{t`Buyer Reference`}</Label>
-          <Input
-            id="buyerReference"
-            value={creditNote.buyerReference || ""}
-            onChange={(e) =>
-              handleFieldChange("buyerReference", e.target.value)
-            }
-            placeholder={t`An identifier assigned by the buyer for internal routing purposes.`}
-          />
-        </div>
-
-        <div>
-          <Label htmlFor="purchaseOrderReference">{t`Purchase Order Reference`}</Label>
-          <Input
-            id="purchaseOrderReference"
-            value={creditNote.purchaseOrderReference || ""}
-            onChange={(e) =>
-              handleFieldChange(
-                "purchaseOrderReference",
-                e.target.value.trim() ? e.target.value : null
-              )
-            }
-            placeholder="4500012345"
-          />
-        </div>
-      </div>
-
-      <Collapsible open={openSections.creditedInvoices}>
-        <CollapsibleTrigger
-          className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-          onClick={() => toggleSection("creditedInvoices")}
-        >
-          <span>{t`Credited Invoices`}</span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${openSections.creditedInvoices ? "rotate-180" : ""}`}
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-4">
-          <div className="space-y-4">
-            {(creditNote.invoiceReferences || []).map((ref, index) => (
-              <div key={index} className="flex gap-2 items-end">
-                <div className="flex-1">
-                  <Label htmlFor={`invoiceRef-${index}-id`}>{t`Invoice ID *`}</Label>
-                  <Input
-                    id={`invoiceRef-${index}-id`}
-                    value={ref.id || ""}
-                    onChange={(e) => {
-                      const newRefs = [...(creditNote.invoiceReferences || [])];
-                      newRefs[index] = { ...ref, id: e.target.value };
-                      handleFieldChange("invoiceReferences", newRefs);
-                    }}
-                    placeholder="INV-2024-001"
-                  />
-                </div>
-                <div className="flex-1">
-                  <Label htmlFor={`invoiceRef-${index}-date`}>{t`Issue Date`}</Label>
-                  <Input
-                    id={`invoiceRef-${index}-date`}
-                    type="date"
-                    value={ref.issueDate || ""}
-                    onChange={(e) => {
-                      const newRefs = [...(creditNote.invoiceReferences || [])];
-                      newRefs[index] = {
-                        ...ref,
-                        issueDate:
-                          e.target.value.length > 0
-                            ? e.target.value.trim()
-                            : null,
-                      };
-                      handleFieldChange("invoiceReferences", newRefs);
-                    }}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => {
-                    const newRefs = (creditNote.invoiceReferences || []).filter(
-                      (_, i) => i !== index
-                    );
-                    handleFieldChange("invoiceReferences", newRefs);
-                  }}
-                  className="ml-2"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                const newRefs = [
-                  ...(creditNote.invoiceReferences || []),
-                  { id: "", issueDate: null },
-                ];
-                handleFieldChange("invoiceReferences", newRefs);
-              }}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t`Add Invoice Reference`}
-            </Button>
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
-
-      {showBuyerOutsideGroup && (
-        <Collapsible open={openSections.buyer}>
-          <CollapsibleTrigger
-            className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-            onClick={() => toggleSection("buyer")}
-          >
-            <span>
-              {isSelfBilling
-                ? t`Buyer Information (Auto-populated)`
-                : t`Buyer Information *`}
-            </span>
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${openSections.buyer ? "rotate-180" : ""}`}
+        </FormField>
+        <FormGrid className="grid-cols-2">
+          <FormField label={t`Issue date`} htmlFor="issueDate" error={errors.issueDate}>
+            <Input
+              id="issueDate"
+              type="date"
+              value={creditNote.issueDate || ""}
+              onChange={(e) =>
+                handleFieldChange(
+                  "issueDate",
+                  e.target.value?.trim() ? e.target.value.trim() : null
+                )
+              }
+              aria-invalid={!!errors.issueDate || undefined}
             />
-          </CollapsibleTrigger>
-          <CollapsibleContent className="pt-4">
-            <PartyForm
-              party={creditNote.buyer || {}}
-              onChange={(buyer) => handleFieldChange("buyer", buyer)}
-              required={!isSelfBilling}
-              disabled={isSelfBilling}
-            />
-          </CollapsibleContent>
-        </Collapsible>
-      )}
+          </FormField>
+        </FormGrid>
+      </FormGrid>
 
-      {showSellerOutsideGroup && (
-        <Collapsible open={openSections.seller}>
-          <CollapsibleTrigger
-            className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-            onClick={() => toggleSection("seller")}
-          >
-            <span>
-              {isSelfBilling
-                ? t`Seller Information *`
-                : t`Seller Information (Auto-populated)`}
-            </span>
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${openSections.seller ? "rotate-180" : ""}`}
-            />
-          </CollapsibleTrigger>
-          <CollapsibleContent className="pt-4">
-            <PartyForm
-              party={creditNote.seller || {}}
-              onChange={(seller) => handleFieldChange("seller", seller)}
-              required={isSelfBilling}
-              disabled={!isSelfBilling}
-            />
-          </CollapsibleContent>
-        </Collapsible>
-      )}
-
-      <Collapsible open={openSections.lines}>
-        <CollapsibleTrigger
-          className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-          onClick={() => toggleSection("lines")}
-        >
-          <span>{t`Credit Note Lines *`}</span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${openSections.lines ? "rotate-180" : ""}`}
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-4">
-          <LineItemsEditor
-            lines={creditNote.lines || []}
-            onChange={(lines) => handleFieldChange("lines", lines)}
-            isCreditNote
-          />
-        </CollapsibleContent>
-      </Collapsible>
+      <LineItemsEditor
+        lines={creditNote.lines || []}
+        onChange={(lines) => handleFieldChange("lines", lines)}
+        currency={creditNote.currency || "EUR"}
+        isCreditNote
+      />
 
       {requiresExemptionReason && (
-        <div>
-          <Label htmlFor="vatExemptionReason">{t`VAT Exemption Reason *`}</Label>
+        <FormField
+          label={t`VAT exemption reason`}
+          htmlFor="vatExemptionReason"
+          help={t`Why the credit note is exempt from VAT.`}
+          error={errors.exemptionReason ?? errors.vat}
+        >
           <Textarea
             id="vatExemptionReason"
             value={vatExemptionReason}
             onChange={(e) => handleVatExemptionReasonChange(e.target.value)}
-            placeholder={t`Reason why the credit note is exempt from VAT`}
             rows={3}
             required
+            aria-describedby="vatExemptionReason-help"
+            aria-invalid={!!(errors.exemptionReason ?? errors.vat) || undefined}
           />
-        </div>
+        </FormField>
       )}
 
-      <Collapsible open={openSections.payment}>
-        <CollapsibleTrigger
-          className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-          onClick={() => toggleSection("payment")}
-        >
-          <span>{t`Payment Information`}</span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${openSections.payment ? "rotate-180" : ""}`}
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-4">
-          <PaymentMeansForm
-            paymentMeans={creditNote.paymentMeans || []}
-            onChange={(paymentMeans) =>
-              handleFieldChange("paymentMeans", paymentMeans)
-            }
-          />
-        </CollapsibleContent>
-      </Collapsible>
-
-      <Collapsible open={openSections.attachments}>
-        <CollapsibleTrigger
-          className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-          onClick={() => toggleSection("attachments")}
-        >
-          <span>{t`Attachments`}</span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${openSections.attachments ? "rotate-180" : ""}`}
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-4">
-          <AttachmentsEditor
-            attachments={creditNote.attachments || []}
-            onChange={(attachments) =>
-              handleFieldChange("attachments", attachments)
-            }
-          />
-        </CollapsibleContent>
-      </Collapsible>
-
-      <Collapsible open={openSections.notes}>
-        <CollapsibleTrigger
-          className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-          onClick={() => toggleSection("notes")}
-        >
-          <span>{t`Additional Notes`}</span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${openSections.notes ? "rotate-180" : ""}`}
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-4">
-          <div>
-            <Label htmlFor="note">{t`Note`}</Label>
-            <Textarea
-              id="note"
-              value={creditNote.note || ""}
-              onChange={(e) => handleFieldChange("note", e.target.value)}
-              placeholder={t`Reason for credit note`}
-              rows={3}
-            />
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+      <div className="border-t">
+        {rowsBefore}
+        <CreditedInvoicesSection
+          references={creditNote.invoiceReferences}
+          onChange={(references) => handleFieldChange("invoiceReferences", references)}
+        />
+        <PaymentSection
+          paymentMeans={creditNote.paymentMeans}
+          onChange={(paymentMeans) => handleFieldChange("paymentMeans", paymentMeans)}
+        />
+        <ReferencesSection
+          values={creditNote}
+          onChange={(field, value) => handleFieldChange(field, value)}
+        />
+        {rowsAfter}
+      </div>
     </div>
   );
 }

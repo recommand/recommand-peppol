@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import {
@@ -8,11 +8,12 @@ import {
 } from "@core/components/ui/popover";
 import type { Label } from "@peppol/types/label";
 import { useTranslation } from "@core/hooks/use-translation";
+import { cn } from "@core/lib/utils";
 
 interface DocumentLabelPickerProps {
   labels: Label[];
   assignedLabels: Pick<Label, "id">[];
-  trigger: ReactNode;
+  trigger: ReactElement;
   onAssign: (label: Label) => Promise<void> | void;
   onUnassign?: (label: Label) => Promise<void> | void;
   showAssignedLabels?: boolean;
@@ -61,7 +62,7 @@ export function DocumentLabelPicker({
 
   return (
     <Popover>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverTrigger render={trigger} />
       <PopoverContent className="w-64 p-0" align={align}>
         <div className="p-2">
           <div className="mb-2 text-sm font-medium">{resolvedTitle}</div>
@@ -75,19 +76,27 @@ export function DocumentLabelPicker({
                   key={label.id}
                   type="button"
                   disabled={updatingLabelId !== null}
+                  aria-pressed={isAssigned}
                   onClick={() => handleSelect(label)}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-50"
                 >
-                  <div
-                    className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: label.colorHex }}
-                  />
-                  <span className="flex-1">{label.name}</span>
+                  {/* A document can carry several labels, so a checkbox, as every multiple choice shows */}
                   {isUpdating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                   ) : (
-                    isAssigned && <Check className="h-4 w-4" />
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "flex size-4 shrink-0 items-center justify-center rounded-sm border border-primary",
+                        isAssigned ? "bg-primary text-primary-foreground" : "opacity-50"
+                      )}
+                    >
+                      {isAssigned && <Check className="size-3.5" />}
+                    </span>
                   )}
+                  {/* The label's colour as a square, as LabelBadge shows it */}
+                  <span aria-hidden className="size-2 shrink-0" style={{ backgroundColor: label.colorHex }} />
+                  <span className="flex-1">{label.name}</span>
                 </button>
               );
             })}

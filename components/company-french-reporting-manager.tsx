@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@core/components/ui/badge";
 import { Button } from "@core/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
-import { Label } from "@core/components/ui/label";
+import { FormField, FormGrid } from "@core/components/form-section";
+import { Section } from "@core/components/section";
+import { DetailItem, DetailList } from "@core/components/detail-list";
 import {
   Select,
   SelectContent,
@@ -16,7 +17,6 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { FrenchReporting } from "@peppol/api/reporting";
-import { Landmark } from "lucide-react";
 
 const client = rc<FrenchReporting>("v1");
 
@@ -137,11 +137,14 @@ export function CompanyFrenchReportingManager({ companyId, isVerified }: Company
 
   const form = (
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-2">
-          <Label>{t`VAT regime`}</Label>
+      <FormGrid>
+        <FormField
+          label={t`VAT regime`}
+          htmlFor="fr-reporting-vat-regime"
+          help={t`The regime determines how often the reports are filed with the tax administration.`}
+        >
           <Select value={vatRegime} onValueChange={(value) => setVatRegime(value as VatRegime)}>
-            <SelectTrigger>
+            <SelectTrigger id="fr-reporting-vat-regime" className="w-full" aria-describedby="fr-reporting-vat-regime-help">
               <SelectValue placeholder={t`Select the VAT regime`} />
             </SelectTrigger>
             <SelectContent>
@@ -152,17 +155,17 @@ export function CompanyFrenchReportingManager({ companyId, isVerified }: Company
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">
-            {t`The regime determines how often the reports are filed with the tax administration.`}
-          </p>
-        </div>
-        <div className="space-y-2">
-          <Label>{t`VAT becomes due`}</Label>
+        </FormField>
+        <FormField
+          label={t`VAT becomes due`}
+          htmlFor="fr-reporting-vat-exigibility"
+          help={t`Payment reports are only filed when VAT becomes due on payment.`}
+        >
           <Select
             value={vatExigibility}
             onValueChange={(value) => setVatExigibility(value as VatExigibility)}
           >
-            <SelectTrigger>
+            <SelectTrigger id="fr-reporting-vat-exigibility" className="w-full" aria-describedby="fr-reporting-vat-exigibility-help">
               <SelectValue placeholder={t`Select when VAT becomes due`} />
             </SelectTrigger>
             <SelectContent>
@@ -173,45 +176,38 @@ export function CompanyFrenchReportingManager({ companyId, isVerified }: Company
               ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">
-            {t`Payment reports are only filed when VAT becomes due on payment.`}
-          </p>
-        </div>
-      </div>
+        </FormField>
+      </FormGrid>
       {declarant && (
         <p className="text-xs text-muted-foreground">
           {t`Changing the regime during a reporting period can leave that period unfiled. Coordinate such a change with support.`}
         </p>
       )}
-      <div className="flex gap-2">
-        <AsyncButton onClick={handleRegister} disabled={!isVerified && !declarant?.simulated}>
-          {declarant ? t`Update registration` : t`Register for e-reporting`}
-        </AsyncButton>
+      <div className="flex justify-end gap-2">
         {declarant && (
-          <Button variant="outline" onClick={() => setIsEditing(false)}>
+          <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
             {t`Cancel`}
           </Button>
         )}
+        <AsyncButton size="sm" onClick={handleRegister} disabled={!isVerified && !declarant?.simulated}>
+          {declarant ? t`Update registration` : t`Register for e-reporting`}
+        </AsyncButton>
       </div>
     </div>
   );
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-start gap-3">
-          <div className="rounded-full bg-primary/10 p-2 mt-0.5">
-            <Landmark className="h-4 w-4 text-primary" />
-          </div>
-          <div className="flex-1">
-            <CardTitle>{t`French e-reporting`}</CardTitle>
-            <CardDescription>
-              {t`Daily B2C totals and cross-border invoices are reported to the French tax administration on the company's behalf. Register the company once, then submit reports through the API.`}
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
+    <Section
+      title={t`French e-reporting`}
+      description={t`Daily B2C totals and cross-border invoices are reported to the French tax administration on the company's behalf. Register the company once, then submit reports through the API.`}
+      action={
+        declarant && !isEditing && (
+          <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+            {t`Change VAT settings`}
+          </Button>
+        )
+      }
+    >
         {isLoading ? (
           <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
         ) : !declarant || isEditing ? (
@@ -232,16 +228,10 @@ export function CompanyFrenchReportingManager({ companyId, isVerified }: Company
                 {t`SIREN ${declarant.siren}`}
               </span>
             </div>
-            <dl className="grid gap-2 text-sm md:grid-cols-2">
-              <div>
-                <dt className="text-muted-foreground">{t`VAT regime`}</dt>
-                <dd>{regimeLabels[declarant.vatRegime]}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t`VAT becomes due`}</dt>
-                <dd>{exigibilityLabels[declarant.vatExigibility]}</dd>
-              </div>
-            </dl>
+            <DetailList>
+              <DetailItem label={t`VAT regime`}>{regimeLabels[declarant.vatRegime]}</DetailItem>
+              <DetailItem label={t`VAT becomes due`}>{exigibilityLabels[declarant.vatExigibility]}</DetailItem>
+            </DetailList>
             {declarant.state === "pending" && (
               <p className="text-sm text-muted-foreground">
                 {t`The registration is being completed with our French reporting partner. Reports can be submitted once it is registered.`}
@@ -263,12 +253,8 @@ export function CompanyFrenchReportingManager({ companyId, isVerified }: Company
                 {t`Playground and test-network teams do not file with the tax administration. Reports are accepted and recorded, but simulated.`}
               </p>
             )}
-            <Button variant="outline" onClick={() => setIsEditing(true)}>
-              {t`Change VAT settings`}
-            </Button>
           </div>
         )}
-      </CardContent>
-    </Card>
+    </Section>
   );
 }

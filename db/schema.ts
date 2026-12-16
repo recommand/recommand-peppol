@@ -1,7 +1,7 @@
 import type { ArratechOnboarding } from "@peppol/data/at/kyc-onboarding-state";
 import type { VerificationCountrySpecific } from '@peppol/types/verification-country-specific';
 import type { VerificationPayment } from "@peppol/data/verification-payment";
-import { teams } from "@core/db/schema";
+import { apiKeys, oauthGrants, teams, users } from "@core/db/schema";
 import {
   timestamp,
   pgTable,
@@ -29,6 +29,8 @@ import type {
 import { validationResponse, validationResult } from "@peppol/types/validation";
 import { STORED_DOCUMENT_TYPE_KEYS } from "@peppol/utils/type-repository/document-types/keys";
 import type { ParsedDocument } from "@peppol/utils/type-repository/document-types/parsed";
+import type { SendDocument } from "@peppol/utils/parsing/send-document";
+import type { DocumentFileFormat } from "@peppol/utils/document-files";
 import { zodValidIsoIcdSchemeIdentifiers } from "@peppol/utils/iso-icd-scheme-identifiers";
 import type { Representative } from "@peppol/data/cbe-public-search/types";
 import type { EmailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
@@ -553,8 +555,9 @@ export const transmittedDocuments = pgTable(
     documentNumber: text("document_number"),
     // Important: after applying the migration for these columns, run
     // scripts/backfill-transmitted-document-search.ts to backfill search data
-    // and create the indexes. Those indexes are managed outside Drizzle
-    // migrations because they must be created concurrently on this large table.
+    // and create the trigram index on search_text. That index is managed outside
+    // Drizzle migrations because it must be created concurrently on this large
+    // table.
     searchText: text("search_text"),
 
     peppolMessageId: text("peppol_message_id"),
@@ -581,6 +584,17 @@ export const transmittedDocuments = pgTable(
       table.xmlLocation,
       table.createdAt,
       table.offloadClaimedAt
+    ),
+    // A team's documents by date: the document list, exports and statistics all
+    // read one team's documents over a range of dates. Its migration creates it
+    // only where it does not exist yet, because databases that ran
+    // scripts/backfill-transmitted-document-search.ts already have it under this
+    // name. A large table without it should get it from that script first
+    // (`--indexes-only`), which builds it concurrently instead of blocking writes
+    // while the migration builds it.
+    index("peppol_transmitted_documents_team_created_at_idx").on(
+      table.teamId,
+      table.createdAt.desc().nullsLast()
     ),
     // Unique: one transmitted document per access point transaction. Both the
     // sending pipeline and the provider webhooks write this id, and the
@@ -1061,3 +1075,77 @@ export const integrationTaskLogs = pgTable("integration_task_logs", {
     .notNull(),
   updatedAt: autoUpdateTimestamp(),
 });
+
+// A document an assistant prepared to send through MCP, as it was checked, for the team and company it
+// was prepared for. Its ID is the handle the assistant gets for it.
+export const preparedSends = pgTable(
+  "peppol_prepared_sends",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => "prs_" + ulid()),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    // Whether the format and process in `input` are the ones the recipient was asked for when it was prepared
+    fixedRoute: boolean("fixed_route").notNull().default(false),
+    input: jsonb("input").$type<SendDocument>().notNull(),
+
+    companyId: text("company_id")
+      .references(() => companies.id, { onDelete: "cascade" })
+      .notNull(),
+    teamId: text("team_id")
+      .references(() => teams.id, { onDelete: "cascade" })
+      .notNull(),
+
+    // Who prepared the document, and the API key or OAuth grant they prepared it with, if any: only that
+    // credential sends it, and deleting the key or revoking the grant deletes it
+    apiKeyId: text("api_key_id").references(() => apiKeys.id, { onDelete: "cascade" }),
+    createdByUserId: text("created_by_user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    grantId: text("grant_id").references(() => oauthGrants.id, { onDelete: "cascade" }),
+
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  // The hourly purge looks the expired ones up
+  (table) => [index("peppol_prepared_sends_expires_at_idx").on(table.expiresAt)]
+);
+
+// A link an assistant handed its user through MCP, which downloads one document of the team in one format
+// until it expires. The link holds a random token, and only the token's hash is kept here, so the links
+// can't be read back from the database.
+export const documentDownloadLinks = pgTable(
+  "peppol_document_download_links",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => "dlk_" + ulid()),
+    tokenHash: text("token_hash").notNull().unique(),
+    format: text("format").$type<DocumentFileFormat>().notNull(),
+    // Which of the document's attachments, by position, for the `attachment` format
+    attachmentIndex: integer("attachment_index"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+
+    documentId: text("document_id")
+      .references(() => transmittedDocuments.id, { onDelete: "cascade" })
+      .notNull(),
+    teamId: text("team_id")
+      .references(() => teams.id, { onDelete: "cascade" })
+      .notNull(),
+
+    // Who made the link, and the API key or OAuth grant they made it with, if any: opening the link checks
+    // they still hold the access, and deleting the key or revoking the grant deletes the link
+    apiKeyId: text("api_key_id").references(() => apiKeys.id, { onDelete: "cascade" }),
+    createdByUserId: text("created_by_user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    grantId: text("grant_id").references(() => oauthGrants.id, { onDelete: "cascade" }),
+
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  // The hourly purge looks the expired ones up
+  (table) => [index("peppol_document_download_links_expires_at_idx").on(table.expiresAt)]
+);

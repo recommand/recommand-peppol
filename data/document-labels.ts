@@ -211,6 +211,80 @@ export async function unassignLabelFromDocument(
   });
 }
 
+/**
+ * Removes a label from several documents at once: none of them when one isn't the team's. Only the documents
+ * that had the label publish an event.
+ */
+export async function unassignLabelFromDocuments(
+  teamId: string,
+  documentIds: string[],
+  labelId: string
+): Promise<void> {
+  const uniqueDocumentIds = [...new Set(documentIds)];
+
+  if (uniqueDocumentIds.length === 0) {
+    return;
+  }
+
+  const teamDocuments = await db
+    .select({
+      id: transmittedDocuments.id,
+      companyId: transmittedDocuments.companyId,
+      type: transmittedDocuments.type,
+      senderId: transmittedDocuments.senderId,
+      receiverId: transmittedDocuments.receiverId,
+    })
+    .from(transmittedDocuments)
+    .where(and(eq(transmittedDocuments.teamId, teamId), inArray(transmittedDocuments.id, uniqueDocumentIds)));
+
+  if (teamDocuments.length !== uniqueDocumentIds.length) {
+    throw new UserFacingError("Document not found");
+  }
+
+  const label = await db
+    .select({ id: labels.id, externalId: labels.externalId })
+    .from(labels)
+    .where(and(eq(labels.id, labelId), eq(labels.teamId, teamId)))
+    .then((rows) => rows[0]);
+
+  if (!label) {
+    throw new UserFacingError("Label not found");
+  }
+
+  const removed = await db
+    .delete(transmittedDocumentLabels)
+    .where(
+      and(
+        inArray(transmittedDocumentLabels.transmittedDocumentId, uniqueDocumentIds),
+        eq(transmittedDocumentLabels.labelId, labelId)
+      )
+    )
+    .returning({ transmittedDocumentId: transmittedDocumentLabels.transmittedDocumentId });
+
+  const removedDocumentIds = new Set(removed.map((assignment) => assignment.transmittedDocumentId));
+
+  await Promise.all(
+    teamDocuments
+      .filter((document) => removedDocumentIds.has(document.id))
+      .map((document) =>
+        publishEvent("peppol.document.label.unassigned.v1", {
+          teamId,
+          aggregateType: "peppol.document",
+          aggregateId: document.id,
+          idempotencyKey: `peppol.document.label.unassigned:${document.id}:${labelId}`,
+          payload: {
+            companyId: document.companyId,
+            labelId,
+            labelExternalId: label.externalId ?? null,
+            docType: document.type,
+            senderId: document.senderId,
+            receiverId: document.receiverId ?? null,
+          },
+        })
+      )
+  );
+}
+
 export async function getDocumentLabels(
   teamId: string,
   documentId: string

@@ -1,4 +1,4 @@
-import { requireTeamAccess, type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
+import type { AuthenticatedTeamContext, AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { audit } from "@core/lib/audit";
 import { getCompany } from "@peppol/data/companies";
 import { verifyCompanyByContract } from "@peppol/data/company-contract-verification";
@@ -12,6 +12,7 @@ import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
+import { requirePermission, requireTeamAccess } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -21,6 +22,7 @@ const verifyCompanyByContractRouteDescription = describeRoute({
     summary: "Verify Company By Contract",
     tags: ["Companies"],
     requestBody: {
+        description: "The signed contract, as a PDF in the `contract` field.",
         required: true,
         content: {
             "multipart/form-data": {
@@ -65,6 +67,7 @@ type VerifyCompanyByContractContext = Context<AuthenticatedUserContext & Authent
 const _verifyCompanyByContractMinimal = server.post(
     "/companies/:companyId/verify-by-contract",
     requireTeamAccess(),
+    requirePermission("exchange.companies.write"),
     verifyCompanyByContractRouteDescription,
     zodValidator("param", verifyCompanyByContractParamSchema),
     _verifyCompanyByContractImplementation,
@@ -73,6 +76,7 @@ const _verifyCompanyByContractMinimal = server.post(
 const _verifyCompanyByContract = server.post(
     "/:teamId/companies/:companyId/verify-by-contract",
     requireTeamAccess(),
+    requirePermission("exchange.companies.write"),
     describeRoute({ hide: true }),
     zodValidator("param", verifyCompanyByContractParamSchemaWithTeamId),
     _verifyCompanyByContractImplementation,

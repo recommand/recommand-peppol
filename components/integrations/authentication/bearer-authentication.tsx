@@ -1,5 +1,5 @@
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
+import { FormField } from "@core/components/form-section";
 import type { Integration } from "@peppol/types/integration";
 import { useTranslation } from "@core/hooks/use-translation";
 
@@ -12,11 +12,16 @@ export default function BearerAuthentication({
 }) {
     const { t } = useTranslation();
     return (
-        <div className="space-y-4">
-            <div className="space-y-2">
-                <Label htmlFor="token">{t`Token`}</Label>
+        <FormField
+            label={t`Token`}
+            htmlFor="integration-token"
+            help={t`The token is used to authenticate the integration with the external service.`}
+        >
                 <Input
-                    id="token"
+                    id="integration-token"
+                    className="font-mono"
+                    autoComplete="off"
+                    aria-describedby="integration-token-help"
                     value={integration.configuration?.auth.token || ""}
                     onChange={(e) => onChange({ 
                         ...integration,
@@ -28,8 +33,6 @@ export default function BearerAuthentication({
                     })}
                     required
                 />
-                <p className="text-xs text-pretty text-muted-foreground">{t`The token is used to authenticate the integration with the external service.`}</p>
-            </div>
-        </div>
+        </FormField>
     );
 }

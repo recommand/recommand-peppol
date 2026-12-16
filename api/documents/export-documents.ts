@@ -11,7 +11,7 @@ import {
 import {
     describeErrorResponse,
 } from "@core/lib/api-docs";
-import { requireDocumentAccess, requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
 import { isExportRangeWithinLimit } from "@peppol/utils/export-range";
 import { buildDocumentsArchive } from "./archive";
 import { documentDirectionSchema, exportOutputTypeSchema, pdfGenerationModeSchema } from "./shared";
@@ -43,12 +43,14 @@ const exportDocumentsRouteDescription = describeRoute({
 
 const exportDocumentsBodySchema = z.object({
     from: z.coerce.date().openapi({
-        description: "Start datetime (inclusive). ISO 8601 format.",
+        description: "Start of the period (inclusive).",
         examples: ["2024-01-01T00:00:00Z"],
+        format: "date-time",
     }),
     to: z.coerce.date().openapi({
-        description: "End datetime (exclusive). ISO 8601 format.",
+        description: "End of the period (exclusive).",
         examples: ["2024-01-31T23:59:59Z"],
+        format: "date-time",
     }),
     outputType: exportOutputTypeSchema.openapi({
         description: "Output format: 'flat' for all XMLs in root, 'nested' for document package structure",
@@ -77,6 +79,7 @@ const _exportDocuments = server.post(
     "/:teamId/documents/export",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
+    requirePermission("exchange.documents.export"),
     describeRoute({ hide: true }),
     zodValidator("param", exportDocumentsParamSchemaWithTeamId),
     zodValidator("json", exportDocumentsBodySchema),
@@ -85,8 +88,9 @@ const _exportDocuments = server.post(
 
 const _exportDocumentsMinimal = server.post(
     "/documents/export",
-    requireIntegrationSupportedTeamAccess(),
+    requireIntegrationSupportedTeamAccess({ documentTeamHeader: true }),
     requireDocumentAccess(),
+    requirePermission("exchange.documents.export"),
     exportDocumentsRouteDescription,
     zodValidator("json", exportDocumentsBodySchema),
     _exportDocumentsImplementation,

@@ -1,12 +1,13 @@
 import { XMLParser } from "fast-xml-parser";
 import { getPaymentKeyByCode } from "@peppol/utils/payment-means";
 import {
+  XmlDecodeError,
   getNullableNumberContent,
   getNullableTextContent,
   getNumberContent,
   getPercentage,
   getTextContent,
-} from "../xml-helpers";
+} from "@peppol/utils/parsing/xml-helpers";
 import { parseCiiPartyIdentifiers } from "../party-identifiers";
 import { parseCiiTaxRegistration, type PartyRole } from "../tax-registration";
 import { parseCiiCommodityClassifications } from "../commodity-classifications";
@@ -131,12 +132,12 @@ export function parseBillingDocumentFromCII(xml: string) {
   const invoice = parsed.CrossIndustryInvoice;
 
   if (!invoice) {
-    throw new Error("Invalid XML: No CrossIndustryInvoice element found");
+    throw new XmlDecodeError("Invalid XML: No CrossIndustryInvoice element found");
   }
 
   const transaction = invoice.SupplyChainTradeTransaction;
   if (!transaction) {
-    throw new Error("Invalid XML: No supply chain trade transaction found");
+    throw new XmlDecodeError("Invalid XML: No supply chain trade transaction found");
   }
 
   const agreement = transaction.ApplicableHeaderTradeAgreement;
@@ -145,11 +146,11 @@ export function parseBillingDocumentFromCII(xml: string) {
   const monetarySummation = settlement?.SpecifiedTradeSettlementHeaderMonetarySummation;
 
   if (!agreement?.SellerTradeParty || !agreement?.BuyerTradeParty) {
-    throw new Error("Invalid XML: Missing seller or buyer trade party");
+    throw new XmlDecodeError("Invalid XML: Missing seller or buyer trade party");
   }
 
   if (!settlement || !monetarySummation) {
-    throw new Error("Invalid XML: Missing settlement information");
+    throw new XmlDecodeError("Invalid XML: Missing settlement information");
   }
 
   const headerAllowanceCharges = settlement.SpecifiedTradeAllowanceCharge || [];

@@ -2,7 +2,12 @@ import { describe, expect, it } from "bun:test";
 import type { SendDocument } from "../utils/parsing/send-document";
 import type { Party } from "../utils/parsing/invoice/schemas";
 import {
+  companyDetailsStatus,
+  recordCompanyDetails,
+} from "../components/send-document/company-details";
+import {
   applyCustomerParty,
+  releaseCompanyDetails,
   setDocumentField,
   updateFormDocument,
   type Updater,
@@ -116,6 +121,92 @@ describe("send-document updates", () => {
     it("replaces a different counterparty", () => {
       const other = { lines: [], buyer: { ...acme, name: "Other" } };
       expect(applyCustomerParty("buyer", acme)(other).buyer).toEqual(acme);
+    });
+  });
+
+  describe("releaseCompanyDetails", () => {
+    const filled = {
+      companyKey: "seller" as const,
+      iban: "BE68539007547034",
+      number: "INV-7",
+      numberField: "invoiceNumber" as const,
+    };
+
+    it("drops the previous company's party, and the number and IBAN filled in for it", () => {
+      const draft = {
+        buyer: acme,
+        invoiceNumber: "INV-7",
+        lines: [{ name: "Consulting" }],
+        paymentMeans: [{ iban: "BE68539007547034", paymentMethod: "credit_transfer", reference: "" }],
+        seller: { ...acme, name: "Previous company" },
+      };
+
+      expect(releaseCompanyDetails(filled)(draft)).toEqual({
+        buyer: acme,
+        invoiceNumber: "",
+        lines: [{ name: "Consulting" }],
+        paymentMeans: [{ iban: "", paymentMethod: "credit_transfer", reference: "" }],
+      });
+    });
+
+    it("keeps a number and IBAN the user changed", () => {
+      const draft = {
+        invoiceNumber: "MY-1",
+        paymentMeans: [{ iban: "NL91ABNA0417164300", paymentMethod: "credit_transfer", reference: "" }],
+        seller: { ...acme, name: "Previous company" },
+      };
+
+      expect(releaseCompanyDetails(filled)(draft)).toEqual({
+        invoiceNumber: "MY-1",
+        paymentMeans: [{ iban: "NL91ABNA0417164300", paymentMethod: "credit_transfer", reference: "" }],
+      });
+    });
+
+    it("drops the buyer of a self-billing document and keeps its seller", () => {
+      const draft = { buyer: { ...acme, name: "Previous company" }, seller: acme };
+
+      expect(releaseCompanyDetails({ ...filled, companyKey: "buyer" })(draft)).toEqual({ seller: acme });
+    });
+
+    it("leaves a document without anything to drop unchanged", () => {
+      const draft = { invoiceNumber: "", lines: [] };
+
+      expect(releaseCompanyDetails(filled)(draft)).toBe(draft);
+    });
+  });
+
+  describe("company details", () => {
+    it("loads until both requests for the company have answered", () => {
+      const started = recordCompanyDetails("company-b", "company", "loading")(null);
+      const companyLoaded = recordCompanyDetails("company-b", "company", "loaded")(started);
+      const bothLoaded = recordCompanyDetails("company-b", "defaults", "loaded")(companyLoaded);
+
+      expect(companyDetailsStatus(started, "company-b")).toBe("loading");
+      expect(companyDetailsStatus(companyLoaded, "company-b")).toBe("loading");
+      expect(companyDetailsStatus(bothLoaded, "company-b")).toBe("loaded");
+    });
+
+    it("loads again for another company, ignoring what came back for the previous one", () => {
+      const loaded = recordCompanyDetails(
+        "company-a",
+        "defaults",
+        "loaded"
+      )(recordCompanyDetails("company-a", "company", "loaded")(null));
+
+      expect(companyDetailsStatus(loaded, "company-b")).toBe("loading");
+      expect(recordCompanyDetails("company-b", "company", "loaded")(loaded)).toEqual({
+        company: "loaded",
+        companyId: "company-b",
+      });
+    });
+
+    it("fails once both have answered and either failed", () => {
+      const failed = recordCompanyDetails("company-b", "company", "failed")(null);
+
+      expect(companyDetailsStatus(failed, "company-b")).toBe("loading");
+      expect(companyDetailsStatus(recordCompanyDetails("company-b", "defaults", "loaded")(failed), "company-b")).toBe(
+        "failed"
+      );
     });
   });
 });

@@ -2,6 +2,9 @@ import { checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/li
 import type { DocumentIncomingNotificationProps } from "@peppol/emails/document-incoming-notification";
 import type { DocumentOutgoingNotificationProps } from "@peppol/emails/document-outgoing-notification";
 import { getCompanyById } from "@peppol/data/companies";
+import { getTeamExtensionAndCompanyByCompanyId } from "@peppol/data/teams";
+import { getPeppolUse } from "@peppol/utils/playground";
+import { getCompanyIdentifiers } from "@peppol/data/company-identifiers";
 import {
   documentXmlAttachmentFilename,
   extractDocumentAttachments,
@@ -19,10 +22,7 @@ import type {
 import { db } from "@recommand/db";
 import { and, eq } from "drizzle-orm";
 import type { EventEnvelope } from "@core/lib/rules/types";
-
-function getAppBaseUrl() {
-  return (process.env.BASE_URL ?? "https://app.recommand.eu").replace(/\/$/, "");
-}
+import { appDocumentUrl, appUrl } from "@peppol/utils/app-urls";
 
 type RepositoryDocument = ParsedDocumentOf<AnyDocumentType>;
 
@@ -42,6 +42,8 @@ export async function buildIncomingDocumentNotificationProps(
       companyId: transmittedDocuments.companyId,
       type: transmittedDocuments.type,
       parsed: transmittedDocuments.parsed,
+      senderId: transmittedDocuments.senderId,
+      receiverId: transmittedDocuments.receiverId,
     })
     .from(transmittedDocuments)
     .where(eq(transmittedDocuments.id, event.aggregateId))
@@ -56,7 +58,7 @@ export async function buildIncomingDocumentNotificationProps(
     throw new Error(`Company not found for document ${document.id}`);
   }
 
-  const { documentNumber, amount, currency, senderName } =
+  const { documentNumber, amount, amountDue, currency, senderName } =
     getDocumentDetails(
       document.type,
       (document.parsed as RepositoryDocument | null | undefined) ?? null,
@@ -69,8 +71,13 @@ export async function buildIncomingDocumentNotificationProps(
     documentType: getDocumentType(document.type)?.translatableTitle ?? "Document",
     documentNumber,
     amount,
+    amountDue,
     currency,
-    documentUrl: `${getAppBaseUrl()}/transmitted-documents/${document.id}`,
+    documentUrl: appDocumentUrl(document.id),
+    senderAddress: document.senderId,
+    // These props are built for an email a rule sends, not the company's notification settings.
+    cause: "rule",
+    rulesUrl: appUrl("/webhooks"),
   };
 }
 
@@ -83,6 +90,8 @@ export async function buildOutgoingDocumentNotificationProps(
       companyId: transmittedDocuments.companyId,
       type: transmittedDocuments.type,
       parsed: transmittedDocuments.parsed,
+      senderId: transmittedDocuments.senderId,
+      receiverId: transmittedDocuments.receiverId,
     })
     .from(transmittedDocuments)
     .where(eq(transmittedDocuments.id, event.aggregateId))
@@ -97,7 +106,7 @@ export async function buildOutgoingDocumentNotificationProps(
     throw new Error(`Company not found for document ${document.id}`);
   }
 
-  const { documentNumber, amount, currency, receiverName } =
+  const { documentNumber, amount, amountDue, currency, receiverName } =
     getDocumentDetails(
       document.type,
       (document.parsed as RepositoryDocument | null | undefined) ?? null,
@@ -109,8 +118,12 @@ export async function buildOutgoingDocumentNotificationProps(
     documentType: getDocumentType(document.type)?.translatableTitle ?? "Document",
     documentNumber,
     amount,
+    amountDue,
     currency,
-    documentUrl: `${getAppBaseUrl()}/transmitted-documents/${document.id}`,
+    documentUrl: appDocumentUrl(document.id),
+    recipientAddress: document.receiverId,
+    cause: "rule",
+    rulesUrl: appUrl("/webhooks"),
     channel: getDocumentType(document.type)?.class === "reporting" ? "reporting" : "peppol",
   };
 }
@@ -132,6 +145,8 @@ export async function buildDocumentLabelNotificationProps(event: EventEnvelope) 
       companyId: transmittedDocuments.companyId,
       type: transmittedDocuments.type,
       parsed: transmittedDocuments.parsed,
+      senderId: transmittedDocuments.senderId,
+      receiverId: transmittedDocuments.receiverId,
     })
     .from(transmittedDocuments)
     .where(eq(transmittedDocuments.id, event.aggregateId))
@@ -169,7 +184,7 @@ export async function buildDocumentLabelNotificationProps(event: EventEnvelope) 
       getDocumentType(document?.type ?? payload?.docType ?? "")
         ?.translatableTitle ?? "Document",
     documentNumber,
-    documentUrl: `${getAppBaseUrl()}/transmitted-documents/${event.aggregateId}`,
+    documentUrl: appDocumentUrl(event.aggregateId),
   };
 }
 
@@ -181,15 +196,28 @@ export async function buildCompanyVerificationNotificationProps(event: EventEnve
         })
       : undefined;
 
-  const company = payload?.companyId
-    ? await getCompanyById(payload.companyId)
+  const found = payload?.companyId
+    ? await getTeamExtensionAndCompanyByCompanyId(payload.companyId)
     : null;
+  const company = found?.company ?? null;
+
+  const identifiers = company ? await getCompanyIdentifiers(company.id) : [];
+
+  const peppolUse = company
+    ? getPeppolUse({
+        isSmpRecipient: company.isSmpRecipient,
+        isPlayground: found?.teamExtension?.isPlayground,
+        useTestNetwork: found?.teamExtension?.useTestNetwork,
+      })
+    : undefined;
 
   return {
+    peppolUse,
     companyName: company?.name ?? payload?.companyId ?? "Unknown",
     companyUrl: payload?.companyId
-      ? `${getAppBaseUrl()}/companies/${payload.companyId}`
+      ? appUrl(`/companies/${payload.companyId}`)
       : null,
+    peppolIds: identifiers.map((identifier) => `${identifier.scheme}:${identifier.identifier}`),
   };
 }
 

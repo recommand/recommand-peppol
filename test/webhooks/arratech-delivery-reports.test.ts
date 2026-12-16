@@ -9,6 +9,10 @@ const testAp = "ap-test";
 
 const reports: unknown[] = [];
 const sent: unknown[] = [];
+let resolveEnvelope: (() => Promise<string | undefined>) | undefined;
+const fetchTransaction = mock(async (_path: string, _options: unknown) => ({
+  id: "tx-1", apId: testAp, docInstanceId: "env-1",
+}));
 let sentOutcome = "sent-by-us";
 const alerts: string[] = [];
 const alertMessages: string[] = [];
@@ -29,7 +33,8 @@ mock.module("@recommand/db", () => ({
 }));
 mock.module("@peppol/data/at/ap", () => ({ downloadBusinessDocument: async () => downloaded }));
 mock.module("@peppol/data/at/client", () => ({
-  getArratechConfig: (useTestNetwork: boolean) => ({ apRef: useTestNetwork ? testAp : productionAp }),
+  fetchArratechJson: fetchTransaction,
+  getArratechConfig: (useTestNetwork: boolean) => ({ orgId: "org", apRef: useTestNetwork ? testAp : productionAp }),
 }));
 mock.module("@peppol/data/provider-sent", () => ({
   recordProviderSentTransaction: async (transaction: unknown) => {
@@ -42,7 +47,8 @@ mock.module("@peppol/data/provider-sent", () => ({
 const model = await import("../../data/deliveries/model");
 mock.module("@peppol/data/deliveries", () => ({
   ...model,
-  applyProviderDeliveryReport: async (report: unknown) => {
+  applyProviderDeliveryReport: async (report: unknown, resolve?: typeof resolveEnvelope) => {
+    resolveEnvelope = resolve;
     reports.push(report);
     return "applied";
   },
@@ -102,6 +108,17 @@ beforeEach(() => {
 });
 
 describe("transaction.send_failed", () => {
+  it("recovers only the signed network's own transaction envelope", async () => {
+    await post(event({ id: "tx-1" }), testSecret);
+    expect(await resolveEnvelope?.()).toBe("env-1");
+    expect(fetchTransaction).toHaveBeenCalledWith("/orgs/org/transactions/tx-1",
+      expect.objectContaining({ useTestNetwork: true }));
+    await post(event({ id: "tx-1" }), productionSecret);
+    expect(await resolveEnvelope?.()).toBeUndefined();
+    await post(event({ id: "tx-2" }), testSecret);
+    expect(await resolveEnvelope?.()).toBeUndefined();
+  });
+
   it("fails the transaction's delivery with the provider's error mapped to a category", async () => {
     const result = await post(event(failedPayload), productionSecret);
 
@@ -306,6 +323,35 @@ describe("transaction.received", () => {
     expect(alerts).toEqual(["Arratech Receipt Failed"]);
   });
 
+  it("acknowledges a concurrent receipt only when the incoming transaction was stored", async () => {
+    downloaded = { body: "<Invoice />", contentType: "application/xml" };
+    receive = async () => {
+      storedIncoming = [{ id: "doc_other_request" }];
+      throw new Error("Insert failed", { cause: { code: "23505" } });
+    };
+
+    const result = await post(event(receivedPayload, "transaction.received"), productionSecret);
+
+    expect(result.status).toBe(200);
+    expect(result.body.message).toBe("Already processed");
+    expect(alerts).toEqual([]);
+  });
+
+  it("retries unrelated unique violations without disclosing query parameters", async () => {
+    downloaded = { body: "<Invoice />", contentType: "application/xml" };
+    receive = async () => {
+      throw Object.assign(new Error("params: private-invoice-xml"), { code: "23505" });
+    };
+
+    const result = await post(event(receivedPayload, "transaction.received"), productionSecret);
+
+    expect(result.status).toBe(500);
+    expect(alertMessages).toHaveLength(1);
+    expect(alertMessages[0]).toContain("tx-6");
+    expect(alertMessages[0]).not.toContain("private-invoice-xml");
+    expect(JSON.stringify(result.body)).not.toContain("private-invoice-xml");
+  });
+
   it("acknowledges a transaction it already received without receiving it again", async () => {
     storedIncoming = [{ id: "doc_1" }];
     let received = 0;
@@ -343,6 +389,23 @@ describe("transaction.receive_failed", () => {
     expect(alertMessages[0]).toContain("Exemple SARL (company c_fr, team team_fr)");
     expect(alertMessages[0]).toContain("TXE-1004 (VALIDATION_ERROR)");
     expect(reports).toEqual([]);
+  });
+
+  it("reports an unmatched identifier without claiming ownership or relaying free-form provider text", async () => {
+    const result = await post(event(receiveFailed, "transaction.receive_failed"), productionSecret);
+
+    expect(result.status).toBe(200);
+    expect(alertMessages).toHaveLength(1);
+    expect(alertMessages[0]).toContain("0225:987654321 (production)");
+    expect(alertMessages[0]).toContain("TXE-1004 (VALIDATION_ERROR)");
+    expect(alertMessages[0]).not.toContain(receiveFailed.serviceError.message);
+  });
+
+  it("rejects receive failures signed for a different network", async () => {
+    const result = await post(event(receiveFailed, "transaction.receive_failed"), testSecret);
+
+    expect(result.status).toBe(401);
+    expect(alerts).toEqual([]);
   });
 
   it("alerts for a minimal report without addressing or details, on the network of the signature", async () => {

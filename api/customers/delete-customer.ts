@@ -9,18 +9,20 @@ import { z } from "zod";
 import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
+import { irreversible } from "@peppol/utils/openapi";
 import {
   describeErrorResponse,
   describeSuccessResponse,
 } from "@core/lib/api-docs";
 import { UserFacingError } from "@peppol/utils/util";
 import { customerIdParamSchema } from "./shared";
-import { requireIntegrationSupportedTeamAccess } from "@peppol/utils/auth-middleware";
+import { requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
 const deleteCustomerRouteDescription = describeRoute({
   operationId: "deleteCustomer",
+  ...irreversible,
   description: "Delete a customer",
   summary: "Delete Customer",
   tags: ["Customers"],
@@ -47,7 +49,8 @@ type DeleteCustomerContext = Context<
 
 const _deleteCustomerMinimal = server.delete(
   "/customers/:customerId",
-  requireIntegrationSupportedTeamAccess(),
+  requireIntegrationSupportedTeamAccess({ documentTeamHeader: true }),
+  requirePermission("exchange.customers.delete"),
   deleteCustomerRouteDescription,
   zodValidator("param", customerIdParamSchema),
   _deleteCustomerImplementation
@@ -56,6 +59,7 @@ const _deleteCustomerMinimal = server.delete(
 const _deleteCustomer = server.delete(
   "/:teamId/customers/:customerId",
   requireIntegrationSupportedTeamAccess(),
+  requirePermission("exchange.customers.delete"),
   describeRoute({ hide: true }),
   zodValidator("param", deleteCustomerParamSchemaWithTeamId),
   _deleteCustomerImplementation

@@ -19,7 +19,8 @@ import {
  */
 export type RecipientCapabilities = {
   supportsDocType(docTypeId: string): boolean;
-  getProcessIds(docTypeId: string): Promise<string[]>;
+  /** An empty list rules out the process. Null means the metadata lookup failed. */
+  getProcessIds(docTypeId: string): Promise<string[] | null>;
 };
 
 /** How long a looked-up participant stays usable, so a batch of sends pays for one lookup. */
@@ -90,7 +91,7 @@ async function getSmpCapabilities(options: {
     }
   }
 
-  const processIdsByDocType = new Map<string, Promise<string[]>>();
+  const processIdsByDocType = new Map<string, Promise<string[] | null>>();
 
   return {
     supportsDocType: (docTypeId) => referenceByDocType.has(docTypeId),
@@ -109,7 +110,8 @@ async function getSmpCapabilities(options: {
           `Failed to read service metadata for ${docTypeId}:`,
           error,
         );
-        return [] as string[];
+        processIdsByDocType.delete(docTypeId);
+        return null;
       });
       processIdsByDocType.set(docTypeId, processIds);
       return processIds;

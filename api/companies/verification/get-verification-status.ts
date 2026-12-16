@@ -8,6 +8,7 @@ import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { UserFacingError } from "@peppol/utils/util";
 import { getArratechVerificationProgress } from "@peppol/data/at/kyc-onboarding-state";
+import { getCompanyIdentifiers } from "@peppol/data/company-identifiers";
 
 const server = new Server();
 
@@ -48,6 +49,12 @@ async function _getVerificationStatusImplementation(c: GetVerificationStatusCont
             errorMessage: verificationLog.arratechOnboarding || withdrawn ? null : verificationLog.errorMessage,
             companyName: company.name,
             companyId: company.id,
+            // The addresses a verified company is active under.
+            peppolIdentifiers: verificationLog.status === "verified"
+                ? (await getCompanyIdentifiers(company.id)).map(({ scheme, identifier }) => ({ scheme, identifier }))
+                : [],
+            // Whether the representative signed a mandate in this session.
+            mandateSigned: verificationLog.mandateAcceptedAt !== null,
             // Where an old link leads on to, so the page shows the company's
             // verification as it stands instead of stopping at the old outcome.
             followUp: await getVerificationFollowUp(verificationLog, company),

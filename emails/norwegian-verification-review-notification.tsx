@@ -1,5 +1,13 @@
-import { Text } from "@react-email/components";
-import { EmailLayout, EmailHeading, InfoSection } from "@core/emails/components/shared";
+import {
+  EmailDetails,
+  EmailHeading,
+  EmailLayout,
+  EmailLink,
+  EmailStatus,
+  EmailText,
+  InfoSection,
+  Text,
+} from "@core/emails/components/shared";
 
 // Sent to support only, so it is not translated.
 
@@ -22,36 +30,48 @@ export const NorwegianVerificationReviewNotification = ({
   representativeName = "Ola Hansen",
   finding = "They may only sign jointly with others (Styret i fellesskap).",
 }: NorwegianVerificationReviewNotificationProps) => (
-  <EmailLayout preview={`Manual review: ${representativeName} for ${companyName}`}>
-    <EmailHeading>Norwegian verification needs manual review</EmailHeading>
-    <Text className="mb-4">
-      {representativeName} passed the identity check for {companyName}, but Enhetsregisteret does not confirm that
-      they may act for it on their own. The verification is held under review; the company is not verified until
-      support decides.
-    </Text>
+  <EmailLayout
+    preview={`Manual review: ${representativeName} for ${companyName}`}
+    reason="You receive this email because support decides Norwegian verifications that Enhetsregisteret does not confirm."
+  >
+    <EmailStatus tone="warning">Manual review</EmailStatus>
+    <EmailHeading>{`Check whether ${representativeName} may act for ${companyName}`}</EmailHeading>
+    <EmailText>
+      {representativeName} passed the identity check for {companyName}, but Enhetsregisteret does not confirm that they
+      may act for it on their own. The verification is held under review; the company is not verified until support
+      decides.
+    </EmailText>
+    <EmailText>
+      <strong>Finding:</strong> {finding}
+    </EmailText>
+    <EmailDetails
+      items={[
+        { label: "Company", value: companyName },
+        { label: "Company ID", value: companyId, mono: true },
+        { label: "Team", value: teamId, mono: true },
+        { label: "Organisation number", value: `0192:${organisationNumber}`, mono: true },
+        { label: "Verification session", value: sessionId, mono: true },
+      ]}
+    />
     <InfoSection>
-      <Text className="my-1">Finding: {finding}</Text>
-      <Text className="my-1">Company: {companyName} ({companyId})</Text>
-      <Text className="my-1">Team: {teamId}</Text>
-      <Text className="my-1">Organisation number: 0192:{organisationNumber}</Text>
-      <Text className="my-1">Verification session: {sessionId}</Text>
+      <Text style={{ margin: 0, fontSize: "15px", lineHeight: "20px" }}>
+        Check who may sign at{" "}
+        <EmailLink href={`https://data.brreg.no/fullmakt/enheter/${organisationNumber}/signatur`}>signatur</EmailLink>{" "}
+        and{" "}
+        <EmailLink href={`https://data.brreg.no/fullmakt/enheter/${organisationNumber}/prokura`}>prokura</EmailLink>.
+        Where only a combination of people may sign, get the consent of the others first. Then decide the session with{" "}
+        <code>support complete-verification {sessionId} --status verified --confirm</code> (or{" "}
+        <code>--status rejected</code>).
+      </Text>
     </InfoSection>
-    <Text className="mb-4">
-      Check who may sign at{" "}
-      <a href={`https://data.brreg.no/fullmakt/enheter/${organisationNumber}/signatur`}>signatur</a> and{" "}
-      <a href={`https://data.brreg.no/fullmakt/enheter/${organisationNumber}/prokura`}>prokura</a>. Where only a
-      combination of people may sign, get the consent of the others first. Then decide the session with{" "}
-      <code>support complete-verification {sessionId} --status verified --confirm</code> (or{" "}
-      <code>--status rejected</code>).
-    </Text>
   </EmailLayout>
 );
 
 NorwegianVerificationReviewNotification.PreviewProps = {
   companyName: "Nordlys Handel AS",
-  companyId: "c_01EXAMPLE",
-  teamId: "team_01EXAMPLE",
-  sessionId: "cvl_01EXAMPLE",
+  companyId: "c_01JX4M2Q",
+  teamId: "team_01JX4M2Q",
+  sessionId: "cvl_01JX4M2Q",
   organisationNumber: "923609016",
   representativeName: "Ola Hansen",
   finding: "They may only sign jointly with others (Styret i fellesskap).",

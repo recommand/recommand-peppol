@@ -7,6 +7,12 @@ import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@c
 import { describeRoute } from "hono-openapi";
 import {
   getTransmittedDocuments,
+  getTransmittedDocumentsFeed,
+  InvalidDocumentCursorError,
+  TRANSMITTED_DOCUMENT_OUTCOMES,
+  TRANSMITTED_DOCUMENT_SORTS,
+  type TransmittedDocumentOutcome,
+  type TransmittedDocumentSort,
 } from "@peppol/data/transmitted-documents";
 import {
   booleanQuerySchema,
@@ -15,12 +21,10 @@ import {
   paginationQuery,
   paginationResponse,
 } from "@core/lib/api-docs";
-import { requireDocumentAccess, requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
 import {
-  deliveryStatusSchema,
-  documentDirectionSchema,
+  transmittedDocumentFilters,
   transmittedDocumentResponse,
-  transmittedDocumentTypeSchema,
 } from "./shared";
 import { withFrenchReportingStatus } from "@peppol/data/fr-reporting-submissions";
 import { withDocumentDeliveries } from "@peppol/data/deliveries";
@@ -47,7 +51,22 @@ const getTransmittedDocumentsRouteDescription = describeRoute({
   },
 });
 
-const getTransmittedDocumentsQuerySchema = paginationQuery({ defaultLimit: 10, maxLimit: 200 }).extend({
+const transmittedDocumentSortSchema = z.enum(TRANSMITTED_DOCUMENT_SORTS).openapi({
+  description: "The order documents are sorted in; a leading `-` sorts descending.",
+  ref: "TransmittedDocumentSort",
+});
+
+const transmittedDocumentOutcomeSchema = z.enum(TRANSMITTED_DOCUMENT_OUTCOMES).openapi({
+  description: "Filter outgoing documents by their summarised delivery outcome.",
+  ref: "TransmittedDocumentOutcome",
+});
+
+const transmittedDocumentValidationFilterSchema = z.enum(["invalid", "not_supported", "error"]).openapi({
+  description: "Filter documents by their validation outcome.",
+  ref: "TransmittedDocumentValidationFilter",
+});
+
+const sharedDocumentListQueryFields = transmittedDocumentFilters.extend({
   companyId: z
     .union([z.string(), z.array(z.string())])
     .optional()
@@ -60,34 +79,11 @@ const getTransmittedDocumentsQuerySchema = paginationQuery({ defaultLimit: 10, m
     .openapi({
       description: "Filter documents by label ID",
     }),
-  direction: documentDirectionSchema.optional().openapi({
-    description: "Filter documents by direction (incoming or outgoing)",
-  }),
-  search: z.string().optional().openapi({
-    description: "Search term to filter documents",
-    examples: ["invoice"],
-  }),
-  type: transmittedDocumentTypeSchema.optional().openapi({
-    description: "Filter documents by type",
-    examples: ["invoice"],
-  }),
-  from: z.coerce.date().optional().openapi({
-    description: "Filter documents created from this timestamp (inclusive). ISO 8601 format.",
-    examples: ["2024-01-01T00:00:00Z"],
-  }),
-  to: z.coerce.date().optional().openapi({
-    description: "Filter documents created until this timestamp (exclusive). ISO 8601 format.",
-    examples: ["2024-12-31T23:59:59Z"],
-  }),
   isUnread: booleanQuerySchema.optional().openapi({
     description: "Filter documents by read status: true for unread documents (readAt is null), false for read documents.",
   }),
   envelopeId: z.string().optional().openapi({
     description: "Filter documents by envelope ID (Standard Business Document Header Instance Identifier)",
-  }),
-  deliveryStatus: deliveryStatusSchema.optional().openapi({
-    description: "Filter outgoing documents by their summarised delivery status: `delivered` (confirmed on at least one channel), `failed` (every delivery failed) or `pending` (still awaiting confirmation). Documents without deliveries never match.",
-    examples: ["failed"],
   }),
   deliveryFailed: booleanQuerySchema.optional().openapi({
     description: "When true, only documents with at least one failed delivery, whatever their other deliveries did. Use it to find the sends that need attention.",
@@ -110,31 +106,175 @@ const getTransmittedDocumentsQuerySchema = paginationQuery({ defaultLimit: 10, m
   }),
 });
 
-type GetTransmittedDocumentsContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, {in: { query: z.input<typeof getTransmittedDocumentsQuerySchema> }, out: { query: z.infer<typeof getTransmittedDocumentsQuerySchema> } }>;
+const getTransmittedDocumentsQuerySchema = paginationQuery({ defaultLimit: 10, maxLimit: 200 }).merge(sharedDocumentListQueryFields);
+
+/**
+ * The web app's own list, which also sorts and filters on the status its
+ * documents view shows. Not part of the documented API.
+ */
+const getConsoleDocumentsQuerySchema = getTransmittedDocumentsQuerySchema.extend({
+  sort: transmittedDocumentSortSchema.optional(),
+  outcome: transmittedDocumentOutcomeSchema.optional(),
+  validation: transmittedDocumentValidationFilterSchema.optional(),
+});
+
+const getDocumentsFeedQuerySchema = sharedDocumentListQueryFields.extend({
+  limit: z.coerce.number().int().min(1).max(200).default(50).openapi({
+    description: "The maximum number of documents to return in this batch.",
+    examples: [50],
+  }),
+  cursor: z.string().optional().openapi({
+    description: "Opaque cursor returned by the previous batch to fetch the next set of documents.",
+  }),
+  sort: transmittedDocumentSortSchema.optional(),
+  outcome: transmittedDocumentOutcomeSchema.optional(),
+  validation: transmittedDocumentValidationFilterSchema.optional(),
+});
+
+const getDocumentsFeedRouteDescription = describeRoute({
+  hide: true,
+  operationId: "listDocumentsFeed",
+  summary: "List Documents Feed",
+  description: "Get a cursor-paginated feed of transmitted documents for infinite scrolling.",
+  tags: ["Documents"],
+  responses: {
+    ...describeSuccessResponse(
+      "Successfully retrieved transmitted documents feed",
+      z.object({
+        documents: z.array(transmittedDocumentSummaryResponse).openapi({ description: "The documents in this batch." }),
+        nextCursor: z.string().nullable().openapi({ description: "Cursor for the next batch, or null when no more documents remain." }),
+        hasMore: z.boolean().openapi({ description: "Whether more documents exist after this batch." }),
+        total: z.number().int().nullable().openapi({ description: "Total matching documents, returned on the initial request without a cursor." }),
+      })
+    ),
+    ...describeErrorResponse(400, "Invalid cursor"),
+    ...describeErrorResponse(401, "Unauthorized"),
+    ...describeErrorResponse(500, "Failed to fetch transmitted documents"),
+  },
+});
+
+type ListContext<Schema extends z.ZodTypeAny> = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, {in: { query: z.input<Schema> }, out: { query: z.infer<Schema> } }>;
 
 const _transmittedDocumentsMinimal = server.get(
     "/documents",
-    requireIntegrationSupportedTeamAccess(),
+    requireIntegrationSupportedTeamAccess({ documentTeamHeader: true }),
     requireDocumentAccess(),
+    requirePermission("exchange.documents.read"),
     getTransmittedDocumentsRouteDescription,
     zodValidator("query", getTransmittedDocumentsQuerySchema),
-    _getTransmittedDocumentsImplementation,
+    (c: ListContext<typeof getTransmittedDocumentsQuerySchema>) =>
+      _getTransmittedDocumentsImplementation(c, c.req.valid("query")),
+);
+
+const _transmittedDocumentsFeed = server.get(
+    "/:teamId/documents/feed",
+    requireIntegrationSupportedTeamAccess(),
+    requireDocumentAccess(),
+    requirePermission("exchange.documents.read"),
+    getDocumentsFeedRouteDescription,
+    zodValidator("query", getDocumentsFeedQuerySchema),
+    (c: ListContext<typeof getDocumentsFeedQuerySchema>) =>
+      _getTransmittedDocumentsFeedImplementation(c, c.req.valid("query")),
 );
 
 const _transmittedDocuments = server.get(
     "/:teamId/documents",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
+    requirePermission("exchange.documents.read"),
     describeRoute({hide: true}),
-    zodValidator("query", getTransmittedDocumentsQuerySchema),
-    _getTransmittedDocumentsImplementation,
+    zodValidator("query", getConsoleDocumentsQuerySchema),
+    (c: ListContext<typeof getConsoleDocumentsQuerySchema>) =>
+      _getTransmittedDocumentsImplementation(c, c.req.valid("query")),
 );
 
-async function _getTransmittedDocumentsImplementation(c: GetTransmittedDocumentsContext) {
+async function _getTransmittedDocumentsFeedImplementation(
+  c: Context,
+  query: z.infer<typeof getDocumentsFeedQuerySchema>
+) {
   try {
-    const { page, limit, companyId, labelId, direction, search, type, from, to, isUnread, envelopeId, deliveryStatus, deliveryFailed, excludeAttachments } = c.req.valid("query");
+    const {
+      limit,
+      cursor,
+      companyId,
+      labelId,
+      direction,
+      search,
+      type,
+      from,
+      to,
+      isUnread,
+      envelopeId,
+      deliveryStatus,
+      deliveryFailed,
+      excludeAttachments,
+      sort,
+      outcome,
+      validation,
+    } = query;
+
+    const { documents, nextCursor, hasMore, total } = await getTransmittedDocumentsFeed(
+      (c as ListContext<typeof getDocumentsFeedQuerySchema>).var.team.id,
+      {
+        limit,
+        cursor,
+        companyId: Array.isArray(companyId)
+          ? companyId
+          : companyId
+            ? [companyId]
+            : undefined,
+        labelId: Array.isArray(labelId)
+          ? labelId
+          : labelId
+            ? [labelId]
+            : undefined,
+        direction,
+        search,
+        type,
+        from,
+        to,
+        isUnread,
+        envelopeId,
+        deliveryStatus,
+        deliveryFailed,
+        outcome,
+        validation,
+        excludeAttachments,
+        sort,
+      }
+    );
+
+    return c.json(
+      actionSuccess({
+        documents: await withDocumentDeliveries(await withFrenchReportingStatus(documents)),
+        nextCursor,
+        hasMore,
+        total,
+      })
+    );
+  } catch (error) {
+    if (error instanceof InvalidDocumentCursorError) {
+      return c.json(actionFailure(error.message), 400);
+    }
+    return c.json(
+      actionFailure("Failed to fetch transmitted documents"),
+      500
+    );
+  }
+}
+
+async function _getTransmittedDocumentsImplementation(
+  c: Context,
+  query: z.infer<typeof getTransmittedDocumentsQuerySchema> & {
+    sort?: TransmittedDocumentSort;
+    outcome?: TransmittedDocumentOutcome;
+    validation?: "invalid" | "not_supported" | "error";
+  }
+) {
+  try {
+    const { page, limit, companyId, labelId, direction, search, type, from, to, isUnread, envelopeId, deliveryStatus, deliveryFailed, excludeAttachments, sort, outcome, validation } = query;
     const { documents, total } = await getTransmittedDocuments(
-      c.var.team.id,
+      (c as ListContext<typeof getTransmittedDocumentsQuerySchema>).var.team.id,
       {
         page,
         limit,
@@ -157,7 +297,10 @@ async function _getTransmittedDocumentsImplementation(c: GetTransmittedDocuments
         envelopeId,
         deliveryStatus,
         deliveryFailed,
+        outcome,
+        validation,
         excludeAttachments,
+        sort,
       }
     );
 
@@ -182,6 +325,7 @@ async function _getTransmittedDocumentsImplementation(c: GetTransmittedDocuments
 
 export type ListTransmittedDocuments =
   | typeof _transmittedDocuments
+  | typeof _transmittedDocumentsFeed
   | typeof _transmittedDocumentsMinimal;
 
 export default server;

@@ -1,4 +1,4 @@
-import { requireTeamAccess, type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
+import type { AuthenticatedTeamContext, AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import {
     updateCompany,
 } from "@peppol/data/companies";
@@ -14,6 +14,7 @@ import type { CompanyAccessContext } from "@peppol/utils/auth-middleware";
 import { cleanEnterpriseNumber, cleanVatNumber, UserFacingError } from "@peppol/utils/util";
 import { zodValidIsoIcdSchemeIdentifiers } from "@peppol/utils/iso-icd-scheme-identifiers";
 import { audit } from "@core/lib/audit";
+import { requirePermission, requireTeamAccess } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -59,6 +60,8 @@ const updateCompanyJsonBodySchema = z.object({
     email: z.string().email().or(z.literal("")).nullish().transform((val) => val?.trim() === "" ? null : val),
     phone: z.string().nullish().transform((val) => val?.trim() === "" ? null : val),
     isSmpRecipient: z.boolean().optional(),
+}).openapi({
+    description: "The company details to change. Fields you leave out keep their current value.",
 });
 
 type UpdateCompanyContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { param: z.input<typeof updateCompanyParamSchemaWithTeamId>, json: z.input<typeof updateCompanyJsonBodySchema> }, out: { param: z.infer<typeof updateCompanyParamSchemaWithTeamId>, json: z.infer<typeof updateCompanyJsonBodySchema> } }>;
@@ -66,6 +69,7 @@ type UpdateCompanyContext = Context<AuthenticatedUserContext & AuthenticatedTeam
 const _updateCompanyMinimal = server.put(
     "/companies/:companyId",
     requireTeamAccess(),
+    requirePermission("exchange.companies.write"),
     updateCompanyRouteDescription,
     zodValidator("param", updateCompanyParamSchema),
     zodValidator("json", updateCompanyJsonBodySchema),
@@ -75,6 +79,7 @@ const _updateCompanyMinimal = server.put(
 const _updateCompany = server.put(
     "/:teamId/companies/:companyId",
     requireTeamAccess(),
+    requirePermission("exchange.companies.write"),
     describeRoute({ hide: true }),
     zodValidator("param", updateCompanyParamSchemaWithTeamId),
     zodValidator("json", updateCompanyJsonBodySchema),

@@ -154,7 +154,7 @@ const franceCdarReasonCodeDescription = `Coded reason for the invoice lifecycle 
 
 The \`IRR_*\` codes are the reasons for an inadmissible file (\`501\`). The public-sector refusal codes are set by the public invoicing portal, and the codes for a rejected lifecycle status (\`REJ_INC\`, \`REJ_INEX\`, \`REJ_RG\`, \`REJ_HAB\`, \`REJ_ENCAISSEMENT\`) by the platform that rejects it; both only appear in CDARs you receive.
 
-When sending, statuses \`200\`, \`206\`, \`207\`, \`208\`, \`210\`, \`213\`, \`221\` and \`501\` accept only the codes the French rules list for them (BR-FR-CDV-CL-09). A refusal (\`210\`) accepts \`TX_TVA_ERR\`, \`MONTANTTOTAL_ERR\`, \`CALCUL_ERR\`, \`NON_CONFORME\`, \`DOUBLON\`, \`DEST_ERR\`, \`TRANSAC_INC\`, \`EMMET_INC\`, \`CONTRAT_TERM\`, \`DOUBLE_FACT\`, \`CMD_ERR\`, \`ADR_ERR\` and \`REF_CT_ABSENT\`, so not \`AUTRE\`.`;
+When sending, statuses \`206\`, \`207\`, \`208\` and \`210\` accept only the codes the French rules list for them (BR-FR-CDV-CL-09). A refusal (\`210\`) accepts \`TX_TVA_ERR\`, \`MONTANTTOTAL_ERR\`, \`CALCUL_ERR\`, \`NON_CONFORME\`, \`DOUBLON\`, \`DEST_ERR\`, \`TRANSAC_INC\`, \`EMMET_INC\`, \`CONTRAT_TERM\`, \`DOUBLE_FACT\`, \`CMD_ERR\`, \`ADR_ERR\` and \`REF_CT_ABSENT\`, so not \`AUTRE\`.`;
 
 export const franceCdarStatusCodeSchema = z.enum([
   "200", // Submitted
@@ -475,31 +475,6 @@ function refineSendFranceCdarReasonCode(
   }
 }
 
-// BR-FR-CDV-07: at phase 305 the issuer legal ID is omitted unless the CDAR is
-// addressed to the PPF (recipient role DFH). Only on sending: the official
-// schematron does not enforce this, and platforms put their PA matricule (0238) or
-// their own SIREN there in the CDARs they send.
-function refineSendFranceCdarIssuerLegalId(
-  data: Pick<
-    z.infer<typeof franceCdarObjectSchema>,
-    "phase" | "recipientRole" | "issuerLegalId"
-  >,
-  ctx: z.RefinementCtx
-) {
-  if (
-    data.phase === "305" &&
-    data.recipientRole !== "DFH" &&
-    data.issuerLegalId
-  ) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["issuerLegalId"],
-      message:
-        "issuerLegalId must be omitted when phase is 305 unless recipientRole is DFH",
-    });
-  }
-}
-
 // The statuses a platform sets while it transmits a file, as opposed to the
 // statuses a party sets while it processes the invoice (XP Z12-012, "Acteurs CDV").
 const franceCdarTransmissionStatusCodes = new Set([
@@ -512,6 +487,78 @@ const franceCdarTransmissionStatusCodes = new Set([
   "501",
   "601",
 ]);
+
+// Transmission statuses record what a platform did with the file: submitted, issued,
+// received, made available, rejected, misrouted or inadmissible. The platform that
+// handled the file sets them, and the platform a company sends through generates them
+// itself, so a company never sends one. 601 is refused separately, as a status on a
+// lifecycle status message.
+const platformOnlyStatusCodes: ReadonlySet<string> = new Set(
+  [...franceCdarTransmissionStatusCodes].filter((statusCode) => statusCode !== "601")
+);
+
+// BR-FR-CDV-CL-02 and BR-FR-CDV-CL-03: at phase 305 the sender and the issuer of the
+// status are a platform (WK). At phase 23 they are a party to the invoice or its agent;
+// the sender may also be a platform sending on that party's behalf, and neither is the
+// PPF (DFH).
+const processingPhaseSenderRoles: ReadonlySet<string> = new Set(["BY", "AB", "DL", "SE", "SR", "WK", "PE", "PR", "II", "IV"]);
+const processingPhaseIssuerRoles: ReadonlySet<string> = new Set(["BY", "AB", "DL", "SE", "SR", "PE", "PR", "II", "IV"]);
+
+// Only on sending: a received CDAR is stored as it arrived, and the platforms that set
+// transmission statuses are the ones that send them to us.
+function refineSendFranceCdarStatusAndRoles(
+  data: Pick<
+    z.infer<typeof franceCdarObjectSchema>,
+    "statusCode" | "phase" | "senderRole" | "issuerRole"
+  >,
+  ctx: z.RefinementCtx
+) {
+  if (data.statusCode === LIFECYCLE_STATUS_REJECTED_STATUS_CODE) return;
+  if (platformOnlyStatusCodes.has(data.statusCode)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["statusCode"],
+      message: `Status ${data.statusCode} is a transmission status that only a platform sets and cannot be sent`,
+    });
+    return;
+  }
+
+  const expectedPhase = getFranceCdarPhaseForStatus(data.statusCode);
+  if (data.phase !== expectedPhase) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["phase"],
+      message: `phase must be ${expectedPhase} for status ${data.statusCode}`,
+    });
+  }
+
+  if (data.phase === "305") {
+    for (const field of ["senderRole", "issuerRole"] as const) {
+      if (data[field] !== "WK") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: `${field} must be WK when phase is 305 (${field === "senderRole" ? "BR-FR-CDV-CL-02" : "BR-FR-CDV-CL-03"})`,
+        });
+      }
+    }
+    return;
+  }
+  if (!processingPhaseSenderRoles.has(data.senderRole)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["senderRole"],
+      message: `senderRole ${data.senderRole} is not allowed when phase is 23 (BR-FR-CDV-CL-02). Allowed: ${[...processingPhaseSenderRoles].join(", ")}`,
+    });
+  }
+  if (!processingPhaseIssuerRoles.has(data.issuerRole)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["issuerRole"],
+      message: `issuerRole ${data.issuerRole} is not allowed when phase is 23 (BR-FR-CDV-CL-03). Allowed: ${[...processingPhaseIssuerRoles].join(", ")}`,
+    });
+  }
+}
 
 export function getFranceCdarPhaseForStatus(
   statusCode: z.infer<typeof franceCdarStatusCodeSchema>
@@ -582,7 +629,7 @@ ${franceCdarRoleCodeDescription}`,
   }),
   issuerLegalId: franceCdarLegalIdSchema.optional().openapi({
     description:
-      "Legal identifier of the party setting the status. Required when phase is 23. When sending, it must be omitted when phase is 305 unless recipientRole is DFH; a received CDAR may carry the identifier of the platform that set a phase-305 status.",
+      "Legal identifier of the party setting the status. Required when phase is 23. A received CDAR may carry the identifier of the platform that set a phase-305 status.",
     examples: ["200000008"],
   }),
   issuerLegalIdScheme: franceCdarIdentifierSchemeSchema.optional().openapi({
@@ -816,10 +863,16 @@ export const sendFranceCdarSchema = franceCdarObjectSchema
       description:
         "Date and time at which the status was set. If not provided, the issue date and time of the CDAR is used.",
     }),
+    statusCode: franceCdarStatusCodeSchema.openapi({
+      description: `${franceCdarStatusCodeDescription}
+
+When sending, only the processing statuses can be used: \`204\`, \`205\`, \`206\`, \`207\`, \`208\`, \`209\`, \`210\`, \`211\`, \`212\`, \`214\`, \`220\`, \`224\`, \`225\`, \`226\`, \`227\` and \`228\`. The transmission statuses (\`200\`, \`201\`, \`202\`, \`203\`, \`213\`, \`221\`, \`501\` and \`601\`) are set by the platforms that transmit the invoice, which generate them themselves.`,
+      examples: ["205"],
+    }),
     phase: franceCdarPhaseSchema.optional().openapi({
       description: `${franceCdarPhaseDescription}
 
-Defaults to \`305\` for statuses \`200\`, \`201\`, \`202\`, \`203\`, \`213\`, \`221\` and \`501\`; otherwise defaults to \`23\`.`,
+Defaults to \`23\`, the phase of every status that can be sent. The sender role and issuer role follow BR-FR-CDV-CL-02 and BR-FR-CDV-CL-03: neither may be \`DFH\`, and the issuer role may not be \`WK\`.`,
       examples: ["23"],
     }),
   })
@@ -832,8 +885,8 @@ Defaults to \`305\` for statuses \`200\`, \`201\`, \`202\`, \`203\`, \`213\`, \`
     // Only on sending: a received CDAR is stored as it arrived, even when its
     // sender used a reason code the current rules no longer accept for its status.
     refineSendFranceCdarReasonCode(data, ctx);
-    refineSendFranceCdarIssuerLegalId(data, ctx);
     refineSendFranceCdarSubject(data, ctx);
+    refineSendFranceCdarStatusAndRoles(data, ctx);
   })
   .openapi({
     ref: "SendFranceCdar",

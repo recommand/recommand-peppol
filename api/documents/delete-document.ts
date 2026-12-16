@@ -1,11 +1,12 @@
-import { requireDocumentAccess } from "@peppol/utils/auth-middleware";
+import { requireDocumentAccess, requirePermission, requireTeamAccess } from "@peppol/utils/auth-middleware";
 import { Server, type Context } from "@recommand/lib/api";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
-import { requireTeamAccess, type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
+import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { describeRoute } from "hono-openapi";
+import { irreversible } from "@peppol/utils/openapi";
 import {
     deleteTransmittedDocument,
 } from "@peppol/data/transmitted-documents";
@@ -20,6 +21,7 @@ const server = new Server();
 
 const deleteTransmittedDocumentRouteDescription = describeRoute({
     operationId: "deleteDocument",
+    ...irreversible,
     description: "Permanently delete a document and everything stored with it: its XML, its attachments and its original payload. This cannot be undone, and the document disappears from the list, inbox and export endpoints. Deleting a document does not withdraw anything from the Peppol network; a document that was transmitted has already reached its recipient. Deleting an ID that does not exist, or that was deleted before, also succeeds, so a retried delete is safe.",
     summary: "Delete Document",
     tags: ["Documents"],
@@ -46,6 +48,7 @@ const _deleteTransmittedDocumentMinimal = server.delete(
     "/documents/:documentId",
     requireTeamAccess(),
     requireDocumentAccess(),
+    requirePermission("exchange.documents.delete"),
     deleteTransmittedDocumentRouteDescription,
     zodValidator("param", deleteTransmittedDocumentParamSchema),
     _deleteTransmittedDocumentImplementation,
@@ -55,6 +58,7 @@ const _deleteTransmittedDocument = server.delete(
     "/:teamId/documents/:documentId",
     requireTeamAccess(),
     requireDocumentAccess(),
+    requirePermission("exchange.documents.delete"),
     describeRoute({hide: true}),
     zodValidator("param", deleteTransmittedDocumentParamSchemaWithTeamId),
     _deleteTransmittedDocumentImplementation,

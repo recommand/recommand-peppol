@@ -8,7 +8,7 @@ import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { requireCompanyAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireCompanyAccess, requirePermission } from "@peppol/utils/auth-middleware";
 import { companyIdentifierResponse } from "./shared";
 import type { AuthenticatedUserContext, AuthenticatedTeamContext } from "@core/lib/auth-middleware";
 import { UserFacingError } from "@peppol/utils/util";
@@ -48,6 +48,8 @@ const updateIdentifierJsonBodySchema = z.object({
     identifier: z.string().min(1, "Identifier is required").openapi({
         description: "The value of the identifier",
     }),
+}).openapi({
+    description: "The scheme and value that replace the identifier's current ones.",
 });
 
 type UpdateIdentifierContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { param: z.input<typeof updateIdentifierParamSchemaWithTeamId>, json: z.input<typeof updateIdentifierJsonBodySchema> }, out: { param: z.infer<typeof updateIdentifierParamSchemaWithTeamId>, json: z.infer<typeof updateIdentifierJsonBodySchema> } }>;
@@ -55,6 +57,7 @@ type UpdateIdentifierContext = Context<AuthenticatedUserContext & AuthenticatedT
 const _updateIdentifierMinimal = server.put(
     "/companies/:companyId/identifiers/:identifierId",
     requireCompanyAccess(),
+    requirePermission("exchange.identifiers.write"),
     updateIdentifierRouteDescription,
     zodValidator("param", updateIdentifierParamSchema),
     zodValidator("json", updateIdentifierJsonBodySchema),
@@ -64,6 +67,7 @@ const _updateIdentifierMinimal = server.put(
 const _updateIdentifier = server.put(
     "/:teamId/companies/:companyId/identifiers/:identifierId",
     requireCompanyAccess(),
+    requirePermission("exchange.identifiers.write"),
     describeRoute({ hide: true }),
     zodValidator("param", updateIdentifierParamSchemaWithTeamId),
     zodValidator("json", updateIdentifierJsonBodySchema),

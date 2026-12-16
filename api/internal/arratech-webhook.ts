@@ -6,8 +6,10 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@recommand/db";
 import { transmittedDocuments } from "@peppol/db/schema";
+import { isUniqueViolation } from "@peppol/utils/db-errors";
 import { UserFacingError } from "@peppol/utils/util";
 import { downloadBusinessDocument } from "@peppol/data/at/ap";
+import { resolveArratechEnvelope } from "@peppol/data/at/transaction-envelope";
 import { getArratechConfig } from "@peppol/data/at/client";
 import { findCompanyByPeppolId } from "@peppol/data/companies";
 import { recordProviderSentTransaction } from "@peppol/data/provider-sent";
@@ -147,7 +149,7 @@ async function reportReceiveFailure(
   }
 
   const error = failed.serviceError;
-  console.warn("Arratech could not receive transaction:", failed.id, failed.receiverId ?? "no receiver", error ?? "no details");
+  console.warn("Arratech could not receive transaction:", failed.id, failed.receiverId ?? "no receiver", error?.code, error?.category);
   if (error?.category === DUPLICATE_CATEGORY) {
     return { message: "Duplicate" };
   }
@@ -162,14 +164,14 @@ async function reportReceiveFailure(
   const receiver = company
     ? `${company.name} (company ${company.id}, team ${company.teamId})`
     : failed.receiverId
-      ? `${failed.receiverId}, which is not one of our companies`
+      ? failed.receiverId
       : "an unreported receiver";
   sendSystemAlert(
     "Arratech Receive Failed",
     `Arratech could not process inbound transaction ${failed.id} for ${receiver} ` +
       `(${useTestNetwork ? "test network" : "production"}), so the document never reached us. ` +
       `Sender: ${failed.senderId ?? "not reported"}. Document type: ${failed.docTypeId ?? "not reported"}. ` +
-      (error ? `Error ${error.code} (${error.category}): ${error.message}` : "No error details were reported."),
+      (error ? `Error ${error.code} (${error.category}).` : "No error details were reported."),
     "error"
   );
   return { message: "Receive failure reported" };
@@ -270,7 +272,7 @@ server.post(
           eventId: parseResult.data.id,
           eventType,
           payload: (parseResult.data.payload ?? {}) as Record<string, unknown>,
-        });
+        }, () => resolveArratechEnvelope(failed.id, useTestNetwork));
         return c.json(actionSuccess({ outcome }), 200);
       }
 
@@ -383,11 +385,19 @@ server.post(
           apTransactionId: payload.id,
         });
       } catch (error) {
-        console.error("Failed to receive Arratech transaction:", payload.id, error);
+        // A concurrent retry may have committed between our initial check and insert.
+        // Confirm this transaction was received before acknowledging a unique violation.
+        if (isUniqueViolation(error) || (error instanceof Error && isUniqueViolation(error.cause))) {
+          if (await findTransmittedDocument(payload.id, "incoming").catch(() => undefined)) {
+            return c.json(actionSuccess({ message: "Already processed" }), 200);
+          }
+        }
+        // Query errors can include the entire invoice in their parameters.
+        console.error("Failed to receive Arratech transaction:", payload.id);
         sendSystemAlert(
           "Arratech Receipt Failed",
           `Could not receive transaction ${payload.id} for ${payload.receiverId} (${useTestNetwork ? "test network" : "production"}). ` +
-            `Arratech retries the webhook; if every attempt fails, the document is still at Arratech and needs investigating. Error:\`\`\`\n${error}\n\`\`\``,
+            "Check whether a retry succeeds and investigate the transaction if it remains missing.",
           "error"
         );
         return c.json(actionFailure("Failed to receive the document"), 500);

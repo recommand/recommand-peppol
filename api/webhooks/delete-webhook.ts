@@ -3,9 +3,10 @@ import { z } from "zod";
 import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
+import { irreversible } from "@peppol/utils/openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { type CompanyAccessContext } from "@peppol/utils/auth-middleware";
-import { type AuthenticatedUserContext, type AuthenticatedTeamContext, requireTeamAccess } from "@core/lib/auth-middleware";
+import { type CompanyAccessContext, requirePermission, requireTeamAccess } from "@peppol/utils/auth-middleware";
+import { type AuthenticatedUserContext, type AuthenticatedTeamContext } from "@core/lib/auth-middleware";
 import { deleteWebhook } from "@peppol/data/webhooks";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { audit } from "@core/lib/audit";
@@ -14,6 +15,7 @@ const server = new Server();
 
 const deleteWebhookRouteDescription = describeRoute({
     operationId: "deleteWebhook",
+    ...irreversible,
     description: "Stop delivering events to this endpoint and remove it. Deleting an ID that does not exist also succeeds, so the call is safe to repeat. Deliveries already in flight may still arrive.",
     summary: "Delete Webhook",
     tags: ["Webhooks"],
@@ -39,6 +41,7 @@ type DeleteWebhookContext = Context<AuthenticatedUserContext & AuthenticatedTeam
 const _deleteWebhookMinimal = server.delete(
     "/webhooks/:webhookId",
     requireTeamAccess(),
+    requirePermission("exchange.webhooks.delete"),
     deleteWebhookRouteDescription,
     zodValidator("param", deleteWebhookParamSchema),
     _deleteWebhookImplementation,
@@ -47,6 +50,7 @@ const _deleteWebhookMinimal = server.delete(
 const _deleteWebhook = server.delete(
     "/:teamId/webhooks/:webhookId",
     requireTeamAccess(),
+    requirePermission("exchange.webhooks.delete"),
     describeRoute({hide: true}),
     zodValidator("param", deleteWebhookParamSchemaWithTeamId),
     _deleteWebhookImplementation,

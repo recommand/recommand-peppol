@@ -16,6 +16,7 @@ import type { CompanyAccessContext } from "@peppol/utils/auth-middleware";
 import { cleanEnterpriseNumber, cleanVatNumber, UserFacingError } from "@peppol/utils/util";
 import { zodValidIsoIcdSchemeIdentifiers } from "@peppol/utils/iso-icd-scheme-identifiers";
 import { audit } from "@core/lib/audit";
+import { requirePermission } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -52,6 +53,8 @@ const createCompanyJsonBodySchema = z.object({
     phone: z.string().nullish().transform((val) => val?.trim() === "" ? null : val),
     isSmpRecipient: z.boolean().default(true),
     skipDefaultCompanySetup: z.boolean().default(false).openapi({ description: "If true, the automatic creation of company identifiers and document types will be skipped. You will need to create them afterwards using the company identifier creation endpoint and company document type creation endpoint." }),
+}).openapi({
+    description: "The company to create: its name and address, and optionally its enterprise and VAT numbers, contact details and whether it receives documents.",
 });
 
 const createCompanyParamSchemaWithTeamId = z.object({
@@ -62,7 +65,8 @@ type CreateCompanyContext = Context<AuthenticatedUserContext & AuthenticatedTeam
 
 const _createCompanyMinimal = server.post(
     "/companies",
-    requireTeamAccess(),
+    requireTeamAccess({ documentTeamHeader: true }),
+    requirePermission("exchange.companies.write"),
     createCompanyRouteDescription,
     zodValidator("json", createCompanyJsonBodySchema),
     _createCompanyImplementation,
@@ -71,6 +75,7 @@ const _createCompanyMinimal = server.post(
 const _createCompany = server.post(
     "/:teamId/companies",
     requireTeamAccess(),
+    requirePermission("exchange.companies.write"),
     describeRoute({ hide: true }),
     zodValidator("param", createCompanyParamSchemaWithTeamId),
     zodValidator("json", createCompanyJsonBodySchema),

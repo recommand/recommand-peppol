@@ -1,11 +1,10 @@
-import { requireDocumentAccess } from "@peppol/utils/auth-middleware";
+import { requireDocumentAccess, requirePermission, requireTeamAccess } from "@peppol/utils/auth-middleware";
 import { Server, type Context } from "@recommand/lib/api";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import {
-  requireTeamAccess,
   type AuthenticatedTeamContext,
   type AuthenticatedUserContext,
 } from "@core/lib/auth-middleware";
@@ -14,7 +13,7 @@ import {
   getTransmittedDocument,
 } from "@peppol/data/transmitted-documents";
 import type { CompanyAccessContext } from "@peppol/utils/auth-middleware";
-import { renderDocumentHtml, renderDocumentPdf } from "@peppol/utils/document-renderer";
+import { documentHtmlResponse, renderDocumentHtml, renderDocumentPdf } from "@peppol/utils/document-renderer";
 import { describeErrorResponse } from "@core/lib/api-docs";
 
 const server = new Server();
@@ -88,6 +87,7 @@ const _renderDocumentMinimal = server.get(
   "/documents/:documentId/render/:type",
   requireTeamAccess(),
   requireDocumentAccess(),
+  requirePermission("exchange.documents.read"),
   renderDocumentRouteDescription,
   zodValidator("param", renderDocumentParamSchema),
   _renderDocumentImplementation,
@@ -97,6 +97,7 @@ const _renderDocument = server.get(
   "/:teamId/documents/:documentId/render/:type",
   requireTeamAccess(),
   requireDocumentAccess(),
+  requirePermission("exchange.documents.read"),
   describeRoute({ hide: true }),
   zodValidator("param", renderDocumentParamSchemaWithTeamId),
   _renderDocumentImplementation,
@@ -113,7 +114,7 @@ async function _renderDocumentImplementation(c: RenderDocumentContext) {
 
     if (type === "html") {
       const html = await renderDocumentHtml(document);
-      return c.html(html);
+      return documentHtmlResponse(c, html);
     } else if (type === "pdf") {
       const pdf = await renderDocumentPdf(document);
       c.header("Content-Type", "application/pdf");
