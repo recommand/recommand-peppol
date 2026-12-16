@@ -10,6 +10,11 @@ import {
 import { playgroundEmailSender } from "@peppol/data/playground/email";
 import type { documentDeliveries, transferEvents } from "@peppol/db/schema";
 import { EMAIL_DELIVERY_PROVIDER } from "./model";
+import { fallbackSource, restoreEmailSource, type FallbackSource } from "@peppol/data/deliveries/email-source";
+import { prepareEmailAttachments, type EmailAttachmentOptions } from "@peppol/utils/pipelines/sending/email-attachments";
+import type { PreparedDocument } from "@peppol/utils/pipelines/sending/types";
+import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
+import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import type { ParsedDocument } from "@peppol/utils/document-filename";
 import type { StoredDocumentType } from "@peppol/utils/type-repository/document-types/types";
 
@@ -30,13 +35,19 @@ import type { StoredDocumentType } from "@peppol/utils/type-repository/document-
 // still finds the request open gets to commit. A later run, explicit or from the
 // drain of stalled requests, picks up where the stopped one left off.
 
+const MAX_PREPARATION_ATTEMPTS = 3;
+
 /** What a run noted about one address before mailing it. */
 export type EmailFallbackAttempt = {
   /** The delivery the message is sent as; its row exists once the service accepted it. */
   deliveryId: string;
+  warnings?: string[];
 };
 
-export type EmailFallbackRequest = {
+export type EmailFallbackRequest = EmailAttachmentOptions & {
+  source?: FallbackSource;
+  /** Transient preparation failures before any new email was attempted. */
+  preparationFailures?: number;
   to: string[];
   subject?: string;
   htmlBody?: string;
@@ -64,13 +75,20 @@ export function emailFallbackRequest(
     | { when: "always" | "on_peppol_failure"; to: string[]; subject?: string; htmlBody?: string; replyTo?: string }
     | null
     | undefined,
-  sentPeppol: boolean
+  awaitingConfirmation: boolean,
+  options?: EmailAttachmentOptions,
+  prepared?: PreparedDocument,
 ): EmailFallbackRequest | null {
-  if (!email || email.when !== "on_peppol_failure" || !sentPeppol || email.to.length === 0) {
+  if (!email || email.when !== "on_peppol_failure" || !awaitingConfirmation || email.to.length === 0) {
     return null;
   }
   return {
     to: [...new Set(email.to)],
+    ...(options?.format && { format: options.format }),
+    ...(options?.documentProfile && { documentProfile: options.documentProfile }),
+    ...(options?.filename && { filename: options.filename }),
+    ...(options?.generatedPdfAttached && { generatedPdfAttached: true }),
+    ...(prepared?.emailSource && { source: fallbackSource(prepared) }),
     ...(email.subject !== undefined ? { subject: email.subject } : {}),
     ...(email.htmlBody !== undefined ? { htmlBody: email.htmlBody } : {}),
     ...(email.replyTo !== undefined ? { replyTo: email.replyTo } : {}),
@@ -112,8 +130,8 @@ export type EmailFallbackDependencies = {
    * none, another run holds it and started after `staleBefore`, or it was finished.
    */
   claim(documentId: string, options: { now: Date; staleBefore: Date }): Promise<EmailFallbackDocument | null>;
-  /** Notes in the request that `address` is being mailed as `deliveryId`, before the message leaves. */
-  noteAttempt(documentId: string, address: string, deliveryId: string): Promise<void>;
+  /** Notes in the request that `address` is being mailed, before the message leaves. */
+  noteAttempt(documentId: string, address: string, attempt: EmailFallbackAttempt): Promise<void>;
   /** The delivery a noted attempt produced, if its message was accepted or refused and recorded. */
   recordedDelivery(deliveryId: string): Promise<EmailFallbackDelivery | null>;
   /** The document's content as sent, with its attachments. */
@@ -124,6 +142,7 @@ export type EmailFallbackDependencies = {
     subject?: string;
     htmlBody?: string;
     replyTo?: string;
+    attachmentOverride?: Attachment[];
     xmlDocument: string | null;
     type: StoredDocumentType;
     parsedDocument: ParsedDocument | null;
@@ -147,12 +166,13 @@ export type EmailFallbackDependencies = {
     sent: string[];
   }): Promise<boolean>;
   /** Gives the request up after a run failed, so a retry need not wait for the claim to go stale. */
-  release(documentId: string): Promise<void>;
+  release(documentId: string, preparationFailures?: number): Promise<void>;
   audit(event: {
     documentId: string;
     teamId: string;
     sent: string[];
     failed: { address: string; message: string }[];
+    warnings?: string[];
   }): Promise<void>;
 };
 
@@ -198,17 +218,51 @@ export async function runEmailFallback(
     return { kind: "none" };
   }
 
+  let preparationFailures: number | undefined;
   try {
     const payload = await deps.loadPayload(document.id);
+    let attachmentOverride: Attachment[] | undefined;
+    let structured: { xml: string; parsed: ParsedDocument } | undefined;
+    let warnings: string[] = [];
+    let preparationFailure: string | undefined;
+    if (document.request.to.some((address) => !document.request.attempts?.[address])) {
+      const { request } = document;
+      try {
+        const parsed = request.source ? await restoreEmailSource(request.source, payload.parsed) : payload.parsed;
+        const prepared = await prepareEmailAttachments({
+          documentId: document.id,
+          type: document.type,
+          parsed,
+          senderAddress: document.senderId,
+          recipientAddress: document.receiverId,
+          emailAddress: request.to[0],
+        }, request);
+        attachmentOverride = prepared.attachmentOverride;
+        structured = prepared.structured;
+        warnings = prepared.hybrid?.warnings ?? [];
+      } catch (error) {
+        if (error instanceof SendingFailure && error.status === 503) {
+          const failures = (request.preparationFailures ?? 0) + 1;
+          if (failures < MAX_PREPARATION_ATTEMPTS) {
+            preparationFailures = failures;
+            throw error;
+          }
+        }
+        preparationFailure = error instanceof SendingFailure
+          ? error.message
+          : "Failed to prepare the email attachments.";
+      }
+    }
     const mail: DocumentEmailSender = ({ to, metadata }) =>
       deps.sendEmail({
         to,
         subject: document.request.subject,
         htmlBody: document.request.htmlBody,
         replyTo: document.request.replyTo,
-        xmlDocument: payload.xml,
+        ...(attachmentOverride && { attachmentOverride }),
+        xmlDocument: structured?.xml ?? payload.xml,
         type: document.type,
-        parsedDocument: payload.parsed,
+        parsedDocument: structured?.parsed ?? payload.parsed,
         isPlayground: document.isPlayground,
         metadata,
       });
@@ -224,10 +278,12 @@ export async function runEmailFallback(
       useTestNetwork: document.useTestNetwork,
     };
 
+    const auditWarnings = new Set(warnings);
     const deliveries: EmailFallbackDelivery[] = [];
     for (const address of document.request.to) {
       const attempt = document.request.attempts?.[address];
       if (attempt) {
+        for (const warning of attempt.warnings ?? []) auditWarnings.add(warning);
         const recorded = await deps.recordedDelivery(attempt.deliveryId);
         if (recorded) {
           deliveries.push(recorded);
@@ -253,7 +309,22 @@ export async function runEmailFallback(
       // Noted before the message leaves, so a run that stops between the two knows
       // that this address may already have been mailed.
       const deliveryId = newDeliveryId();
-      await deps.noteAttempt(document.id, address, deliveryId);
+      await deps.noteAttempt(document.id, address, {
+        deliveryId,
+        ...(warnings.length && { warnings }),
+      });
+      if (preparationFailure) {
+        deliveries.push(await deps.recordDelivery({
+          ...base,
+          id: deliveryId,
+          address,
+          status: "failed",
+          failureCategory: "other",
+          failureMessage: preparationFailure,
+          provider: EMAIL_DELIVERY_PROVIDER,
+        }));
+        continue;
+      }
       // Mailed through the sender both paths use, which gives the message the
       // metadata that lets the mail service's reports find this delivery.
       const attempted = await sendDocumentEmails({
@@ -321,13 +392,16 @@ export async function runEmailFallback(
     if (!finished) {
       return { kind: "none" };
     }
-    await deps.audit({ documentId: document.id, teamId: document.teamId, sent, failed });
+    await deps.audit({
+      documentId: document.id, teamId: document.teamId, sent, failed,
+      ...(auditWarnings.size && { warnings: [...auditWarnings] }),
+    });
     return { kind: "sent", sent, failed, deliveries };
   } catch (error) {
     // Whatever was recorded stays; the request is handed back so the next run,
     // explicit or from the drain, resumes without waiting for the claim to go stale.
     try {
-      await deps.release(document.id);
+      await deps.release(document.id, preparationFailures);
     } catch (releaseError) {
       console.error("Failed to release the email fallback request:", releaseError);
     }

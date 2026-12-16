@@ -7,7 +7,7 @@ import type { Integrations } from "@peppol/api/integrations";
 import type { Webhooks } from "@peppol/api/webhooks";
 import type { Company } from "@peppol/types/company";
 import type { Integration } from "@peppol/types/integration";
-import type { ReceivingCapability } from "@peppol/utils/type-repository/receiving-capabilities/types";
+import type { ReceivingCapability } from "@peppol/utils/type-repository/peppol";
 import { rc } from "@recommand/lib/client";
 import { useCallback, useEffect, useState } from "react";
 

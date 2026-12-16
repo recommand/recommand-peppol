@@ -1,27 +1,27 @@
 import { describe, expect, it } from "bun:test";
 import type { Company } from "@peppol/data/companies";
 import { prepareIncomingDocument } from "@peppol/utils/pipelines/receiving/prepare-document";
-import { peppolUblMlrFormat } from "@peppol/utils/type-repository/document-formats/peppol-ubl-mlr";
-import { siUblInvoiceFormat } from "@peppol/utils/type-repository/document-formats/si-ubl-invoice";
-import { siUblCreditnoteFormat } from "@peppol/utils/type-repository/document-formats/si-ubl-creditnote";
-import { franceCdarFormat } from "@peppol/utils/type-repository/document-formats/france-cdar";
-import { FRANCE_REGULATED_PROCESS_ID } from "@peppol/utils/type-repository/document-formats/france-process";
+import { peppolUblMlrCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-message-level-response";
+import { siUblInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/si-ubl-invoice";
+import { siUblCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/si-ubl-creditnote";
+import { franceCdarCodec } from "@peppol/utils/type-repository/document-codecs/cdar/france";
+import { FRANCE_REGULATED_PROCESS_ID } from "@peppol/utils/type-repository/peppol/france-process";
 import { isBillableDocument } from "@peppol/utils/type-repository/document-types/billing";
 import { franceCdarSchema } from "@peppol/utils/parsing/france-cdar/schemas";
 import { franceCdarToXML } from "@peppol/utils/parsing/france-cdar/to-xml";
 import { invoiceXmlDocument } from "./e2e/documents";
 
 const company = { name: "Receiver" } as Company;
-const processId = peppolUblMlrFormat.supportedProcessIds[0];
-const xml = peppolUblMlrFormat.encode(
+const processId = peppolUblMlrCodec.peppol.supportedProcessIds[0];
+const xml = peppolUblMlrCodec.encode(
   {
     id: "response-1",
     issueDate: "2026-08-12",
     responseCode: "AP",
     envelopeId: "envelope-1",
   },
-  processId,
   {
+    processId,
     senderAddress: "0208:0123456789",
     recipientAddress: "0208:9876543210",
     isDocumentValidationEnforced: true,
@@ -46,7 +46,7 @@ function receive(options: {
 describe("receiving pipeline", () => {
   it("decodes a document from its document type identifier", async () => {
     const received = await receive({
-      docTypeId: peppolUblMlrFormat.docTypeId,
+      docTypeId: peppolUblMlrCodec.peppol.docTypeId,
     });
 
     expect(received.type).toBe("messageLevelResponse");
@@ -85,16 +85,15 @@ describe("receiving pipeline", () => {
       "urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0",
     );
     const received = await receive({
-      docTypeId: siUblInvoiceFormat.docTypeId,
+      docTypeId: siUblInvoiceCodec.peppol.docTypeId,
       body: siUblXml,
     });
 
     expect(received.type).toBe("invoice");
     expect(received.parsedDocument.invoiceNumber).toStartWith("E2E-XML");
 
-    const encoded = siUblInvoiceFormat.encode(
+    const encoded = siUblInvoiceCodec.encode(
       received.parsedDocument,
-      siUblInvoiceFormat.supportedProcessIds[0],
       {
         senderAddress: "0208:0123456789",
         recipientAddress: "0106:123456",
@@ -120,14 +119,13 @@ describe("receiving pipeline", () => {
         "urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0",
       );
     const received = await receive({
-      docTypeId: siUblCreditnoteFormat.docTypeId,
+      docTypeId: siUblCreditnoteCodec.peppol.docTypeId,
       body: siUblCreditNoteXml,
     });
 
     expect(received.type).toBe("creditNote");
-    const encoded = siUblCreditnoteFormat.encode(
+    const encoded = siUblCreditnoteCodec.encode(
       received.parsedDocument,
-      siUblCreditnoteFormat.supportedProcessIds[0],
       {
         senderAddress: "0208:0123456789",
         recipientAddress: "0106:123456",
@@ -142,7 +140,7 @@ describe("receiving pipeline", () => {
   it("rejects a binary body for a format without a container", async () => {
     expect(
       receive({
-        docTypeId: peppolUblMlrFormat.docTypeId,
+        docTypeId: peppolUblMlrCodec.peppol.docTypeId,
         body: Buffer.from("binary"),
         contentType: "application/pdf",
       }),
@@ -180,7 +178,7 @@ describe("receiving pipeline", () => {
     const received = await prepareIncomingDocument({
       body,
       contentType: "application/xml",
-      docTypeId: franceCdarFormat.docTypeId,
+      docTypeId: franceCdarCodec.peppol.docTypeId,
       processId: FRANCE_REGULATED_PROCESS_ID,
       company,
       senderId: "0225:123456789",

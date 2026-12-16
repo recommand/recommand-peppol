@@ -175,7 +175,7 @@ const numberSortExpression = () => sql<string | null>`lower(${transmittedDocumen
 const counterpartySortExpression = () =>
   sql<string | null>`lower(case when ${transmittedDocuments.direction} = 'outgoing' then ${transmittedDocuments.receiverName} else ${transmittedDocuments.senderName} end)`;
 const amountSortExpression = () =>
-  sql<string | null>`coalesce(${parsedAmount("payableAmount")}, ${parsedAmount("taxInclusiveAmount")})`;
+  sql<string | null>`coalesce(${parsedAmount("taxInclusiveAmount")}, ${parsedAmount("payableAmount")})`;
 const cursorCreatedAtExpression = () =>
   sql<string>`to_char(${transmittedDocuments.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 

@@ -117,7 +117,13 @@ describe("validateIdentifier for French electronic addresses (0225)", () => {
   it("rejects a malformed suffix", () => {
     expect(() => validateIdentifier("0225", "303265045_")).toThrow();
     expect(() => validateIdentifier("0225", "303265045__01")).toThrow();
-    expect(() => validateIdentifier("0225", "303265045_achat.type")).toThrow();
+    expect(() => validateIdentifier("0225", "303265045_achat/type")).toThrow();
+  });
+
+  it("allows dots in routing suffixes within the 130 character limit", () => {
+    expect(() => validateIdentifier("0225", "303265045_achat.type")).not.toThrow();
+    expect(() => validateIdentifier("0225", "303265045_" + "A".repeat(120))).not.toThrow();
+    expect(() => validateIdentifier("0225", "303265045_" + "A".repeat(121))).toThrow("130");
   });
 });
 

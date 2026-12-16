@@ -82,6 +82,7 @@ const createPlaygroundRouteDescription = describeRoute({
     })),
     ...describeErrorResponse(400, "Invalid request data"),
     ...describeErrorResponse(401, "Unauthorized"),
+    ...describeErrorResponse(403, "The request used an OAuth access token, which can't create a playground"),
     ...describeErrorResponse(500, "Failed to create playground"),
   },
 });

@@ -196,7 +196,9 @@ describe("sending raw French XML", () => {
   });
 
   it("keeps plain EN 16931 generic over any other process", () => {
-    expect(prepare(ciiInvoice(PLAIN_EN16931)).docTypeId).toBe(ciiDocType(PLAIN_EN16931));
+    const cii = prepare(ciiInvoice(PLAIN_EN16931));
+    expect(cii.docTypeId).toBe(ciiDocType(PLAIN_EN16931).replace("D22B", "D16B"));
+    expect(cii.processId).toBe("urn:fdc:peppol.eu:poacc:en16931:any");
     expect(prepare(ciiInvoice(PLAIN_EN16931), { processId: BILLING_PROCESS_ID }).docTypeId).toBe(
       ciiDocType(PLAIN_EN16931)
     );

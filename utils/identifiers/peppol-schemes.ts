@@ -1,5 +1,5 @@
 /**
- * The national VAT number schemes of the Peppol participant identifier code list (v9.7),
+ * The national VAT number schemes of the Peppol participant identifier code list (v9.8),
  * by the country whose VAT numbers they take. Most are no country's default here, but an
  * identifier under any of them is still a VAT number, held to that country's format and
  * to the company's own VAT number.
@@ -19,6 +19,7 @@ export const PEPPOL_VAT_SCHEMES: Record<string, string> = {
  * forbids using at all, with the scheme that replaced them. 9958 has its own message.
  */
 export const REMOVED_SCHEMES: Record<string, string> = {
+  "0193": "Belgian companies are addressed by their enterprise number under scheme 0208.",
   "0213": "Finnish companies are addressed by their OVT code under scheme 0216.",
   "9906": "Italian VAT numbers use scheme 0211.",
   "9955": "Swedish companies are addressed by their organisation number under scheme 0007.",

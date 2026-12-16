@@ -316,7 +316,7 @@ export const vatCategoryEnum = z
     description:
       "VAT category code. All codes can be found [here](https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/). When sending regular invoices, you should most often use the `S` category. When sending an invoice to another EU country, use the `AE` category for VAT Reverse Charge. In those cases, it is still recommended to include a note in the invoice explaining that the VAT Reverse Charge applies.",
     examples: ["S"],
-    ref: "VatCategory",
+    ref: "VATCategory",
   });
 
 export const vatSchema = z
@@ -591,7 +591,7 @@ export const vatTotalsSchema = z
         "One entry for every combination of VAT category and rate used in the document.",
     }),
   })
-  .openapi({ ref: "VatTotals", title: "Provided VAT totals" });
+  .openapi({ ref: "VATTotals", title: "Provided VAT totals" });
 
 export const attachmentSchema = z
   .object({
@@ -737,7 +737,7 @@ export const sendVatTotalsSchema = z.union([
       }),
     })
     .openapi({
-      ref: "VatTotalsAutoCalculation",
+      ref: "VATTotalsAutoCalculation",
       title: "VAT totals auto calculation",
       description:
         "Recommand will automatically calculate the VAT totals based on the document lines. For invoices that are exempt from VAT, you can provide the exemption reason or reason code here to inform the recipient of the reason why the amount is exempt from VAT.",

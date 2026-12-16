@@ -213,6 +213,7 @@ export default function Page() {
       labelId: false,
       validation: false,
       amountExcludingVat: false,
+      amountDue: false,
       readAt: false,
       direction: false,
     },
@@ -1513,6 +1514,19 @@ export default function Page() {
         return (
           <div className="text-right whitespace-nowrap">
             {summary.amount !== null ? formatAmount(summary.amount, summary.currency, language) : "—"}
+          </div>
+        );
+      },
+    },
+    {
+      id: "amountDue",
+      header: () => <div className="text-right">{t`Amount due`}</div>,
+      meta: { label: t`Amount due` },
+      cell: ({ row }) => {
+        const summary = getDocumentSummary(row.original);
+        return (
+          <div className="text-right whitespace-nowrap text-muted-foreground">
+            {summary.amountDue !== null ? formatAmount(summary.amountDue, summary.currency, language) : "—"}
           </div>
         );
       },

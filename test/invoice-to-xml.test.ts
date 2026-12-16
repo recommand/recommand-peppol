@@ -7,8 +7,8 @@ import { parseInvoiceFromCII } from "@peppol/utils/parsing/invoice/cii-d22b/from
 import { sendDocumentViaAPI, validateXml } from "./utils/utils";
 import { XMLParser } from "fast-xml-parser";
 import Decimal from "decimal.js";
-import { ciiD22bFranceCiusFormat } from "@peppol/utils/type-repository/document-formats/cii-d22b-france-cius";
-import { facturxFranceFormat } from "@peppol/utils/type-repository/document-formats/facturx-france";
+import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
 
 const peppolBillingProfile = {
   customizationId:
@@ -191,23 +191,15 @@ async function checkInvoiceXML({
     profile: ciiProfile,
   });
   const frenchInvoice = asFrenchRegulatedInvoice(invoice);
-  const facturXFormat = facturxFranceFormat;
-  const frenchCiiFormat = ciiD22bFranceCiusFormat;
+  const facturXFormat = facturXFranceCodec;
+  const frenchCiiFormat = ciiD22bFranceCiusCodec;
   const context = {
     senderAddress: "0225:303265045",
     recipientAddress,
     isDocumentValidationEnforced,
   };
-  const frenchCiiXml = frenchCiiFormat.encode(
-    frenchInvoice,
-    frenchCiiFormat.supportedProcessIds[0],
-    context,
-  );
-  const facturXXml = facturXFormat.encode(
-    frenchInvoice,
-    facturXFormat.supportedProcessIds[0],
-    context,
-  );
+  const frenchCiiXml = frenchCiiFormat.encode(frenchInvoice, context);
+  const facturXXml = facturXFormat.encode(frenchInvoice, context);
   checkUBLInvoiceXML(ublXml, invoice);
   checkCIIInvoiceXML(ciiXml, invoice);
   checkCIIInvoiceXML(frenchCiiXml, frenchInvoice);

@@ -241,7 +241,6 @@ export function CreateCompanyWizard({ teamId, verificationRequirements, useTestN
             case 1:
                 return (
                     <Step1Vat
-                        teamId={teamId}
                         data={formData}
                         lookedUpVatNumber={lookedUpVatNumber}
                         onNext={finishIdentity}

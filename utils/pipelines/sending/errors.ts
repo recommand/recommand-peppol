@@ -1,7 +1,7 @@
 export class SendingFailure extends Error {
   constructor(
     message: string | Record<string, string[]>,
-    readonly status: 400 | 422,
+    readonly status: 400 | 422 | 503,
     /** Extra fields returned next to the errors, such as why a delivery failed. */
     readonly details: Record<string, unknown> = {},
   ) {

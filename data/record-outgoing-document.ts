@@ -1,5 +1,6 @@
+import { offloadMissingAttachments } from "@peppol/data/deliveries/email-source";
 import { audit, writeAuditEvent, type AuditEventInput } from "@core/lib/audit";
-import { publishEvent } from "@core/data/rules/events";
+import { publishDocumentSent } from "@peppol/data/outgoing-document-sent";
 import type { Company } from "@peppol/data/companies";
 import {
   buildOutgoingDocumentDeliveries,
@@ -79,6 +80,10 @@ export async function recordOutgoingDocument(options: {
     originalPayloadLocation: "none",
     originalPayloadContainerFormat: "none",
   };
+
+  if (facts.emailFallback?.source) {
+    await offloadMissingAttachments({ teamId, companyId: company.id, id, createdAt: storage.createdAt }, facts.emailFallback.source);
+  }
 
   if (options.originalPayload) {
     try {
@@ -179,27 +184,23 @@ export async function recordOutgoingDocument(options: {
     return { ...existing, deliveries: await listDocumentDeliveries(existing.id) };
   }
 
-  await publishEvent("peppol.document.sent.v1", {
+  if (facts.pendingHandover) {
+    await applyStagedDeliveryReports(transmittedDocument.deliveries, facts.envelopeId);
+    return transmittedDocument;
+  }
+
+  await publishDocumentSent({
+    id: transmittedDocument.id,
     teamId,
-    aggregateType: "peppol.document",
-    aggregateId: transmittedDocument.id,
-    idempotencyKey: `peppol.document.sent:${transmittedDocument.id}`,
-    payload: {
-      companyId: company.id,
-      docType: document.type,
-      senderId: document.senderId,
-      receiverId: document.receiverId,
-      peppolMessageId: facts.peppolMessageId,
-      peppolConversationId: facts.peppolConversationId,
-      envelopeId: facts.envelopeId,
-      countryC1: document.countryC1,
-      // As recorded with the document: pending when the access point confirms
-      // later, delivered when the receipt came with the send, null for a report.
-      deliveryStatus: summarizeDeliveryStatus(
-        transmittedDocument.deliveries.map((delivery) => delivery.status)
-      ),
-    },
-  });
+    companyId: company.id,
+    type: document.type,
+    senderId: document.senderId,
+    receiverId: document.receiverId,
+    peppolMessageId: facts.peppolMessageId,
+    peppolConversationId: facts.peppolConversationId,
+    envelopeId: facts.envelopeId,
+    countryC1: document.countryC1,
+  }, summarizeDeliveryStatus(transmittedDocument.deliveries.map((delivery) => delivery.status)));
 
   // Create a new transferEvent for billing
   if (!options.isPlayground) {

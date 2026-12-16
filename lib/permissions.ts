@@ -15,7 +15,7 @@ import { memberPermission, registerPermission } from "@core/lib/permissions";
   { delegation: "all" as const, description: "Add and change the document types a company receives", id: "exchange.document_types.write", name: "Manage document types", resource: "Document types" },
   { delegation: "all" as const, description: "Delete documents, one at a time or all at once", id: "exchange.documents.delete", name: "Delete documents", resource: "Documents" },
   { delegation: "all" as const, description: "Download many documents at once", id: "exchange.documents.export", name: "Export documents", resource: "Documents" },
-  { delegation: "all" as const, description: "Generate and preview documents without sending them", id: "exchange.documents.generate", name: "Generate documents", resource: "Documents" },
+  { delegation: "all" as const, description: "Generate, preview and parse documents without sending them", id: "exchange.documents.generate", name: "Generate documents", resource: "Documents" },
   { delegation: "all" as const, description: "Mark documents as read or unread, which takes them out of or back into the inbox", id: "exchange.documents.mark_as_read", name: "Mark documents as read", resource: "Documents" },
   { delegation: "all" as const, description: "See and download documents, and read the inbox", id: "exchange.documents.read", name: "Read documents", resource: "Documents" },
   // A sent document can't be called back, so a user lets an app send deliberately
