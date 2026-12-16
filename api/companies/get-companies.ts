@@ -11,6 +11,8 @@ import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import { companyFilters, companyResponse, toCompanyResponse } from "./shared";
 import { type CompanyAccessContext, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { getTeamExtension } from "@peppol/data/teams";
+import { availableDocumentProfiles } from "@peppol/utils/pipelines/sending/sending-policy";
 
 const server = new Server();
 
@@ -66,7 +68,14 @@ async function _getCompaniesImplementation(c: GetCompaniesContext) {
             vatNumber,
             identifier,
         });
-        return c.json(actionSuccess({ companies: allCompanies.map(toCompanyResponse) }));
+        if (!c.req.param("teamId")) {
+            return c.json(actionSuccess({ companies: allCompanies.map(toCompanyResponse) }));
+        }
+        const team = await getTeamExtension(c.var.team.id);
+        return c.json(actionSuccess({ companies: allCompanies.map(company => ({
+            ...toCompanyResponse(company),
+            availableDocumentProfiles: availableDocumentProfiles(company, team?.isPlayground ?? false),
+        })) }));
     } catch (error) {
         return c.json(actionFailure("Could not fetch companies"), 500);
     }

@@ -2,27 +2,29 @@ import { parseInvoiceResponseFromXML } from "@peppol/utils/parsing/invoice-respo
 import { invoiceResponseToXML } from "@peppol/utils/parsing/invoice-response/to-xml";
 import { invoiceResponseDocumentType } from "../document-types/invoiceResponse";
 import { ublCustomizationId } from "./xml-detection";
-import type { DocumentFormat } from "./types";
+import type { PeppolCodec } from "./types";
 
 const customizationId = "urn:fdc:peppol.eu:poacc:trns:invoice_response:3";
-const processId = "urn:fdc:peppol.eu:poacc:bis:invoice_response:3";
+const defaultProcessId = "urn:fdc:peppol.eu:poacc:bis:invoice_response:3";
 // The process of an invoice whose sender expects a response; its responses may declare it too.
 const billingWithResponseProcessId = "urn:peppol:bis:billing_with_response";
 
-export const peppolUblInvoiceResponseFormat: DocumentFormat<
+export const peppolUblInvoiceResponseCodec: PeppolCodec<
   [typeof invoiceResponseDocumentType]
 > = {
   key: "peppol-ubl-invoice-response",
   translatableTitle: "Invoice Response",
 
-  docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2::ApplicationResponse##urn:fdc:peppol.eu:poacc:trns:invoice_response:3::2.1",
   supportedDocumentTypes: [invoiceResponseDocumentType],
-  supportedProcessIds: [processId, billingWithResponseProcessId],
-  smpRegistration: [
-    { processId, translatableTitle: "Invoice Response" },
-  ],
+  peppol: {
+    docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2::ApplicationResponse##urn:fdc:peppol.eu:poacc:trns:invoice_response:3::2.1",
+    supportedProcessIds: [defaultProcessId, billingWithResponseProcessId],
+    smpRegistration: [
+      { processId: defaultProcessId, translatableTitle: "Invoice Response" },
+    ],
+  },
 
-  encode: (document, processId, context) =>
+  encode: (document, { processId = defaultProcessId, ...context }) =>
     invoiceResponseToXML({
       invoiceResponse: document,
       senderAddress: context.senderAddress,
@@ -35,8 +37,8 @@ export const peppolUblInvoiceResponseFormat: DocumentFormat<
 
   detectDocumentType: () => invoiceResponseDocumentType,
 
-  isFormat: (document) =>
+  matchesXml: (document) =>
     ublCustomizationId(document.ApplicationResponse) === customizationId,
 };
 
-export default peppolUblInvoiceResponseFormat;
+export default peppolUblInvoiceResponseCodec;

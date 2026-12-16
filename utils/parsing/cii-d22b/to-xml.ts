@@ -112,7 +112,7 @@ function tradeAddress(party: Party): XmlNode {
 }
 
 function tradeParty(party: Party, role: PartyRole, peppolAddress: string): XmlNode {
-  const parsedAddress = parsePeppolAddress(peppolAddress);
+  const parsedAddress = peppolAddress ? parsePeppolAddress(peppolAddress) : null;
   const partyContact = contact(party);
 
   return {
@@ -125,9 +125,11 @@ function tradeParty(party: Party, role: PartyRole, peppolAddress: string): XmlNo
     }),
     ...(partyContact && { "ram:DefinedTradeContact": partyContact }),
     "ram:PostalTradeAddress": tradeAddress(party),
-    "ram:URIUniversalCommunication": {
-      "ram:URIID": id(parsedAddress.identifier, parsedAddress.schemeId),
-    },
+    ...(parsedAddress && {
+      "ram:URIUniversalCommunication": {
+        "ram:URIID": id(parsedAddress.identifier, parsedAddress.schemeId),
+      },
+    }),
     ...taxRegistrationsToCII(party, role),
   };
 }

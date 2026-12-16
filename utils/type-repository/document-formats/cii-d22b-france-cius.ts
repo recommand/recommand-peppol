@@ -6,9 +6,9 @@ import { invoiceDocumentType } from "../document-types/invoice";
 import { creditNoteDocumentType } from "../document-types/creditNote";
 import { ciiDocumentType } from "./cii-document-type";
 import { ciiGuidelineId } from "./xml-detection";
-import type { DocumentFormat } from "./types";
+import type { PeppolCodec } from "./types";
 import {
-  assertFranceBillingProcessId,
+  resolveFranceBillingProcessId,
   FRANCE_CIUS_CUSTOMIZATION_ID,
   isFranceCiusCustomizationId,
 } from "./france-process";
@@ -16,35 +16,37 @@ import {
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const ciiD22bFranceCiusFormat: DocumentFormat<
+export const ciiD22bFranceCiusCodec: PeppolCodec<
   [typeof invoiceDocumentType, typeof creditNoteDocumentType]
 > = {
   key: "cii-d22b-france-cius",
   translatableTitle: "France CII Invoice + Credit Note CIUS",
 
-  docTypeId: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017#compliant#urn:peppol:france:billing:cius:1.0::D22B",
   supportedDocumentTypes: [invoiceDocumentType, creditNoteDocumentType],
   // A French CIUS document may declare plain EN 16931 in BT-24, so only the doc type says the French rules apply.
   validationProfile: "fr-cius",
-  supportedProcessIds: [
-    regulatedProcessId,
-    nonRegulatedProcessId,
-  ],
-  smpRegistration: [
-    {
-      processId: regulatedProcessId,
-      translatableTitle: "France CII Invoice + Credit Note CIUS",
-    },
-    {
-      processId: nonRegulatedProcessId,
-      translatableTitle:
-        "France CII Invoice + Credit Note CIUS (Non-Regulated)",
-    },
-  ],
+  peppol: {
+    docTypeId: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017#compliant#urn:peppol:france:billing:cius:1.0::D22B",
+    supportedProcessIds: [
+      regulatedProcessId,
+      nonRegulatedProcessId,
+    ],
+    smpRegistration: [
+      {
+        processId: regulatedProcessId,
+        translatableTitle: "France CII Invoice + Credit Note CIUS",
+      },
+      {
+        processId: nonRegulatedProcessId,
+        translatableTitle:
+          "France CII Invoice + Credit Note CIUS (Non-Regulated)",
+      },
+    ],
+  },
 
-  encode: (document, processId, context) => {
-    assertFranceBillingProcessId(
-      processId,
+  encode: (document, context) => {
+    const processId = resolveFranceBillingProcessId(
+      context.processId,
       document.countrySpecific?.businessProcess,
     );
     return "creditNoteNumber" in document
@@ -74,8 +76,8 @@ export const ciiD22bFranceCiusFormat: DocumentFormat<
   detectDocumentType: (raw) =>
     ciiDocumentType(typeof raw === "string" ? raw : raw.toString("utf8")),
 
-  isFormat: (document, context) =>
+  matchesXml: (document, context) =>
     isFranceCiusCustomizationId(ciiGuidelineId(document.CrossIndustryInvoice), context),
 };
 
-export default ciiD22bFranceCiusFormat;
+export default ciiD22bFranceCiusCodec;

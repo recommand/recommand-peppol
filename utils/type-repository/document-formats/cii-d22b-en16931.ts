@@ -6,29 +6,31 @@ import { invoiceDocumentType } from "../document-types/invoice";
 import { creditNoteDocumentType } from "../document-types/creditNote";
 import { ciiDocumentType } from "./cii-document-type";
 import { ciiGuidelineId } from "./xml-detection";
-import type { DocumentFormat } from "./types";
+import type { PeppolCodec } from "./types";
 
 const guidelineId = "urn:cen.eu:en16931:2017";
-const processId = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
+const defaultProcessId = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 
-export const ciiD22bEn16931Format: DocumentFormat<
+export const ciiD22bEn16931Codec: PeppolCodec<
   [typeof invoiceDocumentType, typeof creditNoteDocumentType]
 > = {
   key: "cii-d22b-en16931",
   translatableTitle: "EN 16931 CII Invoice + Credit Note D22B",
 
-  docTypeId: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017::D22B",
   supportedDocumentTypes: [invoiceDocumentType, creditNoteDocumentType],
-  supportedProcessIds: [processId],
   acceptsEmailEndpoint: true,
-  smpRegistration: [
-    {
-      processId,
-      translatableTitle: "EN 16931 CII Invoice + Credit Note D22B",
-    },
-  ],
+  peppol: {
+    docTypeId: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017::D22B",
+    supportedProcessIds: [defaultProcessId],
+    smpRegistration: [
+      {
+        processId: defaultProcessId,
+        translatableTitle: "EN 16931 CII Invoice + Credit Note D22B",
+      },
+    ],
+  },
 
-  encode: (document, processId, context) =>
+  encode: (document, { processId = defaultProcessId, ...context }) =>
     "creditNoteNumber" in document
       ? creditNoteToCII({
           creditNote: document,
@@ -55,8 +57,8 @@ export const ciiD22bEn16931Format: DocumentFormat<
   detectDocumentType: (raw) =>
     ciiDocumentType(typeof raw === "string" ? raw : raw.toString("utf8")),
 
-  isFormat: (document) =>
+  matchesXml: (document) =>
     ciiGuidelineId(document.CrossIndustryInvoice) === guidelineId,
 };
 
-export default ciiD22bEn16931Format;
+export default ciiD22bEn16931Codec;

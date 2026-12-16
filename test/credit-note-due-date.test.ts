@@ -5,8 +5,8 @@ import { creditNoteToUBL } from "../utils/parsing/creditnote/peppol-ubl-bis3/to-
 import { parseCreditNoteFromXML } from "../utils/parsing/creditnote/peppol-ubl-bis3/from-xml";
 import { parseCreditNoteFromCII } from "../utils/parsing/creditnote/cii-d22b/from-xml";
 import { parseFrenchRegulatedCreditNoteFromCII } from "../utils/parsing/creditnote/cii-d22b-france-regulated/from-xml";
-import { ciiD22bFranceCiusFormat } from "../utils/type-repository/document-formats/cii-d22b-france-cius";
-import { facturxFranceFormat } from "../utils/type-repository/document-formats/facturx-france";
+import { ciiD22bFranceCiusCodec } from "../utils/type-repository/document-formats/cii-d22b-france-cius";
+import { facturXFranceCodec } from "../utils/type-repository/document-formats/facturx-france";
 import { creditNoteDocumentType } from "../utils/type-repository/document-types/creditNote";
 import { validateXmlDocument } from "../data/validation/client";
 
@@ -56,7 +56,7 @@ const frenchCreditNote = (overrides: Partial<CreditNote> = {}): CreditNote =>
   } as Partial<CreditNote>);
 
 const writeFrenchCii = (document: CreditNote) =>
-  ciiD22bFranceCiusFormat.encode(document, ciiD22bFranceCiusFormat.supportedProcessIds[0], {
+  ciiD22bFranceCiusCodec.encode(document, {
     senderAddress: "0225:303265045",
     recipientAddress: "0208:0123456749",
     isDocumentValidationEnforced: false,
@@ -89,8 +89,8 @@ describe("credit note due date", () => {
   it("produces French CII and Factur-X credit notes that pass validation", async () => {
     const document = frenchCreditNote({ dueDate: "2026-10-31" });
     const context = { senderAddress: "0225:303265045", recipientAddress: "0208:0123456749", isDocumentValidationEnforced: false };
-    for (const format of [ciiD22bFranceCiusFormat, facturxFranceFormat]) {
-      const xml = format.encode(document, format.supportedProcessIds[0], context);
+    for (const format of [ciiD22bFranceCiusCodec, facturXFranceCodec]) {
+      const xml = format.encode(document, context);
       expect(xml, format.key).toMatch(/<ram:DueDateDateTime>\s*<udt:DateTimeString format="102">20261031<\/udt:DateTimeString>/);
       const validation = await validateXmlDocument(xml);
       expect(validation.errors, format.key).toEqual([]);
