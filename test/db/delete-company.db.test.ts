@@ -137,6 +137,31 @@ describe.skipIf(!testDatabaseUrl)("deleting a company against PostgreSQL", () =>
     expect(await companyExists()).toBe(false);
   });
 
+  it("rejects a conflicting switch to receiving and leaves the pending registration intact", async () => {
+    await addOtherHolder(true);
+    await pool.query("UPDATE peppol_companies SET is_smp_recipient = false WHERE id = $1", [COMPANY_ID]);
+    const { updateCompany } = await import("../../data/companies");
+    await expect(updateCompany({ id: COMPANY_ID, teamId: TEAM_ID, isSmpRecipient: true }))
+      .rejects.toThrow("already registered as recipient");
+    await remove();
+    expect(deleted).toEqual([]);
+    expect(await companyExists()).toBe(false);
+  });
+
+  it("keeps a pending participant if another unverified receiver already holds the address", async () => {
+    await addOtherHolder(true);
+    await remove();
+    expect(deleted).toEqual([]);
+    expect(lookups).toBe(0);
+    expect(await companyExists()).toBe(false);
+  });
+
+  it("removes the participant once when two unverified receivers sharing it are deleted together", async () => {
+    await addOtherHolder(true);
+    await Promise.all([remove(), deleteCompany({ teamId: TEAM_ID, companyId: "other" })]);
+    expect(deleted).toEqual(["p1"]);
+  });
+
   it("keeps a receiving participant while its holder is still undergoing verification", async () => {
     await makeSendOnly();
     participants = [participant];

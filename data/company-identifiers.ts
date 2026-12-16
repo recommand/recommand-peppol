@@ -624,8 +624,8 @@ export async function isIdentifierPublishedByAnotherCompany({
   identifier: CompanyIdentifier;
   smpProvider: Company["smpProvider"];
   useTestNetwork: boolean;
-}, reader: Pick<typeof db, "select"> = db): Promise<boolean> {
-  const holders = await reader
+}): Promise<boolean> {
+  const holders = await db
     .select({
       isSmpRecipient: companies.isSmpRecipient,
       isVerified: companies.isVerified,
@@ -664,15 +664,20 @@ export async function isIdentifierPublishedByAnotherCompany({
   return published;
 }
 
-/** External participants are shared by senders and never published on an SMP. */
-export async function anotherFrenchSenderUses(
+/**
+ * A participant can exist before a receiver is verified. For deletion, check
+ * every holder of the same kind on this network, including pending receivers
+ * and senders using a shared external participant.
+ */
+export async function anotherFrenchCompanyUsesParticipant(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   identifier: CompanyIdentifier,
   useTestNetwork: boolean,
+  kind: "receiver" | "sender",
 ): Promise<boolean> {
-  // Serialize deletions of the same SIREN. The last sender must see the
-  // earlier deletion committed before it checks for remaining holders.
-  const key = `arratech-sender:${useTestNetwork}:${identifier.identifier}`;
+  // Serialize deletion on each address. getCompanyIdentifiers sorts by scheme
+  // and value so two companies with several shared addresses lock in order.
+  const key = `arratech-participant:${useTestNetwork}:${identifier.scheme}:${identifier.identifier}`;
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
   const holders = await tx
     .select({ isPlayground: teamExtensions.isPlayground, useTestNetwork: teamExtensions.useTestNetwork })
@@ -681,8 +686,10 @@ export async function anotherFrenchSenderUses(
     .leftJoin(teamExtensions, eq(companies.teamId, teamExtensions.id))
     .where(and(
       ne(companies.id, identifier.companyId),
-      eq(companies.accessPointProvider, "at-shared-ap-fr"),
-      eq(companies.isSmpRecipient, false),
+      kind === "receiver"
+        ? eq(companies.smpProvider, "at-shared-smp-fr")
+        : eq(companies.accessPointProvider, "at-shared-ap-fr"),
+      eq(companies.isSmpRecipient, kind === "receiver"),
       eq(companyIdentifiers.scheme, identifier.scheme),
       eq(companyIdentifiers.identifier, identifier.identifier),
     ));

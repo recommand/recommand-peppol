@@ -1,7 +1,7 @@
 import { UserFacingError } from "@peppol/utils/util";
 import { type Company, getCompanyById, type InsertCompany } from "@peppol/data/companies";
 import { type CompanyDocumentType, getCompanyDocumentTypes } from "@peppol/data/company-document-types";
-import { type CompanyIdentifier, anotherFrenchSenderUses, canUpsertCompanyIdentifier, getCompanyIdentifiers, isIdentifierPublishedByAnotherCompany } from "@peppol/data/company-identifiers";
+import { type CompanyIdentifier, anotherFrenchCompanyUsesParticipant, canUpsertCompanyIdentifier, getCompanyIdentifiers, isIdentifierPublishedByAnotherCompany } from "@peppol/data/company-identifiers";
 import { DOCUMENT_SCHEME, PROCESS_SCHEME } from "@peppol/data/phoss-smp/service-metadata";
 import { fetchArratech, fetchArratechJson, getArratechConfig } from "./client";
 import { findOrganisationParticipant } from "./external-participant";
@@ -416,7 +416,7 @@ export async function unregisterCompanyRegistrations({
     // Other addresses may belong to a receiving company still undergoing verification.
     if (deletingCompany.accessPointProvider !== "at-shared-ap-fr") return;
     const siren = identifiers.find(i => i.scheme === "0225" && isSiren(i.identifier));
-    if (!siren || await anotherFrenchSenderUses(deletingCompany.tx, siren, useTestNetwork)) return;
+    if (!siren || await anotherFrenchCompanyUsesParticipant(deletingCompany.tx, siren, useTestNetwork, "sender")) return;
     const { orgId, smpRef, apRef } = getArratechConfig(useTestNetwork);
     const signal = AbortSignal.timeout(30_000);
     const participant = await findOrganisationParticipant(
@@ -477,11 +477,12 @@ export async function unregisterCompanyIdentifier({
   identifier: CompanyIdentifier;
   useTestNetwork: boolean;
 }, tx?: NonNullable<UnregisterCompanyOptions["deletingCompany"]>["tx"]) {
-  // Arratech's organisation has one participant per identifier, shared by every
-  // company that holds it; another published company's participant stays.
-  if (await isIdentifierPublishedByAnotherCompany({ identifier, smpProvider: "at-shared-smp-fr", useTestNetwork }, tx)) {
-    return;
-  }
+  // On deletion another receiver can still be in verification. Ordinary
+  // unregistration (including registration rollback) keeps its publication rule.
+  const shared = tx
+    ? await anotherFrenchCompanyUsesParticipant(tx, identifier, useTestNetwork, "receiver")
+    : await isIdentifierPublishedByAnotherCompany({ identifier, smpProvider: "at-shared-smp-fr", useTestNetwork });
+  if (shared) return;
   const participant = await getParticipantByIdentifier({ identifier, useTestNetwork });
   if (!participant || participant.participantClass === "EXTERNAL") return;
   await deleteParticipant(participant.id, useTestNetwork);
