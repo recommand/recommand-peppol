@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { peppolCodecs } from "@peppol/utils/type-repository/peppol";
-import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import { codecsWithPeppolBinding } from "@peppol/utils/type-repository/peppol";
+import type { AnyCodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import type {
   ParsedOrUnknownDocumentType,
   ReportingDocumentTypeKey,
@@ -214,7 +214,7 @@ function generatedDocumentFor(type: ParsedOrUnknownDocumentType): ParsedDocument
 }
 
 function documentForFormat(
-  format: AnyPeppolCodec,
+  format: AnyCodecWithPeppolBinding,
   document: ParsedDocument
 ): ParsedDocument {
   if (!("lines" in document)) return document;
@@ -243,8 +243,8 @@ function withoutCountrySpecific(document: ParsedDocument): ParsedDocument {
   return sharedDocument as ParsedDocument;
 }
 
-function formatsForType(type: SchemaDocumentType): AnyPeppolCodec[] {
-  return peppolCodecs.filter((format) =>
+function formatsForType(type: SchemaDocumentType): AnyCodecWithPeppolBinding[] {
+  return codecsWithPeppolBinding.filter((format) =>
     format.supportedDocumentTypes.some((documentType) => documentType.key === type)
   );
 }
@@ -255,7 +255,7 @@ const minimumHandlerCount: Partial<Record<SchemaDocumentType, number>> = {
   creditNote: 4,
 };
 
-function roundTripFormat(format: AnyPeppolCodec, document: ParsedDocument) {
+function roundTripFormat(format: AnyCodecWithPeppolBinding, document: ParsedDocument) {
   const processId = format.peppol.supportedProcessIds[0];
   const parsed = format.decode(
     format.encode(document, {

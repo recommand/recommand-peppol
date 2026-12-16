@@ -3,10 +3,10 @@ import { parseCreditNoteFromXML } from "@peppol/utils/parsing/creditnote/peppol-
 import { assertXRechnungRequirements } from "@peppol/utils/parsing/xrechnung/requirements";
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "@peppol/utils/type-repository/document-codecs/xrechnung";
 
-export const xrechnungUblCreditnoteCodec: PeppolCodec<
+export const xrechnungUblCreditnoteCodec: CodecWithPeppolBinding<
   [typeof creditNoteDocumentType]
 > = {
   key: "xrechnung-ubl-creditnote",

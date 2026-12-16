@@ -2,7 +2,7 @@ import { frenchRegulatedInvoiceToUBL } from "@peppol/utils/parsing/invoice/ubl-f
 import { parseFrenchRegulatedInvoiceFromUBL } from "@peppol/utils/parsing/invoice/ubl-france-regulated/from-xml";
 import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
 import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import {
   resolveFranceBillingProcessId,
   FRANCE_EXTENDED_CUSTOMIZATION_ID,
@@ -15,7 +15,7 @@ const docTypeId =
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const ublFranceExtendedInvoiceCodec: PeppolCodec<
+export const ublFranceExtendedInvoiceCodec: CodecWithPeppolBinding<
   [typeof invoiceDocumentType]
 > = {
   key: "ubl-france-extended-invoice",

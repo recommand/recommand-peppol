@@ -2,9 +2,9 @@ import {
   isCountrySpecificProcessIdAllowed,
   resolveCountrySpecificProcessId,
 } from "@peppol/utils/parsing/country-specific/process";
-import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { AnyCodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 
-export function resolvePeppolProcessId(codec: AnyPeppolCodec, document: unknown): string {
+export function resolvePeppolProcessId(codec: AnyCodecWithPeppolBinding, document: unknown): string {
   return (
     codec.peppol.resolveProcessId?.(document) ??
     resolveCountrySpecificProcessId(codec.peppol.supportedProcessIds[0], document)
@@ -19,7 +19,7 @@ export function resolvePeppolProcessId(codec: AnyPeppolCodec, document: unknown)
  * that matches what the document says it is.
  */
 export function resolvePeppolProcessIdCandidates(
-  codec: AnyPeppolCodec,
+  codec: AnyCodecWithPeppolBinding,
   document: unknown,
 ): string[] {
   const resolved = codec.peppol.resolveProcessId?.(document);

@@ -6,7 +6,7 @@ import { parseFrenchRegulatedCreditNoteFromCII } from "@peppol/utils/parsing/cre
 import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 import { ciiDocumentType } from "@peppol/utils/type-repository/document-codecs/cii/document-type";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import { resolveFranceBillingProcessId } from "@peppol/utils/type-repository/peppol/france-process";
 
 const docTypeId =
@@ -16,7 +16,7 @@ const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 const customizationId = "urn:cen.eu:en16931:2017";
 
-export const facturXFranceCodec: PeppolCodec<
+export const facturXFranceCodec: CodecWithPeppolBinding<
   [typeof invoiceDocumentType, typeof creditNoteDocumentType]
 > = {
   key: "facturx-france",

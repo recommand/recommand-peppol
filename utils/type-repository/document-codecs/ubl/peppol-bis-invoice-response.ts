@@ -2,14 +2,14 @@ import { parseInvoiceResponseFromXML } from "@peppol/utils/parsing/invoice-respo
 import { invoiceResponseToXML } from "@peppol/utils/parsing/invoice-response/to-xml";
 import { invoiceResponseDocumentType } from "@peppol/utils/type-repository/document-types/invoiceResponse";
 import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 
 const customizationId = "urn:fdc:peppol.eu:poacc:trns:invoice_response:3";
 const defaultProcessId = "urn:fdc:peppol.eu:poacc:bis:invoice_response:3";
 // The process of an invoice whose sender expects a response; its responses may declare it too.
 const billingWithResponseProcessId = "urn:peppol:bis:billing_with_response";
 
-export const peppolUblInvoiceResponseCodec: PeppolCodec<
+export const peppolUblInvoiceResponseCodec: CodecWithPeppolBinding<
   [typeof invoiceResponseDocumentType]
 > = {
   key: "peppol-ubl-invoice-response",

@@ -75,9 +75,9 @@ export type DocumentCodec<T extends readonly AnyDocumentType[]> = {
   container?: DocumentContainer;
 };
 
-export type PeppolCodec<T extends readonly AnyDocumentType[]> = DocumentCodec<T> & {
+export type CodecWithPeppolBinding<T extends readonly AnyDocumentType[]> = DocumentCodec<T> & {
   peppol: PeppolBinding<ParsedDocumentOf<T[number]>>;
 };
 
 export type AnyDocumentCodec = DocumentCodec<readonly AnyDocumentType[]>;
-export type AnyPeppolCodec = PeppolCodec<readonly AnyDocumentType[]>;
+export type AnyCodecWithPeppolBinding = CodecWithPeppolBinding<readonly AnyDocumentType[]>;

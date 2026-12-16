@@ -2,13 +2,13 @@ import { creditNoteToUBL } from "@peppol/utils/parsing/creditnote/peppol-ubl-bis
 import { parseCreditNoteFromXML } from "@peppol/utils/parsing/creditnote/peppol-ubl-bis3/from-xml";
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 
 const customizationId =
   "urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0";
 const defaultProcessId = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 
-export const siUblCreditnoteCodec: PeppolCodec<
+export const siUblCreditnoteCodec: CodecWithPeppolBinding<
   [typeof creditNoteDocumentType]
 > = {
   key: "si-ubl-creditnote",

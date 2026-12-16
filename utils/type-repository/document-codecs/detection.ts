@@ -7,7 +7,7 @@ import {
 
 /**
  * The format a raw XML document is written in. When more than one format recognises it,
- * one that travels over the requested process wins, then the order of `peppolCodecs`:
+ * one that travels over the requested process wins, then the order of `codecsWithPeppolBinding`:
  * a plain EN 16931 CII is generic EN 16931, unless it is sent over a French billing process.
  */
 export function detectXmlCodec<T extends AnyDocumentCodec>(

@@ -2,13 +2,13 @@ import { selfBillingCreditNoteToUBL } from "@peppol/utils/parsing/self-billing-c
 import { parseSelfBillingCreditNoteFromXML } from "@peppol/utils/parsing/self-billing-creditnote/from-xml";
 import { selfBillingCreditNoteDocumentType } from "@peppol/utils/type-repository/document-types/selfBillingCreditNote";
 import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 
 const customizationId =
   "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0";
 const defaultProcessId = "urn:fdc:peppol.eu:2017:poacc:selfbilling:01:1.0";
 
-export const peppolUblSelfbillingCreditnoteCodec: PeppolCodec<
+export const peppolUblSelfbillingCreditnoteCodec: CodecWithPeppolBinding<
   [typeof selfBillingCreditNoteDocumentType]
 > = {
   key: "peppol-ubl-selfbilling-creditnote",

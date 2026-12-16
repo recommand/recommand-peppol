@@ -8,7 +8,7 @@ import {
   resolveDocumentCodec,
 } from "@peppol/utils/type-repository/document-profiles";
 import {
-  peppolCodecs,
+  codecsWithPeppolBinding,
   getPeppolProfilePairs,
   receivingCapabilities,
   getPeppolCodecsForType,
@@ -68,7 +68,7 @@ describe("document profile catalogue", () => {
   });
 
   it("maps every technical format back to exactly the right type within its profile", () => {
-    expect(peppolCodecs.map(({ key }) => key)).toEqual([
+    expect(codecsWithPeppolBinding.map(({ key }) => key)).toEqual([
       "peppol-ubl-bis3-invoice",
       "peppol-ubl-bis3-creditnote",
       "peppol-ubl-selfbilling-invoice",

@@ -2,13 +2,13 @@ import { selfBillingInvoiceToUBL } from "@peppol/utils/parsing/self-billing-invo
 import { parseSelfBillingInvoiceFromXML } from "@peppol/utils/parsing/self-billing-invoice/from-xml";
 import { selfBillingInvoiceDocumentType } from "@peppol/utils/type-repository/document-types/selfBillingInvoice";
 import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
-import type { PeppolCodec } from "@peppol/utils/type-repository/document-codecs/types";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 
 const customizationId =
   "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0";
 const defaultProcessId = "urn:fdc:peppol.eu:2017:poacc:selfbilling:01:1.0";
 
-export const peppolUblSelfbillingInvoiceCodec: PeppolCodec<
+export const peppolUblSelfbillingInvoiceCodec: CodecWithPeppolBinding<
   [typeof selfBillingInvoiceDocumentType]
 > = {
   key: "peppol-ubl-selfbilling-invoice",
