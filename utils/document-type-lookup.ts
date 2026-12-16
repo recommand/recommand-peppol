@@ -1,4 +1,4 @@
-import codeList from "./data/peppol-document-types-v9.5.json";
+import codeList from "./data/peppol-document-types-v9.8.json";
 
 let lookupMap: Map<string, string> | null = null;
 
