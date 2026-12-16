@@ -456,6 +456,7 @@ describe("POST /:companyId/parse", () => {
     ["missing_xml", embeddedPdf({})],
     ["unsupported_format", embeddedPdf({}, metadata("BASIC"))],
     ["unsupported_format", invoice.replace(">380<", ">384<")],
+    ["unsupported_format", invoice.replace(">380<", ">502<")],
     ["missing_xml", embeddedPdf({ "factur-x.xml": "<metadata/>" })],
     ["malformed_xml", embeddedPdf({ "factur-x.xml": "<broken>" })],
     [
