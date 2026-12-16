@@ -729,7 +729,7 @@ export function DocumentForm({
 
     try {
       const { json, status }: { json: any; status: number } = await timed(() =>
-        client[":companyId"]["sendDocument"].$post({
+        client[":companyId"]["send"].$post({
           param: { companyId: selectedCompanyId },
           json: payload as SendDocument,
         }) as any
