@@ -1,3 +1,4 @@
+import { assertPublished, type PdPublishResult } from "./directory-publication";
 import { UserFacingError } from "@peppol/utils/util";
 import { type Company, getCompanyById, type InsertCompany } from "@peppol/data/companies";
 import { type CompanyDocumentType, getCompanyDocumentTypes } from "@peppol/data/company-document-types";
@@ -236,42 +237,6 @@ async function publishParticipant({
     }
   );
   assertPublished(result, participantId);
-}
-
-type PdPublishResult = {
-  succeeded?: string[];
-  failed?: Array<{ id: string; error?: { code?: number | string; message?: string } }>;
-};
-
-/** The provider's code for a participant the Directory already lists. */
-const ALREADY_PUBLISHED = 1149;
-/**
- * The provider's code for a participant it cannot publish yet, such as one whose
- * activation is still pending. It is published again once it is active.
- */
-const NOT_YET_PUBLISHABLE = 2402;
-
-/**
- * The provider answers a publication request with 200 and reports each participant's
- * outcome in the body, so a refusal has to be read from there. A participant that is
- * already listed is published, and one that is not active yet is published by its
- * activation; any other refusal is an error, because the company would otherwise be
- * registered without ever appearing in the Peppol Directory. A request that succeeded
- * is still asynchronous: the listing follows minutes later.
- */
-export function assertPublished(result: PdPublishResult | null | undefined, participantId: string): void {
-  const failure = result?.failed?.find((item) => item.id === participantId);
-  const code = Number(failure?.error?.code);
-  if (!failure || code === ALREADY_PUBLISHED) {
-    return;
-  }
-  if (code === NOT_YET_PUBLISHABLE) {
-    console.warn("Peppol Directory publication deferred until the participant is active:", participantId, failure.error?.message);
-    return;
-  }
-  throw new UserFacingError(
-    `Peppol Directory publication was refused (${failure.error?.code ?? "no code"}): ${failure.error?.message ?? "no reason given"}`
-  );
 }
 
 async function registerCompanyIdentifier({
