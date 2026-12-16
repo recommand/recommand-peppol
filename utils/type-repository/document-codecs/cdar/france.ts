@@ -1,12 +1,12 @@
 import { franceCdarToXML } from "@peppol/utils/parsing/france-cdar/to-xml";
 import { parseFranceCdarFromXML } from "@peppol/utils/parsing/france-cdar/from-xml";
-import { frenchInvoicingCdarDocumentType } from "../document-types/frenchInvoicingCdar";
-import { ciiGuidelineId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import { frenchInvoicingCdarDocumentType } from "@peppol/utils/type-repository/document-types/frenchInvoicingCdar";
+import { ciiGuidelineId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import {
   assertFranceCdarProcessId,
   getFranceCdarProcessId,
-} from "./france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 
 const guidelineId = "urn.cpro.gouv.fr:1p0:CDV:invoice";
 // A platform's status on a lifecycle status message, such as its rejection of one
@@ -15,7 +15,7 @@ const lifecycleStatusGuidelineId = "urn.cpro.gouv.fr:1p0:CDV:messageCDV";
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const franceCdarCodec: PeppolCodec<
+export const franceCdarCodec: CodecWithPeppolBinding<
   [typeof frenchInvoicingCdarDocumentType]
 > = {
   key: "france-cdar",

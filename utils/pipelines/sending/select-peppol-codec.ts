@@ -1,4 +1,4 @@
-import { getDocumentProfileId } from "@peppol/utils/type-repository/document-profiles/registry";
+import { getDocumentProfileId } from "@peppol/utils/type-repository/document-profiles";
 import type { AccessPointProviderId } from "@peppol/data/peppol-providers";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
@@ -7,15 +7,15 @@ import {
   getPeppolCodecsForType,
   resolvePeppolProcessId,
   resolvePeppolProcessIdCandidates,
-} from "@peppol/utils/type-repository/document-formats";
-import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-formats/types";
+} from "@peppol/utils/type-repository/peppol";
+import type { AnyCodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { buyerLeitwegId } from "@peppol/utils/parsing/buyer-reference";
 import { SendingFailure } from "./errors";
 import { isSendingSupported } from "./sending-policy";
 
 export type PeppolSelection = {
-  codec: AnyPeppolCodec;
+  codec: AnyCodecWithPeppolBinding;
   processId: string;
   /**
    * Set when the recipient was looked up and turned out not to be registered for
@@ -155,13 +155,13 @@ export async function selectPeppolCodecAndProcess(options: {
  * registry order, which puts Peppol BIS first.
  */
 function orderCodecsForRecipient(
-  codecs: AnyPeppolCodec[],
+  codecs: AnyCodecWithPeppolBinding[],
   recipientAddress: string | null,
-): AnyPeppolCodec[] {
+): AnyCodecWithPeppolBinding[] {
   if (buyerLeitwegId(recipientAddress) === null) {
     return codecs;
   }
-  const isXRechnung = (codec: AnyPeppolCodec) => {
+  const isXRechnung = (codec: AnyCodecWithPeppolBinding) => {
     const profile = getDocumentProfileId(codec);
     return profile === "de-xrechnung-3-ubl" || profile === "de-xrechnung-3-cii";
   };

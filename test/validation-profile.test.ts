@@ -1,8 +1,7 @@
-import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
+import { codecsWithPeppolBinding, getValidationProfile } from "@peppol/utils/type-repository/peppol";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { validateXmlDocument } from "../data/validation/client";
-import { getValidationProfile } from "../utils/type-repository/document-formats";
-import { facturXFranceCodec } from "../utils/type-repository/document-formats/facturx-france";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
 import { validateDocument } from "../utils/pipelines/sending/validate-document";
 
 describe("validation profile", () => {
@@ -16,7 +15,7 @@ describe("validation profile", () => {
       "ubl-france-extended-creditnote": "fr-extended",
       "cii-d22b-france-extended": "fr-extended",
     };
-    for (const format of peppolCodecs) {
+    for (const format of codecsWithPeppolBinding) {
       expect({ format: format.key, profile: getValidationProfile(format.peppol.docTypeId) }).toEqual({
         format: format.key,
         profile: expected[format.key] as any,
@@ -83,7 +82,7 @@ describe("validation profile", () => {
       await expect(validateDocument("<a/>", facturXFranceCodec.peppol.docTypeId)).rejects.toThrow(
         "Document validation failed"
       );
-      const cii = peppolCodecs.find((format) => format.key === "cii-d22b-en16931");
+      const cii = codecsWithPeppolBinding.find((format) => format.key === "cii-d22b-en16931");
       expect(cii).toBeDefined();
       await expect(validateDocument("<a/>", cii!.peppol.docTypeId)).resolves.toMatchObject({ result: "valid" });
     });
@@ -91,7 +90,7 @@ describe("validation profile", () => {
     it("names the French profile of the doc type when sending French UBL and CII", async () => {
       requests.length = 0;
       for (const key of ["ubl-france-cius-invoice", "cii-d22b-france-extended"]) {
-        const format = peppolCodecs.find((candidate) => candidate.key === key);
+        const format = codecsWithPeppolBinding.find((candidate) => candidate.key === key);
         expect(format).toBeDefined();
         await validateDocument("<a/>", format!.peppol.docTypeId);
       }

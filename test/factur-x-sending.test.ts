@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { company, send, useSendingPipeline } from "./utils/sending-pipeline";
 import { frenchInvoiceDocument } from "./e2e/documents";
 
-const { facturXFranceCodec } = await import("../utils/type-repository/document-formats/facturx-france");
-const { FRANCE_REGULATED_PROCESS_ID } = await import("../utils/type-repository/document-formats/france-process");
+const { facturXFranceCodec } = await import("@peppol/utils/type-repository/document-codecs/pdf/facturx-france");
+const { FRANCE_REGULATED_PROCESS_ID } = await import("@peppol/utils/type-repository/peppol/france-process");
 const fx = await import("../data/factur-x/client");
 const renderer = await import("../utils/tailwind-pdf");
 const recipient = await import("../data/recipient");

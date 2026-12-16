@@ -1,8 +1,8 @@
 import type { ParsedDocument } from "@peppol/utils/document-filename";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import { isHybridProfile, type DocumentProfileId } from "@peppol/utils/type-repository/document-profiles/catalogue";
-import { hasPeppolBinding, resolveDocumentCodec } from "@peppol/utils/type-repository/document-profiles/registry";
-import { resolvePeppolProcessId } from "@peppol/utils/type-repository/document-formats";
+import { resolveDocumentCodec } from "@peppol/utils/type-repository/document-profiles";
+import { hasPeppolBinding, resolvePeppolProcessId } from "@peppol/utils/type-repository/peppol";
 import { validateDocument } from "./validate-document";
 import { assertEmailOnlySupported } from "./sending-policy";
 import { pdfAttachment, pdfFilename, renderPdfBytes } from "@peppol/utils/pdf-attachment-helper";

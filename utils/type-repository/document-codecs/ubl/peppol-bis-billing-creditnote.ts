@@ -1,12 +1,12 @@
 import { creditNoteToUBL } from "@peppol/utils/parsing/creditnote/peppol-ubl-bis3/to-xml";
 import { parseCreditNoteFromXML } from "@peppol/utils/parsing/creditnote/peppol-ubl-bis3/from-xml";
-import { creditNoteDocumentType } from "../document-types/creditNote";
-import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
+import { ublCustomizationId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import {
   assertFranceBillingProcessId,
   isFranceBillingProcessId,
-} from "./france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 
 const customizationId =
   "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
@@ -14,7 +14,7 @@ const billingProcessId = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const peppolUblBis3CreditnoteCodec: PeppolCodec<
+export const peppolUblBis3CreditnoteCodec: CodecWithPeppolBinding<
   [typeof creditNoteDocumentType]
 > = {
   key: "peppol-ubl-bis3-creditnote",

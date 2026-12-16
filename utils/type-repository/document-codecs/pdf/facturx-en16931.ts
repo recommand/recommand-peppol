@@ -1,6 +1,6 @@
-import { ciiD22bEn16931Codec as cii } from "@peppol/utils/type-repository/document-formats/cii-d22b-en16931";
-import { facturXContainer } from "@peppol/utils/type-repository/document-formats/facturx-container";
-import type { DocumentCodec } from "@peppol/utils/type-repository/document-formats/types";
+import { ciiD22bEn16931Codec as cii } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
+import { facturXContainer } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-container";
+import type { DocumentCodec } from "@peppol/utils/type-repository/document-codecs/types";
 
 const codecId = "facturx-en16931";
 

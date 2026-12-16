@@ -3,7 +3,7 @@ import { PARTICIPANT_SCHEME, DOCUMENT_SCHEME, PROCESS_SCHEME } from "./phoss-smp
 import { XMLParser } from "fast-xml-parser";
 import { base32Encode } from "@peppol/utils/base32";
 import { resolveNaptr, smlResolver } from "@peppol/utils/naptr";
-import { resolveDocTypeId } from "@peppol/utils/type-repository/receiving-capabilities";
+import { resolveDocTypeId } from "@peppol/utils/type-repository/peppol";
 import { getDocumentTypeName } from "@peppol/utils/document-type-lookup";
 import { parseCertificateExpiry } from "@peppol/utils/certificate";
 import { UserFacingError } from "@peppol/utils/util";

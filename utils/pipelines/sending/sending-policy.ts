@@ -1,10 +1,10 @@
 import { documentProfiles } from "@peppol/utils/type-repository/document-profiles/catalogue";
-import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
+import { codecsWithPeppolBinding } from "@peppol/utils/type-repository/peppol";
 import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
   isFranceBillingProcessId,
-} from "@peppol/utils/type-repository/document-formats/france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 import type { AccessPointProviderId } from "@peppol/data/peppol-providers";
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import { SendingFailure } from "./errors";
@@ -22,7 +22,7 @@ const FRANCE_ACCESS_POINT_PROVIDER: AccessPointProviderId = "at-shared-ap-fr";
 const FRANCE_CUSTOMIZATION_NAMESPACE = "urn:peppol:france:";
 
 const FRANCE_DOC_TYPE_IDS = new Set(
-  peppolCodecs
+  codecsWithPeppolBinding
     .filter((codec) =>
       codec.peppol.docTypeId.includes(FRANCE_CUSTOMIZATION_NAMESPACE),
     )

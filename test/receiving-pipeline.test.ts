@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import type { Company } from "@peppol/data/companies";
 import { prepareIncomingDocument } from "@peppol/utils/pipelines/receiving/prepare-document";
-import { peppolUblMlrCodec } from "@peppol/utils/type-repository/document-formats/peppol-ubl-mlr";
-import { siUblInvoiceCodec } from "@peppol/utils/type-repository/document-formats/si-ubl-invoice";
-import { siUblCreditnoteCodec } from "@peppol/utils/type-repository/document-formats/si-ubl-creditnote";
-import { franceCdarCodec } from "@peppol/utils/type-repository/document-formats/france-cdar";
-import { FRANCE_REGULATED_PROCESS_ID } from "@peppol/utils/type-repository/document-formats/france-process";
+import { peppolUblMlrCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-message-level-response";
+import { siUblInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/si-ubl-invoice";
+import { siUblCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/si-ubl-creditnote";
+import { franceCdarCodec } from "@peppol/utils/type-repository/document-codecs/cdar/france";
+import { FRANCE_REGULATED_PROCESS_ID } from "@peppol/utils/type-repository/peppol/france-process";
 import { isBillableDocument } from "@peppol/utils/type-repository/document-types/billing";
 import { franceCdarSchema } from "@peppol/utils/parsing/france-cdar/schemas";
 import { franceCdarToXML } from "@peppol/utils/parsing/france-cdar/to-xml";

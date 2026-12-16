@@ -1,45 +1,42 @@
+import { facturXContainer } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-container";
 import { frenchRegulatedInvoiceToCII } from "@peppol/utils/parsing/invoice/cii-d22b-france-regulated/to-xml";
 import { parseFrenchRegulatedInvoiceFromCII } from "@peppol/utils/parsing/invoice/cii-d22b-france-regulated/from-xml";
 import { frenchRegulatedCreditNoteToCII } from "@peppol/utils/parsing/creditnote/cii-d22b-france-regulated/to-xml";
 import { parseFrenchRegulatedCreditNoteFromCII } from "@peppol/utils/parsing/creditnote/cii-d22b-france-regulated/from-xml";
-import { invoiceDocumentType } from "../document-types/invoice";
-import { creditNoteDocumentType } from "../document-types/creditNote";
-import { ciiDocumentType } from "./cii-document-type";
-import { ciiGuidelineId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
-import {
-  resolveFranceBillingProcessId,
-  FRANCE_CIUS_CUSTOMIZATION_ID,
-  isFranceCiusCustomizationId,
-} from "./france-process";
+import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
+import { ciiDocumentType } from "@peppol/utils/type-repository/document-codecs/cii/document-type";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
+import { resolveFranceBillingProcessId } from "@peppol/utils/type-repository/peppol/france-process";
+
+const docTypeId =
+  "urn:peppol:doctype:pdf+xml##urn:cen.eu:en16931:2017#conformant#urn:peppol:france:billing:Factur-X:1.0::D22B";
 
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
+const customizationId = "urn:cen.eu:en16931:2017";
 
-export const ciiD22bFranceCiusCodec: PeppolCodec<
+export const facturXFranceCodec: CodecWithPeppolBinding<
   [typeof invoiceDocumentType, typeof creditNoteDocumentType]
 > = {
-  key: "cii-d22b-france-cius",
-  translatableTitle: "France CII Invoice + Credit Note CIUS",
+  key: "facturx-france",
+  translatableTitle: "France Factur-X Invoice + Credit Note",
 
   supportedDocumentTypes: [invoiceDocumentType, creditNoteDocumentType],
-  // A French CIUS document may declare plain EN 16931 in BT-24, so only the doc type says the French rules apply.
-  validationProfile: "fr-cius",
+  // The CII declares plain EN 16931, so the French rules apply only when asked for.
+  validationProfile: "fr-facturx",
   peppol: {
-    docTypeId: "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##urn:cen.eu:en16931:2017#compliant#urn:peppol:france:billing:cius:1.0::D22B",
-    supportedProcessIds: [
-      regulatedProcessId,
-      nonRegulatedProcessId,
-    ],
+    docTypeId,
+    supportedProcessIds: [regulatedProcessId, nonRegulatedProcessId],
     smpRegistration: [
       {
         processId: regulatedProcessId,
-        translatableTitle: "France CII Invoice + Credit Note CIUS",
+        translatableTitle: "France Factur-X Invoice + Credit Note",
       },
       {
         processId: nonRegulatedProcessId,
         translatableTitle:
-          "France CII Invoice + Credit Note CIUS (Non-Regulated)",
+          "France Factur-X Invoice + Credit Note (Non-Regulated)",
       },
     ],
   },
@@ -55,14 +52,14 @@ export const ciiD22bFranceCiusCodec: PeppolCodec<
           senderAddress: context.senderAddress,
           recipientAddress: context.recipientAddress,
           isDocumentValidationEnforced: context.isDocumentValidationEnforced,
-          profile: { customizationId: FRANCE_CIUS_CUSTOMIZATION_ID, processId },
+          profile: { customizationId, processId },
         })
       : frenchRegulatedInvoiceToCII({
           invoice: document,
           senderAddress: context.senderAddress,
           recipientAddress: context.recipientAddress,
           isDocumentValidationEnforced: context.isDocumentValidationEnforced,
-          profile: { customizationId: FRANCE_CIUS_CUSTOMIZATION_ID, processId },
+          profile: { customizationId, processId },
         });
   },
 
@@ -73,11 +70,15 @@ export const ciiD22bFranceCiusCodec: PeppolCodec<
       : parseFrenchRegulatedInvoiceFromCII(xml);
   },
 
+  // The container is the PDF, but `decode` and this both read the CII inside it, so a
+  // caller unwraps first and asks afterwards.
   detectDocumentType: (raw) =>
     ciiDocumentType(typeof raw === "string" ? raw : raw.toString("utf8")),
 
-  matchesXml: (document, context) =>
-    isFranceCiusCustomizationId(ciiGuidelineId(document.CrossIndustryInvoice), context),
+  // No `matchesXml`: the CII inside the container declares plain EN 16931, which is what
+  // `cii-d22b-en16931` recognises. Factur-X is reachable by doc type id only.
+
+  container: facturXContainer,
 };
 
-export default ciiD22bFranceCiusCodec;
+export default facturXFranceCodec;

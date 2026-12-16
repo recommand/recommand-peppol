@@ -1,12 +1,11 @@
-import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
+import { codecsWithPeppolBinding, detectPeppolCodec } from "@peppol/utils/type-repository/peppol";
 import { XMLParser } from "fast-xml-parser";
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import { getTextContent } from "@peppol/utils/parsing/xml-helpers";
-import { detectPeppolCodec } from "@peppol/utils/type-repository/document-formats";
 import {
   parseXmlForDetection,
   selfDeclaredDocTypeId,
-} from "@peppol/utils/type-repository/document-formats/xml-detection";
+} from "@peppol/utils/type-repository/document-codecs/xml-detection";
 import { SendingFailure } from "./errors";
 
 /**
@@ -178,7 +177,7 @@ function contradictsKnownFormat(
   processId: string | undefined
 ): boolean {
   const formatCustomizationId = (docTypeId: string) => parseDocTypeId(docTypeId)?.customizationId;
-  const requestedIsKnown = peppolCodecs.some((codec) => {
+  const requestedIsKnown = codecsWithPeppolBinding.some((codec) => {
     const customizationId = formatCustomizationId(codec.peppol.docTypeId);
     return customizationId !== undefined && same(customizationId, requestedCustomizationId);
   });
@@ -186,7 +185,7 @@ function contradictsKnownFormat(
 
   const parsed = parseXmlForDetection(xml);
   if (!parsed) return false;
-  const recognising = peppolCodecs.filter((codec) =>
+  const recognising = codecsWithPeppolBinding.filter((codec) =>
     [processId, ...codec.peppol.supportedProcessIds].some((candidate) =>
       codec.matchesXml?.(parsed, { processId: candidate })
     )

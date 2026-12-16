@@ -2,16 +2,16 @@ import { invoiceToCII } from "@peppol/utils/parsing/invoice/cii-d22b/to-xml";
 import { parseInvoiceFromCII } from "@peppol/utils/parsing/invoice/cii-d22b/from-xml";
 import { creditNoteToCII } from "@peppol/utils/parsing/creditnote/cii-d22b/to-xml";
 import { parseCreditNoteFromCII } from "@peppol/utils/parsing/creditnote/cii-d22b/from-xml";
-import { invoiceDocumentType } from "../document-types/invoice";
-import { creditNoteDocumentType } from "../document-types/creditNote";
-import { ciiDocumentType } from "./cii-document-type";
-import { ciiGuidelineId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
+import { ciiDocumentType } from "@peppol/utils/type-repository/document-codecs/cii/document-type";
+import { ciiGuidelineId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
+import type { CodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 
 const guidelineId = "urn:cen.eu:en16931:2017";
 const defaultProcessId = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 
-export const ciiD22bEn16931Codec: PeppolCodec<
+export const ciiD22bEn16931Codec: CodecWithPeppolBinding<
   [typeof invoiceDocumentType, typeof creditNoteDocumentType]
 > = {
   key: "cii-d22b-en16931",

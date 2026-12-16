@@ -10,7 +10,7 @@
 import { describe, expect, it } from "bun:test";
 import type { RecipientCapabilities } from "../data/recipient-capabilities";
 import { SendingFailure } from "../utils/pipelines/sending/errors";
-import { selectPeppolCodecAndProcess } from "../utils/pipelines/sending/select-format";
+import { selectPeppolCodecAndProcess } from "@peppol/utils/pipelines/sending/select-peppol-codec";
 import { invoiceDocumentType } from "../utils/type-repository/document-types/invoice";
 
 const BIS3_DOC_TYPE_ID =

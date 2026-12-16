@@ -17,7 +17,7 @@ const download = (body: object) => generateRequest({ ...body, documentProfile: "
 const renderer = await import("../utils/tailwind-pdf");
 const identifiers = await import("../data/company-identifiers");
 const { ciiD22bEn16931Codec: cii } = await import(
-  "../utils/type-repository/document-formats/cii-d22b-en16931"
+  "@peppol/utils/type-repository/document-codecs/cii/en16931"
 );
 const fx = await import("../data/factur-x/client");
 const validation = await import("../data/validation/client");

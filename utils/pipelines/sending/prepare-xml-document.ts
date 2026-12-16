@@ -3,8 +3,8 @@ import {
   detectPeppolCodec,
   getPeppolCodecByDocTypeId,
   resolvePeppolProcessId,
-} from "@peppol/utils/type-repository/document-formats";
-import { selfDeclaredDocTypeId } from "@peppol/utils/type-repository/document-formats/xml-detection";
+} from "@peppol/utils/type-repository/peppol";
+import { selfDeclaredDocTypeId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
 import { assertDocTypeIdMatchesXml } from "./doctype-consistency";
 import { SendingFailure } from "./errors";
 import {

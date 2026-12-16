@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createElmaClient, ElmaApiError, type ElmaProcess } from "@peppol/data/elma/client";
 import { mapDocumentTypesToElmaProcesses } from "@peppol/data/elma/processes";
 import { COUNTRIES } from "@peppol/utils/countries";
-import { getReceivingCapability } from "@peppol/utils/type-repository/receiving-capabilities";
+import { getReceivingCapability } from "@peppol/utils/type-repository/peppol";
 
 // The adapter is tested through an injected fetch; the database is never reached.
 mock.module("@recommand/db", () => ({ db: {} }));
