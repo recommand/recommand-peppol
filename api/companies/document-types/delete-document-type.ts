@@ -4,8 +4,9 @@ import { z } from "zod";
 import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
+import { irreversible } from "@peppol/utils/openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { requireCompanyAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireCompanyAccess, requirePermission } from "@peppol/utils/auth-middleware";
 import type { AuthenticatedUserContext, AuthenticatedTeamContext } from "@core/lib/auth-middleware";
 import { deleteCompanyDocumentType } from "@peppol/data/company-document-types";
 import { UserFacingError } from "@peppol/utils/util";
@@ -15,6 +16,7 @@ const server = new Server();
 
 const deleteDocumentTypeRouteDescription = describeRoute({
     operationId: "deleteCompanyDocumentType",
+    ...irreversible,
     description: "Stop accepting a document type. It is withdrawn from the SMP, so senders can no longer address the company for it and their transmissions will fail. Documents already received under it are kept.",
     summary: "Delete Company Document Type",
     tags: ["Company Document Types"],
@@ -42,6 +44,7 @@ type DeleteDocumentTypeContext = Context<AuthenticatedUserContext & Authenticate
 const _deleteDocumentTypeMinimal = server.delete(
     "/companies/:companyId/document-types/:documentTypeId",
     requireCompanyAccess(),
+    requirePermission("exchange.document_types.delete"),
     deleteDocumentTypeRouteDescription,
     zodValidator("param", deleteDocumentTypeParamSchema),
     _deleteDocumentTypeImplementation,
@@ -50,6 +53,7 @@ const _deleteDocumentTypeMinimal = server.delete(
 const _deleteDocumentType = server.delete(
     "/:teamId/companies/:companyId/documentTypes/:documentTypeId",
     requireCompanyAccess(),
+    requirePermission("exchange.document_types.delete"),
     describeRoute({hide: true}),
     zodValidator("param", deleteDocumentTypeParamSchemaWithTeamId),
     _deleteDocumentTypeImplementation,

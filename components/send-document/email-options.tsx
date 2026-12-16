@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from "react";
+import { FormField, FormGrid, FormLabel } from "@core/components/form-section";
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
 import { Textarea } from "@core/components/ui/textarea";
-import { Switch } from "@core/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -11,31 +10,36 @@ import {
   SelectValue,
 } from "@core/components/ui/select";
 import { Button } from "@core/components/ui/button";
-import { Plus, Trash2, Mail } from "lucide-react";
-import { Card } from "@core/components/ui/card";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@core/components/ui/collapsible";
-import { ChevronDown } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "@core/hooks/use-translation";
+import { SectionError, useFieldError, useFieldErrors, useSectionError } from "./send-errors";
+import { ProfileSelector } from "./profile-selector";
+import { isHybridProfile, type DocumentProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
+import type { SendDocument } from "@peppol/utils/parsing/send-document";
+import { ToggleRow } from "./toggle-row";
 
 interface EmailOptionsProps {
-  value?: {
-    when: "always" | "on_peppol_failure";
-    to: string[];
-    subject?: string;
-    htmlBody?: string;
-  };
-  onChange: (value: any) => void;
+  value?: SendDocument["email"];
+  onChange: (value: SendDocument["email"]) => void;
+  profiles: DocumentProfile[];
   suggestedEmail?: string | null;
+}
+
+/**
+ * The position of an address in the request, which leaves out empty fields,
+ * so errors about `email.to.<n>` reach the field they are about. Null for an
+ * empty field.
+ */
+export function sentEmailIndex(emails: string[], index: number): number | null {
+  if (!emails[index]) return null;
+  return emails.slice(0, index).filter((email) => email).length;
 }
 
 export function EmailOptions({
   value,
   onChange,
   suggestedEmail,
+  profiles,
 }: EmailOptionsProps) {
   const { t } = useTranslation();
   const [enabled, setEnabled] = useState(!!value);
@@ -43,7 +47,11 @@ export function EmailOptions({
   const [when, setWhen] = useState(value?.when || "on_peppol_failure");
   const [subject, setSubject] = useState(value?.subject || "");
   const [htmlBody, setHtmlBody] = useState(value?.htmlBody || "");
-  const [isOpen, setIsOpen] = useState(false);
+  const fieldError = useFieldErrors();
+  const sectionError = useSectionError(["email", "email.to"]);
+  const whenError = useFieldError("email.when");
+  const subjectError = useFieldError("email.subject");
+  const bodyError = useFieldError("email.htmlBody");
   const lastAutoEmailRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -64,195 +72,199 @@ export function EmailOptions({
     }
   }, [suggestedEmail]);
 
+  const updateEmailOptions = (changes: Partial<NonNullable<SendDocument["email"]>>) => {
+    onChange({
+      ...value,
+      when,
+      to: emails.filter(Boolean),
+      subject: subject || undefined,
+      htmlBody: htmlBody || undefined,
+      ...changes,
+    });
+  };
+
   const handleToggle = (checked: boolean) => {
     setEnabled(checked);
-    if (checked) {
-      onChange({
-        when,
-        to: emails.filter((e) => e),
-        ...(subject && { subject }),
-        ...(htmlBody && { htmlBody }),
-      });
-    } else {
-      onChange(undefined);
-    }
+    if (checked) updateEmailOptions({});
+    else onChange(undefined);
   };
 
   const addEmail = () => {
     const newEmails = [...emails, ""];
     setEmails(newEmails);
-    updateEmailOptions(newEmails);
+    updateEmailOptions({ to: newEmails.filter(Boolean) });
   };
 
   const updateEmail = (index: number, value: string) => {
     const newEmails = [...emails];
     newEmails[index] = value;
     setEmails(newEmails);
-    updateEmailOptions(newEmails);
+    updateEmailOptions({ to: newEmails.filter(Boolean) });
   };
 
   const removeEmail = (index: number) => {
     const newEmails = emails.filter((_, i) => i !== index);
     setEmails(newEmails);
-    updateEmailOptions(newEmails);
+    updateEmailOptions({ to: newEmails.filter(Boolean) });
   };
 
-  const updateEmailOptions = (emailList?: string[]) => {
-    if (enabled) {
-      onChange({
-        when,
-        to: (emailList || emails).filter((e) => e),
-        ...(subject && { subject }),
-        ...(htmlBody && { htmlBody }),
-      });
-    }
+  const handleWhenChange = (when: "always" | "on_peppol_failure") => {
+    setWhen(when);
+    updateEmailOptions({ when });
   };
 
-  const handleWhenChange = (newWhen: "always" | "on_peppol_failure") => {
-    setWhen(newWhen);
-    if (enabled) {
-      onChange({
-        when: newWhen,
-        to: emails.filter((e) => e),
-        ...(subject && { subject }),
-        ...(htmlBody && { htmlBody }),
-      });
-    }
+  const handleSubjectChange = (subject: string) => {
+    setSubject(subject);
+    updateEmailOptions({ subject: subject || undefined });
   };
 
-  const handleSubjectChange = (newSubject: string) => {
-    setSubject(newSubject);
-    if (enabled) {
-      onChange({
-        when,
-        to: emails.filter((e) => e),
-        ...(newSubject && { subject: newSubject }),
-        ...(htmlBody && { htmlBody }),
-      });
-    }
-  };
-
-  const handleBodyChange = (newBody: string) => {
-    setHtmlBody(newBody);
-    if (enabled) {
-      onChange({
-        when,
-        to: emails.filter((e) => e),
-        ...(subject && { subject }),
-        ...(newBody && { htmlBody: newBody }),
-      });
-    }
+  const handleBodyChange = (htmlBody: string) => {
+    setHtmlBody(htmlBody);
+    updateEmailOptions({ htmlBody: htmlBody || undefined });
   };
 
   return (
-    <Card className="p-4">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Mail className="h-4 w-4" />
-            <Label htmlFor="email-enabled">{t`Send via Email`}</Label>
-          </div>
-          <Switch
-            id="email-enabled"
-            checked={enabled}
-            onCheckedChange={handleToggle}
-          />
-        </div>
+    <div className="flex flex-col gap-4">
+      <ToggleRow
+        id="email-enabled"
+        label={t`Send via email`}
+        description={t`Also deliver the document by email. Without a Peppol ID, email is the only delivery.`}
+        checked={enabled}
+        onCheckedChange={handleToggle}
+      />
+      <SectionError>{sectionError}</SectionError>
 
-        {enabled && (
-          <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="when">{t`When to send email`}</Label>
-                <Select value={when} onValueChange={handleWhenChange}>
-                  <SelectTrigger id="when">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="on_peppol_failure">
-                      {t`Only if Peppol fails`}
-                    </SelectItem>
-                    <SelectItem value="always">
-                      {t`Always (in addition to Peppol)`}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t`If no Peppol recipient is provided, email will be the primary delivery method regardless of this setting.`}
-                </p>
-              </div>
+      {enabled && (
+        <FormGrid>
+          <FormField
+            label={t`When to send email`}
+            htmlFor="email-when"
+            help={t`If no Peppol recipient is provided, email will be the primary delivery method regardless of this setting.`}
+            error={whenError}
+          >
+            <Select value={when} onValueChange={(value) => handleWhenChange(value as typeof when)}>
+              <SelectTrigger id="email-when" className="w-full" aria-describedby="email-when-help">
+                <SelectValue>
+                  {when === "always" ? t`Always (in addition to Peppol)` : t`Only if Peppol fails`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="on_peppol_failure">
+                  {t`Only if Peppol fails`}
+                </SelectItem>
+                <SelectItem value="always">
+                  {t`Always (in addition to Peppol)`}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
 
-              <div>
-                <Label>{t`Email Recipients`}</Label>
-                <div className="space-y-2">
-                  {emails.map((email, index) => (
-                    <div key={index} className="flex gap-2">
-                      <Input
-                        type="email"
-                        value={email}
-                        onChange={(e) => updateEmail(index, e.target.value)}
-                        placeholder="recipient@example.com"
-                        required
-                      />
-                      {emails.length > 1 && (
-                        <Button
-                          type="button"
-                          variant="ghost-destructive"
-                          size="icon"
-                          onClick={() => removeEmail(index)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={addEmail}
-                  >
-                    <Plus className="mr-2 h-4 w-4" />
-                    {t`Add Recipient`}
-                  </Button>
+          {profiles.length > 0 && (
+            <FormField
+              label={t`Email attachment format`}
+              htmlFor="email-format"
+              error={fieldError("email.documentProfile") || fieldError("email.format")}
+              help={isHybridProfile(value?.documentProfile)
+                ? t`Embed the invoice XML in the first attached PDF or a generated layout. Peppol delivery stays unchanged.`
+                : t`This choice applies to email copies and fallback. Peppol delivery stays unchanged.`}
+            >
+              <ProfileSelector
+                id="email-format"
+                profiles={profiles}
+                visualPdf
+                value={value?.format ?? value?.documentProfile}
+                onChange={(choice) => updateEmailOptions({
+                  documentProfile: choice === "pdf" ? undefined : choice,
+                  format: choice === "pdf" ? "pdf" : undefined,
+                })}
+              />
+            </FormField>
+          )}
+
+          <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
+            <FormLabel htmlFor="email-to-0">{t`Email recipients`}</FormLabel>
+            {emails.map((email, index) => {
+              const sentIndex = sentEmailIndex(emails, index);
+              const error = sentIndex === null ? undefined : fieldError(`email.to.${sentIndex}`);
+              return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: addresses have no id of their own and may repeat while typed.
+                <div key={index} className="flex flex-col gap-1.5">
+                  <div className="flex gap-2">
+                    <Input
+                      id={`email-to-${index}`}
+                      type="email"
+                      value={email}
+                      onChange={(e) => updateEmail(index, e.target.value)}
+                      placeholder="name@company.com"
+                      aria-label={index > 0 ? t`Email recipient ${index + 1}` : undefined}
+                      aria-invalid={!!error || undefined}
+                      required
+                    />
+                    {emails.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost-destructive"
+                        size="icon"
+                        onClick={() => removeEmail(index)}
+                        aria-label={t`Remove recipient`}
+                        title={t`Remove recipient`}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
+                  </div>
+                  {error && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {error}
+                    </p>
+                  )}
                 </div>
-              </div>
-
-              <CollapsibleTrigger className="flex w-full items-center justify-between py-2 text-sm font-medium">
-                <span>{t`Custom Email Content (Optional)`}</span>
-                <ChevronDown
-                  className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
-                />
-              </CollapsibleTrigger>
-              <CollapsibleContent className="space-y-4">
-                <div>
-                  <Label htmlFor="subject">{t`Email Subject`}</Label>
-                  <Input
-                    id="subject"
-                    value={subject}
-                    onChange={(e) => handleSubjectChange(e.target.value)}
-                    placeholder={t`Default: Invoice {number} or Credit Note {number}`}
-                  />
-                </div>
-
-                <div>
-                  <Label htmlFor="htmlBody">{t`Email Body (HTML)`}</Label>
-                  <Textarea
-                    id="htmlBody"
-                    value={htmlBody}
-                    onChange={(e) => handleBodyChange(e.target.value)}
-                    placeholder={t`Default: Dear {buyer name}, you can find your invoice attached.`}
-                    rows={4}
-                  />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t`You can use HTML tags for formatting. The document will be attached as XML, plus any embedded attachments (optionally including a generated PDF).`}
-                  </p>
-                </div>
-              </CollapsibleContent>
+              );
+            })}
+            <div>
+              <Button type="button" variant="outline" size="sm" onClick={addEmail}>
+                <Plus />
+                {t`Add recipient`}
+              </Button>
             </div>
-          </Collapsible>
-        )}
-      </div>
-    </Card>
+          </div>
+
+          <FormField
+            label={t`Email subject`}
+            htmlFor="email-subject"
+            optional
+            help={t`Leave empty for the default subject with the document number.`}
+            error={subjectError}
+            className="sm:col-span-2"
+          >
+            <Input
+              id="email-subject"
+              value={subject}
+              onChange={(e) => handleSubjectChange(e.target.value)}
+              aria-describedby="email-subject-help"
+              aria-invalid={!!subjectError || undefined}
+            />
+          </FormField>
+
+          <FormField
+            label={t`Email body (HTML)`}
+            htmlFor="email-body"
+            optional
+            help={t`Leave empty for the default message. You can use HTML tags for formatting.`}
+            error={bodyError}
+            className="sm:col-span-2"
+          >
+            <Textarea
+              id="email-body"
+              value={htmlBody}
+              onChange={(e) => handleBodyChange(e.target.value)}
+              rows={4}
+              aria-describedby="email-body-help"
+              aria-invalid={!!bodyError || undefined}
+            />
+          </FormField>
+        </FormGrid>
+      )}
+    </div>
   );
 }

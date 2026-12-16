@@ -16,7 +16,7 @@ export const BUILT_IN_INTEGRATIONS = [
         url: "https://harvest.integrations.recommand.dev",
         name: "Harvest",
         description: "Automatically send invoices made in Harvest to your customers via Peppol.",
-        documentationUrl: "https://recommand.eu/docs/integrations/harvest",
+        documentationUrl: "https://docs.recommand.eu/integrations/harvest",
     },
 ]
 

@@ -26,6 +26,7 @@ import {
   findInvoiceResponseStatus,
   getInvoiceResponseStatusCodeByKey,
 } from "@peppol/utils/invoice-responses";
+import type { Context } from "hono";
 
 export type ParsedBillingDocument =
   | import("@peppol/utils/parsing/invoice/schemas").Invoice
@@ -930,6 +931,39 @@ async function renderTemplate<F extends "html" | "pdf">(
 }
 
 /**
+ * The type that renders a stored row, or why the row can't be rendered: its
+ * type has no layout, or it isn't a billing document and has no parsed form.
+ */
+async function storedDocumentRenderer(
+  document: Pick<PublicTransmittedDocument, "parsed" | "type">,
+) {
+  const { getDocumentType } = await import(
+    "@peppol/utils/type-repository/document-types"
+  );
+  const documentType = getDocumentType(document.type);
+  if (!documentType) {
+    return { error: `Document type ${document.type} cannot be rendered` };
+  }
+  if (!document.parsed && documentType.class !== "billing") {
+    const label = documentType.class === "reporting"
+      ? "French report"
+      : documentType.translatableTitle;
+    return { error: `${label} document missing parsed data` };
+  }
+  return { documentType };
+}
+
+/**
+ * Whether `renderDocumentHtml` and `renderDocumentPdf` can render a stored row,
+ * for callers that hand out a rendering before they make it.
+ */
+export async function canRenderStoredDocument(
+  document: Pick<PublicTransmittedDocument, "parsed" | "type">,
+): Promise<boolean> {
+  return !("error" in (await storedDocumentRenderer(document)));
+}
+
+/**
  * Renders a stored row by unwrapping it into the parsed-form renderer its type
  * belongs to. The layout selection lives here only; every layout is reachable
  * without a row through the exported functions above.
@@ -938,20 +972,11 @@ async function renderStoredDocument<F extends "html" | "pdf">(
   document: PublicTransmittedDocument,
   options: { format: F; pdfa?: boolean },
 ): Promise<F extends "pdf" ? Buffer : string> {
-  const { getDocumentType } = await import(
-    "@peppol/utils/type-repository/document-types"
-  );
-  const documentType = getDocumentType(document.type);
-  if (!documentType) {
-    throw new Error(`Document type ${document.type} cannot be rendered`);
+  const renderer = await storedDocumentRenderer(document);
+  if ("error" in renderer) {
+    throw new Error(renderer.error);
   }
-  if (!document.parsed && documentType.class !== "billing") {
-    const label = documentType.class === "reporting"
-      ? "French report"
-      : documentType.translatableTitle;
-    throw new Error(`${label} document missing parsed data`);
-  }
-  return documentType.render(document.parsed as never, options, {
+  return renderer.documentType.render(document.parsed as never, options, {
     documentId: document.id,
   });
 }
@@ -961,6 +986,21 @@ export async function renderDocumentHtml(
 ): Promise<string> {
   return renderStoredDocument(document, { format: "html" });
 }
+
+/**
+ * Sends a rendered document as HTML that can't act in the app's origin. Its text comes from
+ * whoever sent the document, so besides the template's escaping, the policy allows only the inline
+ * styles the render carries, and `sandbox` gives it an opaque origin in which no script runs
+ * (Content Security Policy Level 3, section 6.3.2).
+ *
+ * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox
+ * @see https://www.w3.org/TR/CSP3/#directive-sandbox
+ */
+export const documentHtmlResponse = (c: Context, html: string) => {
+  c.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+
+  return c.html(html);
+};
 
 export async function renderDocumentPdf(
   document: PublicTransmittedDocument,

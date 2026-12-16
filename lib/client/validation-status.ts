@@ -41,3 +41,25 @@ export function getValidationStatus(
       return null;
   }
 }
+
+/**
+ * The few words the documents list shows next to a document's type when its
+ * validation needs a second look, such as "2 errors". Null otherwise.
+ */
+export function getValidationListText(
+  t: TranslationFunction,
+  validation: ValidationResponse | null | undefined,
+): string | null {
+  switch (validation?.result) {
+    case "invalid": {
+      const count = validation.errors.length;
+      return count === 0 ? t("Invalid") : count === 1 ? t("1 error") : t`${count} errors`;
+    }
+    case "not_supported":
+      return t("Not validated");
+    case "error":
+      return t("Validation unavailable");
+    default:
+      return null;
+  }
+}

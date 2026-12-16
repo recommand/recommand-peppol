@@ -9,8 +9,7 @@ import {
 } from "../utils/parsing/b2c-reporting/france";
 import { sendDocumentSchema } from "../utils/parsing/send-document";
 import { REPORTING_DOCUMENT_TYPE_KEYS } from "../utils/type-repository/document-types/keys";
-import { documentFormats } from "../utils/type-repository/document-formats";
-import { receivingCapabilities } from "../utils/type-repository/receiving-capabilities";
+import { codecsWithPeppolBinding, receivingCapabilities } from "@peppol/utils/type-repository/peppol";
 
 const declarant = {
   siren: "123456789",
@@ -231,7 +230,7 @@ describe("French B2C reporting", () => {
     // receiving capability, so it belongs to neither registry.
     for (const reportingType of REPORTING_DOCUMENT_TYPE_KEYS) {
       expect(
-        documentFormats.some((format) =>
+        codecsWithPeppolBinding.some((format) =>
           format.supportedDocumentTypes.some(
             (documentType) => documentType.key === reportingType,
           ),

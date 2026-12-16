@@ -95,8 +95,8 @@ mock.module('@peppol/data/at/smp', () => ({
   upsertCompanyRegistrations: async (options: any) => {
     if (options.includeCapabilities === false) {
       if (registrationRefusal) {
-        const { ArratechRequestError } = await import('../../data/at/request-error');
-        throw new ArratechRequestError('AT request failed: refused', registrationRefusal);
+        const { ArratechHttpError } = await import('../../data/at/request-error');
+        throw new ArratechHttpError(registrationRefusal, 'refused');
       }
       expect(options.siret).toBe('30326504500011');
       events.push('register');

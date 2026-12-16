@@ -15,7 +15,7 @@ import {
 } from "@core/lib/api-docs";
 import { UserFacingError } from "@peppol/utils/util";
 import { customerResponse } from "./shared";
-import { requireIntegrationSupportedTeamAccess } from "@peppol/utils/auth-middleware";
+import { requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -76,6 +76,8 @@ const upsertCustomerJsonBodySchema = z.object({
   phone: z.string().nullable().optional().openapi({
     description: "Contact phone number for the customer. Leaving it out on an update clears it.",
   }),
+}).openapi({
+  description: "The customer to create or update. With an `id`, that customer is updated; with an `externalId`, the customer with that external ID, which is created when there is none; with neither, a new customer is created.",
 });
 
 const upsertCustomerParamSchema = z.object({
@@ -99,7 +101,8 @@ type UpsertCustomerContext = Context<
 
 const _upsertCustomerMinimal = server.post(
   "/customers",
-  requireIntegrationSupportedTeamAccess(),
+  requireIntegrationSupportedTeamAccess({ documentTeamHeader: true }),
+  requirePermission("exchange.customers.write"),
   upsertCustomerRouteDescription,
   zodValidator("json", upsertCustomerJsonBodySchema),
   _upsertCustomerImplementation
@@ -108,6 +111,7 @@ const _upsertCustomerMinimal = server.post(
 const _upsertCustomer = server.post(
   "/:teamId/customers",
   requireIntegrationSupportedTeamAccess(),
+  requirePermission("exchange.customers.write"),
   describeRoute({ hide: true }),
   zodValidator("param", upsertCustomerParamSchema),
   zodValidator("json", upsertCustomerJsonBodySchema),

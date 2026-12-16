@@ -3,7 +3,8 @@ import { getCompanyVerificationLog } from "@peppol/data/company-verification";
 import { listRepresentatives, representativeCheckNeedsEnterpriseNumber } from "@peppol/data/representative-checks";
 import { requiresArratechKycReview } from "@peppol/data/at/kyc";
 import { getMandateDocument } from "@peppol/data/at/mandate";
-import { isPlayground } from "@peppol/data/teams";
+import { getExtendedTeam, isPlayground } from "@peppol/data/teams";
+import { getCompanyIdentifiers } from "@peppol/data/company-identifiers";
 import { refreshVerificationPayment, requiresVerificationPayment } from "@peppol/data/verification-payment";
 import { Server, type Context } from "@recommand/lib/api";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
@@ -43,7 +44,11 @@ async function _getVerificationContextImplementation(c: GetVerificationContextCo
             return c.json(actionFailure("Company not found"), 404);
         }
 
-        const teamIsPlayground = await isPlayground(company.teamId);
+        const [teamIsPlayground, team, identifiers] = await Promise.all([
+            isPlayground(company.teamId),
+            getExtendedTeam(company.teamId),
+            getCompanyIdentifiers(company.id),
+        ]);
         const isMandateRequired = await requiresArratechKycReview(company);
 
         // Where the company's register lists who may act for it, the representative
@@ -79,7 +84,14 @@ async function _getVerificationContextImplementation(c: GetVerificationContextCo
                 name: company.name,
                 country: company.country,
                 enterpriseNumber: company.enterpriseNumber,
+                // Registered in the SMP, so it receives as well as sends.
+                isSmpRecipient: company.isSmpRecipient,
             },
+            // The team that asked for the verification, so the representative
+            // knows who the request comes from.
+            requestedBy: team?.name ?? null,
+            // The Peppol addresses the verification activates.
+            peppolIdentifiers: identifiers.map(({ scheme, identifier }) => ({ scheme, identifier })),
             isRepresentativeSelectionRequired,
             representatives,
             // What the form asks when the register lists nobody.

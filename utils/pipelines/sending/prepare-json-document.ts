@@ -1,12 +1,13 @@
+import { isHybridProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
-import { generateAndAttachRepositoryPdf } from "@peppol/utils/pdf-attachment-helper";
+import { generateAndAttachRepositoryPdf, pdfAttachment, pdfFilename } from "@peppol/utils/pdf-attachment-helper";
 import { UserFacingError } from "@peppol/utils/util";
-import type { AnyDocumentFormat } from "@peppol/utils/type-repository/document-formats/types";
+import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { emailRecipientAddress } from "./email-recipient-address";
 import { SendingFailure } from "./errors";
-import { selectFormatAndProcess, type FormatSelection } from "./select-format";
+import { selectPeppolCodecAndProcess, type PeppolSelection } from "@peppol/utils/pipelines/sending/select-peppol-codec";
 import type { PreparedDocument, SendingContext, SendingInput } from "./types";
 
 const NULL_RECIPIENT_ADDRESS = "0000:0000";
@@ -14,7 +15,6 @@ const NULL_RECIPIENT_ADDRESS = "0000:0000";
 async function addGeneratedPdf(
   input: SendingInput,
   documentType: AnyDocumentType,
-  format: AnyDocumentFormat,
   documentToRender: any,
   documentToAttachTo: any,
   documentId: string,
@@ -33,22 +33,20 @@ async function addGeneratedPdf(
     documentToAttachTo,
     {
       customPdfFilename: input.pdfGeneration?.filename?.trim(),
-      pdfa: format.container?.requiresPdfA,
     },
   );
 }
 
 function parseEncodedDocument(
   documentType: AnyDocumentType,
-  format: AnyDocumentFormat,
+  codec: AnyDocumentCodec,
   xml: string,
-  processId: string,
   fallback: any,
 ): any {
   try {
-    return documentType.documentSchema.parse(format.decode(xml, processId));
+    return documentType.documentSchema.parse(codec.decode(xml));
   } catch (error) {
-    console.error(`Failed to parse ${format.translatableTitle} XML:`, error);
+    console.error(`Failed to parse ${codec.translatableTitle} XML:`, error);
     return fallback;
   }
 }
@@ -104,32 +102,38 @@ export async function prepareJsonDocument(options: {
   }
 
   const selectFormat = (capabilities: RecipientCapabilities | null) =>
-    selectFormatAndProcess({
+    selectPeppolCodecAndProcess({
       documentType,
       document,
       recipientAddress,
       doctypeId: input.doctypeId,
+      explicitProfile: !!input.documentProfile,
       processId: input.processId,
       company,
       isPlayground,
       capabilities,
     });
-  const documentRecipientAddress = (selection: FormatSelection, value: any) =>
+  const documentRecipientAddress = (selection: PeppolSelection, value: any) =>
     recipientAddress ??
     (structuredEmailTo
       ? emailRecipientAddress({
           documentType,
           document: value,
-          format: selection.format,
+          codec: selection.codec,
           emailTo: structuredEmailTo,
         })
       : NULL_RECIPIENT_ADDRESS);
-  const encodeAs = (selection: FormatSelection, value: any) =>
-    selection.format.encode(value, selection.processId, {
+  const encodeAs = (selection: PeppolSelection, value: any) => {
+    const hybrid = wrapContainer ? selection.codec.container?.splitLayout(value.attachments) : undefined;
+    const billing = hybrid ? { ...value, attachments: hybrid.attachments } : value;
+    const xml = selection.codec.encode(billing, {
+      processId: selection.processId,
       senderAddress,
-      recipientAddress: documentRecipientAddress(selection, value),
+      recipientAddress: documentRecipientAddress(selection, billing),
       isDocumentValidationEnforced: true,
     });
+    return { xml, billing, layout: hybrid?.layout ?? null };
+  };
 
   // A format refuses a document it cannot write in a way the recipient accepts, such
   // as a buyer reference a German public authority would reject or a field XRechnung
@@ -142,93 +146,95 @@ export async function prepareJsonDocument(options: {
   };
 
   let selection = await selectFormat(recipientCapabilities);
-  let initialXml: string;
+  let initial: ReturnType<typeof encodeAs>;
   try {
-    initialXml = encodeAs(selection, document);
+    initial = encodeAs(selection, document);
   } catch (error) {
     // A format the recipient lookup chose, rather than the caller, can refuse a
     // document the default format would write, such as XRechnung without the seller's
     // contact details. The send then goes on as one to a recipient that takes nothing
     // this document can be written as, so email delivery, if configured, still applies.
-    const fallback = recipientCapabilities && error instanceof UserFacingError ? await selectFormat(null) : null;
-    if (!fallback || fallback.format === selection.format) {
+    const fallback = !input.documentProfile && recipientCapabilities && error instanceof UserFacingError ? await selectFormat(null) : null;
+    if (!fallback || fallback.codec === selection.codec) {
       return asBadRequest(error);
     }
     const refusal = (error as UserFacingError).message;
     selection = {
       ...fallback,
-      peppolRoutingFailure: `Recipient ${recipientAddress} only receives ${documentType.translatableTitle.toLowerCase()} documents as ${selection.format.translatableTitle}, which this document cannot be written as. ${refusal}`,
+      peppolRoutingFailure: `Recipient ${recipientAddress} only receives ${documentType.translatableTitle.toLowerCase()} documents as ${selection.codec.translatableTitle}, which this document cannot be written as. ${refusal}`,
     };
     try {
-      initialXml = encodeAs(selection, document);
+      initial = encodeAs(selection, document);
     } catch (fallbackError) {
       return asBadRequest(fallbackError);
     }
   }
 
-  const { format, processId, peppolRoutingFailure } = selection;
-  const encode = (value: any) => {
-    try {
-      return encodeAs(selection, value);
-    } catch (error) {
-      return asBadRequest(error);
-    }
-  };
+  const { codec, processId, peppolRoutingFailure } = selection;
+  const container = wrapContainer ? codec.container : undefined;
 
-  let xml = initialXml;
-  let parsed = parseEncodedDocument(
-    documentType,
-    format,
-    xml,
-    processId,
-    document,
-  );
-  if (input.pdfGeneration?.enabled) {
+  const original = document;
+  let { xml } = initial;
+  let parsed = parseEncodedDocument(documentType, codec, xml, initial.billing);
+  if (input.pdfGeneration?.enabled && !container) {
     document = await addGeneratedPdf(
       input,
       documentType,
-      format,
       parsed,
       document,
       documentId,
     );
-    xml = encode(document);
-    parsed = parseEncodedDocument(
-      documentType,
-      format,
-      xml,
-      processId,
-      document,
-    );
+    try {
+      xml = encodeAs(selection, document).xml;
+    } catch (error) {
+      return asBadRequest(error);
+    }
+    parsed = parseEncodedDocument(documentType, codec, xml, document);
   }
 
   let body: BodyInit = xml;
   let originalPayload: PreparedDocument["originalPayload"] = null;
-  if (format.container && wrapContainer) {
-    const container = await format.container.wrap({
+  let warnings: string[] | undefined;
+  if (container) {
+    const { layout } = initial;
+    const hybrid = await container.wrap({
       xmlDocument: xml,
-      document: parsed,
+      layout,
+      documentId, type: documentType, parsed,
     });
-    const bytes = container.buffer.slice(
-      container.byteOffset,
-      container.byteOffset + container.byteLength,
-    ) as ArrayBuffer;
-    body = new Blob([bytes], { type: format.container.contentType });
+    const { pdf } = hybrid;
+    warnings = hybrid.warnings;
+    if (layout || input.pdfGeneration?.enabled) {
+      const filename = input.pdfGeneration?.filename || layout?.filename || documentType.generateFilename(parsed);
+      const attachment = hybrid.rendered ? pdfAttachment(pdfFilename(filename), hybrid.rendered) : layout;
+      if (attachment) {
+        parsed = { ...parsed, attachments: [attachment, ...(parsed.attachments ?? [])] };
+        if (input.pdfGeneration?.enabled) {
+          document = { ...document, attachments: [attachment, ...(initial.billing.attachments ?? [])] };
+        }
+      }
+    }
+    const bytes = pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;
+    body = new Blob([bytes], { type: container.contentType });
     originalPayload = {
-      content: container,
-      containerFormat: format.container.containerFormat,
+      content: pdf,
+      containerFormat: container.containerFormat,
     };
   }
 
+  const emailProfile = recipientAddress && input.email?.documentProfile;
+  const emailSource = isHybridProfile(input.email?.documentProfile) ? original : document;
   return {
     type: documentType.key,
+    emailSource: emailProfile ? emailSource : undefined,
+    warnings,
     parsed,
     xml,
-    docTypeId: format.docTypeId,
+    docTypeId: codec.peppol.docTypeId,
     processId,
     peppolRoutingFailure,
     body,
-    contentType: format.container?.contentType ?? "application/xml",
+    contentType: container?.contentType ?? "application/xml",
     originalPayload,
   };
 }

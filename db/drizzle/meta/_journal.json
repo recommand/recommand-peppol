@@ -855,6 +855,55 @@
       "when": 1796733746712,
       "tag": "20261208124226_verification_payment",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1796907660000,
+      "tag": "20261210130100_grant_permissions_on_existing_routes",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796914074290,
+      "tag": "20261210144754_transmitted_documents_team_created_at_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796914800000,
+      "tag": "20261210150000_prepared_sends",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1796938904883,
+      "tag": "20261210214144_document_download_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1796986317746,
+      "tag": "20261211105157_document_download_link_creators",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1796988951558,
+      "tag": "20261211113551_prepared_send_creators",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1797000564430,
+      "tag": "20261211144924_document_download_link_attachments",
+      "breakpoints": true
     }
   ]
 }

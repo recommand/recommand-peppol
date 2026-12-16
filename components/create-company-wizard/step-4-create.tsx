@@ -14,18 +14,24 @@ type Step4Props = {
     teamId: string;
     data: CompanyFormData;
     onNext: (company: Company, verificationUrl: string, verificationLogId: string) => void;
+    /** Tells the flow whether the request to create the company is under way. */
+    onCreatingChange?: (isCreating: boolean) => void;
     onBack: () => void;
-    onEdit: () => void;
+    /** Goes back to correct what the server refused: the details step when it named one of its fields, otherwise the first step. */
+    onEdit: (target: "identity" | "details", message: string) => void;
     onSetUpLater?: () => void;
 };
 
 type CreateError = {
     message: string;
-    // The server named a field to correct, so sending the same details again fails again.
+    // The server refused the details themselves, so sending them again fails again.
     needsEdit: boolean;
+    target: "identity" | "details";
 };
 
-export function Step4Create({ teamId, data, onNext, onBack, onEdit, onSetUpLater }: Step4Props) {
+const DETAIL_FIELDS = ["name", "address", "postalCode", "city", "email", "phone"];
+
+export function Step4Create({ teamId, data, onNext, onCreatingChange, onBack, onEdit, onSetUpLater }: Step4Props) {
     const { t } = useTranslation();
     const [error, setError] = useState<CreateError | null>(null);
     const [isCreating, setIsCreating] = useState(false);
@@ -39,6 +45,7 @@ export function Step4Create({ teamId, data, onNext, onBack, onEdit, onSetUpLater
 
     const createCompany = async () => {
         setIsCreating(true);
+        onCreatingChange?.(true);
         setError(null);
         try {
             const response = await client[":teamId"]["companies"].$post({
@@ -47,17 +54,22 @@ export function Step4Create({ teamId, data, onNext, onBack, onEdit, onSetUpLater
             });
             const json = await response.json();
             if (!json.success) {
+                const fields = Object.keys(json.errors);
                 setError({
-                    message: stringifyActionFailure(json.errors),
-                    needsEdit: Object.keys(json.errors).some((key) => key !== "root"),
+                    message: stringifyActionFailure(json.errors).trim(),
+                    // A 4xx answer is about the request, such as a VAT number in the wrong
+                    // format; only a server or network failure is worth trying again.
+                    needsEdit: response.status < 500 || fields.some((key) => key !== "root"),
+                    target: fields.some((key) => DETAIL_FIELDS.includes(key)) ? "details" : "identity",
                 });
                 return;
             }
             onNext(json.company as Company, json.verificationUrl, json.verificationLogId);
         } catch (err) {
-            setError({ message: err instanceof Error ? err.message : t`An unexpected error occurred`, needsEdit: false });
+            setError({ message: err instanceof Error ? err.message : t`An unexpected error occurred`, needsEdit: false, target: "identity" });
         } finally {
             setIsCreating(false);
+            onCreatingChange?.(false);
         }
     };
 
@@ -86,7 +98,7 @@ export function Step4Create({ teamId, data, onNext, onBack, onEdit, onSetUpLater
                                 {t`Set up later`}
                             </Button>
                         )}
-                        <Button type="button" className="ml-auto" onClick={onEdit}>
+                        <Button type="button" className="ml-auto" onClick={() => onEdit(error.target, error.message)}>
                             {t`Edit details`}
                         </Button>
                     </div>

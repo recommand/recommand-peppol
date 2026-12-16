@@ -1,98 +1,133 @@
 import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
-import type { GetTeamExtension } from "@peppol/api/teams/get-team-extension";
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { DataTable } from "@core/components/data-table";
 import {
   type ColumnDef,
-  type Column,
-  type Row,
+  type FilterFn,
   getCoreRowModel,
-  getSortedRowModel,
+  getFacetedRowModel,
+  getFacetedUniqueValues,
   getFilteredRowModel,
   getPaginationRowModel,
+  getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
 import type { SortingState } from "@tanstack/react-table";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
+import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
-import { stringifyActionFailure } from "@recommand/lib/utils";
 import { useActiveTeam } from "@core/hooks/user";
-import { useNavigate } from "react-router-dom";
-import { Trash2, Loader2, Pencil, Copy } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ColumnHeader } from "@core/components/data-table/column-header";
-import { VerificationStatusIcon } from "../../../components/verification-status-icon";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@core/components/ui/dialog";
-import { CreateCompanyWizard } from "../../../components/create-company-wizard";
 import type { Company } from "@peppol/types/company";
-import { DataTableToolbar } from "@core/components/data-table/toolbar";
+import { DataTableToolbar, type FilterConfig } from "@core/components/data-table/toolbar";
 import { DataTablePagination } from "@core/components/data-table/pagination";
-import { Link } from "react-router-dom";
-import { ConfirmDialog } from "@core/components/confirm-dialog";
+import { FilterTabs } from "@core/components/filter-tabs";
 import { useTranslation } from "@core/hooks/use-translation";
+import { formatNumber } from "@core/lib/number-format";
+import { EntityPanel, useEntityPanel } from "@core/components/entity-panel";
+import { COUNTRIES } from "@peppol/utils/countries";
+import { createRegionNames, regionDisplayName, sortByRegionDisplayName } from "@core/lib/regions";
+import {
+  CompanyPeppolStatusLabel,
+  getCompanyPeppolStatus,
+  useCompanyModeLabel,
+  useTeamVerificationSettings,
+  type CompanyPeppolStatus,
+} from "@peppol/components/companies/peppol-status";
+import {
+  countCompanyDocuments,
+  getCompanyIdentifiers,
+  last30DaysStart,
+  useKeyedLoader,
+} from "@peppol/components/companies/company-data";
+import { CompanySidePanel } from "@peppol/components/companies/company-side-panel";
 
 const client = rc<Companies>("peppol");
-const teamsClient = rc<GetTeamExtension>("v1");
 
-// Utility function to handle API responses
-const handleApiResponse = async (
-  response: Pick<Response, "json">,
-  successMessage: string
-) => {
-  const json = await response.json();
-  if (!json.success) {
-    toast.error(stringifyActionFailure(json.errors));
-    throw new Error(stringifyActionFailure(json.errors));
-  }else{
-    toast.success(successMessage);
-  }
-  return json;
+const VIEWS = ["all", "receiving", "attention"] as const;
+type View = (typeof VIEWS)[number];
+
+type CompanyRow = Company & {
+  peppolStatus: CompanyPeppolStatus;
+  /** The search, as typed, that one of the company's Peppol identifiers matched on the server. */
+  identifierMatch: string | null;
 };
 
-// Utility function to create column definition
-const createColumn = (
-  key: keyof Company,
-  title: string,
-  emptyValue: string
-): ColumnDef<Company> => ({
-  accessorKey: key,
-  header: ({ column }) => <ColumnHeader column={column} title={title} />,
-  meta: { label: title },
-  cell: ({ row }) => (row.getValue(key) as string) ?? emptyValue,
-  enableGlobalFilter: true,
-});
+/** A non-breaking space, which keeps the description's line while the counts load. */
+const LOADING_DESCRIPTION = "\u00a0";
+
+/** The shortest search that is also looked up among the companies' Peppol identifiers. */
+const MIN_IDENTIFIER_SEARCH = 3;
+
+const normalize = (value: string | null | undefined) => (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * Finds a company by name, ID, city, VAT or enterprise number, also when the
+ * number is written as a Peppol ID with its scheme in front (such as
+ * 0208:0123456789), or by any of its other Peppol identifiers, which the
+ * server looks up.
+ */
+const companySearch: FilterFn<CompanyRow> = (row, _columnId, value) => {
+  const typed = String(value ?? "").trim();
+  const query = typed.toLowerCase();
+  if (!query) return true;
+  const company = row.original;
+  if (company.identifierMatch !== null && company.identifierMatch === typed) return true;
+  if ([company.name, company.id, company.city].some((value) => (value ?? "").toLowerCase().includes(query))) {
+    return true;
+  }
+  const numbers = [company.vatNumber, company.enterpriseNumber].map(normalize).filter(Boolean);
+  const candidates = [normalize(query)];
+  const schemeMatch = query.match(/^\s*\d{4}\s*:\s*(.+)$/);
+  if (schemeMatch) candidates.push(normalize(schemeMatch[1]));
+  return candidates.some((candidate) => candidate.length > 0 && numbers.some((number) => number.includes(candidate)));
+};
 
 export default function Page() {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const regionNames = createRegionNames(language);
+  const modeLabel = useCompanyModeLabel();
+  const settings = useTeamVerificationSettings();
 
   const {
     columnVisibility,
     setColumnVisibility,
     paginationState,
     onPaginationChange,
+    columnFilters,
+    setColumnFilters,
+    updateSearchParams,
   } = useDataTableState({
     tableId: "companies",
     defaultLimit: 10,
+    defaultColumnVisibility: { country: false },
+    urlFilters: ["country"],
   });
+  const [searchParams] = useSearchParams();
+  const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";
+  const setView = useCallback(
+    (next: View) => {
+      updateSearchParams((params) => {
+        if (next === "all") params.delete("view");
+        else params.set("view", next);
+        params.delete("page");
+      });
+    },
+    [updateSearchParams]
+  );
 
   const [companies, setCompanies] = useState<Company[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [companyCreatedInSession, setCompanyCreatedInSession] = useState(false);
-  const [deletingCompanyId, setDeletingCompanyId] = useState<string | null>(null);
-  const [verificationRequirements, setVerificationRequirements] = useState<"strict" | "trusted" | "lax" | null>(null);
-  const [useTestNetwork, setUseTestNetwork] = useState(false);
+  // The companies with a Peppol identifier that matches the search, as the
+  // server found them for that search.
+  const [identifierMatches, setIdentifierMatches] = useState<{ search: string; ids: Set<string> } | null>(null);
   const activeTeam = useActiveTeam();
 
   const fetchCompanies = useCallback(async () => {
@@ -110,7 +145,6 @@ export default function Page() {
       const json = await response.json();
 
       if (!json.success || !Array.isArray(json.companies)) {
-        console.error("Invalid API response format:", json);
         toast.error(t`Failed to load companies`);
         setCompanies([]);
       } else {
@@ -129,167 +163,166 @@ export default function Page() {
     fetchCompanies();
   }, [fetchCompanies]);
 
+  const search = globalFilter.trim();
   useEffect(() => {
-    if (activeTeam?.id) {
-      fetchTeamExtension();
+    const teamId = activeTeam?.id;
+    if (!teamId || search.length < MIN_IDENTIFIER_SEARCH) {
+      setIdentifierMatches(null);
+      return;
     }
-  }, [activeTeam?.id]);
-
-  const fetchTeamExtension = async () => {
-    if (!activeTeam?.id) return;
-
-    try {
-      const response = await teamsClient[":teamId"]["team-extension"].$get({
-        param: { teamId: activeTeam.id },
-      });
-      const data = await response.json();
-
-      if (data.success) {
-        setUseTestNetwork(data.useTestNetwork);
-        setVerificationRequirements(data.verificationRequirements);
+    let cancelled = false;
+    const timeout = setTimeout(async () => {
+      try {
+        const response = await client[":teamId"]["companies"].$get({
+          param: { teamId },
+          query: { identifier: search },
+        });
+        const json = await response.json();
+        if (cancelled || !json.success || !Array.isArray(json.companies)) return;
+        setIdentifierMatches({ search, ids: new Set(json.companies.map((company: { id: string }) => company.id)) });
+      } catch (error) {
+        console.error("Error searching companies by Peppol identifier:", error);
       }
-    } catch (error) {
-      console.error("Error fetching team extension:", error);
-    }
-  };
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [activeTeam?.id, search]);
 
-  const handleWizardComplete = (company: Company) => {
-    setCompanies((prev) => [...prev, company]);
-    setCompanyCreatedInSession(true);
-    setIsDialogOpen(false);
-    toast.success(t`Company created successfully`);
-  };
+  const rows = useMemo<CompanyRow[]>(
+    () =>
+      companies.map((company) => ({
+        ...company,
+        peppolStatus: getCompanyPeppolStatus(company, settings),
+        identifierMatch: identifierMatches?.ids.has(company.id) ? identifierMatches.search : null,
+      })),
+    [companies, settings, identifierMatches]
+  );
+  const counts = useMemo(
+    () => ({
+      all: rows.length,
+      receiving: rows.filter((row) => row.peppolStatus === "receiving").length,
+      attention: rows.filter((row) => row.peppolStatus === "unverified").length,
+    }),
+    [rows]
+  );
+  const viewRows = useMemo(
+    () =>
+      view === "receiving"
+        ? rows.filter((row) => row.peppolStatus === "receiving")
+        : view === "attention"
+          ? rows.filter((row) => row.peppolStatus === "unverified")
+          : rows,
+    [rows, view]
+  );
 
-  const handleDialogOpenChange = (open: boolean) => {
-    setIsDialogOpen(open);
-    if (!open && companyCreatedInSession) {
-      setCompanyCreatedInSession(false);
-      fetchCompanies();
-    }
-  };
+  const countryOptions = useMemo(() => {
+    const present = new Set(companies.map((company) => company.country));
+    return sortByRegionDisplayName(
+      COUNTRIES.filter((country) => present.has(country.code as Company["country"])),
+      regionNames
+    ).map((country) => ({
+      value: country.code,
+      label: `${country.flag} ${regionDisplayName(regionNames, country.code, country.name)}`,
+    }));
+  }, [companies, language]);
 
-  const handleDeleteCompany = async (id: string) => {
-    if (!activeTeam?.id) return;
-
-    try {
-      setDeletingCompanyId(id);
-      const response = await client[":teamId"]["companies"][
-        ":companyId"
-      ].$delete({
-        param: {
-          teamId: activeTeam.id,
-          companyId: id,
-        },
-      });
-      await handleApiResponse(response, t`Company deleted successfully`);
-      fetchCompanies();
-    } catch (error) {
-      console.error("Error deleting company:", error);
-    } finally {
-      setDeletingCompanyId(null);
-    }
-  };
-
-  const columns: ColumnDef<Company>[] = [
+  const columns: ColumnDef<CompanyRow>[] = [
     {
-      accessorKey: "id",
-      header: ({ column }) => <ColumnHeader column={column} title={t`ID`} />,
-      meta: { label: t`ID` },
-      cell: ({ row }) => {
-        const id = row.getValue("id") as string;
-        return (
-          <div className="flex items-center gap-2">
-            <Link
-              to={`/companies/${id}`}
-              className="p-0 h-auto font-mono text-xs hover:underline"
-            >
-              {id.slice(0, 6)}...{id.slice(-6)}
-            </Link>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                navigator.clipboard.writeText(id);
-                toast.success(t`Company ID copied to clipboard`);
-              }}
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
-          </div>
-        );
-      },
-      enableGlobalFilter: true,
+      accessorKey: "peppolStatus",
+      header: ({ column }) => <ColumnHeader column={column} title={t`Peppol`} />,
+      meta: { label: t`Peppol` },
+      size: 150,
+      cell: ({ row }) => (
+        <CompanyPeppolStatusLabel status={row.original.peppolStatus} className="text-sm font-normal whitespace-nowrap" />
+      ),
     },
     {
       accessorKey: "name",
-      header: ({ column }) => <ColumnHeader column={column} title={t`Name`} />,
-      meta: { label: t`Name` },
+      header: ({ column }) => <ColumnHeader column={column} title={t`Company`} />,
+      meta: { label: t`Company` },
       cell: ({ row }) => {
-        const name = row.getValue("name") as string;
-        const id = row.original.id;
+        const { city, vatNumber, enterpriseNumber, country } = row.original;
+        const number = vatNumber ?? enterpriseNumber;
         return (
-          <Link
-            to={`/companies/${id}`}
-            className="p-0 h-auto font-normal text-left hover:underline"
-          >
-            {name}
-          </Link>
+          <div className="flex min-w-0 flex-col">
+            <Link to={`/companies/${row.original.id}`} className="truncate font-medium hover:underline">
+              {row.original.name}
+            </Link>
+            <span className="truncate text-xs text-muted-foreground">
+              {city || (number ? null : country)}
+              {city && number && " · "}
+              {number && <span className="font-mono">{number}</span>}
+            </span>
+          </div>
         );
       },
-      enableGlobalFilter: true,
     },
-    createColumn("enterpriseNumber", t`Enterprise Number`, t`N/A`),
-    createColumn("city", t`City`, t`N/A`),
-    createColumn("country", t`Country`, t`N/A`),
-    ...(verificationRequirements && (verificationRequirements === "strict" || verificationRequirements === "lax")
-      ? [
-          {
-            accessorKey: "isVerified",
-            header: ({ column }: { column: Column<Company> }) => <ColumnHeader column={column} title={t`Verification`} />,
-            meta: { label: t`Verification` },
-            cell: ({ row }: { row: Row<Company> }) => {
-              const isVerified = row.getValue("isVerified") as boolean;
-              return <VerificationStatusIcon isVerified={isVerified} />;
-            },
-            enableGlobalFilter: false,
-          } as ColumnDef<Company>,
-        ]
-      : []),
     {
-      id: "actions",
-      header: "",
-      size: 100,
+      id: "companyId",
+      accessorFn: (company) => company.id,
+      header: t`Company ID`,
+      meta: { label: t`Company ID` },
+      enableSorting: false,
+      size: 180,
+      cell: ({ row }) => (
+        <CopyIdCell value={row.original.id} label={t`Copy company ID`} message={t`Company ID copied to clipboard`} />
+      ),
+    },
+    {
+      accessorKey: "enterpriseNumber",
+      header: ({ column }) => <ColumnHeader column={column} title={t`Enterprise no.`} />,
+      meta: { label: t`Enterprise no.` },
+      cell: ({ row }) =>
+        row.original.enterpriseNumber ? (
+          <span className="font-mono text-sm whitespace-nowrap text-foreground/80">{row.original.enterpriseNumber}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    {
+      id: "schemes",
+      header: t`Schemes`,
+      meta: { label: t`Schemes` },
+      enableSorting: false,
       cell: ({ row }) => {
-        const id = row.original.id;
-        if (!id) return null;
-
+        const identifiers = identifiersByCompany[row.original.id];
+        if (identifiers === undefined) return <span className="text-muted-foreground">…</span>;
+        const schemes = [...new Set(identifiers.map((identifier) => identifier.scheme))];
         return (
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate(`/companies/${id}`)}
-              title={t`Edit`}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <ConfirmDialog
-              title={t`Delete Company`}
-              description={t`Are you sure you want to delete this company? This action cannot be undone.`}
-              confirmButtonText={t`Delete`}
-              onConfirm={async () => await handleDeleteCompany(id)}
-              isLoading={deletingCompanyId === id}
-              variant="destructive"
-              trigger={
-                <Button
-                  variant="ghost-destructive"
-                  size="icon"
-                  title={t`Delete`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              }
-            />
+          schemes.length > 0 ? (
+            <span className="font-mono text-sm text-foreground/80">{schemes.join(" · ")}</span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )
+        );
+      },
+    },
+    {
+      id: "mode",
+      accessorFn: (company) => (company.isSmpRecipient ? "receive" : "send"),
+      header: ({ column }) => <ColumnHeader column={column} title={t`Mode`} />,
+      meta: { label: t`Mode` },
+      cell: ({ row }) => <span className="text-foreground/80">{modeLabel(row.original)}</span>,
+    },
+    {
+      accessorKey: "country",
+      header: ({ column }) => <ColumnHeader column={column} title={t`Country`} />,
+      meta: { label: t`Country` },
+      filterFn: (row, columnId, value: string[]) => value.length === 0 || value.includes(row.getValue(columnId)),
+      cell: ({ row }) => row.original.country || <span className="text-muted-foreground">—</span>,
+    },
+    {
+      id: "documents",
+      header: () => <div className="text-right">{t`Docs · 30d`}</div>,
+      meta: { label: t`Documents in the last 30 days` },
+      enableSorting: false,
+      cell: ({ row }) => {
+        const count = documentCounts[row.original.id];
+        return (
+          <div className="text-right tabular-nums">
+            {count === undefined ? <span className="text-muted-foreground">…</span> : formatNumber(count, language)}
           </div>
         );
       },
@@ -297,69 +330,115 @@ export default function Page() {
   ];
 
   const table = useReactTable({
-    data: companies,
+    data: viewRows,
     columns,
+    getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    getFacetedRowModel: getFacetedRowModel(),
+    getFacetedUniqueValues: getFacetedUniqueValues(),
+    globalFilterFn: companySearch,
     onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
+    onColumnFiltersChange: setColumnFilters,
     onPaginationChange,
     state: {
       sorting,
       globalFilter,
+      columnFilters,
       columnVisibility,
       pagination: paginationState,
     },
     onGlobalFilterChange: setGlobalFilter,
   });
 
+  const visibleIds = table.getRowModel().rows.map((row) => row.original.id);
+  const panel = useEntityPanel({
+    param: "company",
+    fullPageHref: (id) => `/companies/${id}`,
+    visibleIds: isLoading ? null : table.getFilteredRowModel().rows.map((row) => row.original.id),
+  });
+  const teamId = activeTeam?.id ?? "";
+  const { values: identifiersByCompany } = useKeyedLoader(
+    (companyId) => getCompanyIdentifiers(teamId, companyId),
+    teamId ? visibleIds : [],
+    teamId
+  );
+  const { values: documentCounts } = useKeyedLoader(
+    (companyId) => countCompanyDocuments(teamId, companyId, { from: last30DaysStart().toISOString() }),
+    teamId ? visibleIds : [],
+    teamId
+  );
+
+  const filterConfigs: FilterConfig<CompanyRow>[] = [
+    {
+      id: "view",
+      title: t`View`,
+      component: (
+        <FilterTabs
+          value={view}
+          onValueChange={setView}
+          options={[
+            { value: "all", label: t`All`, count: counts.all },
+            { value: "receiving", label: t`Receiving`, count: counts.receiving },
+            { value: "attention", label: t`Needs attention`, count: counts.attention, attention: true },
+          ]}
+        />
+      ),
+    },
+    ...(countryOptions.length > 0 ? [{ id: "country", title: t`Country`, options: countryOptions }] : []),
+  ];
+
+  const openCompany = companies.find((company) => company.id === panel.openId);
+  const summary = [
+    companies.length === 1 ? t`1 company` : t`${companies.length} companies`,
+    t`${counts.receiving} receiving on Peppol`,
+    ...(counts.attention === 1 ? [t`1 needs attention`] : []),
+    ...(counts.attention > 1 ? [t`${counts.attention} need attention`] : []),
+  ].join(" · ");
+
   return (
     <PageTemplate
-      breadcrumbs={[{ label: "Peppol" }, { label: t`Companies` }]}
-      description={t`Add all companies for which you want to send or receive Peppol documents.`}
-      buttons={[
-        <Dialog
-          key="create-company-dialog"
-          open={isDialogOpen}
-          onOpenChange={handleDialogOpenChange}
-        >
-          <DialogTrigger asChild>
-            <Button>
-              {t`Create Company`}
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[700px]">
-            <DialogHeader>
-              <DialogTitle>{t`Create New Company`}</DialogTitle>
-            </DialogHeader>
-            {activeTeam && (
-              <CreateCompanyWizard
-                teamId={activeTeam.id}
-                verificationRequirements={verificationRequirements}
-                useTestNetwork={useTestNetwork}
-                onComplete={handleWizardComplete}
-                onCancel={() => setIsDialogOpen(false)}
-              />
-            )}
-          </DialogContent>
-        </Dialog>,
-      ]}
+      breadcrumbs={[{ label: t`Companies` }]}
+      description={isLoading ? LOADING_DESCRIPTION : summary}
+      controls={<Button onClick={() => navigate("/companies/new")}>{t`Add company`}</Button>}
+      aside={
+        <EntityPanel panel={panel}>
+          {openCompany && activeTeam && (
+            <CompanySidePanel
+              teamId={activeTeam.id}
+              company={openCompany}
+              settings={settings}
+              onClose={() => panel.close()}
+            />
+          )}
+        </EntityPanel>
+      }
     >
-      <div className="space-y-6">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <DataTableToolbar table={table} enableGlobalSearch />
-            <DataTable columns={columns} table={table} />
-            <DataTablePagination table={table} />
-          </div>
-        )}
-      </div>
+      <DataTableToolbar
+        table={table}
+        searchPlaceholder={t`Name, city, VAT or Peppol ID`}
+        enableGlobalSearch
+        filterColumns={filterConfigs}
+        isFiltered={view !== "all"}
+        // Also clears the filters in the URL, so this last change keeps none of them
+        onReset={() =>
+          updateSearchParams((params) => {
+            for (const id of ["view", "country", "page"]) params.delete(id);
+          })
+        }
+      />
+      <DataTable
+        columns={columns}
+        table={table}
+        arrangement="edge"
+        rowProps={(row) => panel.rowProps(row.original.id)}
+        keyboardNavigation
+        isLoading={isLoading}
+      />
+      {!isLoading && <DataTablePagination table={table} variant="compact" />}
     </PageTemplate>
   );
 }

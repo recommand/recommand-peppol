@@ -9,8 +9,10 @@ import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { companyResponse, toCompanyResponse } from "./shared";
-import { requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { companyFilters, companyResponse, toCompanyResponse } from "./shared";
+import { type CompanyAccessContext, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { getTeamExtension } from "@peppol/data/teams";
+import { availableDocumentProfiles } from "@peppol/utils/pipelines/sending/sending-policy";
 
 const server = new Server();
 
@@ -26,26 +28,23 @@ const getCompaniesRouteDescription = describeRoute({
     },
 });
 
-const getCompaniesQuerySchema = z.object({
-    enterpriseNumber: z.string().optional().openapi({
-        description: "Filter companies by enterprise number",
-        examples: ["1234567894"],
-    }),
-    vatNumber: z.string().optional().openapi({
-        description: "Filter companies by VAT number",
-        examples: ["BE1234567894"],
-    }),
+const getCompaniesQuerySchema = companyFilters;
+
+// The dashboard's list also finds companies by part of a Peppol identifier.
+const getTeamCompaniesQuerySchema = companyFilters.extend({
+    identifier: z.string().optional(),
 });
 
 const getCompaniesParamSchemaWithTeamId = z.object({
     teamId: z.string(),
 });
 
-type GetCompaniesContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { param: z.input<typeof getCompaniesParamSchemaWithTeamId>, query: z.input<typeof getCompaniesQuerySchema> }, out: { param: z.infer<typeof getCompaniesParamSchemaWithTeamId>, query: z.infer<typeof getCompaniesQuerySchema> } }>;
+type GetCompaniesContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { param: z.input<typeof getCompaniesParamSchemaWithTeamId>, query: z.input<typeof getTeamCompaniesQuerySchema> }, out: { param: z.infer<typeof getCompaniesParamSchemaWithTeamId>, query: z.infer<typeof getTeamCompaniesQuerySchema> } }>;
 
 const _getCompaniesMinimal = server.get(
     "/companies",
-    requireIntegrationSupportedTeamAccess(),
+    requireIntegrationSupportedTeamAccess({ documentTeamHeader: true }),
+    requirePermission("exchange.companies.read"),
     getCompaniesRouteDescription,
     zodValidator("query", getCompaniesQuerySchema),
     _getCompaniesImplementation,
@@ -54,20 +53,29 @@ const _getCompaniesMinimal = server.get(
 const _getCompanies = server.get(
     "/:teamId/companies",
     requireIntegrationSupportedTeamAccess(),
+    requirePermission("exchange.companies.read"),
     describeRoute({hide: true}),
     zodValidator("param", getCompaniesParamSchemaWithTeamId),
-    zodValidator("query", getCompaniesQuerySchema),
+    zodValidator("query", getTeamCompaniesQuerySchema),
     _getCompaniesImplementation,
 );
 
 async function _getCompaniesImplementation(c: GetCompaniesContext) {
     try {
-        const { enterpriseNumber, vatNumber } = c.req.valid("query");
+        const { enterpriseNumber, vatNumber, identifier } = c.req.valid("query");
         const allCompanies = await getCompanies(c.var.team.id, {
             enterpriseNumber,
             vatNumber,
+            identifier,
         });
-        return c.json(actionSuccess({ companies: allCompanies.map(toCompanyResponse) }));
+        if (!c.req.param("teamId")) {
+            return c.json(actionSuccess({ companies: allCompanies.map(toCompanyResponse) }));
+        }
+        const team = await getTeamExtension(c.var.team.id);
+        return c.json(actionSuccess({ companies: allCompanies.map(company => ({
+            ...toCompanyResponse(company),
+            availableDocumentProfiles: availableDocumentProfiles(company, team?.isPlayground ?? false),
+        })) }));
     } catch (error) {
         return c.json(actionFailure("Could not fetch companies"), 500);
     }

@@ -10,7 +10,7 @@ import { DOCUMENT_SCHEME, PROCESS_SCHEME } from "@peppol/data/phoss-smp/service-
 import { sendIncomingDocumentNotifications } from "@peppol/data/send-document-notifications";
 import { findSupplierByVatAndPeppolId } from "@peppol/data/suppliers";
 import { validateXmlDocument } from "@peppol/data/validation/client";
-import { getValidationProfile } from "@peppol/utils/type-repository/document-formats";
+import { getValidationProfile } from "@peppol/utils/type-repository/peppol";
 import { transmittedDocuments } from "@peppol/db/schema";
 import { recordUsageEvents, usageEventId } from "@peppol/data/usage";
 import { isBillableDocument } from "@peppol/utils/type-repository/document-types/billing";
@@ -223,6 +223,7 @@ export async function receivingPipeline(
       type,
       parsedDocument,
       xmlDocument: received.xmlDocument,
+      counterpartyAddress: senderId,
       isPlayground:
         options.useTestNetwork || options.playgroundTeamId ? true : false,
     });

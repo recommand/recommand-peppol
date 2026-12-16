@@ -1,7 +1,6 @@
 import { CircleX, TriangleAlert } from "lucide-react";
 import type { ValidationResponse } from "@peppol/types/validation";
 import { useTranslation } from "@core/hooks/use-translation";
-import { Badge } from "@core/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -24,7 +23,7 @@ export function ValidationDetails({ validation }: ValidationDetailsProps) {
           <div className="text-sm font-medium mb-2">{t`Errors:`}</div>
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {validation.errors.map((error, index) => (
-              <div key={index} className="text-xs border-l-2 border-destructive pl-2 break-words">
+              <div key={index} className="rounded-md bg-background/70 px-2.5 py-2 text-xs break-words">
                 {error.fieldName && (
                   <div className="font-medium text-foreground mb-0.5 break-words">
                     {error.fieldName}
@@ -56,22 +55,6 @@ interface ValidationStatusProps {
   validation: ValidationResponse | null | undefined;
 }
 
-/** The validation result next to the document's title; nothing for a valid document. */
-export function ValidationStatusBadge({ validation }: ValidationStatusProps) {
-  const { t } = useTranslation();
-  const status = getValidationStatus(t, validation);
-  if (!status) return null;
-
-  return (
-    <Badge
-      variant={status.kind === "invalid" ? "destructive" : "outline"}
-      className="text-sm"
-    >
-      {status.label}
-    </Badge>
-  );
-}
-
 /**
  * The validation result in full. Only an invalid document gets the error treatment and
  * its findings; a document that was not checked says so without suggesting it is wrong.
@@ -85,7 +68,7 @@ export function ValidationStatusCard({ validation }: ValidationStatusProps) {
     return (
       <Card className="border-destructive/30 bg-destructive/5 dark:border-destructive/50 dark:bg-destructive/10">
         <CardHeader>
-          <CardTitle>{t`Document Validation Issues`}</CardTitle>
+          <CardTitle>{t`Document validation issues`}</CardTitle>
           <CardDescription className="text-foreground">
             {status.description}
           </CardDescription>
@@ -118,4 +101,33 @@ export function ValidationStatusIcon({ validation }: ValidationStatusProps) {
     return <TriangleAlert className="h-4 w-4 text-muted-foreground" />;
   }
   return null;
+}
+
+/**
+ * The validation result in one line for a details list, such as "Valid" or
+ * "2 errors". When the content was not checked, hovering it says why.
+ */
+export function ValidationDetailText({ validation }: ValidationStatusProps) {
+  const { t } = useTranslation();
+  if (!validation) {
+    return <span className="text-muted-foreground">{t`Not validated`}</span>;
+  }
+  if (validation.result === "valid") {
+    return <span>{t`Valid`}</span>;
+  }
+  const status = getValidationStatus(t, validation);
+  if (!status) return null;
+  if (status.kind === "invalid") {
+    const count = validation.errors.length;
+    return (
+      <span className="text-warning-foreground">
+        {count === 0 ? status.label : count === 1 ? t`1 error` : t`${count} errors`}
+      </span>
+    );
+  }
+  return (
+    <span className="cursor-help underline decoration-muted-foreground/60 decoration-dotted underline-offset-4" title={status.description}>
+      {status.label}
+    </span>
+  );
 }

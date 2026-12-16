@@ -21,10 +21,11 @@ import {
   zodFrVatRegimes,
 } from "@peppol/db/schema";
 import {
+  type CompanyAccessContext,
   requireCompanyVerificationForStrictTeams,
   requireIntegrationSupportedCompanyAccess,
+  requirePermission,
   requireTransactionEntitlement,
-  type CompanyAccessContext,
 } from "@peppol/utils/auth-middleware";
 import { UserFacingError } from "@peppol/utils/util";
 import { Server, type Context } from "@recommand/lib/api";
@@ -39,13 +40,13 @@ const server = new Server();
 const vatRegimeSchema = zodFrVatRegimes.openapi({
   description:
     "A French VAT regime: `REEL_NORMAL_MENSUEL` (régime réel normal), `REEL_SIMPLIFIE` (régime réel simplifié) or `FRANCHISE_EN_BASE` (franchise en base de TVA).",
-  ref: "FrenchVatRegime",
+  ref: "FrenchVATRegime",
 });
 
 const vatExigibilitySchema = zodFrVatExigibilities.openapi({
   description:
     "When VAT becomes due: `ENCAISSEMENTS` (on payment, typical for services) or `DEBITS` (on invoicing, typical for goods).",
-  ref: "FrenchVatExigibility",
+  ref: "FrenchVATExigibility",
 });
 
 export const frenchReportingDeclarantResponse = z
@@ -128,7 +129,10 @@ const registerFrenchReportingDeclarantBodySchema = z
         "When VAT becomes due: `ENCAISSEMENTS` (on payment, typical for services) or `DEBITS` (on invoicing, typical for goods). Payment reports can only be submitted under `ENCAISSEMENTS`.",
     }),
   })
-  .openapi({ ref: "RegisterFrenchReportingDeclarant" });
+  .openapi({
+    description: "The company's French VAT regime, and when its VAT becomes due.",
+    ref: "RegisterFrenchReportingDeclarant",
+  });
 
 type FrenchReportingDeclarantContext = Context<
   AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext
@@ -182,6 +186,7 @@ const getFrenchReportingDeclarantParamSchema = z.object({
 const _getFrenchReportingDeclarant = server.get(
   "/:companyId/reporting/fr/declarant",
   requireIntegrationSupportedCompanyAccess(),
+  requirePermission("exchange.reporting.read"),
   zodValidator("param", getFrenchReportingDeclarantParamSchema),
   getRouteDescription,
   async (c: FrenchReportingDeclarantContext) => {
@@ -219,6 +224,7 @@ const _registerFrenchReportingDeclarant = server.put(
   requireIntegrationSupportedCompanyAccess(),
   zodValidator("param", registerFrenchReportingDeclarantParamSchema),
   requireTransactionEntitlement(),
+  requirePermission("exchange.reporting.write"),
   requireCompanyVerificationForStrictTeams(),
   registerRouteDescription,
   zodValidator("json", registerFrenchReportingDeclarantBodySchema),

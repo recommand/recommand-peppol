@@ -1,5 +1,5 @@
 import { getTextContent } from "@peppol/utils/parsing/xml-helpers";
-import { parseXmlForDetection } from "@peppol/utils/type-repository/document-formats/xml-detection";
+import { parseXmlForDetection } from "@peppol/utils/type-repository/document-codecs/xml-detection";
 import { SendingFailure } from "./errors";
 
 /**

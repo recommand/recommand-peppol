@@ -4,9 +4,9 @@ import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requirePermission, requireTeamAccess } from "@peppol/utils/auth-middleware";
 import { webhookResponse } from "./shared";
-import { type AuthenticatedUserContext, type AuthenticatedTeamContext, requireTeamAccess } from "@core/lib/auth-middleware";
+import { type AuthenticatedUserContext, type AuthenticatedTeamContext } from "@core/lib/auth-middleware";
 import { updateWebhook } from "@peppol/data/webhooks";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { audit } from "@core/lib/audit";
@@ -48,6 +48,8 @@ const updateWebhookJsonBodySchema = z.object({
     ).openapi({
         description: "New secret for the HMAC-SHA256 X-Signature header. Omit to preserve it or use null to disable signing.",
     }),
+}).openapi({
+    description: "The webhook's configuration, which replaces its current one. Leave `secret` out to keep the current secret, or send `null` to stop signing deliveries.",
 });
 
 const updateWebhookParamSchemaWithTeamId = updateWebhookParamSchema.extend({
@@ -59,6 +61,7 @@ type UpdateWebhookContext = Context<AuthenticatedUserContext & AuthenticatedTeam
 const _updateWebhookMinimal = server.put(
     "/webhooks/:webhookId",
     requireTeamAccess(),
+    requirePermission("exchange.webhooks.write"),
     updateWebhookRouteDescription,
     zodValidator("param", updateWebhookParamSchema),
     zodValidator("json", updateWebhookJsonBodySchema),
@@ -68,6 +71,7 @@ const _updateWebhookMinimal = server.put(
 const _updateWebhook = server.put(
     "/:teamId/webhooks/:webhookId",
     requireTeamAccess(),
+    requirePermission("exchange.webhooks.write"),
     describeRoute({hide: true}),
     zodValidator("param", updateWebhookParamSchema.extend({ teamId: z.string() })),
     zodValidator("json", updateWebhookJsonBodySchema),

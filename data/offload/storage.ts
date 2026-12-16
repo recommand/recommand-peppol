@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { transmittedDocuments } from "@peppol/db/schema";
 import { downloadBinaryFile, downloadTextFile, uploadFile } from "@core/lib/s3";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
@@ -86,10 +87,15 @@ function requireS3KeyPrefix(doc: { s3KeyPrefix: string | null }): string {
   return doc.s3KeyPrefix;
 }
 
+// A payload stored in S3 stops downloading when `signal` aborts, for example
+// because the client that asked for it has gone.
+type ResolveOptions = { signal?: AbortSignal };
+
 // Resolve the raw xml body based on where it lives: in this row, in S3, or
 // nowhere (there was no xml).
 export async function resolveDocumentXml(
-  doc: { xml: string | null; xmlLocation: PayloadLocation; s3KeyPrefix: string | null }
+  doc: { xml: string | null; xmlLocation: PayloadLocation; s3KeyPrefix: string | null },
+  options: ResolveOptions = {}
 ): Promise<string | null> {
   switch (doc.xmlLocation) {
     case "db":
@@ -97,6 +103,7 @@ export async function resolveDocumentXml(
     case "s3": {
       return await downloadTextFile(documentXmlKey(requireS3KeyPrefix(doc)), {
         timeoutMs: S3_OPERATION_TIMEOUT_MS,
+        signal: options.signal,
       });
     }
     case "none":
@@ -108,7 +115,8 @@ export async function resolveDocumentXml(
 // payload or in S3. Returns [] (never null) when there are none, matching the
 // shape parsing produces for attachment-free documents.
 export async function resolveDocumentAttachments(
-  doc: { parsed: unknown; attachmentsLocation: PayloadLocation; s3KeyPrefix: string | null }
+  doc: { parsed: unknown; attachmentsLocation: PayloadLocation; s3KeyPrefix: string | null },
+  options: ResolveOptions = {}
 ): Promise<Attachment[]> {
   switch (doc.attachmentsLocation) {
     case "db":
@@ -119,6 +127,7 @@ export async function resolveDocumentAttachments(
         documentAttachmentsKey(requireS3KeyPrefix(doc)),
         {
           timeoutMs: S3_OPERATION_TIMEOUT_MS,
+          signal: options.signal,
         }
       );
       return JSON.parse(json) as Attachment[];
@@ -138,23 +147,25 @@ export async function resolveDocumentXmlAndAttachments(
     parsed: unknown;
     attachmentsLocation: PayloadLocation;
     s3KeyPrefix: string | null;
-  }
+  },
+  options: ResolveOptions = {}
 ): Promise<{ xml: string | null; attachments: Attachment[] }> {
   const [xml, attachments] = await Promise.all([
-    resolveDocumentXml(doc),
-    resolveDocumentAttachments(doc),
+    resolveDocumentXml(doc, options),
+    resolveDocumentAttachments(doc, options),
   ]);
   return { xml, attachments };
 }
 
 export async function resolveDocumentOriginalPayload(
-  doc: { originalPayloadLocation: PayloadLocation; s3KeyPrefix: string | null }
+  doc: { originalPayloadLocation: PayloadLocation; s3KeyPrefix: string | null },
+  options: ResolveOptions = {}
 ): Promise<Buffer | null> {
   switch (doc.originalPayloadLocation) {
     case "s3":
       return await downloadBinaryFile(
         documentOriginalPayloadKey(requireS3KeyPrefix(doc)),
-        { timeoutMs: S3_OPERATION_TIMEOUT_MS }
+        { timeoutMs: S3_OPERATION_TIMEOUT_MS, signal: options.signal }
       );
     default:
       return null;
@@ -238,6 +249,7 @@ export async function resolveDocumentParsedWithAttachments<T>(
 }
 
 type OffloadedDocumentLocator = {
+  emailSourceKey?: string | null;
   xmlLocation: PayloadLocation;
   attachmentsLocation: PayloadLocation;
   originalPayloadLocation: PayloadLocation;
@@ -245,7 +257,10 @@ type OffloadedDocumentLocator = {
 };
 
 // Columns needed to compute the S3 keys of a document's offloaded payloads.
+export const emailSourceKey = sql<string | null>`${transmittedDocuments.emailFallback} #>> '{source,attachmentKey}'`;
+
 export const offloadedDocumentSelect = {
+  emailSourceKey,
   xmlLocation: transmittedDocuments.xmlLocation,
   attachmentsLocation: transmittedDocuments.attachmentsLocation,
   originalPayloadLocation: transmittedDocuments.originalPayloadLocation,
@@ -260,6 +275,7 @@ export function offloadedDocumentS3Prefixes(
 ): string[] {
   const prefixes: string[] = [];
   for (const doc of docs) {
+    if (doc.emailSourceKey) prefixes.push(doc.emailSourceKey);
     if (!doc.s3KeyPrefix) continue;
     if (
       doc.xmlLocation === "s3" ||

@@ -25,6 +25,29 @@ export function shouldInteractWithPeppolNetwork({
     }
 }
 
+/** What a verified company can do on Peppol. */
+export type PeppolUse = "playground" | "sendAndReceive" | "sendOnly";
+
+/**
+ * What being verified lets a company do: a playground team's documents never
+ * reach the network, and only a company that is set to receive is registered
+ * there as a recipient.
+ */
+export function getPeppolUse({
+    isSmpRecipient,
+    isPlayground,
+    useTestNetwork,
+}: {
+    isSmpRecipient: boolean;
+    isPlayground?: boolean | null;
+    useTestNetwork?: boolean | null;
+}): PeppolUse {
+    if (!shouldInteractWithPeppolNetwork({ isPlayground, useTestNetwork })) {
+        return "playground";
+    }
+    return isSmpRecipient ? "sendAndReceive" : "sendOnly";
+}
+
 /**
  * Whether a company has to be verified before it is published on its SMP or sends.
  * The team's verification level decides, except on the French production network:
@@ -65,6 +88,19 @@ export function shouldRegisterWithSmp({
     // Only allow registration with the SMP if the company is an SMP recipient and is verified
     const requiresVerification = requiresCompanyVerification({ verificationRequirements, smpProvider, useTestNetwork });
     return shouldInteractWithPeppolNetwork({ isPlayground, useTestNetwork }) && isSmpRecipient && (!requiresVerification || isVerified);
+}
+
+/**
+ * Whether deleting a company has to remove its registration from its SMP first. Every
+ * company shouldRegisterWithSmp publishes has one. A company on the French platform can
+ * have one without being published: the platform files its KYC against a participant,
+ * so the participant exists before the company is verified, and a send-only company is
+ * registered there without ever being published. Removing such a registration is a no-op
+ * when the platform holds no participant for the company's identifiers.
+ */
+export function shouldUnregisterOnDelete(options: Parameters<typeof shouldRegisterWithSmp>[0]): boolean {
+    return shouldRegisterWithSmp(options)
+        || (options.smpProvider === "at-shared-smp-fr" && shouldInteractWithPeppolNetwork(options));
 }
 
 /**

@@ -11,7 +11,7 @@ import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import { labelResponse } from "./shared";
 import { UserFacingError } from "@peppol/utils/util";
-import { requireIntegrationSupportedTeamAccess } from "@peppol/utils/auth-middleware";
+import { requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -55,6 +55,8 @@ const updateLabelJsonBodySchema = z.object({
         examples: ["erp-routing-inbox"],
         description: "Your own identifier for the label. It must be unique within the team. Left as it is when omitted; pass `null` to clear it.",
     }),
+}).openapi({
+    description: "The label details to change. Fields you leave out keep their current value.",
 });
 
 type UpdateLabelContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext, string, { in: { param: z.input<typeof updateLabelParamSchemaWithTeamId>, json: z.input<typeof updateLabelJsonBodySchema> }, out: { param: z.infer<typeof updateLabelParamSchemaWithTeamId>, json: z.infer<typeof updateLabelJsonBodySchema> } }>;
@@ -62,6 +64,7 @@ type UpdateLabelContext = Context<AuthenticatedUserContext & AuthenticatedTeamCo
 const _updateLabelMinimal = server.put(
     "/labels/:labelId",
     requireIntegrationSupportedTeamAccess(),
+    requirePermission("exchange.labels.write"),
     updateLabelRouteDescription,
     zodValidator("param", updateLabelParamSchema),
     zodValidator("json", updateLabelJsonBodySchema),
@@ -71,6 +74,7 @@ const _updateLabelMinimal = server.put(
 const _updateLabel = server.put(
     "/:teamId/labels/:labelId",
     requireIntegrationSupportedTeamAccess(),
+    requirePermission("exchange.labels.write"),
     describeRoute({hide: true}),
     zodValidator("param", updateLabelParamSchemaWithTeamId),
     zodValidator("json", updateLabelJsonBodySchema),

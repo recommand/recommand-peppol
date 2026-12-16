@@ -29,10 +29,10 @@ import {
 } from "@peppol/data/email/document-notification-props";
 import { UNNAMED_PARTY } from "@peppol/utils/type-repository/document-types/constants";
 import { getCompanyNotificationT } from "@peppol/data/notification-language";
+import { appDocumentUrl, appUrl } from "@peppol/utils/app-urls";
 
-function getDocumentUrl(transmittedDocumentId: string) {
-  const baseUrl = (process.env.BASE_URL ?? "https://app.recommand.eu").replace(/\/$/, "");
-  return `${baseUrl}/transmitted-documents/${transmittedDocumentId}`;
+function getNotificationSettingsUrl(companyId: string) {
+  return appUrl(`/companies/${companyId}?tab=notifications`);
 }
 
 /** What happened to the notification for one configured address. */
@@ -47,6 +47,8 @@ export type DocumentNotificationOptions = {
   parsedDocument: ParsedDocumentOf<AnyDocumentType> | null;
   xmlDocument: string | null;
   transmittedDocumentId: string;
+  /** The Peppol address of the other party: the sender of an incoming document, the receiver of an outgoing one. */
+  counterpartyAddress?: string | null;
   isPlayground?: boolean;
   /**
    * Notify only these of the company's configured addresses, compared without case.
@@ -132,7 +134,7 @@ export async function sendIncomingDocumentNotifications(
   if (documentType?.email?.areEmailNotificationsSupported === false) {
     return [];
   }
-  const { documentNumber, amount, currency, senderName, receiverName } =
+  const { documentNumber, amount, amountDue, currency, senderName, receiverName } =
     documentType?.email && options.parsedDocument
       ? documentType.email.extractDocumentDetails(options.parsedDocument)
       : {};
@@ -203,8 +205,13 @@ export async function sendIncomingDocumentNotifications(
             documentType: documentTypeLabel,
             documentNumber: documentNumber,
             amount: amount,
+            amountDue: amountDue,
             currency: currency,
-            documentUrl: getDocumentUrl(options.transmittedDocumentId),
+            documentUrl: appDocumentUrl(options.transmittedDocumentId),
+            senderAddress: options.counterpartyAddress,
+            attachmentNames: attachments.map((attachment) => attachment.Name),
+            documentXmlName: xmlAttachment?.Name,
+            notificationSettingsUrl: getNotificationSettingsUrl(options.companyId),
           }),
           attachments,
           metadata,
@@ -237,7 +244,7 @@ export async function sendOutgoingDocumentNotifications(
   if (documentType?.email?.areEmailNotificationsSupported === false) {
     return [];
   }
-  const { documentNumber, amount, currency, receiverName } =
+  const { documentNumber, amount, amountDue, currency, receiverName } =
     documentType?.email && options.parsedDocument
       ? documentType.email.extractDocumentDetails(options.parsedDocument)
       : {};
@@ -308,8 +315,14 @@ export async function sendOutgoingDocumentNotifications(
           documentType: documentTypeLabel,
           documentNumber: documentNumber,
           amount: amount,
+          amountDue: amountDue,
           currency: currency,
-          documentUrl: getDocumentUrl(options.transmittedDocumentId),
+          documentUrl: appDocumentUrl(options.transmittedDocumentId),
+          recipientAddress: options.counterpartyAddress,
+          attachmentNames: attachments.map((attachment) => attachment.Name),
+          documentXmlName: xmlAttachment?.Name,
+          notificationSettingsUrl: getNotificationSettingsUrl(options.companyId),
+          channel: documentType?.class === "reporting" ? "reporting" : "peppol",
         }),
           attachments,
           metadata,

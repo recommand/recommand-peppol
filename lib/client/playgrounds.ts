@@ -83,11 +83,17 @@ export function usePlayground() {
   const [playground, setPlayground] = useState<PlaygroundType | null>(null);
 
   useEffect(() => {
-    if (activeTeam) {
-      getPlayground(activeTeam.id).then(setPlayground);
-    } else {
-      setPlayground(null);
-    }
+    // Forget the previous team's answer at once, so a team just switched to is
+    // never taken for a playground while its own answer is on its way.
+    setPlayground(null);
+    if (!activeTeam) return;
+    let isCurrent = true;
+    getPlayground(activeTeam.id).then((result) => {
+      if (isCurrent) setPlayground(result);
+    });
+    return () => {
+      isCurrent = false;
+    };
   }, [activeTeam]);
 
   return playground;

@@ -1,7 +1,7 @@
 import { answeredByIdempotency } from "@core/lib/idempotency";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
-import { Counter, Gauge, Histogram, registry } from "./registry";
+import { Counter, Gauge, Histogram, registry } from "@core/lib/metrics";
 
 const requestsTotal = registry.register(
   new Counter(

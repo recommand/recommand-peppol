@@ -21,7 +21,7 @@ import { Cron } from 'croner';
 import { UserFacingError } from '@peppol/utils/util';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { fetchArratech, getArratechConfig } from '@peppol/data/at/client';
-import { ArratechRequestError } from '@peppol/data/at/request-error';
+import { ArratechHttpError } from '@peppol/data/at/request-error';
 import { buildArratechKycFiling } from '@peppol/data/at/kyc';
 import {
   ensureApprovedKyc,
@@ -147,9 +147,11 @@ export async function notifyVerificationCompletion(
     await saveState(id, state);
   }
   try {
-    const sendEmail =
-      status === 'verified' ? sendManualVerificationEmail : sendManualVerificationDeclinedEmail;
-    await sendEmail({ teamId: company.teamId, companyName: company.name });
+    if (status === 'verified') {
+      await sendManualVerificationEmail({ teamId: company.teamId, companyName: company.name, isSmpRecipient: company.isSmpRecipient });
+    } else {
+      await sendManualVerificationDeclinedEmail({ teamId: company.teamId, companyName: company.name });
+    }
   } catch (error) {
     console.error(`Could not send verification email for ${id}:`, error);
   }
@@ -379,8 +381,8 @@ export async function processArratechOnboarding(id: string, logger: OnboardingLo
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const retryable =
-        error instanceof ArratechRequestError
-          ? error.retryable
+        error instanceof ArratechHttpError
+          ? error.status >= 500 || error.status === 429 || error.status === 408
           : !(error instanceof UserFacingError) && (!(error instanceof KycOnboardingError) || error.retryable);
       state.attempts++;
       diagnostic.emit('warn', `attempt-failed phase=${state.phase} attempts=${state.attempts} retryable=${retryable}`);

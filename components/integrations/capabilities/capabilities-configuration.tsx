@@ -82,7 +82,7 @@ export default function CapabilitiesConfiguration({
                             >
                                 {eventDescription?.title ? t(eventDescription.title) : capability.event}
                                 {isRequired && (
-                                    <span className="ml-2 text-xs text-muted-foreground">{t`(Required)`}</span>
+                                    <span className="ml-2 text-xs text-muted-foreground">{t`(always on)`}</span>
                                 )}
                             </Label>
                             <p className="text-xs text-pretty text-muted-foreground">

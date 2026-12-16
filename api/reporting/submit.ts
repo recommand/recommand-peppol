@@ -33,10 +33,11 @@ import {
 import { recordOutgoingDocument } from "@peppol/data/record-outgoing-document";
 import { findOutgoingDocumentByExternalReference } from "@peppol/data/transmitted-documents";
 import {
+  type CompanyAccessContext,
   requireCompanyVerificationForStrictTeams,
   requireIntegrationSupportedCompanyAccess,
+  requirePermission,
   requireTransactionEntitlement,
-  type CompanyAccessContext,
 } from "@peppol/utils/auth-middleware";
 import {
   frenchB2BiReportSchema,
@@ -57,6 +58,7 @@ import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { createHash } from "node:crypto";
 import { describeRoute } from "hono-openapi";
+import { idempotent, irreversible } from "@peppol/utils/openapi";
 import { ulid } from "ulid";
 import { z } from "zod";
 
@@ -93,6 +95,8 @@ const registrationGuidance = `The company must be registered for French e-report
 
 const b2cRouteDescription = describeRoute({
   operationId: "submitFrenchB2CReport",
+  ...idempotent,
+  ...irreversible,
   summary: "Submit a French B2C report",
   tags: ["Reporting"],
   description: `Submit French daily sales or payment totals for transactions with private individuals. You do not need to create or submit a regulatory file yourself.
@@ -128,6 +132,8 @@ A submitted report is recorded alongside your sent documents and counts towards 
 
 const b2biRouteDescription = describeRoute({
   operationId: "submitFrenchB2BiReport",
+  ...idempotent,
+  ...irreversible,
   summary: "Submit a French cross-border report",
   tags: ["Reporting"],
   description: `Submit a French e-reporting declaration for an operation with a business established outside France. These invoices are not exchanged over the French e-invoicing network, so their data is reported to the French tax administration instead. You do not need to create or submit a regulatory file yourself.
@@ -462,6 +468,7 @@ const _submitFrenchB2CReport = server.post(
   requireIntegrationSupportedCompanyAccess(),
   zodValidator("param", submitFrenchB2CReportParamSchema),
   requireTransactionEntitlement(),
+  requirePermission("exchange.reporting.submit"),
   requireCompanyVerificationForStrictTeams(),
   b2cRouteDescription,
   zodValidator("json", frenchB2CReportSchema),
@@ -521,6 +528,7 @@ const _submitFrenchB2BiReport = server.post(
   requireIntegrationSupportedCompanyAccess(),
   zodValidator("param", submitFrenchB2BiReportParamSchema),
   requireTransactionEntitlement(),
+  requirePermission("exchange.reporting.submit"),
   requireCompanyVerificationForStrictTeams(),
   b2biRouteDescription,
   zodValidator("json", frenchB2BiReportSchema),

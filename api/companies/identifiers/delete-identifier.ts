@@ -7,8 +7,9 @@ import { z } from "zod";
 import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
+import { irreversible } from "@peppol/utils/openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { requireCompanyAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireCompanyAccess, requirePermission } from "@peppol/utils/auth-middleware";
 import type { AuthenticatedUserContext, AuthenticatedTeamContext } from "@core/lib/auth-middleware";
 import { UserFacingError } from "@peppol/utils/util";
 import { shouldRegisterWithSmp } from "@peppol/utils/playground";
@@ -18,6 +19,7 @@ const server = new Server();
 
 const deleteIdentifierRouteDescription = describeRoute({
     operationId: "deleteCompanyIdentifier",
+    ...irreversible,
     description: "Remove an identifier from the company and unregister it from the SMP, so documents can no longer be routed to that address. Documents already received under it are kept.",
     summary: "Delete Company Identifier",
     tags: ["Company Identifiers"],
@@ -45,6 +47,7 @@ type DeleteIdentifierContext = Context<AuthenticatedUserContext & AuthenticatedT
 const _deleteIdentifierMinimal = server.delete(
     "/companies/:companyId/identifiers/:identifierId",
     requireCompanyAccess(),
+    requirePermission("exchange.identifiers.delete"),
     deleteIdentifierRouteDescription,
     zodValidator("param", deleteIdentifierParamSchema),
     _deleteIdentifierImplementation,
@@ -53,6 +56,7 @@ const _deleteIdentifierMinimal = server.delete(
 const _deleteIdentifier = server.delete(
     "/:teamId/companies/:companyId/identifiers/:identifierId",
     requireCompanyAccess(),
+    requirePermission("exchange.identifiers.delete"),
     describeRoute({hide: true}),
     zodValidator("param", deleteIdentifierParamSchemaWithTeamId),
     _deleteIdentifierImplementation,

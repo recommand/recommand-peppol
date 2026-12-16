@@ -2,10 +2,9 @@ import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
 import { useState } from "react";
 import { Button } from "@core/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
 import { StatusMessage } from "@recommand/components/status-feedback";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { AlertCircle, ArrowRight, CheckCircle2, Clock, Landmark, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, Loader2, RefreshCw } from "lucide-react";
 import { useTranslation } from "@core/hooks/use-translation";
 
 const client = rc<Companies>("v1");
@@ -65,24 +64,20 @@ export function PaymentSection({
 
     return (
         <>
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                        <Landmark className="h-4 w-4 text-primary" />
-                        {t`Pay €0.01 from the company's bank account`}
-                    </CardTitle>
-                    <CardDescription>
-                        {t`To confirm that you act for ${companyName}, pay €0.01 with iDEAL from the company's own business bank account. We compare the name of the account holder with the company's name.`}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3 text-sm text-muted-foreground">
-                    <p>{t`This payment only serves to verify the company. It is not a subscription or a charge for our services.`}</p>
-                </CardContent>
-            </Card>
+            <div className="flex flex-col gap-3 rounded-lg border p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <p className="text-base font-semibold text-foreground">{t`Pay €0.01 from the company's bank account`}</p>
+                    <span className="shrink-0 font-mono text-xs text-foreground">€0.01 · iDEAL</span>
+                </div>
+                <p className="text-sm text-pretty text-foreground/80">
+                    {t`To confirm that you act for ${companyName}, pay €0.01 with iDEAL from the company's own business bank account. We compare the name of the account holder with the company's name.`}
+                </p>
+                <p className="border-t pt-3 text-[13px] leading-[18px] text-pretty text-muted-foreground">
+                    {t`This payment only serves to verify the company. It is not a subscription or a charge for our services.`}
+                </p>
+            </div>
 
-            {isPaid && (
-                <StatusMessage tone="success" icon={CheckCircle2} description={t`We received your payment.`} />
-            )}
+            {isPaid && <StatusMessage tone="success" icon={CheckCircle2} description={t`We received your payment.`} />}
             {isOpen && (
                 <StatusMessage
                     tone="info"
@@ -106,18 +101,17 @@ export function PaymentSection({
             )}
             {startError && <StatusMessage tone="error" icon={AlertCircle} description={startError} />}
 
-            <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
                 {isPaid ? (
-                    <Button onClick={onContinue} className="w-full" size="lg">
-                        <ArrowRight className="h-4 w-4" />
+                    <Button onClick={onContinue} size="lg" className="font-semibold">
                         {t`Continue`}
                     </Button>
                 ) : (
                     <>
                         {/* While a payment is open or processed, it is checked or resumed, never replaced. */}
                         {isWaiting && (
-                            <Button onClick={onRefresh} disabled={isRefreshing} className="w-full" size="lg">
-                                {isRefreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                            <Button onClick={onRefresh} disabled={isRefreshing} size="lg" className="font-semibold">
+                                {isRefreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
                                 {t`Check the payment again`}
                             </Button>
                         )}
@@ -125,13 +119,13 @@ export function PaymentSection({
                             variant={isWaiting ? "outline" : "default"}
                             onClick={() => void handlePay()}
                             disabled={isStarting}
-                            className="w-full"
-                            size={isWaiting ? "default" : "lg"}
+                            size="lg"
+                            className={isWaiting ? undefined : "font-semibold"}
                         >
-                            {isStarting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Landmark className="h-4 w-4" />}
+                            {isStarting && <Loader2 className="animate-spin" />}
                             {hasFailed ? t`Pay again with iDEAL` : t`Pay €0.01 with iDEAL`}
                         </Button>
-                        <Button variant="ghost" onClick={onContinue} disabled={isStarting} className="w-full">
+                        <Button variant="outline" size="lg" onClick={onContinue} disabled={isStarting}>
                             {t`Continue without paying`}
                         </Button>
                     </>

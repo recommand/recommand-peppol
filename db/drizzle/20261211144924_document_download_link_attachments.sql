@@ -1,0 +1,1 @@
+ALTER TABLE "peppol_document_download_links" ADD COLUMN "attachment_index" integer;

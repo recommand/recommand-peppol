@@ -1,6 +1,6 @@
 import { companies, companyIdentifiers, companyVerificationLog, teamExtensions } from "@peppol/db/schema";
 import { db } from "@recommand/db";
-import { eq, and, or, isNull, asc, inArray } from "drizzle-orm";
+import { eq, and, or, isNull, asc, inArray, ilike, sql } from "drizzle-orm";
 import { unregisterCompanyRegistrations, upsertCompanyRegistrations } from "./smp-providers";
 import { cleanEnterpriseNumber, cleanVatNumber, UserFacingError } from "@peppol/utils/util";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
@@ -8,7 +8,7 @@ import { getTeamExtension } from "./teams";
 import { createCompanyDocumentType } from "./company-document-types";
 import { assertIdentifiersFreeForRecipient, canUpsertCompanyIdentifier, createCompanyIdentifier } from "./company-identifiers";
 import { COUNTRIES, getCountrySupportLevel } from "@peppol/utils/countries";
-import { shouldRegisterWithSmp } from "@peppol/utils/playground";
+import { shouldRegisterWithSmp, shouldUnregisterOnDelete } from "@peppol/utils/playground";
 import { createVerificationSession, getDiditWorkflowId, type VerificationExpectedDetails } from "./didit/client";
 import { getCompanyVerificationLog, revokeOpenCompanyVerificationSessions } from "./company-verification";
 import { companyDocumentsS3Prefix } from "./offload/storage";
@@ -19,6 +19,7 @@ import { resolveDefaultPeppolProviders } from "./peppol-providers";
 import { getSmpProviderDescriptor } from "./smp-providers/descriptors";
 import { planCompanyCountryChange } from "./company-country-change";
 import { lockCompanyRow } from "./company-row-lock";
+import { lockVerificationSession } from "./verification-lock";
 import { getPartnerRegisteredFrenchReportingDeclarants } from "./fr-reporting-declarants";
 import { registerReleasingDerivedIdentifiers } from "./derived-identifiers";
 
@@ -30,9 +31,34 @@ export async function getCompanies(
   filters?: {
     enterpriseNumber?: string;
     vatNumber?: string;
+    /**
+     * Part of one of the company's Peppol identifiers, as `scheme:value` or as
+     * the value alone, such as `0088:5490000099015` or `5490000099015`.
+     */
+    identifier?: string;
   }
 ): Promise<Company[]> {
   const conditions = [eq(companies.teamId, teamId)];
+
+  const identifier = filters?.identifier?.trim();
+  if (identifier) {
+    // The text is matched as written: % and _ are not wildcards
+    const pattern = `%${identifier.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+    conditions.push(
+      inArray(
+        companies.id,
+        db
+          .select({ companyId: companyIdentifiers.companyId })
+          .from(companyIdentifiers)
+          .where(
+            or(
+              ilike(companyIdentifiers.identifier, pattern),
+              ilike(sql`${companyIdentifiers.scheme} || ':' || ${companyIdentifiers.identifier}`, pattern)
+            )
+          )
+      )
+    );
+  }
 
   if (filters?.enterpriseNumber) {
     const cleanedEnterpriseNumber = cleanEnterpriseNumber(filters.enterpriseNumber);
@@ -641,7 +667,16 @@ export async function deleteCompany({
   const teamExtension = await getTeamExtension(teamId);
   const isPlaygroundTeam = teamExtension?.isPlayground ?? false;
   const useTestNetwork = teamExtension?.useTestNetwork ?? false;
-  if (shouldRegisterWithSmp({ isPlayground: isPlaygroundTeam, useTestNetwork, isSmpRecipient: company.isSmpRecipient, isVerified: company.isVerified, verificationRequirements: teamExtension?.verificationRequirements ?? undefined, smpProvider: company.smpProvider })) {
+  const unregister = shouldUnregisterOnDelete({
+    isPlayground: isPlaygroundTeam,
+    useTestNetwork,
+    isSmpRecipient: company.isSmpRecipient,
+    isVerified: company.isVerified,
+    verificationRequirements: teamExtension?.verificationRequirements ?? undefined,
+    smpProvider: company.smpProvider,
+  });
+  const french = company.smpProvider === "at-shared-smp-fr";
+  if (unregister && !french) {
     await unregisterCompanyRegistrations({ companyId, useTestNetwork });
   }
 
@@ -650,6 +685,43 @@ export async function deleteCompany({
   // with the company; support removes the partner registration once the last
   // period has been filed.
   const declarants = await getPartnerRegisteredFrenchReportingDeclarants(companyId);
+  // The company's documents are deleted by the FK cascade; their S3 objects
+  // all live under the company's prefix and are removed by the background
+  // deletion worker. Enqueueing in the same transaction as the delete means
+  // the objects can never be orphaned, and the request doesn't wait on S3.
+  await db.transaction(async (tx) => {
+    if (unregister && french) {
+      // Prevent new verification sessions and exclude the worker until the row
+      // is gone. Otherwise it could recreate the participant after cleanup.
+      const current = await lockCompanyRow(tx, companyId, "update");
+      if (!current || current.teamId !== teamId || current.smpProvider !== company.smpProvider ||
+          current.isSmpRecipient !== company.isSmpRecipient || current.accessPointProvider !== company.accessPointProvider) {
+        throw new UserFacingError("Company changed during deletion. Please retry.");
+      }
+      const sessions = await tx.select({ id: companyVerificationLog.id })
+        .from(companyVerificationLog)
+        .where(eq(companyVerificationLog.companyId, companyId));
+      for (const session of sessions) await lockVerificationSession(tx, session.id);
+
+      await unregisterCompanyRegistrations({
+        companyId,
+        useTestNetwork,
+        deletingCompany: {
+          tx,
+          smpProvider: current.smpProvider,
+          isSmpRecipient: current.isSmpRecipient,
+          accessPointProvider: current.accessPointProvider,
+        },
+      });
+    }
+    await enqueueS3PrefixDeletions(tx, [
+      companyDocumentsS3Prefix(teamId, companyId),
+    ]);
+    await tx
+      .delete(companies)
+      .where(and(eq(companies.teamId, teamId), eq(companies.id, companyId)));
+  });
+
   if (declarants.length > 0) {
     sendSystemAlert(
       "Company With French Reporting Declarant Deleted",
@@ -659,19 +731,6 @@ export async function deleteCompany({
       "warning"
     );
   }
-
-  // The company's documents are deleted by the FK cascade; their S3 objects
-  // all live under the company's prefix and are removed by the background
-  // deletion worker. Enqueueing in the same transaction as the delete means
-  // the objects can never be orphaned, and the request doesn't wait on S3.
-  await db.transaction(async (tx) => {
-    await enqueueS3PrefixDeletions(tx, [
-      companyDocumentsS3Prefix(teamId, companyId),
-    ]);
-    await tx
-      .delete(companies)
-      .where(and(eq(companies.teamId, teamId), eq(companies.id, companyId)));
-  });
 }
 
 export async function verifyCompany({

@@ -88,7 +88,7 @@ const ERROR = {
   validationFailed:
     "Document validation failed. Please ensure your document complies with all requirements (e.g. EN16931, PEPPOL BIS 3.0, etc.).",
   bisNeedsBuyerNumber:
-    "Peppol BIS Billing 3.0 Invoice needs the buyer's electronic address, and does not accept an email address for it. Provide the buyer's vatNumber, or its enterpriseNumber and enterpriseNumberScheme, or choose a doctypeId whose format accepts an email address: SI-UBL 2.0 Invoice, XRechnung 3.0 UBL Invoice, EN 16931 CII Invoice + Credit Note D22B or XRechnung 3.0 CII Invoice + Credit Note.",
+    "Peppol BIS Billing 3.0 Invoice needs the buyer's electronic address, and does not accept an email address for it. Provide the buyer's vatNumber, or its enterpriseNumber and enterpriseNumberScheme, or choose a doctypeId whose format accepts an email address: SI-UBL 2.0 Invoice, XRechnung 3.0 UBL Invoice, EN 16931 CII Invoice + Credit Note D16B, EN 16931 CII Invoice + Credit Note D22B or XRechnung 3.0 CII Invoice + Credit Note.",
   unauthorized: "Unauthorized",
   companyNotFound: "Company not found",
 } as const;
@@ -1351,7 +1351,7 @@ e2eDescribe("send document: doctypeId and processId on JSON documents", () => {
 
       const stored = await getDocument(response.body.id);
       expect(stored.body.document.docTypeId).toBe(DOC_TYPE_ID.ciiInvoice);
-      expect(stored.body.document.processId).toBe(PROCESS_ID.billing);
+      expect(stored.body.document.processId).toBe(PROCESS_ID.cii);
     },
     TIMEOUT
   );
@@ -1361,7 +1361,7 @@ e2eDescribe("send document: doctypeId and processId on JSON documents", () => {
     async () => {
       // The default UBL BIS 3 doctype for an invoice carries the French
       // regulated process, and so do the two France CII doctypes — but the
-      // plain EN 16931 CII D22B one asked for here carries billing:01 alone,
+      // plain EN 16931 CII D16B one asked for here carries en16931:any alone,
       // so the same processId is refused against it.
       const response = await sendDocument({
         recipient: RECIPIENT,

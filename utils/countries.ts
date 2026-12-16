@@ -1,10 +1,10 @@
 import {
     FRANCE_REGULATED_PROCESS_ID,
-} from "./type-repository/document-formats/france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 import {
-    getReceivingCapability,
-} from "./type-repository/receiving-capabilities";
-import type { ReceivingCapability } from "./type-repository/receiving-capabilities/types";
+  getReceivingCapability,
+  type ReceivingCapability,
+} from "@peppol/utils/type-repository/peppol";
 
 export type CountrySupportLevel = "supported" | "partial" | "unsupported";
 

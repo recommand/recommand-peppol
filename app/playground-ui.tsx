@@ -1,46 +1,46 @@
-import { Info } from "lucide-react";
-import { usePlayground } from "@peppol/lib/client/playgrounds";
+import { useTranslation } from '@core/hooks/use-translation';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@core/components/ui/tooltip";
-import { useTranslation } from "@core/hooks/use-translation";
+  TOPBAR_ENVIRONMENT_UI_CONFIG,
+  type TopbarEnvironmentUIConfig,
+} from '@core/lib/topbar-ui-config';
+import { useUIConfigActions } from '@core/lib/ui-config-store';
+import { ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG } from '@core/lib/onboarding-store';
+import { useIsNamingNewTeam } from '@core/lib/new-team-store';
+import { usePlayground } from '@peppol/lib/client/playgrounds';
+import { useEffect } from 'react';
 
+/**
+ * Marks the top bar of a playground team: a hatched band and "Playground" in
+ * front of the breadcrumbs, with what a playground is in its tooltip.
+ */
 export default function PlaygroundUI() {
   const { t } = useTranslation();
+  const { setUIConfig } = useUIConfigActions();
   const playground = usePlayground();
+  const isPlayground = playground?.isPlayground ?? false;
+  const useTestNetwork = playground?.useTestNetwork ?? false;
 
-  if (!playground?.isPlayground) {
-    return null;
-  }
+  // While a new team is being named, the playground is still the active team,
+  // but the steps shown are those of the new team, which is not a playground.
+  const isNamingNewTeam = useIsNamingNewTeam();
+  useEffect(() => {
+    setUIConfig(ACTIVE_TEAM_IS_PLAYGROUND_UI_CONFIG, isPlayground && !isNamingNewTeam);
+  }, [isPlayground, isNamingNewTeam, setUIConfig]);
 
-  const testNetworkText = playground.useTestNetwork
-    ? t`This playground is connected to the Peppol test network.`
-    : t`This playground is not connected to the Peppol test network.`;
+  useEffect(() => {
+    if (!isPlayground) {
+      setUIConfig(TOPBAR_ENVIRONMENT_UI_CONFIG, null);
+      return;
+    }
+    const testNetworkText = useTestNetwork
+      ? t`This playground is connected to the Peppol test network.`
+      : t`This playground is not connected to the Peppol test network.`;
+    setUIConfig(TOPBAR_ENVIRONMENT_UI_CONFIG, {
+      label: t`Playground`,
+      description: t`A playground is used to test the Recommand API without affecting production data or communicating over the Peppol network. ${testNetworkText} You can switch to a production environment by clicking the team switcher in the top left.`,
+    } satisfies TopbarEnvironmentUIConfig);
+    return () => setUIConfig(TOPBAR_ENVIRONMENT_UI_CONFIG, null);
+  }, [isPlayground, useTestNetwork, setUIConfig, t]);
 
-  return (
-    <div className="absolute top-0 left-0 right-0 mx-auto z-50 bg-data dark:text-darkslate w-fit h-fit py-1 px-2 rounded-b-sm">
-      <div className="flex items-center justify-center gap-2">
-        <p className="text-sm font-medium">
-          {playground.useTestNetwork
-            ? t`This is a Peppol Test Network playground environment`
-            : t`This is a playground environment`}
-        </p>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Info className="w-4 h-4 cursor-pointer" />
-            </TooltipTrigger>
-            <TooltipContent variant="muted" className="max-w-sm">
-              <p className="text-sm text-pretty">
-                {t`A playground is used to test the Recommand API without affecting production data or communicating over the Peppol network. ${testNetworkText} You can switch to a production environment by clicking the team switcher in the top left.`}
-              </p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </div>
-    </div>
-  );
+  return null;
 }

@@ -1,28 +1,24 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { FormField, FormGrid } from "@core/components/form-section";
 import { Input } from "@core/components/ui/input";
-import { Label } from "@core/components/ui/label";
 import { Textarea } from "@core/components/ui/textarea";
 import { LineItemsEditor } from "./line-items-editor";
-import { PartyForm } from "./party-form";
-import { PaymentMeansForm } from "./payment-means-form";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@core/components/ui/collapsible";
-import { ChevronDown } from "lucide-react";
+import { PaymentSection, ReferencesSection } from "./document-sections";
+import { useFieldError } from "./send-errors";
+import type { CompanyDetailsRequest, CompanyDetailsStatus } from "./company-details";
 import type { Invoice, Party } from "@peppol/utils/parsing/invoice/schemas";
 import { format } from "date-fns";
 import { useTranslation } from "@core/hooks/use-translation";
 import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
 import { useActiveTeam } from "@core/hooks/user";
-import { AttachmentsEditor } from "./attachments-editor";
 import { isTaxExemptionReasonRequired } from "@peppol/utils/parsing/invoice/calculations";
 import type { DocumentDefaults } from "@peppol/api/document-defaults";
 import { DocumentType } from "@peppol/utils/parsing/send-document";
 import {
   applyCustomerParty,
+  fillDefaults,
+  releaseCompanyDetails,
   type DocumentDraft,
   type Updater,
 } from "./document-updates";
@@ -35,40 +31,42 @@ interface InvoiceFormProps {
   /** Receives an updater, applied to the latest document. */
   onChange: (update: Updater<DocumentDraft>) => void;
   companyId: string;
+  /** Told how far the requests for the sending company's details have come. */
+  onCompanyDetailsChange?: (
+    companyId: string,
+    request: CompanyDetailsRequest,
+    status: CompanyDetailsStatus
+  ) => void;
   isSelfBilling?: boolean;
   customerParty?: Party;
-  mode: "billing" | "developer";
-  groupedCounterpartyKey: "buyer" | "seller" | null;
+  /** Rows of the shared form shown before and after this document's own. */
+  rowsBefore?: ReactNode;
+  rowsAfter?: ReactNode;
 }
 
 export function InvoiceForm({
   document,
   onChange,
   companyId,
+  onCompanyDetailsChange,
   isSelfBilling = false,
   customerParty,
-  mode,
-  groupedCounterpartyKey,
+  rowsBefore,
+  rowsAfter,
 }: InvoiceFormProps) {
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   // The page owns the document; this form only renders it and sends updates.
   const invoice = document as Partial<Invoice>;
   const setInvoice = onChange;
-  const [openSections, setOpenSections] = useState(() => ({
-    buyer: false,
-    seller: false,
-    payment: mode === "billing",
-    notes: false,
-    lines: true,
-    attachments: false,
-  }));
   const lastAutoInvoiceNumberRef = useRef<string | null>(null);
   const lastAutoIbanRef = useRef<string | null>(null);
-  // A new document for each team, company and document type. The page starts
-  // an empty one when the type changes; this fills in the defaults.
+  // A new document for each team and document type. The page starts an empty
+  // one when the type changes; this fills in the defaults. Choosing another
+  // sending company keeps what was entered: the effects below replace the
+  // company's details and any number or IBAN that was filled in for it.
   useEffect(() => {
-    setInvoice(() => ({
+    setInvoice(fillDefaults(() => ({
       invoiceNumber: "",
       issueDate: format(new Date(), "yyyy-MM-dd"),
       dueDate: format(
@@ -77,10 +75,28 @@ export function InvoiceForm({
       ),
       lines: [],
       attachments: [],
-    }));
+    })));
     lastAutoInvoiceNumberRef.current = null;
     lastAutoIbanRef.current = null;
-  }, [activeTeam?.id, companyId, isSelfBilling]);
+  }, [activeTeam?.id, isSelfBilling]);
+
+  // What was filled in for the previous company goes at once, so that a
+  // document sent before the new company's details arrive, or after they
+  // failed to, does not carry the previous company's name, number or IBAN.
+  useEffect(() => {
+    setInvoice(
+      fillDefaults(
+        releaseCompanyDetails({
+          companyKey: isSelfBilling ? "buyer" : "seller",
+          iban: lastAutoIbanRef.current,
+          number: lastAutoInvoiceNumberRef.current,
+          numberField: "invoiceNumber",
+        })
+      )
+    );
+    lastAutoInvoiceNumberRef.current = null;
+    lastAutoIbanRef.current = null;
+  }, [companyId]);
 
   // Auto-populate company info when company changes
   useEffect(() => {
@@ -90,6 +106,7 @@ export function InvoiceForm({
     const loadCompanyInfo = async () => {
       if (!companyId || !activeTeam?.id) return;
 
+      onCompanyDetailsChange?.(companyId, "company", "loading");
       try {
         const response = await companiesClient[":teamId"]["companies"][
           ":companyId"
@@ -102,7 +119,7 @@ export function InvoiceForm({
         if (json.success && json.company) {
           const company = json.company;
           const companyInfo = {
-            vatNumber: company.vatNumber || "",
+            vatNumber: company.vatNumber || null,
             enterpriseNumber: company.enterpriseNumber || null,
             enterpriseNumberScheme: company.enterpriseNumberScheme || null,
             name: company.name,
@@ -120,9 +137,15 @@ export function InvoiceForm({
               ? { buyer: companyInfo }
               : { seller: companyInfo }),
           }));
+          onCompanyDetailsChange?.(companyId, "company", "loaded");
+        } else {
+          onCompanyDetailsChange?.(companyId, "company", "failed");
         }
       } catch (error) {
         console.error("Failed to load company info:", error);
+        if (!cancelled) {
+          onCompanyDetailsChange?.(companyId, "company", "failed");
+        }
       }
     };
 
@@ -137,6 +160,7 @@ export function InvoiceForm({
     const run = async () => {
       if (!companyId) return;
 
+      onCompanyDetailsChange?.(companyId, "defaults", "loading");
       const documentType = isSelfBilling
         ? DocumentType.SELF_BILLING_INVOICE
         : DocumentType.INVOICE;
@@ -149,7 +173,11 @@ export function InvoiceForm({
           query: { documentType },
         });
         const json: any = await response.json();
-        if (cancelled || !json?.success) return;
+        if (cancelled) return;
+        if (!json?.success) {
+          onCompanyDetailsChange?.(companyId, "defaults", "failed");
+          return;
+        }
 
         const suggestedNumberRaw = json?.documentNumber;
         const suggestedNumber =
@@ -161,7 +189,7 @@ export function InvoiceForm({
         const suggestedIban =
           typeof suggestedIbanRaw === "string" ? suggestedIbanRaw.trim() : "";
 
-        setInvoice((prev) => {
+        setInvoice(fillDefaults((prev) => {
           let next = prev;
 
           // Handle invoice number suggestion
@@ -226,9 +254,12 @@ export function InvoiceForm({
           }
 
           return next;
-        });
+        }));
+        onCompanyDetailsChange?.(companyId, "defaults", "loaded");
       } catch {
-        return;
+        if (!cancelled) {
+          onCompanyDetailsChange?.(companyId, "defaults", "failed");
+        }
       }
     };
 
@@ -236,7 +267,7 @@ export function InvoiceForm({
     return () => {
       cancelled = true;
     };
-  }, [companyId, isSelfBilling, mode]);
+  }, [companyId, isSelfBilling]);
 
   useEffect(() => {
     if (!customerParty) return;
@@ -245,29 +276,9 @@ export function InvoiceForm({
     );
   }, [customerParty, isSelfBilling]);
 
-  useEffect(() => {
-    if (mode !== "billing") {
-      return;
-    }
-    setOpenSections((prev) => ({
-      ...prev,
-      payment: true,
-      attachments: false,
-    }));
-  }, [mode]);
-
   const handleFieldChange = (field: keyof Invoice, value: any) => {
     setInvoice((prev) => ({ ...prev, [field]: value }));
   };
-
-  const toggleSection = (section: keyof typeof openSections) => {
-    setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
-  };
-
-  const showBuyerOutsideGroup =
-    mode === "developer" && groupedCounterpartyKey === "seller";
-  const showSellerOutsideGroup =
-    mode === "developer" && groupedCounterpartyKey === "buyer";
 
   const requiresExemptionReason = useMemo(() => {
     return (invoice.lines || []).some(
@@ -303,23 +314,37 @@ export function InvoiceForm({
       ? (invoice.vat.exemptionReason as string) || ""
       : "";
 
+  const errors = {
+    invoiceNumber: useFieldError("document.invoiceNumber"),
+    issueDate: useFieldError("document.issueDate"),
+    dueDate: useFieldError("document.dueDate"),
+    exemptionReason: useFieldError("document.vat.exemptionReason"),
+    vat: useFieldError("document.vat"),
+  };
+  const isSuggestedNumber =
+    !!invoice.invoiceNumber && invoice.invoiceNumber === lastAutoInvoiceNumberRef.current;
+
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4">
-        <div>
-          <Label htmlFor="invoiceNumber">{t`Invoice Number *`}</Label>
+    <div className="flex flex-col gap-6">
+      <FormGrid>
+        <FormField
+          label={t`Invoice number`}
+          htmlFor="invoiceNumber"
+          help={isSuggestedNumber ? t`Follows the last number you sent. You can change it.` : undefined}
+          error={errors.invoiceNumber}
+        >
           <Input
             id="invoiceNumber"
+            className="font-mono"
             value={invoice.invoiceNumber || ""}
             onChange={(e) => handleFieldChange("invoiceNumber", e.target.value)}
-            placeholder="INV-2026-001"
             required
+            aria-describedby={isSuggestedNumber ? "invoiceNumber-help" : undefined}
+            aria-invalid={!!errors.invoiceNumber || undefined}
           />
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <Label htmlFor="issueDate">{t`Issue Date`}</Label>
+        </FormField>
+        <FormGrid className="grid-cols-2">
+          <FormField label={t`Issue date`} htmlFor="issueDate" error={errors.issueDate}>
             <Input
               id="issueDate"
               type="date"
@@ -330,10 +355,10 @@ export function InvoiceForm({
                   e.target.value?.trim() ? e.target.value.trim() : null
                 )
               }
+              aria-invalid={!!errors.issueDate || undefined}
             />
-          </div>
-          <div>
-            <Label htmlFor="dueDate">{t`Due Date`}</Label>
+          </FormField>
+          <FormField label={t`Due date`} htmlFor="dueDate" optional error={errors.dueDate}>
             <Input
               id="dueDate"
               type="date"
@@ -344,185 +369,49 @@ export function InvoiceForm({
                   e.target.value?.trim() ? e.target.value.trim() : null
                 )
               }
+              aria-invalid={!!errors.dueDate || undefined}
             />
-          </div>
-        </div>
+          </FormField>
+        </FormGrid>
+      </FormGrid>
 
-        <div>
-          <Label htmlFor="buyerReference">{t`Buyer Reference`}</Label>
-          <Input
-            id="buyerReference"
-            value={invoice.buyerReference || ""}
-            onChange={(e) =>
-              handleFieldChange("buyerReference", e.target.value)
-            }
-            placeholder={t`An identifier assigned by the buyer for internal routing purposes.`}
-          />
-        </div>
-
-        <div>
-          <Label htmlFor="purchaseOrderReference">{t`Purchase Order Reference`}</Label>
-          <Input
-            id="purchaseOrderReference"
-            value={invoice.purchaseOrderReference || ""}
-            onChange={(e) =>
-              handleFieldChange(
-                "purchaseOrderReference",
-                e.target.value.trim() ? e.target.value : null
-              )
-            }
-            placeholder="4500012345"
-          />
-        </div>
-      </div>
-
-      {showBuyerOutsideGroup && (
-        <Collapsible open={openSections.buyer}>
-          <CollapsibleTrigger
-            className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-            onClick={() => toggleSection("buyer")}
-          >
-            <span>
-              {isSelfBilling
-                ? t`Buyer Information (Auto-populated)`
-                : t`Buyer Information *`}
-            </span>
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${openSections.buyer ? "rotate-180" : ""}`}
-            />
-          </CollapsibleTrigger>
-          <CollapsibleContent className="pt-4">
-            <PartyForm
-              party={invoice.buyer || {}}
-              onChange={(buyer) => handleFieldChange("buyer", buyer)}
-              required={!isSelfBilling}
-              disabled={isSelfBilling}
-            />
-          </CollapsibleContent>
-        </Collapsible>
-      )}
-
-      {showSellerOutsideGroup && (
-        <Collapsible open={openSections.seller}>
-          <CollapsibleTrigger
-            className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-            onClick={() => toggleSection("seller")}
-          >
-            <span>
-              {isSelfBilling
-                ? t`Seller Information *`
-                : t`Seller Information (Auto-populated)`}
-            </span>
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${openSections.seller ? "rotate-180" : ""}`}
-            />
-          </CollapsibleTrigger>
-          <CollapsibleContent className="pt-4">
-            <PartyForm
-              party={invoice.seller || {}}
-              onChange={(seller) => handleFieldChange("seller", seller)}
-              required={isSelfBilling}
-              disabled={!isSelfBilling}
-            />
-          </CollapsibleContent>
-        </Collapsible>
-      )}
-
-      <Collapsible open={openSections.lines}>
-        <CollapsibleTrigger
-          className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-          onClick={() => toggleSection("lines")}
-        >
-          <span>{t`Invoice Lines *`}</span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${openSections.lines ? "rotate-180" : ""}`}
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-4">
-          <LineItemsEditor
-            lines={invoice.lines || []}
-            onChange={(lines) => handleFieldChange("lines", lines)}
-          />
-        </CollapsibleContent>
-      </Collapsible>
+      <LineItemsEditor
+        lines={invoice.lines || []}
+        onChange={(lines) => handleFieldChange("lines", lines)}
+        currency={invoice.currency || "EUR"}
+      />
 
       {requiresExemptionReason && (
-        <div>
-          <Label htmlFor="vatExemptionReason">{t`VAT Exemption Reason *`}</Label>
+        <FormField
+          label={t`VAT exemption reason`}
+          htmlFor="vatExemptionReason"
+          help={t`Why the invoice is exempt from VAT.`}
+          error={errors.exemptionReason ?? errors.vat}
+        >
           <Textarea
             id="vatExemptionReason"
             value={vatExemptionReason}
             onChange={(e) => handleVatExemptionReasonChange(e.target.value)}
-            placeholder={t`Reason why the invoice is exempt from VAT`}
             rows={3}
             required
+            aria-describedby="vatExemptionReason-help"
+            aria-invalid={!!(errors.exemptionReason ?? errors.vat) || undefined}
           />
-        </div>
+        </FormField>
       )}
 
-      <Collapsible open={openSections.attachments}>
-        <CollapsibleTrigger
-          className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-          onClick={() => toggleSection("attachments")}
-        >
-          <span>{t`Attachments`}</span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${openSections.attachments ? "rotate-180" : ""}`}
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-4">
-          <AttachmentsEditor
-            attachments={invoice.attachments || []}
-            onChange={(attachments) =>
-              handleFieldChange("attachments", attachments)
-            }
-          />
-        </CollapsibleContent>
-      </Collapsible>
-
-      <Collapsible open={openSections.payment}>
-        <CollapsibleTrigger
-          className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-          onClick={() => toggleSection("payment")}
-        >
-          <span>{t`Payment Information`}</span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${openSections.payment ? "rotate-180" : ""}`}
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-4">
-          <PaymentMeansForm
-            paymentMeans={invoice.paymentMeans || []}
-            onChange={(paymentMeans) =>
-              handleFieldChange("paymentMeans", paymentMeans)
-            }
-          />
-        </CollapsibleContent>
-      </Collapsible>
-
-      <Collapsible open={openSections.notes}>
-        <CollapsibleTrigger
-          className="flex w-full items-center justify-between py-2 font-medium transition-colors hover:text-primary"
-          onClick={() => toggleSection("notes")}
-        >
-          <span>{t`Additional Notes`}</span>
-          <ChevronDown
-            className={`h-4 w-4 transition-transform ${openSections.notes ? "rotate-180" : ""}`}
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-4">
-          <div>
-            <Label htmlFor="note">{t`Note`}</Label>
-            <Textarea
-              id="note"
-              value={invoice.note || ""}
-              onChange={(e) => handleFieldChange("note", e.target.value)}
-              placeholder={t`Thank you for your business`}
-              rows={3}
-            />
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+      <div className="border-t">
+        {rowsBefore}
+        <PaymentSection
+          paymentMeans={invoice.paymentMeans}
+          onChange={(paymentMeans) => handleFieldChange("paymentMeans", paymentMeans)}
+        />
+        <ReferencesSection
+          values={invoice}
+          onChange={(field, value) => handleFieldChange(field, value)}
+        />
+        {rowsAfter}
+      </div>
     </div>
   );
 }

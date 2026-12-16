@@ -30,6 +30,15 @@ type MinimalCompanyIdentifier = {
   identifier: string;
 };
 
+export type UnregisterCompanyOptions = {
+  companyId: string;
+  useTestNetwork: boolean;
+  /** Only on deletion. Changing providers or capabilities is not company deletion. */
+  deletingCompany?: Pick<typeof companies.$inferSelect, "isSmpRecipient" | "accessPointProvider" | "smpProvider"> & {
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0];
+  };
+};
+
 /** What every SMP adapter implements. */
 export type SmpProviderAdapter = {
   upsertCompanyRegistrations(options: {
@@ -37,10 +46,7 @@ export type SmpProviderAdapter = {
     useTestNetwork: boolean;
     includeCapabilities?: boolean;
   }): Promise<void>;
-  unregisterCompanyRegistrations(options: {
-    companyId: string;
-    useTestNetwork: boolean;
-  }): Promise<void>;
+  unregisterCompanyRegistrations(options: UnregisterCompanyOptions): Promise<void>;
   upsertCompanyRegistration(options: {
     companyId: string;
     identifier: MinimalCompanyIdentifier;
@@ -92,8 +98,12 @@ export function createSmpRouting(dependencies: SmpRoutingDependencies) {
       await adapter.upsertCompanyRegistrations(options);
     },
 
-    async unregisterCompanyRegistrations(options: { companyId: string; useTestNetwork: boolean }) {
-      const { adapter } = await route(options.companyId);
+    async unregisterCompanyRegistrations(options: UnregisterCompanyOptions) {
+      // Deletion already locked and checked the company. Use that snapshot
+      // rather than acquiring another database connection inside its transaction.
+      const adapter = options.deletingCompany
+        ? dependencies.adapters[options.deletingCompany.smpProvider]
+        : (await route(options.companyId)).adapter;
       await adapter.unregisterCompanyRegistrations(options);
     },
 
