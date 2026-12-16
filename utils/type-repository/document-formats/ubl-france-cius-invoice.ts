@@ -2,9 +2,9 @@ import { frenchRegulatedInvoiceToUBL } from "@peppol/utils/parsing/invoice/ubl-f
 import { parseFrenchRegulatedInvoiceFromUBL } from "@peppol/utils/parsing/invoice/ubl-france-regulated/from-xml";
 import { invoiceDocumentType } from "../document-types/invoice";
 import { ublCustomizationId } from "./xml-detection";
-import type { DocumentFormat } from "./types";
+import type { PeppolCodec } from "./types";
 import {
-  assertFranceBillingProcessId,
+  resolveFranceBillingProcessId,
   FRANCE_CIUS_CUSTOMIZATION_ID,
   isFranceCiusCustomizationId,
 } from "./france-process";
@@ -12,34 +12,36 @@ import {
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const ublFranceCiusInvoiceFormat: DocumentFormat<
+export const ublFranceCiusInvoiceCodec: PeppolCodec<
   [typeof invoiceDocumentType]
 > = {
   key: "ubl-france-cius-invoice",
   translatableTitle: "France UBL Invoice CIUS",
 
-  docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:peppol:france:billing:cius:1.0::2.1",
   supportedDocumentTypes: [invoiceDocumentType],
   // A French CIUS document may declare plain EN 16931 in BT-24, so only the doc type says the French rules apply.
   validationProfile: "fr-cius",
-  supportedProcessIds: [
-    regulatedProcessId,
-    nonRegulatedProcessId,
-  ],
-  smpRegistration: [
-    {
-      processId: regulatedProcessId,
-      translatableTitle: "France UBL Invoice CIUS",
-    },
-    {
-      processId: nonRegulatedProcessId,
-      translatableTitle: "France UBL Invoice CIUS (Non-Regulated)",
-    },
-  ],
+  peppol: {
+    docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:peppol:france:billing:cius:1.0::2.1",
+    supportedProcessIds: [
+      regulatedProcessId,
+      nonRegulatedProcessId,
+    ],
+    smpRegistration: [
+      {
+        processId: regulatedProcessId,
+        translatableTitle: "France UBL Invoice CIUS",
+      },
+      {
+        processId: nonRegulatedProcessId,
+        translatableTitle: "France UBL Invoice CIUS (Non-Regulated)",
+      },
+    ],
+  },
 
-  encode: (document, processId, context) => {
-    assertFranceBillingProcessId(
-      processId,
+  encode: (document, context) => {
+    const processId = resolveFranceBillingProcessId(
+      context.processId,
       document.countrySpecific?.businessProcess,
     );
     return frenchRegulatedInvoiceToUBL({
@@ -56,8 +58,8 @@ export const ublFranceCiusInvoiceFormat: DocumentFormat<
 
   detectDocumentType: () => invoiceDocumentType,
 
-  isFormat: (document, context) =>
+  matchesXml: (document, context) =>
     isFranceCiusCustomizationId(ublCustomizationId(document.Invoice), context),
 };
 
-export default ublFranceCiusInvoiceFormat;
+export default ublFranceCiusInvoiceCodec;

@@ -29,6 +29,7 @@ Attachment,Anhang
 Attachment {0},Anhang {0}
 Attachments,Anhänge
 Authentication,Authentifizierung
+Automatic,Automatisch
 Automatically send invoices made in Harvest to your customers via Peppol.,Senden Sie in Harvest erstellte Rechnungen automatisch über Peppol an Ihre Kunden.
 Automatically sync documents with your accounting software,Dokumente automatisch mit Ihrer Buchhaltungssoftware synchronisieren
 Available integrations:,Verfügbare Integrationen:
@@ -116,8 +117,10 @@ Download package,Paket herunterladen
 Download ZIP,ZIP herunterladen
 Edit,Bearbeiten
 Email,E-Mail
+Email attachment format,Format des E-Mail-Anhangs
 Email is required,E-Mail-Adresse ist erforderlich
 Email-only delivery is only supported for (self-billing) invoices and credit notes,Die ausschließliche Zustellung per E-Mail wird nur für Self-Billing-Rechnungen und -Gutschriften unterstützt
+Embed the invoice XML in the first attached PDF or a generated layout. Peppol delivery stays unchanged.,Die Rechnungs-XML wird in das erste angehängte PDF oder ein generiertes Layout eingebettet. Der Peppol-Versand bleibt unverändert.
 EN 16931 CII Invoice + Credit Note D22B,EN-16931-CII-Rechnung + Gutschrift D22B
 Enable or disable integration capabilities,Integrationsfunktionen aktivieren oder deaktivieren
 End datetime must be after start datetime,Der Endzeitpunkt muss nach dem Startzeitpunkt liegen
@@ -179,6 +182,8 @@ For Dutch businesses\, the VAT number format is NL + 9 digits + B + 2 digits (e.
 For French businesses\, select scheme 0002 and enter the 9 digit SIREN. The establishment SIRET is requested during verification.,Wählen Sie für französische Unternehmen das Schema 0002 und geben Sie die neunstellige SIREN ein. Die SIRET der Betriebsstätte wird bei der Verifizierung abgefragt.
 Establishment SIRET,SIRET der Betriebsstätte
 Invalid verification details,Ungültige Verifizierungsdaten
+Leave empty for the default message. You can use HTML tags for formatting.,Für die Standardnachricht leer lassen. Sie können HTML-Tags zur Formatierung verwenden.
+Peppol and ZUGFeRD validated,Peppol und ZUGFeRD validiert
 The 14 digit SIRET identifies the establishment for verification. It does not add a receiving address.,Die 14-stellige SIRET identifiziert die Betriebsstätte für die Verifizierung. Sie fügt keine Empfangsadresse hinzu.
 For Dutch sellers\, the scheme identifier is required to be able to send invoices and credit notes.,Bei niederländischen Verkäufern ist die Schemakennung erforderlich\, um Rechnungen und Gutschriften senden zu können.
 Forward,Weiterleiten
@@ -388,9 +393,11 @@ The integration will be notified every day to synchronize documents or perform o
 The integration will be notified every few hours to synchronize documents or perform other tasks.,Die Integration wird alle paar Stunden benachrichtigt\, um Dokumente zu synchronisieren oder andere Aufgaben auszuführen.
 The integration will be notified every few minutes to synchronize documents or perform other tasks.,Die Integration wird alle paar Minuten benachrichtigt\, um Dokumente zu synchronisieren oder andere Aufgaben auszuführen.
 The request was forwarded successfully. You can close this page.,Die Anfrage wurde erfolgreich weitergeleitet. Sie können diese Seite schließen.
+The supplied PDF could not be used. The generated layout was used instead.,Das bereitgestellte PDF konnte nicht verwendet werden. Stattdessen wurde das generierte Layout verwendet.
 The token is used to authenticate the integration with the external service.,Das Token wird verwendet\, um die Integration beim externen Dienst zu authentifizieren.
 The VAT or enterprise number changed. Saving will revoke open verification sessions and any current verification status\, and the company will need to be verified again.,Die Umsatzsteuer-Identifikations- oder Unternehmensnummer wurde geändert. Beim Speichern werden offene Verifizierungssitzungen und der aktuelle Verifizierungsstatus widerrufen; das Unternehmen muss anschließend erneut verifiziert werden.
 This attachment type cannot be previewed inline\, but you can download it.,Dieser Anhangstyp kann nicht direkt angezeigt werden\, Sie können ihn jedoch herunterladen.
+This choice applies to email copies and fallback. Peppol delivery stays unchanged.,Diese Auswahl gilt für E-Mail-Kopien und den Versand per E-Mail bei fehlgeschlagener Zustellung. Der Peppol-Versand bleibt unverändert.
 This document could not be fully parsed. Only technical metadata and raw XML are available.,Dieses Dokument konnte nicht vollständig geparst werden. Es sind nur technische Metadaten und das Roh-XML verfügbar.
 This document could not be fully parsed. Only technical metadata is available.,Dieses Dokument konnte nicht vollständig geparst werden. Es sind nur technische Metadaten verfügbar.
 This document has validation errors that need attention.,Dieses Dokument weist Validierungsfehler auf\, die behoben werden müssen.
@@ -1131,7 +1138,6 @@ Follows the last number you sent. You can change it.,Folgt auf die zuletzt gesen
 Generated PDF,Generiertes PDF
 IBAN,IBAN
 Kind of document,Dokumentart
-Leave empty for the default message. You can use HTML tags for formatting. The document will be attached as XML\, plus any embedded attachments (optionally including a generated PDF).,Leer lassen für die Standardnachricht. Sie können HTML-Tags zur Formatierung verwenden. Das Dokument wird als XML-Datei zusammen mit allen eingebetteten Anhängen angehängt (optional einschließlich eines erstellten PDFs).
 Leave empty for the default subject with the document number.,Leer lassen für den Standardbetreff mit der Dokumentnummer.
 Leave empty to derive it from the document type.,Leer lassen\, um sie aus dem Dokumenttyp abzuleiten.
 Leave empty to detect it from the XML.,Leer lassen\, um sie aus dem XML zu ermitteln.
@@ -1534,4 +1540,13 @@ Loading the sending company's details…,Die Daten des sendenden Unternehmens we
 The sending company's details could not be loaded: they are added when the document is sent.,Die Daten des sendenden Unternehmens konnten nicht geladen werden: Sie werden beim Senden ergänzt.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Die nächste Nummer und IBAN für dieses Unternehmen konnten nicht geladen werden: Füllen Sie sie selbst aus.
 Failed to load more documents,Weitere Dokumente konnten nicht geladen werden
+ZUGFeRD PDF and XML validated,ZUGFeRD-PDF und XML validiert
+Peppol profile,Peppol-Profil
+Download format,Downloadformat
+Visual PDF,Visuelles PDF
+Download the replacement?,Ersatz-PDF herunterladen?
+Could not download the document,Das Dokument konnte nicht heruntergeladen werden
+Document validated,Dokument validiert
+the selected profile,das ausgewählte Profil
+Delivery is uncertain. Check the document before retrying.,Die Zustellung ist ungewiss. Prüfen Sie das Dokument vor einem erneuten Versuch.
 Amount due,Zahlbetrag

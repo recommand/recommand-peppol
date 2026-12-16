@@ -19,7 +19,10 @@ import { rc } from "@recommand/lib/client";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
 import type { SendDocument as SendDocumentAPI } from "@peppol/api/send-document";
 import type { GenerateDocument } from "@peppol/api/generate-document";
+import { ProfileSelector, type OutputChoice } from "./profile-selector";
+import { getDocumentProfilesFor, getDocumentProfile, isHybridProfile, type DocumentProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import { DocumentType } from "@peppol/utils/parsing/send-document";
+import { downloadFilename } from "@peppol/utils/attachment-filenames";
 import { InvoiceForm } from "./invoice-form";
 import { CreditNoteForm } from "./credit-note-form";
 import { XmlForm } from "./xml-form";
@@ -75,7 +78,7 @@ export type ApiResponse = {
 };
 
 type Outcome =
-  | { kind: "validated" }
+  | { kind: "validated"; hybrid?: boolean; peppol?: boolean }
   | {
       kind: "failed";
       errors: SendErrors;
@@ -129,6 +132,8 @@ export function DocumentForm({
 }: DocumentFormProps) {
   const { t } = useTranslation();
   const readable = useReadableMessage();
+  const [availableProfiles, setAvailableProfiles] = useState<string[]>();
+  const [downloadChoice, setDownloadChoice] = useState<OutputChoice>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [companyDetailsLoad, setCompanyDetailsLoad] = useState<CompanyDetailsLoad | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -327,11 +332,11 @@ export function DocumentForm({
   };
 
   const handleRecipientChange = (recipient: string) => {
-    onFormChange((prev) => ({ ...prev, recipient }));
+    onFormChange((prev) => ({ ...prev, recipient, documentProfile: recipient.trim() ? prev.documentProfile : undefined }));
   };
 
-  const handleEmailOptionsChange = (emailOptions: any) => {
-    onFormChange((prev) => ({ ...prev, email: emailOptions }));
+  const handleEmailOptionsChange = (email: SendDocument["email"]) => {
+    onFormChange((prev) => ({ ...prev, email }));
   };
 
   const handlePdfGenerationToggle = (enabled: boolean) => {
@@ -494,6 +499,7 @@ export function DocumentForm({
     if (root === "recipient") return t`Peppol ID`;
     if (root === "email") return t`Delivery options`;
     if (root === "pdfGeneration") return t`Attachments`;
+    if (root === "documentProfile") return t`Peppol profile`;
     if (root === "doctypeId") return t`Document type ID`;
     if (root === "processId") return t`Process ID`;
     if (root === "document") {
@@ -574,34 +580,103 @@ export function DocumentForm({
     !!selectedCompanyId &&
     companyDetailsStatus(companyDetailsLoad, selectedCompanyId) === "loading";
 
-  const handleValidate = async () => {
-    if (!selectedCompanyId) {
-      toast.error(t`Please select a company`);
-      return;
-    }
+  const billingType = payload.documentType === "xml" ? undefined : payload.documentType;
+  const eligible = (profile: DocumentProfile) => availableProfiles?.includes(profile.id) ?? !profile.restriction;
+  const peppolProfiles = billingType ? getDocumentProfilesFor(billingType, "peppolSend").filter(eligible) : [];
+  const downloadProfiles = billingType ? getDocumentProfilesFor(billingType, "generate").filter(eligible) : [];
+  const emailProfiles = billingType ? getDocumentProfilesFor(billingType,
+    !payload.recipient ? "emailOnly" : payload.email?.when === "always" ? "emailCopy" : "emailFallback",
+  ).filter(eligible) : [];
 
-    if (isLoadingCompanyDetails) {
-      return;
+  useEffect(() => {
+    if (downloadChoice && downloadChoice !== "pdf" && !downloadProfiles.some((p) => p.id === downloadChoice)) {
+      setDownloadChoice(undefined);
     }
+    const clearPeppol = payload.documentProfile && (!payload.recipient || !peppolProfiles.some((p) => p.id === payload.documentProfile));
+    const clearEmail = payload.email?.documentProfile && !emailProfiles.some((p) => p.id === payload.email?.documentProfile);
+    if (clearPeppol || clearEmail || (!billingType && payload.email?.format)) {
+      onFormChange((prev) => ({
+        ...prev,
+        documentProfile: clearPeppol ? undefined : prev.documentProfile,
+        email: prev.email && (clearEmail || !billingType)
+          ? { ...prev.email, documentProfile: undefined, format: undefined }
+          : prev.email,
+      }));
+    }
+  }, [billingType, availableProfiles, payload.recipient, payload.documentProfile, payload.email, downloadChoice]);
 
-    // Validating writes the document for a Peppol recipient, so it needs one.
-    if (failOnMissingFields(true)) return;
+  const generateFile = async (choice: OutputChoice, download: boolean) => {
+    if (!billingType || !selectedCompanyId) return false;
+    const profile = choice && choice !== "pdf" ? getDocumentProfile(choice) : undefined;
+    const pdf = choice === "pdf" || profile?.format === "pdf";
+    const response = await generateClient[":companyId"].generate.$post({
+      param: { companyId: selectedCompanyId },
+      json: {
+        documentType: billingType,
+        document: payload.document,
+        recipient: payload.recipient,
+        pdfGeneration: payload.pdfGeneration,
+        ...(choice === "pdf" ? { format: "pdf" } : { documentProfile: profile?.id }),
+      } as Extract<SendDocument, { documentType: typeof billingType }> & { format?: "pdf" },
+    }, { headers: { Accept: pdf ? "application/pdf" : "application/xml" } });
+    if (!response.ok) {
+      const body = await response.json() as { errors: Record<string, string[]> };
+      fail(body.errors, payload, response.status);
+      return false;
+    }
+    if (!response.headers.get("content-type")?.startsWith(pdf ? "application/pdf" : "application/xml")) throw new Error();
+    if (response.headers.get("X-Recommand-Warning")) {
+      const warning = t`The supplied PDF could not be used. The generated layout was used instead.`;
+      if (download && !window.confirm(warning + " " + t`Download the replacement?`)) return false;
+      if (!download) toast.warning(warning);
+    }
+    if (download) {
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = downloadFilename(response.headers.get("Content-Disposition")) ?? (pdf ? "document.pdf" : "document.xml");
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+    return true;
+  };
+
+  const handleDownload = async () => {
+    if (!selectedCompanyId) return toast.error(t`Please select a company`);
+    if (!downloadChoice && failOnMissingFields(true)) return;
     setIsValidating(true);
     try {
-      // Generating writes and validates the document exactly as sending does,
-      // without sending or storing it. It takes no email options.
-      const { email: _email, ...request } = payload;
-      const { json, status }: { json: any; status: number } = await timed(() =>
-        generateClient[":companyId"]["generate"].$post({
-          param: { companyId: selectedCompanyId },
-          json: request as any,
-        }) as any
-      );
-      if (json.success) {
-        setOutcome({ kind: "validated" });
-      } else {
-        fail(json.errors, request, status);
+      await generateFile(downloadChoice, true);
+    } catch {
+      toast.error(t`Could not download the document`);
+    } finally {
+      setIsValidating(false);
+    }
+  };
+
+  const handleValidate = async () => {
+    if (!selectedCompanyId) return toast.error(t`Please select a company`);
+    if (isLoadingCompanyDetails) return;
+    const attachment = payload.email?.documentProfile ?? payload.email?.format;
+    if (failOnMissingFields(!!payload.recipient || !attachment)) return;
+    setIsValidating(true);
+    try {
+      if (payload.recipient || !attachment) {
+        const { email: _email, ...request } = payload;
+        const { json, status }: { json: any; status: number } = await timed(() =>
+          generateClient[":companyId"].generate.$post({
+            param: { companyId: selectedCompanyId },
+            json: request as any,
+          }) as any
+        );
+        if (!json.success) {
+          fail(json.errors, request, status);
+          return;
+        }
       }
+      if (attachment && !await generateFile(attachment, false)) return;
+      const hybrid = isHybridProfile(attachment);
+      setOutcome({ kind: "validated", hybrid, peppol: hybrid && !!payload.recipient });
     } catch {
       fail({ root: [t`The document could not be validated`] }, payload);
     } finally {
@@ -662,7 +737,10 @@ export function DocumentForm({
 
       if (!json.success) {
         const parsed = fail(json.errors, payload, status);
-        if (parsed.unverified) {
+        if (json.outcomeUnknown) {
+          toast.warning(t`Delivery is uncertain. Check the document before retrying.`);
+          if (json.id) onSent(json.id);
+        } else if (parsed.unverified) {
           toast.error(t`The document was not sent: the company has to be verified first.`, {
             action: { label: t`Start verification`, onClick: () => void startVerification() },
           });
@@ -687,6 +765,9 @@ export function DocumentForm({
             )}
           </div>
         );
+        if (json.warnings?.length) {
+          toast.warning(t`The supplied PDF could not be used. The generated layout was used instead.`);
+        }
         onSent(json.id ?? null);
       }
     } catch (error) {
@@ -735,6 +816,7 @@ export function DocumentForm({
 
   const deliverySection = (
     <DeliverySection
+      emailProfiles={emailProfiles}
       email={formData.email}
       hasRecipient={!!formData.recipient?.trim()}
       onChange={handleEmailOptionsChange}
@@ -759,6 +841,7 @@ export function DocumentForm({
               id="company"
               value={selectedCompanyId}
               onChange={onCompanyChange}
+              onProfilesChange={setAvailableProfiles}
             />
           </FormField>
           <FormField label={t`To · Peppol ID`} htmlFor="recipient" error={recipientError}>
@@ -767,11 +850,26 @@ export function DocumentForm({
               value={formData.recipient || ""}
               onChange={handleRecipientChange}
               documentKind={documentKind}
+              documentProfile={payload.documentProfile}
+              documentType={payload.documentType}
               emailDelivery={!!formData.email}
               invalid={!!recipientError}
             />
           </FormField>
         </div>
+
+        {billingType && payload.recipient && (
+          <FormField label={t`Peppol profile`} htmlFor="peppol-profile" error={activeFieldErrors.documentProfile?.map(readable).join(" ")}>
+            <ProfileSelector
+              id="peppol-profile"
+              profiles={peppolProfiles}
+              value={payload.documentProfile}
+              onChange={(choice) => onFormChange((prev) => ({
+                ...prev, documentProfile: choice === "pdf" ? undefined : choice,
+              }))}
+            />
+          </FormField>
+        )}
 
         {type === "invoice" && (
           <InvoiceForm
@@ -851,7 +949,9 @@ export function DocumentForm({
 
             {outcome?.kind === "validated" && (
               <StatusLabel tone="positive" className="text-xs font-normal">
-                {t`Validated against the Peppol rules · no issues`}
+                {outcome.peppol ? t`Peppol and ZUGFeRD validated` : outcome.hybrid
+                  ? t`ZUGFeRD PDF and XML validated`
+                  : t`Document validated`}
               </StatusLabel>
             )}
             {outcome?.kind === "failed" && failureSummary.length > 0 && (
@@ -879,8 +979,19 @@ export function DocumentForm({
               </span>
             )}
           </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {type !== "xml" && (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {billingType && (
+              <div className="flex items-center gap-2">
+                <label htmlFor="download-profile" className="sr-only">{t`Download format`}</label>
+                <div className="w-52">
+                  <ProfileSelector id="download-profile" profiles={downloadProfiles} visualPdf value={downloadChoice} onChange={setDownloadChoice} />
+                </div>
+                <Button type="button" variant="outline" onClick={handleDownload} disabled={isValidating || isSubmitting || isLoadingCompanyDetails}>
+                  {t`Download`}
+                </Button>
+              </div>
+            )}
+            {type !== "xml" && (!payload.documentProfile || downloadProfiles.some(p => p.id === payload.documentProfile)) && (
               <Button
                 type="button"
                 variant="outline"
@@ -1019,14 +1130,16 @@ function AttachmentsSection({
 }
 
 function DeliverySection({
+  emailProfiles,
   email,
   hasRecipient,
   onChange,
   suggestedEmail,
 }: {
+  emailProfiles: DocumentProfile[];
   email: Partial<SendDocument>["email"];
   hasRecipient: boolean;
-  onChange: (email: any) => void;
+  onChange: (email: SendDocument["email"]) => void;
   suggestedEmail: string | null | undefined;
 }) {
   const { t } = useTranslation();
@@ -1041,7 +1154,12 @@ function DeliverySection({
 
   return (
     <FormSection collapsible title={t`Delivery options`} {...section}>
-      <EmailOptions value={email ?? undefined} onChange={onChange} suggestedEmail={suggestedEmail} />
+      <EmailOptions
+        value={email ?? undefined}
+        onChange={onChange}
+        suggestedEmail={suggestedEmail}
+        profiles={emailProfiles}
+      />
     </FormSection>
   );
 }

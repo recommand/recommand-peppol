@@ -9,6 +9,10 @@ const testAp = "ap-test";
 
 const reports: unknown[] = [];
 const sent: unknown[] = [];
+let resolveEnvelope: (() => Promise<string | undefined>) | undefined;
+const fetchTransaction = mock(async (_path: string, _options: unknown) => ({
+  id: "tx-1", apId: testAp, docInstanceId: "env-1",
+}));
 let sentOutcome = "sent-by-us";
 
 mock.module("@recommand/lib/api", () => ({ Server: Hono }));
@@ -21,7 +25,8 @@ mock.module("@peppol/db/schema", () => ({ transmittedDocuments: { id: "id", apTr
 mock.module("@recommand/db", () => ({ db: {} }));
 mock.module("@peppol/data/at/ap", () => ({ downloadBusinessDocument: async () => null }));
 mock.module("@peppol/data/at/client", () => ({
-  getArratechConfig: (useTestNetwork: boolean) => ({ apRef: useTestNetwork ? testAp : productionAp }),
+  fetchArratechJson: fetchTransaction,
+  getArratechConfig: (useTestNetwork: boolean) => ({ orgId: "org", apRef: useTestNetwork ? testAp : productionAp }),
 }));
 mock.module("@peppol/data/provider-sent", () => ({
   recordProviderSentTransaction: async (transaction: unknown) => {
@@ -34,7 +39,8 @@ mock.module("@peppol/data/provider-sent", () => ({
 const model = await import("../../data/deliveries/model");
 mock.module("@peppol/data/deliveries", () => ({
   ...model,
-  applyProviderDeliveryReport: async (report: unknown) => {
+  applyProviderDeliveryReport: async (report: unknown, resolve?: typeof resolveEnvelope) => {
+    resolveEnvelope = resolve;
     reports.push(report);
     return "applied";
   },
@@ -79,6 +85,17 @@ beforeEach(() => {
 });
 
 describe("transaction.send_failed", () => {
+  it("recovers only the signed network's own transaction envelope", async () => {
+    await post(event({ id: "tx-1" }), testSecret);
+    expect(await resolveEnvelope?.()).toBe("env-1");
+    expect(fetchTransaction).toHaveBeenCalledWith("/orgs/org/transactions/tx-1",
+      expect.objectContaining({ useTestNetwork: true }));
+    await post(event({ id: "tx-1" }), productionSecret);
+    expect(await resolveEnvelope?.()).toBeUndefined();
+    await post(event({ id: "tx-2" }), testSecret);
+    expect(await resolveEnvelope?.()).toBeUndefined();
+  });
+
   it("fails the transaction's delivery with the provider's error mapped to a category", async () => {
     const result = await post(event(failedPayload), productionSecret);
 

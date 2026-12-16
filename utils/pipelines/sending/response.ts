@@ -24,6 +24,7 @@ export function sendDocumentResponseBody(input: {
   deliveries: DocumentDelivery[];
   peppolFailure: string;
   emailFailure: string;
+  warnings?: string[];
 }) {
   const references = {
     peppolMessageId: input.as4Response?.peppolMessageId ?? null,
@@ -32,6 +33,7 @@ export function sendDocumentResponseBody(input: {
   };
   const deliveries = input.deliveries.map((delivery) => toDeliverySummary(delivery, references));
   return {
+    ...(input.warnings?.length ? { warnings: input.warnings } : {}),
     teamId: input.teamId,
     companyId: input.companyId,
     id: input.documentId,

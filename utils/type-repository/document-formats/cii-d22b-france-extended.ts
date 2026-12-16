@@ -6,9 +6,9 @@ import { invoiceDocumentType } from "../document-types/invoice";
 import { creditNoteDocumentType } from "../document-types/creditNote";
 import { ciiDocumentType } from "./cii-document-type";
 import { ciiGuidelineId } from "./xml-detection";
-import type { DocumentFormat } from "./types";
+import type { PeppolCodec } from "./types";
 import {
-  assertFranceBillingProcessId,
+  resolveFranceBillingProcessId,
   FRANCE_EXTENDED_CUSTOMIZATION_ID,
   isFranceExtendedCustomizationId,
 } from "./france-process";
@@ -19,32 +19,34 @@ const docTypeId =
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const ciiD22bFranceExtendedFormat: DocumentFormat<
+export const ciiD22bFranceExtendedCodec: PeppolCodec<
   [typeof invoiceDocumentType, typeof creditNoteDocumentType]
 > = {
   key: "cii-d22b-france-extended",
   translatableTitle: "France CII Invoice + Credit Note Extended",
 
-  docTypeId,
   supportedDocumentTypes: [invoiceDocumentType, creditNoteDocumentType],
   // The doc type, not BT-24, decides which French rules apply.
   validationProfile: "fr-extended",
-  supportedProcessIds: [regulatedProcessId, nonRegulatedProcessId],
-  smpRegistration: [
-    {
-      processId: regulatedProcessId,
-      translatableTitle: "France CII Invoice + Credit Note Extended",
-    },
-    {
-      processId: nonRegulatedProcessId,
-      translatableTitle:
-        "France CII Invoice + Credit Note Extended (Non-Regulated)",
-    },
-  ],
+  peppol: {
+    docTypeId,
+    supportedProcessIds: [regulatedProcessId, nonRegulatedProcessId],
+    smpRegistration: [
+      {
+        processId: regulatedProcessId,
+        translatableTitle: "France CII Invoice + Credit Note Extended",
+      },
+      {
+        processId: nonRegulatedProcessId,
+        translatableTitle:
+          "France CII Invoice + Credit Note Extended (Non-Regulated)",
+      },
+    ],
+  },
 
-  encode: (document, processId, context) => {
-    assertFranceBillingProcessId(
-      processId,
+  encode: (document, context) => {
+    const processId = resolveFranceBillingProcessId(
+      context.processId,
       document.countrySpecific?.businessProcess,
     );
     return "creditNoteNumber" in document
@@ -74,8 +76,8 @@ export const ciiD22bFranceExtendedFormat: DocumentFormat<
   detectDocumentType: (raw) =>
     ciiDocumentType(typeof raw === "string" ? raw : raw.toString("utf8")),
 
-  isFormat: (document) =>
+  matchesXml: (document) =>
     isFranceExtendedCustomizationId(ciiGuidelineId(document.CrossIndustryInvoice)),
 };
 
-export default ciiD22bFranceExtendedFormat;
+export default ciiD22bFranceExtendedCodec;
