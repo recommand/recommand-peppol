@@ -30,9 +30,8 @@ const server = new Server();
 
 const result = z.object({
   success: z.literal(true),
-  format: z.enum(["ubl", "cii", "pdf"]).openapi({ ref: "ParseResponseFormat" }),
-  documentProfile: profileSchema("parse").nullable().openapi({
-    ref: "ParseResponseDocumentProfile",
+  format: z.enum(["ubl", "cii", "pdf"]).openapi({ ref: "ParsedDocumentFormat" }),
+  documentProfile: profileSchema("parse").openapi({ ref: "ParsedDocumentProfile" }).nullable().openapi({
     description:
       "The identified profile, or null for a PDF with generic EN 16931 CII and no confirmed hybrid profile.",
   }),
@@ -57,11 +56,30 @@ const parseResponse = z.discriminatedUnion("documentType", [
   }).openapi({ ref: "SelfBillingCreditNoteParseResponse" }),
 ]).openapi({ ref: "ParseResponse" });
 
+const parseErrorBody = z
+  .object({
+    code: z.enum(documentErrorCodes).openapi({
+      description: "Why the document could not be parsed.",
+      ref: "ParseErrorCode",
+    }),
+  })
+  .openapi({ ref: "ParseErrorResponse" });
+
 type UploadStatus = keyof typeof uploadErrors;
+
+// Named by code rather than by status, since a 400 and a 415 answer with the same body
+const uploadErrorComponents = {
+  file_too_large: "FileTooLargeErrorResponse",
+  invalid_upload: "InvalidUploadErrorResponse",
+} as const satisfies Record<(typeof uploadErrors)[UploadStatus]["code"], string>;
 
 function describeUploadError(status: UploadStatus) {
   const { code, message } = uploadErrors[status];
-  return describeErrorResponse(status, message, z.object({ code: z.literal(code) }));
+  return describeErrorResponse(
+    status,
+    message,
+    z.object({ code: z.literal(code) }).openapi({ ref: uploadErrorComponents[code] }),
+  );
 }
 
 function uploadFailure(c: Context, status: UploadStatus) {
@@ -105,11 +123,7 @@ const routeDescription = describeRoute({
     ...describeErrorResponse(404, "Company or team not found"),
     ...describeUploadError(413),
     ...describeUploadError(415),
-    ...describeErrorResponse(
-      422,
-      "Could not parse the supplied document.",
-      z.object({ code: z.enum(documentErrorCodes) }),
-    ),
+    ...describeErrorResponse(422, "Could not parse the supplied document.", parseErrorBody),
   },
 });
 

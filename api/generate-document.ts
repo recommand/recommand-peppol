@@ -70,7 +70,7 @@ const { email: _email, ...generateBaseShape } = {
 const generateSchema = documentRequestSchema(
   generateBaseShape,
   generateDocumentTypes,
-  (type) => `${type.charAt(0).toUpperCase()}${type.slice(1)}GenerateRequest`,
+  "GenerateRequest",
 ).openapi({
   description: "The document to generate, as for sending it, without the email delivery options or a raw XML document.",
 });
@@ -99,7 +99,7 @@ type GenerateContext = Context<
 >;
 
 const generateResponse = z.object({
-  format: z.enum(["ubl", "cii", "cdar"]),
+  format: z.enum(["ubl", "cii", "cdar"]).openapi({ ref: "GeneratedXMLFormat" }),
   documentProfile: z.string().nullable(),
   success: z.literal(true),
   xml: z.string().openapi({
@@ -121,6 +121,7 @@ const generateResponse = z.object({
   }),
 }).openapi({
   description: "The generated XML, with the document type and process it was generated for.",
+  ref: "XMLGenerateResponse",
 });
 
 const pdfResponse = z.object({
@@ -135,7 +136,7 @@ const pdfResponse = z.object({
   }).openapi({ ref: "GeneratedFile" }),
   xml: z.string().optional().openapi({ description: "Embedded CII for ZUGFeRD." }),
   warnings: z.array(z.string()).optional(),
-});
+}).openapi({ ref: "PDFGenerateResponse" });
 
 const routeDescription = describeRoute({
   operationId: "generate",
