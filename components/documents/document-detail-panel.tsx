@@ -24,7 +24,12 @@ import {
   getDocumentStatusPixel,
 } from "@peppol/lib/client/document-status";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
-import { DeliveryFailureCallout } from "@peppol/components/documents/delivery-failure-callout";
+import {
+  DeliveryCheckingNote,
+  DeliveryFailureCallout,
+} from "@peppol/components/documents/delivery-failure-callout";
+import { RetryDeliveryDialog } from "@peppol/components/documents/retry-delivery-dialog";
+import { currentDeliveries, type DeliverySummary } from "@peppol/data/deliveries/model";
 import { buildDocumentTimeline } from "@peppol/components/documents/document-timeline";
 import { DeliveryRecipients } from "@peppol/components/documents/delivery-recipients";
 import { ValidationDetailText } from "@peppol/components/validation-details";
@@ -47,6 +52,8 @@ type DocumentDetailPanelProps = {
   onDelete: () => Promise<void>;
   onAssignLabel: (label: Label) => Promise<void>;
   onUnassignLabel: (label: Pick<Label, "id">) => Promise<void>;
+  /** Called once a delivery was sent again, so the document can be read again. */
+  onDeliveryRetried?: () => void;
 };
 
 /**
@@ -64,6 +71,7 @@ export function DocumentDetailPanel({
   onDelete,
   onAssignLabel,
   onUnassignLabel,
+  onDeliveryRetried,
 }: DocumentDetailPanelProps) {
   const { t, language } = useTranslation();
   const location = useLocation();
@@ -74,7 +82,16 @@ export function DocumentDetailPanel({
   const summary = getDocumentSummary(document);
   const typeLabel = getDocumentTypeLabel(t, document.type);
   const outgoing = document.direction === "outgoing";
-  const failures = (document.deliveries ?? []).filter((delivery) => delivery.status === "failed");
+  // A failure that a later retry to the same address replaced is history only.
+  const current = currentDeliveries(document.deliveries ?? []);
+  const failures = current.filter((delivery) => delivery.status === "failed");
+  const onlyDelivery = current.length === 1 ? current[0]! : null;
+  const [retrying, setRetrying] = useState<DeliverySummary | null>(null);
+  const [isRetryOpen, setIsRetryOpen] = useState(false);
+  const startRetry = (delivery: DeliverySummary) => {
+    setRetrying(delivery);
+    setIsRetryOpen(true);
+  };
   const documentLabels = document.labels ?? [];
 
   const statusText: Record<DocumentStatus, string> = {
@@ -182,8 +199,13 @@ export function DocumentDetailPanel({
       )}
 
       {failures.map((delivery) => (
-        <DeliveryFailureCallout key={delivery.id} delivery={delivery} />
+        <DeliveryFailureCallout
+          key={delivery.id}
+          delivery={delivery}
+          onRetry={failures.length === 1 ? () => startRetry(delivery) : undefined}
+        />
       ))}
+      {onlyDelivery?.beingChecked && <DeliveryCheckingNote delivery={onlyDelivery} />}
 
       <DetailSection title={outgoing ? t`Delivery` : t`History`}>
         <ol className="flex flex-col">
@@ -197,23 +219,59 @@ export function DocumentDetailPanel({
               )}
             >
               <StatusPixel {...event.pixel} className="absolute top-1.5 left-0" />
-              <div className="flex min-w-0 flex-col">
-                <span className="text-sm">{event.label}</span>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="text-sm">{event.label}</span>
+                  <DateTime
+                    value={event.at}
+                    format="eventTime"
+                    className="shrink-0 text-xs text-muted-foreground tabular-nums"
+                  />
+                </div>
+                {event.address && (
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="truncate font-mono text-xs text-muted-foreground" title={event.address}>
+                      {event.address}
+                    </span>
+                    {event.delivery && outgoing && (
+                      <button
+                        type="button"
+                        className="shrink-0 text-xs font-medium underline underline-offset-2 hover:text-muted-foreground disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+                        disabled={!event.delivery.retryable}
+                        title={
+                          event.delivery.retryable
+                            ? undefined
+                            : event.delivery.notRetryableReason === "retry_in_progress"
+                              ? t`A later delivery to this address is still being checked`
+                              : t`Still being checked`
+                        }
+                        onClick={() => startRetry(event.delivery!)}
+                      >
+                        {t`Retry`}
+                      </button>
+                    )}
+                  </div>
+                )}
                 {event.detail && (
                   <span className={cn("text-xs", event.attention ? "text-warning-foreground" : "text-muted-foreground")}>
                     {event.detail}
                   </span>
                 )}
               </div>
-              <DateTime
-                value={event.at}
-                format="eventTime"
-                className="shrink-0 text-xs text-muted-foreground tabular-nums"
-              />
             </li>
           ))}
         </ol>
       </DetailSection>
+
+      {retrying && (
+        <RetryDeliveryDialog
+          document={document}
+          delivery={retrying}
+          open={isRetryOpen}
+          onOpenChange={setIsRetryOpen}
+          onRetried={() => onDeliveryRetried?.()}
+        />
+      )}
 
       <DetailSection title={t`Labels`}>
         <div className="flex flex-wrap items-center gap-1.5">

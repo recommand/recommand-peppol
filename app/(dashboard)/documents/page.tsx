@@ -718,6 +718,30 @@ export default function Page() {
     fetchPlaygroundTotal();
   }, [fetchCounts, fetchPlaygroundTotal]);
 
+  // After a retry the document has one more delivery and may stand differently: it
+  // is read again, and the counts follow it.
+  const reloadDocument = useCallback(
+    async (documentId: string) => {
+      if (!activeTeam?.id) return;
+      try {
+        const response = await client[":teamId"]["documents"][":documentId"].$get({
+          param: { teamId: activeTeam.id, documentId },
+        });
+        const json = (await response.json()) as any;
+        if (!json.success) return;
+        const [fresh] = deserializeDocuments([json.document]);
+        if (!fresh) return;
+        setDocuments((prev) =>
+          prev.map((doc) => (doc.id === documentId ? { ...doc, ...fresh, labels: doc.labels } : doc))
+        );
+        refreshCounts();
+      } catch (error) {
+        console.error("Failed to reload document:", error);
+      }
+    },
+    [activeTeam?.id, deserializeDocuments, refreshCounts]
+  );
+
   const removeLoadedDocuments = useCallback((ids: readonly string[]) => {
     if (ids.length === 0) return;
     const idSet = new Set(ids);
@@ -1847,6 +1871,7 @@ export default function Page() {
               }}
               onAssignLabel={(label) => handleAssignLabel(openDocument.id, label.id)}
               onUnassignLabel={(label) => handleUnassignLabel(openDocument.id, label.id)}
+              onDeliveryRetried={() => reloadDocument(openDocument.id)}
             />
           )}
         </EntityPanel>
