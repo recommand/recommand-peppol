@@ -380,6 +380,7 @@ describe("VAT schemes that are no country's default", () => {
   });
 
   it("refuse schemes the code list removed", () => {
+    expect(() => validateIdentifier("0193", "12345678")).toThrow("0208");
     expect(() => validateIdentifier("9955", "SE556732170701")).toThrow("removed from the Peppol participant identifier code list");
     expect(() => validateIdentifier("0213", "FI02454583")).toThrow("removed");
   });
