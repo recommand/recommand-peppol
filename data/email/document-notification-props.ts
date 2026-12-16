@@ -58,7 +58,7 @@ export async function buildIncomingDocumentNotificationProps(
     throw new Error(`Company not found for document ${document.id}`);
   }
 
-  const { documentNumber, amount, currency, senderName } =
+  const { documentNumber, amount, amountDue, currency, senderName } =
     getDocumentDetails(
       document.type,
       (document.parsed as RepositoryDocument | null | undefined) ?? null,
@@ -71,6 +71,7 @@ export async function buildIncomingDocumentNotificationProps(
     documentType: getDocumentType(document.type)?.translatableTitle ?? "Document",
     documentNumber,
     amount,
+    amountDue,
     currency,
     documentUrl: appDocumentUrl(document.id),
     senderAddress: document.senderId,
@@ -105,7 +106,7 @@ export async function buildOutgoingDocumentNotificationProps(
     throw new Error(`Company not found for document ${document.id}`);
   }
 
-  const { documentNumber, amount, currency, receiverName } =
+  const { documentNumber, amount, amountDue, currency, receiverName } =
     getDocumentDetails(
       document.type,
       (document.parsed as RepositoryDocument | null | undefined) ?? null,
@@ -117,6 +118,7 @@ export async function buildOutgoingDocumentNotificationProps(
     documentType: getDocumentType(document.type)?.translatableTitle ?? "Document",
     documentNumber,
     amount,
+    amountDue,
     currency,
     documentUrl: appDocumentUrl(document.id),
     recipientAddress: document.receiverId,
