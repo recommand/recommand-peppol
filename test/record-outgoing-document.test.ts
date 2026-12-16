@@ -264,6 +264,10 @@ describe("outgoing document deliveries", () => {
         failureProviderCode: null,
         provider: "recommand-ap1",
         providerTransactionId: "tx-1",
+        // Its own transport references, so a retry's can be told apart from the document's.
+        peppolMessageId: "msg-1",
+        peppolConversationId: "conv-1",
+        envelopeId: "env-1",
       },
     ]);
   });

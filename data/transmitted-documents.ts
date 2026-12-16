@@ -1,6 +1,6 @@
 import { documentDeliveries, labels, supportedDocumentTypeEnum, transmittedDocuments, transmittedDocumentLabels } from "@peppol/db/schema";
 import { db } from "@recommand/db";
-import { eq, and, or, sql, desc, asc, isNull, isNotNull, inArray, ilike, gte, lt, count, type SQL } from "drizzle-orm";
+import { eq, and, or, sql, desc, asc, exists, isNull, isNotNull, inArray, ilike, gte, lt, count, type SQL } from "drizzle-orm";
 import type { Label } from "@peppol/data/labels";
 import type { FrenchReportingStatusSummary } from "./fr-reporting-submissions";
 import type { DeliveryStatus, DeliverySummary } from "./deliveries/model";
@@ -366,7 +366,24 @@ async function buildTransmittedDocumentWhereClause(
     }
   }
   if (envelopeId !== undefined && envelopeId !== null) {
-    whereClause.push(eq(transmittedDocuments.envelopeId, envelopeId));
+    // A response refers to the envelope of the transmission it answers, which for a
+    // retried delivery is that delivery's own rather than the document's first.
+    whereClause.push(
+      or(
+        eq(transmittedDocuments.envelopeId, envelopeId),
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(documentDeliveries)
+            .where(
+              and(
+                eq(documentDeliveries.transmittedDocumentId, transmittedDocuments.id),
+                eq(documentDeliveries.envelopeId, envelopeId)
+              )
+            )
+        )
+      )!
+    );
   } else if (envelopeId === null) {
     whereClause.push(isNull(transmittedDocuments.envelopeId));
   }

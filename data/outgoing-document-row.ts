@@ -311,6 +311,11 @@ export function buildOutgoingDocumentDeliveries(options: {
       failureProviderCode: failure?.providerCode ?? null,
       provider: transmitted ? company.accessPointProvider : null,
       providerTransactionId: facts.apTransactionId,
+      // The receipt stays on the document only, which keeps those of its first
+      // transmission; a retry records its own (see data/deliveries/retry).
+      peppolMessageId: facts.peppolMessageId,
+      peppolConversationId: facts.peppolConversationId,
+      envelopeId: facts.envelopeId,
     });
   }
   // Each message was sent as one delivery; the same address mailed twice is two

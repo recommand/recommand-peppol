@@ -1,12 +1,12 @@
 import { getAccessPointProvider } from "@peppol/data/access-point-providers";
 import type { AccessPointProviderId } from "@peppol/data/peppol-providers";
 import { findOutgoingEnvelopeClaim } from "@peppol/data/provider-sent/claims";
-import { transmittedDocuments } from "@peppol/db/schema";
+import { documentDeliveries, transmittedDocuments } from "@peppol/db/schema";
 import { isUniqueViolation } from "@peppol/utils/db-errors";
 import { providerSentPipeline } from "@peppol/utils/pipelines/provider-sent";
 import { db } from "@recommand/db";
 import type { Context } from "@recommand/lib/api";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 export type ProviderSentTransaction = {
   /** The request that reported the transaction, for the audit trail. */
@@ -31,13 +31,30 @@ export type ProviderSentOutcome =
   /** Nothing to record: already known, an unknown sender, or a provider we cannot fetch from. */
   | "known";
 
-async function isAlreadyRecorded(apTransactionId: string): Promise<boolean> {
-  const existing = await db
-    .select({ id: transmittedDocuments.id })
-    .from(transmittedDocuments)
-    .where(eq(transmittedDocuments.apTransactionId, apTransactionId))
-    .limit(1);
-  return existing.length > 0;
+// A retried delivery's transaction is on the delivery, not on its document, which
+// keeps the transaction of its first transmission.
+async function isAlreadyRecorded(
+  provider: AccessPointProviderId,
+  apTransactionId: string
+): Promise<boolean> {
+  const [document, delivery] = await Promise.all([
+    db
+      .select({ id: transmittedDocuments.id })
+      .from(transmittedDocuments)
+      .where(eq(transmittedDocuments.apTransactionId, apTransactionId))
+      .limit(1),
+    db
+      .select({ id: documentDeliveries.id })
+      .from(documentDeliveries)
+      .where(
+        and(
+          eq(documentDeliveries.provider, provider),
+          eq(documentDeliveries.providerTransactionId, apTransactionId)
+        )
+      )
+      .limit(1),
+  ]);
+  return document.length > 0 || delivery.length > 0;
 }
 
 /**
@@ -61,7 +78,7 @@ export async function recordProviderSentTransaction(
     return "sent-by-us";
   }
 
-  if (await isAlreadyRecorded(transaction.apTransactionId)) {
+  if (await isAlreadyRecorded(transaction.accessPointProvider, transaction.apTransactionId)) {
     return "known";
   }
 

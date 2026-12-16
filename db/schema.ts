@@ -790,8 +790,10 @@ export const deliveryFailureCategoryEnum = pgEnum(
 // One row per delivery of an outgoing document (see data/deliveries). Written with
 // the document, and moved on by what the channel reports afterwards: an access point
 // that only confirms or fails a transmission later does so through its webhook or
-// the reconciliation poll. Incoming documents and filed reports have none. The
-// transport references (message, conversation and envelope ids) stay on the document.
+// the reconciliation poll. Incoming documents and filed reports have none. A Peppol
+// delivery keeps its own transport references (message, conversation and envelope
+// ids, and the receipt), because a retried delivery is a transmission of its own;
+// the document keeps those of its first transmission.
 export const documentDeliveries = pgTable(
   "peppol_document_deliveries",
   {
@@ -833,6 +835,13 @@ export const documentDeliveries = pgTable(
     // chance to settle it is left as it is, and reported once, instead of being asked
     // about forever. Null while it is still asked about.
     reconciliationEndedAt: timestamp("reconciliation_ended_at", { withTimezone: true }),
+    // The AS4 and SBDH identifiers of a Peppol transmission, and the signal message
+    // the receiving access point returned. Null for email and for a transmission
+    // that was refused before it left.
+    peppolMessageId: text("peppol_message_id"),
+    peppolConversationId: text("peppol_conversation_id"),
+    envelopeId: text("envelope_id"),
+    receivedPeppolSignalMessage: text("received_peppol_signal_message"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -840,6 +849,9 @@ export const documentDeliveries = pgTable(
   },
   (table) => [
     index("peppol_document_deliveries_document_idx").on(table.transmittedDocumentId),
+    index("peppol_document_deliveries_envelope_idx")
+      .on(table.envelopeId)
+      .where(isNotNull(table.envelopeId)),
     uniqueIndex("peppol_document_deliveries_provider_reference_idx")
       .on(table.provider, table.providerTransactionId)
       .where(isNotNull(table.providerTransactionId)),
