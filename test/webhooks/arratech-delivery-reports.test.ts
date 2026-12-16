@@ -62,7 +62,8 @@ mock.module("@peppol/utils/system-notifications/telegram", () => ({
     alertMessages.push(message);
   },
 }));
-mock.module("@peppol/data/companies", () => ({ findCompanyByPeppolId: async () => receivingCompany }));
+const findCompanyByPeppolId = mock(async (_options: unknown) => receivingCompany);
+mock.module("@peppol/data/companies", () => ({ findCompanyByPeppolId }));
 
 const { default: server } = await import("../../api/internal/arratech-webhook");
 
@@ -100,6 +101,7 @@ beforeEach(() => {
   alerts.length = 0;
   alertMessages.length = 0;
   receivingCompany = undefined;
+  findCompanyByPeppolId.mockClear();
   storedIncoming = [];
   downloaded = null;
   receive = async () => {};
@@ -108,6 +110,12 @@ beforeEach(() => {
 });
 
 describe("transaction.send_failed", () => {
+  it("continues processing failed sends with null addressing fields", async () => {
+    const result = await post(event({ ...failedPayload, receiverId: null, senderId: null, docTypeId: null }), productionSecret);
+    expect(result.status).toBe(200);
+    expect(reports).toHaveLength(1);
+  });
+
   it("recovers only the signed network's own transaction envelope", async () => {
     await post(event({ id: "tx-1" }), testSecret);
     expect(await resolveEnvelope?.()).toBe("env-1");
@@ -389,6 +397,34 @@ describe("transaction.receive_failed", () => {
     expect(alertMessages[0]).toContain("Exemple SARL (company c_fr, team team_fr)");
     expect(alertMessages[0]).toContain("TXE-1004 (VALIDATION_ERROR)");
     expect(reports).toEqual([]);
+  });
+
+  it("only identifies registered receivers on the signed network", async () => {
+    await post(event({ ...receiveFailed, apId: testAp }, "transaction.receive_failed"), testSecret);
+    expect(findCompanyByPeppolId).toHaveBeenCalledWith({
+      peppolId: receiveFailed.receiverId, useTestNetwork: true, requireSmpRecipient: true,
+    });
+  });
+
+  it("still alerts when optional addressing fields are null", async () => {
+    const payload = { ...receiveFailed, receiverId: null, senderId: null, docTypeId: null };
+    const result = await post(event(payload, "transaction.receive_failed"), productionSecret);
+    expect(result.status).toBe(200);
+    expect(findCompanyByPeppolId).not.toHaveBeenCalled();
+    expect(alertMessages[0]).toContain("an unreported receiver (production)");
+  });
+
+  it("reports the identifier when company lookup fails", async () => {
+    findCompanyByPeppolId.mockRejectedValueOnce(new Error("Lookup unavailable"));
+    await post(event(receiveFailed, "transaction.receive_failed"), productionSecret);
+    expect(alertMessages[0]).toContain("0225:987654321 (production)");
+  });
+
+  it("ignores an unknown access point without looking up a company", async () => {
+    const result = await post(event({ ...receiveFailed, apId: "unknown" }, "transaction.receive_failed"), productionSecret);
+    expect(result.status).toBe(200);
+    expect(findCompanyByPeppolId).not.toHaveBeenCalled();
+    expect(alerts).toEqual([]);
   });
 
   it("reports an unmatched identifier without claiming ownership or relaying free-form provider text", async () => {

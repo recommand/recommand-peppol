@@ -40,8 +40,7 @@ const PROCESSED_EVENT_TYPES: ReadonlySet<string> = new Set([
   RECEIVE_FAILED_EVENT_TYPE,
 ]);
 
-// The provider's category for an inbound document it had already received. The
-// earlier copy was processed, so nothing is missing and nobody needs to act.
+// The provider reports a duplicate separately from the original transaction.
 const DUPLICATE_CATEGORY = "DUPLICATE";
 
 // The provider's customer-facing error for a failed transaction. Present on a failure
@@ -61,9 +60,10 @@ const failedTransactionPayloadSchema = z.object({
   transactionStatus: z.string().optional(),
   apId: z.string().optional(),
   docInstanceId: z.string().optional(),
-  senderId: z.string().optional(),
-  receiverId: z.string().optional(),
-  docTypeId: z.string().optional(),
+  // Addressing is informational. Missing or invalid metadata must not drop a failure report.
+  senderId: z.string().optional().catch(undefined),
+  receiverId: z.string().optional().catch(undefined),
+  docTypeId: z.string().optional().catch(undefined),
   serviceError: serviceErrorSchema.optional(),
 });
 
@@ -158,18 +158,16 @@ async function reportReceiveFailure(
     ? await findCompanyByPeppolId({
         peppolId: failed.receiverId,
         useTestNetwork,
-        requireSmpRecipient: false,
+        requireSmpRecipient: true,
       }).catch(() => undefined)
     : undefined;
   const receiver = company
     ? `${company.name} (company ${company.id}, team ${company.teamId})`
-    : failed.receiverId
-      ? failed.receiverId
-      : "an unreported receiver";
+    : failed.receiverId || "an unreported receiver";
   sendSystemAlert(
     "Arratech Receive Failed",
     `Arratech could not process inbound transaction ${failed.id} for ${receiver} ` +
-      `(${useTestNetwork ? "test network" : "production"}), so the document never reached us. ` +
+      `(${useTestNetwork ? "test network" : "production"}). No local receipt was found at the time of this report. ` +
       `Sender: ${failed.senderId ?? "not reported"}. Document type: ${failed.docTypeId ?? "not reported"}. ` +
       (error ? `Error ${error.code} (${error.category}).` : "No error details were reported."),
     "error"
