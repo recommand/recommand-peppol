@@ -5,7 +5,6 @@ import type { DocumentContainer } from "@peppol/utils/type-repository/document-f
 export const facturXContainer: DocumentContainer = {
   contentType: "application/pdf",
   containerFormat: "pdf",
-  requiresPdfA: true,
   splitLayout: splitHybridLayout,
   wrap: buildHybridPdf,
   unwrap: async (payload) => {

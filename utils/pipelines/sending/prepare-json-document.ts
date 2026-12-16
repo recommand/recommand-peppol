@@ -15,7 +15,6 @@ const NULL_RECIPIENT_ADDRESS = "0000:0000";
 async function addGeneratedPdf(
   input: SendingInput,
   documentType: AnyDocumentType,
-  codec: AnyDocumentCodec,
   documentToRender: any,
   documentToAttachTo: any,
   documentId: string,
@@ -34,7 +33,6 @@ async function addGeneratedPdf(
     documentToAttachTo,
     {
       customPdfFilename: input.pdfGeneration?.filename?.trim(),
-      pdfa: codec.container?.requiresPdfA,
     },
   );
 }
@@ -182,7 +180,6 @@ export async function prepareJsonDocument(options: {
     document = await addGeneratedPdf(
       input,
       documentType,
-      codec,
       parsed,
       document,
       documentId,
