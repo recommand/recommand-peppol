@@ -1,3 +1,4 @@
+import { withPdfWorker } from "./pdf-workers";
 import { hasPdfHeader, isPdfDocument } from "@peppol/utils/pdf-validation";
 import { isParseErrorCode, ParseFailure } from "@peppol/utils/pipelines/parsing/errors";
 import { MAX_FILE_BYTES } from "@peppol/utils/pipelines/parsing/limits";
@@ -26,7 +27,14 @@ async function embeddedBillingXml(bytes: Uint8Array) {
     timeout: MAX_WORKER_MS,
     killSignal: "SIGKILL",
   });
-  const [exit, result] = await Promise.all([worker.exited, new Response(worker.stdout).text()]);
+  let result: string;
+  try {
+    result = await new Response(worker.stdout).text();
+  } finally {
+    // A failed read must keep its slot until the child has terminated.
+    await worker.exited;
+  }
+  const exit = worker.exitCode;
   if (worker.signalCode === "SIGKILL" || worker.signalCode === "SIGXCPU") {
     throw new ParseFailure("file_too_large");
   }
@@ -49,5 +57,5 @@ export async function readBillingSource(bytes: Uint8Array) {
   }
   if (!hasPdfHeader(bytes)) throw new ParseFailure("unsupported_format");
   if (!isPdfDocument(bytes)) throw new ParseFailure("unreadable_pdf");
-  return embeddedBillingXml(bytes);
+  return withPdfWorker(() => embeddedBillingXml(bytes));
 }
