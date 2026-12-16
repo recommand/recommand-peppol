@@ -1,6 +1,6 @@
 import z from "zod";
 import "zod-openapi/extend";
-import { zCurrencies, zReceivedCurrencies } from "@peppol/utils/currencies";
+import { zCurrencies } from "@peppol/utils/currencies";
 
 const franceCdarStatusCodeDescription = `French invoice lifecycle status.
 
@@ -375,7 +375,7 @@ export const franceCdarCollectedAmountSchema = z.object({
       "Net collected amount (positive) or disbursed amount (negative), for status 212.",
     examples: ["12000.00"],
   }),
-  currency: zReceivedCurrencies.openapi({
+  currency: zCurrencies.openapi({
     description: "ISO 4217 currency code of the collected amount.",
     examples: ["EUR"],
   }),
@@ -808,7 +808,6 @@ export const sendFranceCdarSchema = franceCdarObjectSchema
     collectedAmounts: z.array(
       franceCdarCollectedAmountSchema.extend({
         collectionDate,
-        currency: zCurrencies,
         amount: franceCdarAmountSchema(2).openapi({
           description: "Collected amount or negative refund, up to 19 positions including the sign.",
           examples: ["12000.00"],

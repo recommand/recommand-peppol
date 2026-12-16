@@ -921,7 +921,27 @@ describe("France CDAR JSON sending", () => {
     expect(send({ collectionDate: "2026-02-29" }).success).toBe(false);
     expect(send({ amount: "1.123" }).success).toBe(false);
     expect(send({ amount: "-12345678901234567.89" }).success).toBe(false);
-    expect(send({ currency: "BGN" }).success).toBe(false);
+    expect(send({ currency: "BGN" }).success).toBe(true);
+    expect(send({ currency: "ZZZ" }).success).toBe(false);
+  });
+
+  it("preserves historical MEN values without inferring a date from the status", () => {
+    const document = franceCdarSchema.parse({
+      ...request.document,
+      id: "CDAR-2026-LEGACY",
+      issueDate: "2026-07-23T14:05:09",
+      phase: "23",
+      statusCode: "212",
+      recipientElectronicAddress: parsePeppolAddress(request.recipient).identifier,
+      recipientElectronicAddressScheme: parsePeppolAddress(request.recipient).schemeId,
+      collectedAmounts: [
+        { amount: "-25.123456", currency: "BGN", vatPercent: "5.5" },
+        { amount: "100.00", currency: "ANG", vatPercent: "20.00" },
+      ],
+    });
+    const xml = franceCdarToXML({ franceCdar: document });
+    expect(xml).not.toContain("<ram:ValueDateTime>");
+    expect(parseFranceCdarFromXML(xml).collectedAmounts).toEqual(document.collectedAmounts);
   });
 
   it("serializes and parses complete MEN collected amounts for status 212", async () => {

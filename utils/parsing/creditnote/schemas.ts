@@ -14,7 +14,7 @@ import {
   totalsSchema,
   vatTotalsSchema,
 } from "../invoice/schemas";
-import { zCurrencies, zReceivedCurrencies } from "@peppol/utils/currencies";
+import { zCurrencies } from "@peppol/utils/currencies";
 import { countrySpecificSchema } from "../country-specific/schemas";
 
 export const creditNoteInvoiceReferenceSchema = z.object({
@@ -45,7 +45,7 @@ export const baseCreditNoteSchema = z.object({
   totals: totalsSchema.nullish(),
   vat: vatTotalsSchema.nullish(),
   attachments: z.array(attachmentSchema).nullish().openapi({ description: "Optional attachments to the credit note" }),
-  currency: zReceivedCurrencies.default("EUR").openapi({ description: "The currency of the credit note. Defaults to EUR.", examples: ["EUR"] }),
+  currency: zCurrencies.default("EUR").openapi({ description: "The currency of the credit note. Defaults to EUR.", examples: ["EUR"] }),
 });
 
 export const _creditNoteSchema = baseCreditNoteSchema.extend({
@@ -55,7 +55,6 @@ export const _creditNoteSchema = baseCreditNoteSchema.extend({
 export const creditNoteSchema = _creditNoteSchema.openapi({ ref: "CreditNote" });
 
 export const _sendCreditNoteSchema = creditNoteSchema.extend({
-  currency: zCurrencies.default("EUR").openapi({ description: "The currency of the credit note. Defaults to EUR.", examples: ["EUR"] }),
   issueDate: z.string().date().nullish().openapi({ examples: ["2024-03-20"], description: "If not provided, the issue date will be the current date." }),
   seller: partySchema.nullish().openapi({ description: "If not provided, the seller will be the company that is sending the credit note." }),
   vat: sendVatTotalsSchema.nullish().openapi({ description: "If not provided, the VAT totals will be calculated from the document lines." }),
