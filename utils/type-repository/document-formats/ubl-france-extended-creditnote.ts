@@ -2,9 +2,9 @@ import { frenchRegulatedCreditNoteToUBL } from "@peppol/utils/parsing/creditnote
 import { parseFrenchRegulatedCreditNoteFromUBL } from "@peppol/utils/parsing/creditnote/ubl-france-regulated/from-xml";
 import { creditNoteDocumentType } from "../document-types/creditNote";
 import { ublCustomizationId } from "./xml-detection";
-import type { DocumentFormat } from "./types";
+import type { PeppolCodec } from "./types";
 import {
-  assertFranceBillingProcessId,
+  resolveFranceBillingProcessId,
   FRANCE_EXTENDED_CUSTOMIZATION_ID,
   isFranceExtendedCustomizationId,
 } from "./france-process";
@@ -15,32 +15,34 @@ const docTypeId =
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const ublFranceExtendedCreditnoteFormat: DocumentFormat<
+export const ublFranceExtendedCreditnoteCodec: PeppolCodec<
   [typeof creditNoteDocumentType]
 > = {
   key: "ubl-france-extended-creditnote",
   translatableTitle: "France UBL Credit Note Extended",
 
-  docTypeId,
   supportedDocumentTypes: [creditNoteDocumentType],
   // The doc type, not BT-24, decides which French rules apply.
   validationProfile: "fr-extended",
-  supportedProcessIds: [regulatedProcessId, nonRegulatedProcessId],
-  smpRegistration: [
-    {
-      processId: regulatedProcessId,
-      translatableTitle: "France UBL Credit Note Extended",
-    },
-    {
-      processId: nonRegulatedProcessId,
-      translatableTitle:
-        "France UBL Credit Note Extended (Non-Regulated)",
-    },
-  ],
+  peppol: {
+    docTypeId,
+    supportedProcessIds: [regulatedProcessId, nonRegulatedProcessId],
+    smpRegistration: [
+      {
+        processId: regulatedProcessId,
+        translatableTitle: "France UBL Credit Note Extended",
+      },
+      {
+        processId: nonRegulatedProcessId,
+        translatableTitle:
+          "France UBL Credit Note Extended (Non-Regulated)",
+      },
+    ],
+  },
 
-  encode: (document, processId, context) => {
-    assertFranceBillingProcessId(
-      processId,
+  encode: (document, context) => {
+    const processId = resolveFranceBillingProcessId(
+      context.processId,
       document.countrySpecific?.businessProcess,
     );
     return frenchRegulatedCreditNoteToUBL({
@@ -57,8 +59,8 @@ export const ublFranceExtendedCreditnoteFormat: DocumentFormat<
 
   detectDocumentType: () => creditNoteDocumentType,
 
-  isFormat: (document) =>
+  matchesXml: (document) =>
     isFranceExtendedCustomizationId(ublCustomizationId(document.CreditNote)),
 };
 
-export default ublFranceExtendedCreditnoteFormat;
+export default ublFranceExtendedCreditnoteCodec;

@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { EmailFallbackAttempt } from "@peppol/data/deliveries/email-fallback";
 import { transmittedDocuments } from "@peppol/db/schema";
 
 /** When the run holding a document's request started, as the request records it. */
@@ -50,7 +51,7 @@ export function claimEmailFallbackStatement(
     .with(taken)
     .update(transmittedDocuments)
     .set({
-      emailFallback: sql`${taken.request} || jsonb_build_object('startedAt', ${options.now.toISOString()}::text)`,
+      emailFallback: sql`'{"attempts":{}}'::jsonb || ${taken.request} || jsonb_build_object('startedAt', ${options.now.toISOString()}::text)`,
     })
     .from(taken)
     .where(eq(transmittedDocuments.id, taken.id))
@@ -67,18 +68,18 @@ export function claimEmailFallbackStatement(
     });
 }
 
-/** Notes in a document's open request that `address` is being mailed as `deliveryId`. */
+/** Notes in a document's open request that `address` is being mailed. */
 export function noteEmailFallbackAttemptStatement(
   database: NodePgDatabase<Record<string, unknown>>,
   documentId: string,
   address: string,
-  deliveryId: string
+  attempt: EmailFallbackAttempt
 ) {
   const request = transmittedDocuments.emailFallback;
   return database
     .update(transmittedDocuments)
     .set({
-      emailFallback: sql`jsonb_set(${request} || jsonb_build_object('attempts', coalesce(${request}->'attempts', '{}'::jsonb)), array['attempts', ${address}], ${JSON.stringify({ deliveryId })}::jsonb, true)`,
+      emailFallback: sql`jsonb_set(${request}, array['attempts', ${address}], ${JSON.stringify(attempt)}::jsonb, true)`,
     })
     .where(and(eq(transmittedDocuments.id, documentId), isNotNull(request)));
 }
@@ -86,12 +87,18 @@ export function noteEmailFallbackAttemptStatement(
 /** Hands a document's request back after a failed run, keeping what it noted. */
 export function releaseEmailFallbackStatement(
   database: NodePgDatabase<Record<string, unknown>>,
-  documentId: string
+  documentId: string,
+  preparationFailures?: number
 ) {
   const request = transmittedDocuments.emailFallback;
+  const released = sql`${request} - 'startedAt'`;
   return database
     .update(transmittedDocuments)
-    .set({ emailFallback: sql`${request} - 'startedAt'` })
+    .set({
+      emailFallback: preparationFailures === undefined
+        ? released
+        : sql`(${released}) || jsonb_build_object('preparationFailures', ${preparationFailures}::int)`,
+    })
     .where(and(eq(transmittedDocuments.id, documentId), isNotNull(request)));
 }
 

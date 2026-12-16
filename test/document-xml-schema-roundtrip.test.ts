@@ -1,9 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import {
-  documentFormats,
-} from "../utils/type-repository/document-formats";
-import type { AnyDocumentFormat } from "../utils/type-repository/document-formats/types";
+import { peppolCodecs } from "../utils/type-repository/document-profiles/registry";
+import type { AnyPeppolCodec } from "../utils/type-repository/document-formats/types";
 import type {
   ParsedOrUnknownDocumentType,
   ReportingDocumentTypeKey,
@@ -216,7 +214,7 @@ function generatedDocumentFor(type: ParsedOrUnknownDocumentType): ParsedDocument
 }
 
 function documentForFormat(
-  format: AnyDocumentFormat,
+  format: AnyPeppolCodec,
   document: ParsedDocument
 ): ParsedDocument {
   if (!("lines" in document)) return document;
@@ -245,8 +243,8 @@ function withoutCountrySpecific(document: ParsedDocument): ParsedDocument {
   return sharedDocument as ParsedDocument;
 }
 
-function formatsForType(type: SchemaDocumentType): AnyDocumentFormat[] {
-  return documentFormats.filter((format) =>
+function formatsForType(type: SchemaDocumentType): AnyPeppolCodec[] {
+  return peppolCodecs.filter((format) =>
     format.supportedDocumentTypes.some((documentType) => documentType.key === type)
   );
 }
@@ -257,23 +255,23 @@ const minimumHandlerCount: Partial<Record<SchemaDocumentType, number>> = {
   creditNote: 4,
 };
 
-function roundTripFormat(format: AnyDocumentFormat, document: ParsedDocument) {
-  const processId = format.supportedProcessIds[0];
+function roundTripFormat(format: AnyPeppolCodec, document: ParsedDocument) {
+  const processId = format.peppol.supportedProcessIds[0];
   const parsed = format.decode(
-    format.encode(document, processId, {
+    format.encode(document, {
+      processId,
       senderAddress,
       recipientAddress,
       isDocumentValidationEnforced: false,
     }),
-    processId,
   );
   const reparsed = format.decode(
-    format.encode(parsed, processId, {
+    format.encode(parsed, {
+      processId,
       senderAddress,
       recipientAddress,
       isDocumentValidationEnforced: false,
     }),
-    processId,
   );
 
   return { parsed, reparsed };

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import {
@@ -21,6 +21,16 @@ import {
 // the fakes in test/persistence answer every query with whatever the test set up and
 // cannot show a conditional update losing a race or a rollback taking the status
 // change with it.
+
+const mailed: string[] = [];
+const notified: string[] = [];
+
+async function sentEvents() {
+  const { rows } = await pool.query(
+    "SELECT payload->'payload' AS event FROM rule_action_deliveries WHERE event_type = 'peppol.document.sent.v1'"
+  );
+  return rows.map(({ event }) => event);
+}
 
 const alerts: { title: string; message: string }[] = [];
 let pool: Pool;
@@ -70,13 +80,14 @@ const company = {
 } as never;
 
 /** Records an outgoing document the way the sending pipeline does, with its deliveries. */
-async function record(id: string, apTransactionId: string) {
+async function record(id: string, apTransactionId: string | null) {
+  const pending = apTransactionId === null;
   return await recordOutgoingDocument({
     c: null,
     id,
     teamId: TEAM_ID,
     company,
-    isPlayground: true,
+    isPlayground: !pending,
     useTestNetwork: false,
     inputFormat: "json_api",
     document: {
@@ -91,10 +102,12 @@ async function record(id: string, apTransactionId: string) {
     },
     delivery: {
       kind: "peppol",
-      sentPeppol: true,
+      sentPeppol: !pending,
+      emailFallback: pending ? { to: ["buyer@example.com"] } : null,
       emailRecipients: [],
       as4Response: {
-        ok: true,
+        ok: !pending,
+        outcomeUnknown: pending ? true : undefined,
         peppolMessageId: null,
         peppolConversationId: null,
         receivedPeppolSignalMessage: null,
@@ -115,8 +128,16 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
         alerts.push({ title, message });
       },
     }));
+    mock.module("@peppol/data/email/send-email", () => ({
+      sendDocumentEmail: async ({ to }: { to: string }) => {
+        mailed.push(to);
+        return { messageId: "msg-fallback" };
+      },
+    }));
     mock.module("@peppol/data/send-document-notifications", () => ({
-      sendOutgoingDocumentNotifications: async () => {},
+      sendOutgoingDocumentNotifications: async ({ transmittedDocumentId }: { transmittedDocumentId: string }) => {
+        notified.push(transmittedDocumentId);
+      },
     }));
     // The rules engine only writes for an event type it knows, so the real
     // registration runs: the payload these tests produce is validated by the schema
@@ -130,6 +151,9 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     ).claimEmailFallbackStatement;
     await seedTeamAndCompany(pool);
     await seedDeliveryStatusRule(pool);
+    await pool.query(`INSERT INTO rules (id, team_id, name, enabled, event_type, condition, actions, schema_version)
+      SELECT 'rule_sent', team_id, 'Sent', true, 'peppol.document.sent.v1', condition, actions, schema_version
+      FROM rules WHERE id = 'rule_delivery_status' ON CONFLICT (id) DO NOTHING`);
   }, 60_000);
 
   afterAll(async () => {
@@ -138,6 +162,8 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
 
   beforeEach(async () => {
     alerts.length = 0;
+    mailed.length = 0;
+    notified.length = 0;
     await truncateDocumentData(pool);
   });
 
@@ -182,7 +208,7 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     // The request stays with the document, held by the run that took it, so a run
     // that stops halfway leaves everything a later run needs to finish the job.
     expect(rows.map((row) => [row.id, row.email_fallback])).toEqual([
-      ["doc_fallback", { to: ["a@example.com"], subject: "Invoice 1", startedAt: now.toISOString() }],
+      ["doc_fallback", { to: ["a@example.com"], subject: "Invoice 1", attempts: {}, startedAt: now.toISOString() }],
       ["doc_no_fallback", null],
     ]);
 
@@ -195,6 +221,153 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     const none = await claimEmailFallbackStatement(database, "doc_no_fallback", { now, staleBefore });
     expect(none).toEqual([]);
     expect(await version()).toBe(before);
+  });
+
+  it("keeps an uncertain handover pending until a matching envelope report arrives", async () => {
+    const { id } = await record("doc_uncertain", null);
+    const events = async () => (await pool.query(
+      "SELECT type FROM peppol_transfer_events WHERE transmitted_document_id = $1", [id]
+    )).rows;
+    const rows = () => deliveries.listDocumentDeliveries(id);
+    expect((await rows())[0]?.status).toBe("pending");
+    expect(await events()).toEqual([]);
+    expect(await sentEvents()).toEqual([]);
+    expect(notified).toEqual([]);
+    const report = peppolReport({ payload: { docInstanceId: "env-1" } });
+    expect(await deliveries.applyProviderDeliveryReport({ ...report,
+      useTestNetwork: true, providerTransactionId: "tx-wrong-network" })).toBe("staged");
+    expect(await deliveries.applyProviderDeliveryReport({ ...report,
+      payload: { docInstanceId: "other" }, providerTransactionId: "tx-other" })).toBe("staged");
+    expect(mailed).toEqual([]);
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("applied");
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("unchanged");
+    expect(mailed).toEqual(["buyer@example.com"]);
+    expect(await events()).toEqual([{ type: "email" }]);
+    expect(notified).toEqual([id]);
+    expect(await sentEvents()).toEqual([expect.objectContaining({ envelopeId: "env-1", deliveryStatus: "pending" })]);
+    expect(await rows()).toContainEqual(expect.objectContaining({
+      channel: "peppol", status: "failed", providerTransactionId: "tx-1",
+    }));
+  });
+
+  it("looks up a missing envelope only for an unmatched report and sends once", async () => {
+    await record("doc_missing_envelope", null);
+    const report = peppolReport({ payload: {} });
+    let calls = 0;
+    const resolve = async () => { calls++; return "env-1"; };
+    expect(await deliveries.applyProviderDeliveryReport(report, resolve)).toBe("applied");
+    expect(await deliveries.applyProviderDeliveryReport(report, resolve)).toBe("unchanged");
+    expect(calls).toBe(1);
+    expect(mailed).toEqual(["buyer@example.com"]);
+  });
+
+  it("stages an unidentified report when the transaction lookup fails", async () => {
+    await record("doc_missing_both", null);
+    const report = peppolReport({ payload: {} });
+    const unavailable = async () => { throw new Error("Timeout"); };
+    expect(await deliveries.applyProviderDeliveryReport(report, unavailable)).toBe("staged");
+    expect(mailed).toEqual([]);
+  });
+
+  it("retries a missing envelope after a timeout and sends the fallback only once", async () => {
+    await record("doc_retry_envelope", null);
+    const report = peppolReport({ payload: {} });
+    const unavailable = async () => { throw new Error("Timeout"); };
+    expect(await deliveries.applyProviderDeliveryReport(report, unavailable)).toBe("staged");
+
+    const client = await import("@peppol/data/at/client");
+    const config = spyOn(client, "getArratechConfig").mockReturnValue({
+      orgId: "org", apRef: "production", endpoint: "https://example.invalid", smpRef: "smp", apiKey: "test",
+    });
+    const lookup = spyOn(client, "fetchArratechJson").mockResolvedValue({
+      id: "tx-1", apId: "production", docInstanceId: "env-1",
+    });
+    try {
+      const { runDeliveryReconciliationTick } = await import("../../data/deliveries/reconcile");
+      const logger = { info: () => {}, warn: () => {}, error: () => {} } as never;
+      lookup.mockRejectedValueOnce(new Error("Temporary outage"));
+      lookup.mockResolvedValueOnce({ id: "tx-1", apId: "other", docInstanceId: "env-1" });
+      await runDeliveryReconciliationTick(logger);
+      await runDeliveryReconciliationTick(logger);
+      expect(mailed).toEqual([]);
+      await runDeliveryReconciliationTick(logger);
+      await runDeliveryReconciliationTick(logger);
+      expect(lookup).toHaveBeenCalledTimes(3);
+      expect(lookup).toHaveBeenCalledWith("/orgs/org/transactions/tx-1", expect.objectContaining({ useTestNetwork: false }));
+      expect(mailed).toEqual(["buyer@example.com"]);
+      expect((await pool.query("SELECT * FROM peppol_provider_delivery_reports")).rows).toEqual([]);
+      expect(await deliveries.applyProviderDeliveryReport(report)).toBe("unchanged");
+      expect(mailed).toEqual(["buyer@example.com"]);
+    } finally {
+      config.mockRestore();
+      lookup.mockRestore();
+    }
+  });
+
+  it("alerts once for a lost transaction reference without guessing the outcome", async () => {
+    const { stopReconcilingExpiredDeliveries } = await import("../../data/deliveries/reconcile");
+    const logger = { warn: () => {} } as never;
+    const { id } = await record("doc_lost_reference", null);
+    expect(await stopReconcilingExpiredDeliveries(logger)).toBe(0);
+    const later = new Date(Date.now() + 61 * 60_000);
+    const counts = await Promise.all([
+      stopReconcilingExpiredDeliveries(logger, later),
+      stopReconcilingExpiredDeliveries(logger, later),
+    ]);
+    expect(counts.sort()).toEqual([0, 1]);
+    expect(alerts.filter(a => a.title === "Delivery Reconciliation Stopped")).toHaveLength(1);
+    expect(alerts.some(a => a.message.includes(id))).toBe(true);
+    expect((await deliveries.listDocumentDeliveries(id))[0]?.status).toBe("pending");
+    expect(mailed).toEqual([]);
+    const report = peppolReport({ payload: { docInstanceId: "env-1" }, status: "delivered", failure: null });
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("applied");
+    expect(notified).toEqual([id]);
+    expect(mailed).toEqual([]);
+  });
+
+  it("does not repeat sent notifications when a previously accepted transfer fails", async () => {
+    const { id } = await record("doc_accepted", "tx-accepted");
+    expect(notified).toEqual([id]);
+    await pool.query("UPDATE peppol_transmitted_documents SET email_fallback = $1 WHERE id = $2",
+      [JSON.stringify({ to: ["buyer@example.com"] }), id]);
+    const report = peppolReport({ providerTransactionId: "tx-accepted" });
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("applied");
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("unchanged");
+    expect(mailed).toEqual(["buyer@example.com"]);
+    expect(notified).toEqual([id]);
+    expect(await sentEvents()).toHaveLength(1);
+  });
+
+  it("recovers an early confirmation by envelope and accounts for it only once", async () => {
+    const report = peppolReport({ payload: { docInstanceId: "env-1" }, status: "delivered", failure: null });
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("staged");
+    const { id } = await record("doc_confirmed", null);
+    expect(await deliveries.applyProviderDeliveryReport(report)).toBe("unchanged");
+    expect((await deliveries.listDocumentDeliveries(id))[0]?.status).toBe("delivered");
+    expect(notified).toEqual([id]);
+    expect(await sentEvents()).toEqual([expect.objectContaining({ envelopeId: "env-1", deliveryStatus: "delivered" })]);
+    expect(mailed).toEqual([]);
+    expect((await pool.query(
+      "SELECT sent_over_peppol, email_fallback, ap_transaction_id FROM peppol_transmitted_documents WHERE id = $1", [id]
+    )).rows).toEqual([{ sent_over_peppol: true, email_fallback: null, ap_transaction_id: "tx-1" }]);
+    expect((await pool.query("SELECT type FROM peppol_transfer_events WHERE transmitted_document_id = $1", [id])).rows)
+      .toEqual([{ type: "peppol" }]);
+  });
+
+  it("releases the ZUGFeRD fallback source when Peppol confirms delivery", async () => {
+    await record("doc_zugferd", "tx-verified");
+    const attachmentKey = "peppol-documents/team/company/doc_zugferd.email-source.json";
+    await pool.query(
+      "UPDATE peppol_transmitted_documents SET email_fallback = $1 WHERE id = 'doc_zugferd'",
+      [JSON.stringify({ to: ["buyer@example.com"], documentProfile: "factur-x-en16931", source: { fields: {}, attachments: [], attachmentKey } })]
+    );
+    await deliveries.applyProviderDeliveryReport(
+      peppolReport({ providerTransactionId: "tx-verified", status: "delivered", failure: null })
+    );
+    const result = await pool.query("SELECT email_fallback FROM peppol_transmitted_documents WHERE id = 'doc_zugferd'");
+    expect(result.rows[0].email_fallback).toBeNull();
+    const queued = await pool.query("SELECT prefix FROM pending_s3_deletions WHERE prefix = $1", [attachmentKey]);
+    expect(queued.rows).toEqual([{ prefix: attachmentKey }]);
   });
 
   it("applies a report that arrived before its document when the document is recorded, once", async () => {
@@ -336,7 +509,7 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
       BEGIN RAISE EXCEPTION 'event storage unavailable'; END;
       $$ LANGUAGE plpgsql;
       CREATE TRIGGER refuse_staged_event BEFORE INSERT ON rule_action_deliveries
-        FOR EACH ROW EXECUTE FUNCTION refuse_staged_event();
+        FOR EACH ROW WHEN (NEW.event_type = 'peppol.document.delivery_status.v1') EXECUTE FUNCTION refuse_staged_event();
     `);
     try {
       await record("doc_recover", "tx-recover");
