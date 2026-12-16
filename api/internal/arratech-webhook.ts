@@ -8,7 +8,7 @@ import { db } from "@recommand/db";
 import { transmittedDocuments } from "@peppol/db/schema";
 import { UserFacingError } from "@peppol/utils/util";
 import { downloadBusinessDocument } from "@peppol/data/at/ap";
-import { getArratechConfig } from "@peppol/data/at/client";
+import { fetchArratechJson, getArratechConfig } from "@peppol/data/at/client";
 import { recordProviderSentTransaction } from "@peppol/data/provider-sent";
 import {
   applyProviderDeliveryReport,
@@ -206,6 +206,15 @@ server.post(
           eventId: parseResult.data.id,
           eventType,
           payload: (parseResult.data.payload ?? {}) as Record<string, unknown>,
+        }, async () => {
+          const { orgId, apRef } = getArratechConfig(useTestNetwork);
+          const transaction = await fetchArratechJson<unknown>(
+            `/orgs/${orgId}/transactions/${encodeURIComponent(failed.id)}`,
+            { useTestNetwork, signal: AbortSignal.timeout(5000) },
+          );
+          const { id, apId, docInstanceId } = failedTransactionPayloadSchema.parse(transaction);
+          if (id !== failed.id || (apId && apId !== apRef)) return;
+          return docInstanceId;
         });
         return c.json(actionSuccess({ outcome }), 200);
       }

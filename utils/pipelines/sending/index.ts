@@ -149,7 +149,7 @@ export async function sendingPipeline(c: SendingContext) {
         }
       }
 
-      if (!sentPeppol && !input.email) {
+      if (!sentPeppol && !input.email?.to.length) {
         throw new SendingFailure(
           `Failed to send document over Peppol network. ${peppolFailure}`,
           422,
@@ -162,7 +162,8 @@ export async function sendingPipeline(c: SendingContext) {
     }
 
     const expectsReport = !!as4Response && !accessPointConfirmsDeliveryOnSend(company.accessPointProvider);
-    const pendingHandover = expectsReport && outcomeUnknown && input.email?.when === "on_peppol_failure" &&
+    const pendingHandover = expectsReport && outcomeUnknown &&
+      input.email?.when === "on_peppol_failure" && input.email.to.length > 0 &&
       !!(as4Response?.apTransactionId || as4Response?.sbdhInstanceIdentifier);
     let emailMessages: SentDocumentEmail[] = [];
     let emailFailures: FailedDocumentEmail[] = [];

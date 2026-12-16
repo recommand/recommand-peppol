@@ -35,6 +35,8 @@ import type { StoredDocumentType } from "@peppol/utils/type-repository/document-
 // still finds the request open gets to commit. A later run, explicit or from the
 // drain of stalled requests, picks up where the stopped one left off.
 
+const MAX_PREPARATION_ATTEMPTS = 3;
+
 /** What a run noted about one address before mailing it. */
 export type EmailFallbackAttempt = {
   /** The delivery the message is sent as; its row exists once the service accepted it. */
@@ -44,6 +46,8 @@ export type EmailFallbackAttempt = {
 
 export type EmailFallbackRequest = EmailAttachmentOptions & {
   source?: FallbackSource;
+  /** Transient preparation failures before any new email was attempted. */
+  preparationFailures?: number;
   to: string[];
   subject?: string;
   htmlBody?: string;
@@ -162,7 +166,7 @@ export type EmailFallbackDependencies = {
     sent: string[];
   }): Promise<boolean>;
   /** Gives the request up after a run failed, so a retry need not wait for the claim to go stale. */
-  release(documentId: string): Promise<void>;
+  release(documentId: string, preparationFailures?: number): Promise<void>;
   audit(event: {
     documentId: string;
     teamId: string;
@@ -214,6 +218,7 @@ export async function runEmailFallback(
     return { kind: "none" };
   }
 
+  let preparationFailures: number | undefined;
   try {
     const payload = await deps.loadPayload(document.id);
     let attachmentOverride: Attachment[] | undefined;
@@ -236,7 +241,13 @@ export async function runEmailFallback(
         structured = prepared.structured;
         warnings = prepared.hybrid?.warnings ?? [];
       } catch (error) {
-        if (error instanceof SendingFailure && error.status === 503) throw error;
+        if (error instanceof SendingFailure && error.status === 503) {
+          const failures = (request.preparationFailures ?? 0) + 1;
+          if (failures < MAX_PREPARATION_ATTEMPTS) {
+            preparationFailures = failures;
+            throw error;
+          }
+        }
         preparationFailure = error instanceof SendingFailure
           ? error.message
           : "Failed to prepare the email attachments.";
@@ -390,7 +401,7 @@ export async function runEmailFallback(
     // Whatever was recorded stays; the request is handed back so the next run,
     // explicit or from the drain, resumes without waiting for the claim to go stale.
     try {
-      await deps.release(document.id);
+      await deps.release(document.id, preparationFailures);
     } catch (releaseError) {
       console.error("Failed to release the email fallback request:", releaseError);
     }

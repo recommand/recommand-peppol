@@ -149,10 +149,10 @@ function fakeDependencies(options: {
       finished.push(outcome);
       return true;
     },
-    async release() {
+    async release(_id, preparationFailures) {
       if (request) {
         const { startedAt: _startedAt, ...kept } = request;
-        request = kept;
+        request = preparationFailures === undefined ? kept : { ...kept, preparationFailures };
       }
     },
     async audit(event) {
@@ -175,7 +175,7 @@ describe("sending the email fallback after a later failure", () => {
       });
       deps.loadPayload = async () => ({ xml: "<Invoice/>", parsed: invoiceSchema.parse(invoiceDocument()) });
       await expect(runEmailFallback(document.id, deps)).rejects.toThrow();
-      expect(request()).toEqual({ ...document.request, source });
+      expect(request()).toEqual({ ...document.request, source, preparationFailures: 1 });
       expect(deliveries.size).toBe(0);
       expect(sent).toHaveLength(0);
       await runEmailFallback(document.id, deps);
@@ -218,6 +218,30 @@ describe("sending the email fallback after a later failure", () => {
       await runEmailFallback(document.id, deps);
       expect(sent).toEqual(document.request.to);
       expect(finished).toHaveLength(1);
+    } finally {
+      prepare.mockRestore();
+    }
+  });
+
+  it("stops after three failed preparations without sending or billing", async () => {
+    const attachments = await import("../utils/pipelines/sending/email-attachments");
+    const { SendingFailure } = await import("../utils/pipelines/sending/errors");
+    const prepare = spyOn(attachments, "prepareEmailAttachments")
+      .mockRejectedValue(new SendingFailure("Unavailable", 503));
+    try {
+      const { deps, sent, request, finished, deliveries } = fakeDependencies({ document });
+      for (const failures of [1, 2]) {
+        await expect(runEmailFallback(document.id, deps)).rejects.toThrow("Unavailable");
+        expect(request()?.preparationFailures).toBe(failures);
+        expect(deliveries.size).toBe(0);
+      }
+      await runEmailFallback(document.id, deps);
+      expect(request()).toBeNull();
+      expect(await runEmailFallback(document.id, deps)).toEqual({ kind: "none" });
+      expect(prepare).toHaveBeenCalledTimes(3);
+      expect(sent).toEqual([]);
+      expect(finished[0].transferEvents).toEqual([]);
+      expect([...deliveries.values()].map((row) => row.status)).toEqual(["failed", "failed"]);
     } finally {
       prepare.mockRestore();
     }

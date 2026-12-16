@@ -90,6 +90,16 @@ describe("France Factur-X delivery", () => {
     expect(recorded).toHaveLength(0);
   });
 
+  for (const [status, expected] of [[400, 422], [413, 422], [429, 503], [500, 503]]) {
+    it(`classifies hybrid service status ${status} without replacing a layout`, async () => {
+      const render = stub(renderer, "renderTailwindTemplate");
+      stub(globalThis, "fetch").mockResolvedValue(Response.json({ code: "invalid_layout" }, { status }));
+      expect((await send(request)).status).toBe(expected);
+      expect(render).not.toHaveBeenCalled();
+      expect(sendAs4).not.toHaveBeenCalled();
+    });
+  }
+
   it("never substitutes a protected layout or sends a replacement", async () => {
     const render = stub(renderer, "renderTailwindTemplate");
     const fetch = stub(globalThis, "fetch").mockResolvedValue(
