@@ -1,8 +1,9 @@
 import { Cron } from "croner";
-import { and, eq, inArray, isNotNull, lt, or, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, gt, inArray, notExists, isNotNull, lt, or, isNull, sql } from "drizzle-orm";
 import type { Logger } from "@recommand/lib/logger";
 import { db } from "@recommand/db";
-import { documentDeliveries } from "@peppol/db/schema";
+import { resolveArratechEnvelope } from "@peppol/data/at/transaction-envelope";
+import { documentDeliveries, providerDeliveryReports } from "@peppol/db/schema";
 import { fetchArratechJson, getArratechConfig } from "@peppol/data/at/client";
 import {
   applyProviderDeliveryReport,
@@ -33,6 +34,58 @@ const MAX_PENDING_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 // request open would hold up the whole batch and every tick after it. Each request
 // gets this long, response body included.
 const REQUEST_TIMEOUT_MS = 15 * 1000;
+
+const ENVELOPE_RETRY_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+async function recoverMissingEnvelopes(logger: Logger) {
+  const reports = providerDeliveryReports;
+  const missingEnvelope = sql`nullif(${reports.payload}->>'docInstanceId', '') is null`;
+  const pending = db.select({ id: documentDeliveries.id })
+    .from(documentDeliveries)
+    .where(and(
+      eq(documentDeliveries.provider, reports.provider),
+      eq(documentDeliveries.useTestNetwork, reports.useTestNetwork),
+      eq(documentDeliveries.channel, "peppol"),
+      eq(documentDeliveries.status, "pending"),
+      isNull(documentDeliveries.providerTransactionId),
+    ));
+  const known = db.select({ id: documentDeliveries.id })
+    .from(documentDeliveries)
+    .where(and(
+      eq(documentDeliveries.provider, reports.provider),
+      eq(documentDeliveries.providerTransactionId, reports.providerTransactionId),
+    ));
+  const unmatched = await db.select({
+    transactionId: reports.providerTransactionId,
+    network: reports.useTestNetwork,
+  }).from(reports).where(and(
+    eq(reports.provider, ARRATECH_ACCESS_POINT_PROVIDER),
+    eq(reports.channel, "peppol"),
+    eq(reports.status, "failed"),
+    eq(reports.eventType, "transaction.send_failed"),
+    gt(reports.reportedAt, new Date(Date.now() - ENVELOPE_RETRY_WINDOW_MS)),
+    missingEnvelope,
+    exists(pending),
+    notExists(known),
+  )).orderBy(sql`random()`).limit(20);
+
+  for (const { transactionId, network: useTestNetwork } of unmatched) {
+    try {
+      const envelope = await resolveArratechEnvelope(transactionId, useTestNetwork);
+      if (!envelope) continue;
+      await db.update(reports).set({
+        payload: sql`jsonb_set(${reports.payload}, '{docInstanceId}', to_jsonb(${envelope}::text))`,
+      }).where(and(
+        eq(reports.provider, ARRATECH_ACCESS_POINT_PROVIDER),
+        eq(reports.providerTransactionId, transactionId),
+        eq(reports.useTestNetwork, useTestNetwork),
+        missingEnvelope,
+      ));
+    } catch (error) {
+      logger.warn(`Could not recover the envelope for transaction ${transactionId}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
 
 type ArratechTransaction = {
   transactionStatus?: string | null;
@@ -195,6 +248,11 @@ export async function stopReconcilingExpiredDeliveries(
  * the rest, and the next tick starts over.
  */
 export async function runDeliveryReconciliationTick(logger: Logger): Promise<void> {
+  try {
+    await recoverMissingEnvelopes(logger);
+  } catch (error) {
+    logger.error(`Could not recover staged transaction envelopes: ${error instanceof Error ? error.message : String(error)}`);
+  }
   try {
     const applied = await drainStagedDeliveryReports(logger);
     if (applied > 0) {

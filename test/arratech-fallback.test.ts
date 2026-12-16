@@ -45,14 +45,14 @@ async function sendWithResponse(status: number) {
   return response;
 }
 
-it.each([400, 401, 413, 422])("sends the fallback immediately after a definitive HTTP %i refusal", async status => {
+it.each([400, 401, 413, 422, 431])("sends the fallback immediately after a definitive HTTP %i refusal", async status => {
   const response = await sendWithResponse(status);
   expect(response.status).toBe(200);
   expect(sentEmails.map(email => email.to)).toEqual(["buyer@example.org"]);
   expect(recorded[0].delivery.emailFallback).toBeNull();
 });
 
-it.each([408, 409, 429, 503])("keeps the fallback pending when HTTP %i leaves acceptance uncertain", async status => {
+it.each([408, 409, 425, 429, 503])("keeps the fallback pending when HTTP %i leaves acceptance uncertain", async status => {
   const response = await sendWithResponse(status);
   expect(response.status).toBe(422);
   expect(response.body.outcomeUnknown).toBe(true);

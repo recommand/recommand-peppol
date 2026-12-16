@@ -14,7 +14,12 @@ import { UserFacingError } from "@peppol/utils/util";
 import { claimOutgoingEnvelope } from "@peppol/data/provider-sent/claims";
 import { ArratechHttpError, fetchArratech, fetchArratechJson, getArratechConfig } from "@peppol/data/at/client";
 
-const REJECTED_TRANSACTION_STATUSES = new Set([400, 401, 403, 404, 405, 406, 411, 413, 414, 415, 422]);
+const UNCERTAIN_CLIENT_ERRORS = new Set([408, 409, 425, 429]);
+
+function transactionRefused(error: unknown): boolean {
+  return error instanceof ArratechHttpError && error.status >= 400 && error.status < 500 &&
+    !UNCERTAIN_CLIENT_ERRORS.has(error.status);
+}
 
 // Raised when the recipient's SMP entry for the document cannot be resolved: the
 // address is not registered, or not for this document type. Told apart from the
@@ -145,7 +150,7 @@ export async function sendAs4(options: {
       apTransactionId: transactionId ?? null,
     };
   } catch (error) {
-    if (error instanceof ArratechHttpError && REJECTED_TRANSACTION_STATUSES.has(error.status)) {
+    if (transactionRefused(error)) {
       postedEnvelopeId = null;
     }
     console.error("Failed to send document via Arratech AP:", error);
