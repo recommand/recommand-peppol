@@ -6,16 +6,19 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@recommand/db";
 import { transmittedDocuments } from "@peppol/db/schema";
+import { isUniqueViolation } from "@peppol/utils/db-errors";
 import { UserFacingError } from "@peppol/utils/util";
 import { downloadBusinessDocument } from "@peppol/data/at/ap";
 import { resolveArratechEnvelope } from "@peppol/data/at/transaction-envelope";
 import { getArratechConfig } from "@peppol/data/at/client";
+import { findCompanyByPeppolId } from "@peppol/data/companies";
 import { recordProviderSentTransaction } from "@peppol/data/provider-sent";
 import {
   applyProviderDeliveryReport,
   arratechFailure,
 } from "@peppol/data/deliveries";
 import { receivingPipeline } from "@peppol/utils/pipelines/receiving";
+import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
 
 const server = new Server();
 
@@ -25,12 +28,20 @@ const SENT_EVENT_TYPE = "transaction.sent";
 // or delivery. Neither of the events above is emitted for it, so this one is what
 // tells us a send did not arrive.
 const SEND_FAILED_EVENT_TYPE = "transaction.send_failed";
+// Reported for an inbound transaction the provider accepted from the network but could
+// not process. No transaction.received follows, so without it the document's failure
+// is invisible to us while its sender believes it was delivered.
+const RECEIVE_FAILED_EVENT_TYPE = "transaction.receive_failed";
 
 const PROCESSED_EVENT_TYPES: ReadonlySet<string> = new Set([
   RECEIVED_EVENT_TYPE,
   SENT_EVENT_TYPE,
   SEND_FAILED_EVENT_TYPE,
+  RECEIVE_FAILED_EVENT_TYPE,
 ]);
+
+// The provider reports a duplicate separately from the original transaction.
+const DUPLICATE_CATEGORY = "DUPLICATE";
 
 // The provider's customer-facing error for a failed transaction. Present on a failure
 // event only when the provider has details, and omitted rather than null otherwise.
@@ -49,6 +60,10 @@ const failedTransactionPayloadSchema = z.object({
   transactionStatus: z.string().optional(),
   apId: z.string().optional(),
   docInstanceId: z.string().optional(),
+  // Addressing is informational. Missing or invalid metadata must not drop a failure report.
+  senderId: z.string().optional().catch(undefined),
+  receiverId: z.string().optional().catch(undefined),
+  docTypeId: z.string().optional().catch(undefined),
   serviceError: serviceErrorSchema.optional(),
 });
 
@@ -116,6 +131,50 @@ async function findTransmittedDocument(
     .then((rows) => rows[0]);
 }
 
+type FailedTransaction = z.infer<typeof failedTransactionPayloadSchema>;
+
+/**
+ * An inbound document the provider could not process never reaches us, so the failure
+ * is reported to support against the company it was addressed to. It is not stored as
+ * a document and no customer event is published: there is no document to point at,
+ * and whether the provider can still hand it over is not known.
+ */
+async function reportReceiveFailure(
+  failed: FailedTransaction,
+  useTestNetwork: boolean
+): Promise<{ message: string }> {
+  if (await findTransmittedDocument(failed.id, "incoming")) {
+    console.log("Arratech reported a receive failure for a transaction we received:", failed.id);
+    return { message: "Already received" };
+  }
+
+  const error = failed.serviceError;
+  console.warn("Arratech could not receive transaction:", failed.id, failed.receiverId ?? "no receiver", error?.code, error?.category);
+  if (error?.category === DUPLICATE_CATEGORY) {
+    return { message: "Duplicate" };
+  }
+
+  const company = failed.receiverId
+    ? await findCompanyByPeppolId({
+        peppolId: failed.receiverId,
+        useTestNetwork,
+        requireSmpRecipient: true,
+      }).catch(() => undefined)
+    : undefined;
+  const receiver = company
+    ? `${company.name} (company ${company.id}, team ${company.teamId})`
+    : failed.receiverId || "an unreported receiver";
+  sendSystemAlert(
+    "Arratech Receive Failed",
+    `Arratech could not process inbound transaction ${failed.id} for ${receiver} ` +
+      `(${useTestNetwork ? "test network" : "production"}). No local receipt was found at the time of this report. ` +
+      `Sender: ${failed.senderId ?? "not reported"}. Document type: ${failed.docTypeId ?? "not reported"}. ` +
+      (error ? `Error ${error.code} (${error.category}).` : "No error details were reported."),
+    "error"
+  );
+  return { message: "Receive failure reported" };
+}
+
 server.post(
   "/arratech",
   describeRoute({ hide: true, security: [] }),
@@ -162,7 +221,7 @@ server.post(
         return c.json(actionSuccess({ message: "Event type not processed" }), 200);
       }
 
-      if (eventType === SEND_FAILED_EVENT_TYPE) {
+      if (eventType === SEND_FAILED_EVENT_TYPE || eventType === RECEIVE_FAILED_EVENT_TYPE) {
         const failedResult = failedTransactionPayloadSchema.safeParse(parseResult.data.payload);
         if (!failedResult.success) {
           console.error("Invalid failed transaction payload:", failedResult.error);
@@ -193,6 +252,10 @@ server.post(
             "- ARRATECH_WEBHOOK_SECRET and ARRATECH_TEST_WEBHOOK_SECRET must be different values"
           );
           return c.json(actionFailure("Ambiguous webhook network"), 400);
+        }
+
+        if (eventType === RECEIVE_FAILED_EVENT_TYPE) {
+          return c.json(actionSuccess(await reportReceiveFailure(failed, useTestNetwork)), 200);
         }
 
         // The transaction had been accepted, so its delivery is pending; this report
@@ -300,20 +363,43 @@ server.post(
         return c.json(actionFailure("Failed to download business document"), 502);
       }
 
-      await receivingPipeline({
-        senderId: payload.senderId,
-        receiverId: payload.receiverId,
-        docTypeId: payload.docTypeId,
-        processId: payload.processId,
-        countryC1: payload.senderCountry ?? "",
-        body: document.body,
-        contentType: document.contentType,
-        useTestNetwork,
-        sbdhInstanceIdentifier: payload.docInstanceId ?? null,
-        as4MessageId: null,
-        as4ConversationId: null,
-        apTransactionId: payload.id,
-      });
+      // Arratech has delivered this document and has nowhere else to put it, so a
+      // receipt we cannot complete is never answered as a bad request: that could end
+      // the provider's retries and lose the document. It is answered as a server error
+      // instead, and we are alerted, whatever the cause (an unknown company included).
+      try {
+        await receivingPipeline({
+          senderId: payload.senderId,
+          receiverId: payload.receiverId,
+          docTypeId: payload.docTypeId,
+          processId: payload.processId,
+          countryC1: payload.senderCountry ?? "",
+          body: document.body,
+          contentType: document.contentType,
+          useTestNetwork,
+          sbdhInstanceIdentifier: payload.docInstanceId ?? null,
+          as4MessageId: null,
+          as4ConversationId: null,
+          apTransactionId: payload.id,
+        });
+      } catch (error) {
+        // A concurrent retry may have committed between our initial check and insert.
+        // Confirm this transaction was received before acknowledging a unique violation.
+        if (isUniqueViolation(error) || (error instanceof Error && isUniqueViolation(error.cause))) {
+          if (await findTransmittedDocument(payload.id, "incoming").catch(() => undefined)) {
+            return c.json(actionSuccess({ message: "Already processed" }), 200);
+          }
+        }
+        // Query errors can include the entire invoice in their parameters.
+        console.error("Failed to receive Arratech transaction:", payload.id);
+        sendSystemAlert(
+          "Arratech Receipt Failed",
+          `Could not receive transaction ${payload.id} for ${payload.receiverId} (${useTestNetwork ? "test network" : "production"}). ` +
+            "Check whether a retry succeeds and investigate the transaction if it remains missing.",
+          "error"
+        );
+        return c.json(actionFailure("Failed to receive the document"), 500);
+      }
 
       return c.json(actionSuccess(), 200);
     } catch (error) {
