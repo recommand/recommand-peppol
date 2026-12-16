@@ -706,7 +706,12 @@ export async function deleteCompany({
       await unregisterCompanyRegistrations({
         companyId,
         useTestNetwork,
-        deletingCompany: { isSmpRecipient: current.isSmpRecipient, accessPointProvider: current.accessPointProvider },
+        deletingCompany: {
+          tx,
+          smpProvider: current.smpProvider,
+          isSmpRecipient: current.isSmpRecipient,
+          accessPointProvider: current.accessPointProvider,
+        },
       });
     }
     await enqueueS3PrefixDeletions(tx, [

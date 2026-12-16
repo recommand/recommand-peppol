@@ -34,7 +34,9 @@ export type UnregisterCompanyOptions = {
   companyId: string;
   useTestNetwork: boolean;
   /** Only on deletion. Changing providers or capabilities is not company deletion. */
-  deletingCompany?: Pick<typeof companies.$inferSelect, "isSmpRecipient" | "accessPointProvider">;
+  deletingCompany?: Pick<typeof companies.$inferSelect, "isSmpRecipient" | "accessPointProvider" | "smpProvider"> & {
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0];
+  };
 };
 
 /** What every SMP adapter implements. */
@@ -97,7 +99,11 @@ export function createSmpRouting(dependencies: SmpRoutingDependencies) {
     },
 
     async unregisterCompanyRegistrations(options: UnregisterCompanyOptions) {
-      const { adapter } = await route(options.companyId);
+      // Deletion already locked and checked the company. Use that snapshot
+      // rather than acquiring another database connection inside its transaction.
+      const adapter = options.deletingCompany
+        ? dependencies.adapters[options.deletingCompany.smpProvider]
+        : (await route(options.companyId)).adapter;
       await adapter.unregisterCompanyRegistrations(options);
     },
 

@@ -6,7 +6,7 @@ import { sameParticipant, type PeppolParticipant } from "@peppol/utils/parsing/p
 import { UserFacingError } from "@peppol/utils/util";
 import { shouldInteractWithPeppolNetwork, shouldRegisterWithSmp } from "@peppol/utils/playground";
 import { db } from "@recommand/db";
-import { eq, and, asc, ne, or, isNull, like, inArray } from "drizzle-orm";
+import { eq, and, asc, ne, or, isNull, like, inArray, sql } from "drizzle-orm";
 import { unregisterCompanyIdentifier, upsertCompanyRegistration } from "./smp-providers";
 import { getTeamExtensionAndCompanyByCompanyId } from "./teams";
 import type { Company } from "./companies";
@@ -34,8 +34,8 @@ export const cleanIdentifier = (identifier: string): string => {
   return cleanIdentifier;
 }
 
-export async function getCompanyIdentifiers(companyId: string): Promise<CompanyIdentifier[]> {
-  return await db
+export async function getCompanyIdentifiers(companyId: string, reader: Pick<typeof db, "select"> = db): Promise<CompanyIdentifier[]> {
+  return await reader
     .select()
     .from(companyIdentifiers)
     .where(eq(companyIdentifiers.companyId, companyId))
@@ -624,8 +624,8 @@ export async function isIdentifierPublishedByAnotherCompany({
   identifier: CompanyIdentifier;
   smpProvider: Company["smpProvider"];
   useTestNetwork: boolean;
-}): Promise<boolean> {
-  const holders = await db
+}, reader: Pick<typeof db, "select"> = db): Promise<boolean> {
+  const holders = await reader
     .select({
       isSmpRecipient: companies.isSmpRecipient,
       isVerified: companies.isVerified,
@@ -665,8 +665,16 @@ export async function isIdentifierPublishedByAnotherCompany({
 }
 
 /** External participants are shared by senders and never published on an SMP. */
-export async function anotherFrenchSenderUses(identifier: CompanyIdentifier, useTestNetwork: boolean): Promise<boolean> {
-  const holders = await db
+export async function anotherFrenchSenderUses(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  identifier: CompanyIdentifier,
+  useTestNetwork: boolean,
+): Promise<boolean> {
+  // Serialize deletions of the same SIREN. The last sender must see the
+  // earlier deletion committed before it checks for remaining holders.
+  const key = `arratech-sender:${useTestNetwork}:${identifier.identifier}`;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  const holders = await tx
     .select({ isPlayground: teamExtensions.isPlayground, useTestNetwork: teamExtensions.useTestNetwork })
     .from(companyIdentifiers)
     .innerJoin(companies, eq(companies.id, companyIdentifiers.companyId))

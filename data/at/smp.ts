@@ -406,7 +406,7 @@ export async function unregisterCompanyRegistrations({
   useTestNetwork,
   deletingCompany,
 }: UnregisterCompanyOptions) {
-  const identifiers = await getCompanyIdentifiers(companyId);
+  const identifiers = await getCompanyIdentifiers(companyId, deletingCompany?.tx);
   if (!identifiers) {
     throw new UserFacingError("Identifiers not found, could not unregister company registration");
   }
@@ -416,7 +416,7 @@ export async function unregisterCompanyRegistrations({
     // Other addresses may belong to a receiving company still undergoing verification.
     if (deletingCompany.accessPointProvider !== "at-shared-ap-fr") return;
     const siren = identifiers.find(i => i.scheme === "0225" && isSiren(i.identifier));
-    if (!siren || await anotherFrenchSenderUses(siren, useTestNetwork)) return;
+    if (!siren || await anotherFrenchSenderUses(deletingCompany.tx, siren, useTestNetwork)) return;
     const { orgId, smpRef, apRef } = getArratechConfig(useTestNetwork);
     const signal = AbortSignal.timeout(30_000);
     const participant = await findOrganisationParticipant(
@@ -430,7 +430,7 @@ export async function unregisterCompanyRegistrations({
   }
 
   for (const identifier of identifiers) {
-    await unregisterCompanyIdentifier({ identifier, useTestNetwork });
+    await unregisterCompanyIdentifier({ identifier, useTestNetwork }, deletingCompany?.tx);
   }
 }
 
@@ -476,10 +476,10 @@ export async function unregisterCompanyIdentifier({
 }: {
   identifier: CompanyIdentifier;
   useTestNetwork: boolean;
-}) {
+}, tx?: NonNullable<UnregisterCompanyOptions["deletingCompany"]>["tx"]) {
   // Arratech's organisation has one participant per identifier, shared by every
   // company that holds it; another published company's participant stays.
-  if (await isIdentifierPublishedByAnotherCompany({ identifier, smpProvider: "at-shared-smp-fr", useTestNetwork })) {
+  if (await isIdentifierPublishedByAnotherCompany({ identifier, smpProvider: "at-shared-smp-fr", useTestNetwork }, tx)) {
     return;
   }
   const participant = await getParticipantByIdentifier({ identifier, useTestNetwork });

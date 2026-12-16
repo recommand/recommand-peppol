@@ -108,6 +108,27 @@ describe.skipIf(!testDatabaseUrl)("deleting a company against PostgreSQL", () =>
     expect(await companyExists()).toBe(false);
   });
 
+  it("deletes a verified receiver with just one database connection", async () => {
+    await pool.query("UPDATE peppol_companies SET is_verified = true WHERE id = $1", [COMPANY_ID]);
+    const max = pool.options.max;
+    pool.options.max = 1;
+    try {
+      await remove();
+      expect(deleted).toEqual(["p1"]);
+      expect(await companyExists()).toBe(false);
+    } finally {
+      pool.options.max = max;
+    }
+  });
+
+  it("removes a shared participant exactly once when both senders are deleted together", async () => {
+    await makeSendOnly();
+    await addOtherHolder(false);
+    await Promise.all([remove(), deleteCompany({ teamId: TEAM_ID, companyId: "other" })]);
+    expect(deleted).toEqual(["p1"]);
+    expect((await pool.query("SELECT id FROM peppol_companies")).rows).toEqual([]);
+  });
+
   it("keeps a participant another send-only company shares", async () => {
     await makeSendOnly();
     await addOtherHolder(false);
