@@ -37,7 +37,7 @@ let respond: (transactionId: string, signal: AbortSignal | null | undefined) => 
 
 mock.module("@recommand/db", () => ({
   db: {
-    select: (fields: object) => chain("useTestNetwork" in fields ? due : []),
+    select: () => chain(due),
     update: () => ({
       set: () => ({
         // The loop is serial, so the note being written is the one for the delivery

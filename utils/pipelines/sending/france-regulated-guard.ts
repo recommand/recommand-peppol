@@ -1,5 +1,4 @@
-import { documentProfiles } from "@peppol/utils/type-repository/document-profiles/catalogue";
-import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
+import { documentFormats } from "@peppol/utils/type-repository/document-formats";
 import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
@@ -22,11 +21,11 @@ const FRANCE_ACCESS_POINT_PROVIDER: AccessPointProviderId = "at-shared-ap-fr";
 const FRANCE_CUSTOMIZATION_NAMESPACE = "urn:peppol:france:";
 
 const FRANCE_DOC_TYPE_IDS = new Set(
-  peppolCodecs
-    .filter((codec) =>
-      codec.peppol.docTypeId.includes(FRANCE_CUSTOMIZATION_NAMESPACE),
+  documentFormats
+    .filter((format) =>
+      format.docTypeId.includes(FRANCE_CUSTOMIZATION_NAMESPACE),
     )
-    .map((codec) => codec.peppol.docTypeId),
+    .map((format) => format.docTypeId),
 );
 
 /**
@@ -39,13 +38,13 @@ const FRANCE_DOC_TYPE_IDS = new Set(
  * A playground company is held to its country alone: it is not registered with an access
  * point, so requiring one would leave the French flows untriable.
  */
-export function assertSendingSupported(options: {
+export function assertFranceRegulatedSendingSupported(options: {
   docTypeId: string;
   processId: string;
   company: { country: string; accessPointProvider: AccessPointProviderId };
   isPlayground: boolean;
 }): void {
-  if (isSendingSupported(options)) {
+  if (isFranceRegulatedSendingSupported(options)) {
     return;
   }
 
@@ -60,7 +59,7 @@ export function assertSendingSupported(options: {
  * and process combinations: one the company is not set up for is not a combination a
  * document can be routed over.
  */
-export function isSendingSupported(options: {
+export function isFranceRegulatedSendingSupported(options: {
   docTypeId: string;
   processId: string;
   company: { country: string; accessPointProvider: AccessPointProviderId };
@@ -89,25 +88,9 @@ export function isSendingSupported(options: {
     return true;
   }
 
-  return canUseFrenchProfiles(company, isPlayground);
-}
-
-export function availableDocumentProfiles(
-  company: { country: string; accessPointProvider: AccessPointProviderId },
-  isPlayground: boolean,
-) {
-  const allowFrench = canUseFrenchProfiles(company, isPlayground);
-  return documentProfiles
-    .filter((profile) => !profile.restriction || (profile.restriction === "fr-regulated" && allowFrench))
-    .map((profile) => profile.id);
-}
-
-function canUseFrenchProfiles(
-  company: { country: string; accessPointProvider: AccessPointProviderId },
-  isPlayground: boolean,
-) {
-  return company.country.toUpperCase() === "FR" &&
-    (isPlayground || company.accessPointProvider === FRANCE_ACCESS_POINT_PROVIDER);
+  const usesFranceAccessPoint =
+    isPlayground || company.accessPointProvider === FRANCE_ACCESS_POINT_PROVIDER;
+  return isFrenchCompany && usesFranceAccessPoint;
 }
 
 /**
@@ -121,7 +104,7 @@ function canUseFrenchProfiles(
  * answer rather than a field the French formats require, and again on what was chosen,
  * since a French document may select the regulated process itself.
  */
-export function assertEmailOnlySupported(options: {
+export function assertNotFranceRegulatedByEmailOnly(options: {
   docTypeId?: string;
   processId?: string;
 }): void {

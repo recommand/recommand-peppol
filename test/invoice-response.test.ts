@@ -11,8 +11,8 @@ import { prepareXmlDocument } from "@peppol/utils/pipelines/sending/prepare-xml-
 import { parseInvoiceResponseFromXML } from "@peppol/utils/parsing/invoice-response/from-xml";
 import { INVOICE_RESPONSE_STATUSES } from "@peppol/utils/invoice-responses";
 import { sendDocumentSchema } from "@peppol/utils/parsing/send-document";
-import { detectPeppolCodec } from "@peppol/utils/type-repository/document-formats";
-import { peppolUblInvoiceResponseCodec } from "@peppol/utils/type-repository/document-formats/peppol-ubl-invoice-response";
+import { detectDocumentFormat } from "@peppol/utils/type-repository/document-formats";
+import { peppolUblInvoiceResponseFormat } from "@peppol/utils/type-repository/document-formats/peppol-ubl-invoice-response";
 import { invoiceResponseDocumentType } from "@peppol/utils/type-repository/document-types/invoiceResponse";
 import { resolveDocTypeId } from "@peppol/utils/type-repository/receiving-capabilities";
 
@@ -87,7 +87,7 @@ describe("reading an invoice response", () => {
   it("is recognised by its customization, under either profile it may declare", () => {
     for (const profileId of [PROCESS_ID, BILLING_WITH_RESPONSE]) {
       const xml = invoiceResponseXml({ profileId });
-      expect(detectPeppolCodec(xml)?.key).toBe("peppol-ubl-invoice-response");
+      expect(detectDocumentFormat(xml)?.key).toBe("peppol-ubl-invoice-response");
       expect(parseInvoiceResponseFromXML(xml).status).toBe("accepted");
     }
   });
@@ -97,7 +97,7 @@ describe("reading an invoice response", () => {
       customizationId: "urn:fdc:peppol.eu:poacc:trns:invoice_response:3#conformant#urn:example:extension",
     });
 
-    expect(detectPeppolCodec(xml)?.key).not.toBe("peppol-ubl-invoice-response");
+    expect(detectDocumentFormat(xml)?.key).not.toBe("peppol-ubl-invoice-response");
   });
 
   it("reads every status", () => {
@@ -290,7 +290,7 @@ describe("receiving an invoice response", () => {
     const received = await prepareIncomingDocument({
       body: xml,
       contentType: "application/xml",
-      docTypeId: peppolUblInvoiceResponseCodec.peppol.docTypeId,
+      docTypeId: peppolUblInvoiceResponseFormat.docTypeId,
       processId: PROCESS_ID,
       company,
       senderId: BUYER_ADDRESS,
@@ -307,7 +307,7 @@ describe("receiving an invoice response", () => {
 
   it("is registered for under the name it always had", () => {
     expect(resolveDocTypeId("invoiceResponse")).toBe(
-      peppolUblInvoiceResponseCodec.peppol.docTypeId,
+      peppolUblInvoiceResponseFormat.docTypeId,
     );
   });
 });
@@ -338,7 +338,7 @@ describe("sending an invoice response", () => {
     });
 
     expect(prepared.type).toBe("invoiceResponse");
-    expect(prepared.docTypeId).toBe(peppolUblInvoiceResponseCodec.peppol.docTypeId);
+    expect(prepared.docTypeId).toBe(peppolUblInvoiceResponseFormat.docTypeId);
     expect(prepared.processId).toBe(PROCESS_ID);
     expect(prepared.xml).toContain(`<cbc:ProfileID>${PROCESS_ID}</cbc:ProfileID>`);
     expect(prepared.xml).toContain('<cbc:StatusReasonCode listID="OPStatusReason">REF</cbc:StatusReasonCode>');
@@ -379,7 +379,7 @@ describe("sending an invoice response", () => {
     } as any);
 
     expect(prepared.type).toBe("invoiceResponse");
-    expect(prepared.docTypeId).toBe(peppolUblInvoiceResponseCodec.peppol.docTypeId);
+    expect(prepared.docTypeId).toBe(peppolUblInvoiceResponseFormat.docTypeId);
     expect(prepared.processId).toBe(PROCESS_ID);
     expect(prepared.parsed).toMatchObject({ invoiceResponseNumber: "RESPONSE-7", status: "acknowledged" });
   });

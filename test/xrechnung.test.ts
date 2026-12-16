@@ -6,15 +6,15 @@ import type { Invoice } from "../utils/parsing/invoice/schemas";
 import type { CreditNote } from "../utils/parsing/creditnote/schemas";
 import { COUNTRIES } from "../utils/countries";
 import {
-  detectPeppolCodec,
-  getPeppolCodec,
-  getPeppolCodecByDocTypeId,
+  detectDocumentFormat,
+  getDocumentFormat,
+  getDocumentFormatByDocTypeId,
 } from "../utils/type-repository/document-formats";
 import { invoiceDocumentType } from "../utils/type-repository/document-types/invoice";
 import { creditNoteDocumentType } from "../utils/type-repository/document-types/creditNote";
 import { prepareIncomingDocument } from "../utils/pipelines/receiving/prepare-document";
 import { prepareXmlDocument } from "../utils/pipelines/sending/prepare-xml-document";
-import { selectPeppolCodecAndProcess } from "../utils/pipelines/sending/select-format";
+import { selectFormatAndProcess } from "../utils/pipelines/sending/select-format";
 import { validateXml } from "./utils/utils";
 
 // XRechnung 3.0 as formats of its own: written from JSON, detected in raw XML,
@@ -90,8 +90,7 @@ const creditNote = (overrides: Partial<CreditNote> = {}): CreditNote => ({
 }) as CreditNote;
 
 function encode(formatKey: keyof typeof DOC_TYPE_IDS, document: Invoice | CreditNote, recipientAddress = AUTHORITY): string {
-  return getPeppolCodec(formatKey)!.encode(document as any, {
-    processId: PROCESS_ID,
+  return getDocumentFormat(formatKey)!.encode(document as any, PROCESS_ID, {
     senderAddress: SUPPLIER,
     recipientAddress,
     isDocumentValidationEnforced: true,
@@ -101,10 +100,10 @@ function encode(formatKey: keyof typeof DOC_TYPE_IDS, document: Invoice | Credit
 describe("XRechnung formats", () => {
   it("are registered under the Peppol document type identifiers for XRechnung 3.0", () => {
     for (const [key, docTypeId] of Object.entries(DOC_TYPE_IDS)) {
-      const format = getPeppolCodec(key)!;
-      expect(format.peppol.docTypeId).toBe(docTypeId);
-      expect(format.peppol.supportedProcessIds).toEqual([PROCESS_ID]);
-      expect(getPeppolCodecByDocTypeId(docTypeId)).toBe(format);
+      const format = getDocumentFormat(key)!;
+      expect(format.docTypeId).toBe(docTypeId);
+      expect(format.supportedProcessIds).toEqual([PROCESS_ID]);
+      expect(getDocumentFormatByDocTypeId(docTypeId)).toBe(format);
     }
   });
 
@@ -124,13 +123,13 @@ describe("XRechnung formats", () => {
 
 describe("raw XRechnung XML", () => {
   it("is detected from its specification identifier", async () => {
-    expect(detectPeppolCodec(await fixture("01.01a-INVOICE_ubl.xml"))?.key).toBe("xrechnung-ubl-invoice");
-    expect(detectPeppolCodec(await fixture("ubl-cn-br-de-15-test.xml"))?.key).toBe("xrechnung-ubl-creditnote");
-    expect(detectPeppolCodec(await fixture("01.01a-INVOICE_uncefact.xml"))?.key).toBe("xrechnung-cii");
+    expect(detectDocumentFormat(await fixture("01.01a-INVOICE_ubl.xml"))?.key).toBe("xrechnung-ubl-invoice");
+    expect(detectDocumentFormat(await fixture("ubl-cn-br-de-15-test.xml"))?.key).toBe("xrechnung-ubl-creditnote");
+    expect(detectDocumentFormat(await fixture("01.01a-INVOICE_uncefact.xml"))?.key).toBe("xrechnung-cii");
   });
 
   it("does not take the extension for plain XRechnung or for another format", async () => {
-    expect(detectPeppolCodec(await fixture("04.01a-INVOICE_ubl.xml"))).toBeUndefined();
+    expect(detectDocumentFormat(await fixture("04.01a-INVOICE_ubl.xml"))).toBeUndefined();
   });
 
   it("is sent without routing overrides, for UBL and CII alike", async () => {
@@ -216,13 +215,13 @@ describe("writing XRechnung", () => {
 
   it("reads back what it writes", () => {
     for (const formatKey of ["xrechnung-ubl-invoice", "xrechnung-cii"] as const) {
-      const format = getPeppolCodec(formatKey)!;
-      const parsed = invoiceDocumentType.documentSchema.parse(format.decode(encode(formatKey, invoice())));
+      const format = getDocumentFormat(formatKey)!;
+      const parsed = invoiceDocumentType.documentSchema.parse(format.decode(encode(formatKey, invoice()), PROCESS_ID));
       expect(parsed, formatKey).toMatchObject({ invoiceNumber: "RE-2026-001", buyerReference: "991-33333TEST-33" });
     }
     for (const formatKey of ["xrechnung-ubl-creditnote", "xrechnung-cii"] as const) {
-      const format = getPeppolCodec(formatKey)!;
-      const parsed = creditNoteDocumentType.documentSchema.parse(format.decode(encode(formatKey, creditNote())));
+      const format = getDocumentFormat(formatKey)!;
+      const parsed = creditNoteDocumentType.documentSchema.parse(format.decode(encode(formatKey, creditNote()), PROCESS_ID));
       expect(parsed, formatKey).toMatchObject({ creditNoteNumber: "GS-2026-001" });
     }
   });
@@ -253,7 +252,7 @@ describe("routing a JSON document to a German recipient", () => {
     capabilities: RecipientCapabilities | null,
     options: { recipientAddress?: string; doctypeId?: string; documentType?: typeof invoiceDocumentType | typeof creditNoteDocumentType } = {},
   ) =>
-    selectPeppolCodecAndProcess({
+    selectFormatAndProcess({
       documentType: options.documentType ?? invoiceDocumentType,
       document: {},
       recipientAddress: options.recipientAddress ?? AUTHORITY,
@@ -271,32 +270,32 @@ describe("routing a JSON document to a German recipient", () => {
   });
 
   it("keeps Peppol BIS first for a business that takes both", async () => {
-    expect((await select(takesBoth, { recipientAddress: BUSINESS })).codec.key).toBe("peppol-ubl-bis3-invoice");
+    expect((await select(takesBoth, { recipientAddress: BUSINESS })).format.key).toBe("peppol-ubl-bis3-invoice");
   });
 
   it("writes XRechnung for a public authority that takes both, UBL before CII", async () => {
-    expect((await select(takesBoth)).codec.key).toBe("xrechnung-ubl-invoice");
-    expect((await select(takesBoth, { documentType: creditNoteDocumentType })).codec.key).toBe("xrechnung-ubl-creditnote");
+    expect((await select(takesBoth)).format.key).toBe("xrechnung-ubl-invoice");
+    expect((await select(takesBoth, { documentType: creditNoteDocumentType })).format.key).toBe("xrechnung-ubl-creditnote");
   });
 
   it("writes XRechnung for a public authority whose registration could not be looked up", async () => {
-    expect((await select(null)).codec.key).toBe("xrechnung-ubl-invoice");
-    expect((await select(null, { recipientAddress: BUSINESS })).codec.key).toBe("peppol-ubl-bis3-invoice");
+    expect((await select(null)).format.key).toBe("xrechnung-ubl-invoice");
+    expect((await select(null, { recipientAddress: BUSINESS })).format.key).toBe("peppol-ubl-bis3-invoice");
   });
 
   it("falls back to Peppol BIS for a public authority that only takes Peppol BIS", async () => {
-    expect((await select(registeredFor({ [BIS3_INVOICE]: [PROCESS_ID] }))).codec.key).toBe("peppol-ubl-bis3-invoice");
+    expect((await select(registeredFor({ [BIS3_INVOICE]: [PROCESS_ID] }))).format.key).toBe("peppol-ubl-bis3-invoice");
   });
 
   it("writes XRechnung for a recipient that only takes XRechnung, UBL before CII", async () => {
     const recipientAddress = BUSINESS;
-    expect((await select(registeredFor({ [DOC_TYPE_IDS["xrechnung-ubl-invoice"]]: [PROCESS_ID], [DOC_TYPE_IDS["xrechnung-cii"]]: [PROCESS_ID] }), { recipientAddress })).codec.key).toBe("xrechnung-ubl-invoice");
-    expect((await select(registeredFor({ [DOC_TYPE_IDS["xrechnung-cii"]]: [PROCESS_ID] }), { recipientAddress })).codec.key).toBe("xrechnung-cii");
+    expect((await select(registeredFor({ [DOC_TYPE_IDS["xrechnung-ubl-invoice"]]: [PROCESS_ID], [DOC_TYPE_IDS["xrechnung-cii"]]: [PROCESS_ID] }), { recipientAddress })).format.key).toBe("xrechnung-ubl-invoice");
+    expect((await select(registeredFor({ [DOC_TYPE_IDS["xrechnung-cii"]]: [PROCESS_ID] }), { recipientAddress })).format.key).toBe("xrechnung-cii");
   });
 
   it("writes the format the caller asks for", async () => {
-    expect((await select(takesBoth, { recipientAddress: BUSINESS, doctypeId: DOC_TYPE_IDS["xrechnung-ubl-invoice"] })).codec.key).toBe("xrechnung-ubl-invoice");
-    expect((await select(takesBoth, { doctypeId: BIS3_INVOICE })).codec.key).toBe("peppol-ubl-bis3-invoice");
+    expect((await select(takesBoth, { recipientAddress: BUSINESS, doctypeId: DOC_TYPE_IDS["xrechnung-ubl-invoice"] })).format.key).toBe("xrechnung-ubl-invoice");
+    expect((await select(takesBoth, { doctypeId: BIS3_INVOICE })).format.key).toBe("peppol-ubl-bis3-invoice");
   });
 });
 

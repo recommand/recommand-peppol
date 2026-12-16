@@ -19,24 +19,27 @@ export async function prepareIncomingDocument(
     originalPayload: payload.originalPayload,
   };
 
-  if (!payload.codec) {
+  if (!payload.format) {
     return result;
   }
 
   try {
-    const documentType = payload.codec.detectDocumentType(payload.xmlDocument);
+    const documentType = payload.format.detectDocumentType(payload.xmlDocument);
     result.documentType = documentType;
     result.probableType = documentType.key as DocumentTypeKey;
-    result.parsedDocument = payload.codec.decode(payload.xmlDocument);
+    result.parsedDocument = payload.format.decode(
+      payload.xmlDocument,
+      input.processId,
+    );
     result.type = documentType.key as DocumentTypeKey;
   } catch (error) {
     console.error(
-      `Failed to parse ${payload.codec.translatableTitle} XML:`,
+      `Failed to parse ${payload.format.translatableTitle} XML:`,
       error,
     );
     sendSystemAlert(
       "Document Parsing Error",
-      `Failed to parse ${payload.codec.translatableTitle} XML\n\n` +
+      `Failed to parse ${payload.format.translatableTitle} XML\n\n` +
         `Company: ${input.company.name}\n` +
         `Sender: ${input.senderId}\n` +
         `Error: ${error instanceof Error ? error.message : "Unknown error"}`,

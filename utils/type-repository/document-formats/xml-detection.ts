@@ -4,7 +4,7 @@ import { getTextContent } from "@peppol/utils/parsing/xml-helpers";
 /**
  * An XML document parsed for detection: namespace prefixes stripped, so a format reads
  * `document.Invoice` regardless of which prefix the sender bound the namespace to.
- * `matchesXml` receives this rather than the raw string because detection asks every
+ * `isFormat` receives this rather than the raw string because detection asks every
  * format in turn, and parsing once is what keeps that a single pass over the document.
  */
 export type ParsedXmlDocument = Record<string, any>;

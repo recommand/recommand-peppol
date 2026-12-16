@@ -1,8 +1,8 @@
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import {
-  detectPeppolCodec,
-  getPeppolCodecByDocTypeId,
-  resolvePeppolProcessId,
+  detectDocumentFormat,
+  getDocumentFormatByDocTypeId,
+  resolveFormatProcessId,
 } from "@peppol/utils/type-repository/document-formats";
 import { selfDeclaredDocTypeId } from "@peppol/utils/type-repository/document-formats/xml-detection";
 import { assertDocTypeIdMatchesXml } from "./doctype-consistency";
@@ -25,14 +25,14 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
       console.error("Failed to compare the doctypeId with the XML document:", error);
     }
   }
-  const codec = input.doctypeId
-    ? getPeppolCodecByDocTypeId(input.doctypeId)
-    : detectPeppolCodec(xml, {
+  const format = input.doctypeId
+    ? getDocumentFormatByDocTypeId(input.doctypeId)
+    : detectDocumentFormat(xml, {
         processId: input.processId ? normalizeProcessId(input.processId) : undefined,
       });
   
   const docTypeId =
-    input.doctypeId ?? codec?.peppol.docTypeId ?? selfDeclaredDocTypeId(xml);
+    input.doctypeId ?? format?.docTypeId ?? selfDeclaredDocTypeId(xml);
   if (!docTypeId) {
     throw new SendingFailure(
       "Document type could not be detected automatically from your XML document. Please provide the doctypeId manually.",
@@ -43,11 +43,11 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
 
   let type = "unknown";
   let parsed: any = null;
-  if (codec) {
+  if (format) {
     try {
-      const documentType = codec.detectDocumentType(xml);
+      const documentType = format.detectDocumentType(xml);
       parsed = documentType.documentSchema.parse(
-        codec.decode(xml),
+        format.decode(xml, input.processId ?? ""),
       );
       type = documentType.key;
     } catch (error) {
@@ -56,14 +56,14 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
   }
 
   let processId = input.processId;
-  if (!processId && codec) {
+  if (!processId && format) {
     processId =
-      (codec.peppol.supportedProcessIds.length > 1
-        ? declaredProcessIdAmong(xml, codec.peppol.supportedProcessIds)
+      (format.supportedProcessIds.length > 1
+        ? declaredProcessIdAmong(xml, format.supportedProcessIds)
         : undefined) ??
       (parsed
-        ? resolvePeppolProcessId(codec, parsed)
-        : codec.peppol.supportedProcessIds[0]);
+        ? resolveFormatProcessId(format, parsed)
+        : format.supportedProcessIds[0]);
   }
   if (!processId) {
     throw new SendingFailure(

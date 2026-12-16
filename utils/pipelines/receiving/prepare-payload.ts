@@ -1,7 +1,7 @@
 import { UserFacingError } from "@peppol/utils/util";
 import {
-  detectPeppolCodec,
-  getPeppolCodecByDocTypeId,
+  detectDocumentFormat,
+  getDocumentFormatByDocTypeId,
 } from "@peppol/utils/type-repository/document-formats";
 import type {
   PreparedIncomingPayload,
@@ -11,23 +11,23 @@ import type {
 export async function prepareIncomingPayload(
   input: IncomingDocumentInput,
 ): Promise<PreparedIncomingPayload> {
-  const codec = getPeppolCodecByDocTypeId(input.docTypeId);
+  const format = getDocumentFormatByDocTypeId(input.docTypeId);
   const mimeType = input.contentType?.toLowerCase().split(";")[0].trim();
 
-  if (codec?.container) {
-    if (mimeType !== codec.container.contentType) {
+  if (format?.container) {
+    if (mimeType !== format.container.contentType) {
       throw new UserFacingError(
-        `${codec.translatableTitle} documents must be received as ${codec.container.contentType}.`,
+        `${format.translatableTitle} documents must be received as ${format.container.contentType}.`,
       );
     }
 
     const content = Buffer.from(await new Response(input.body).arrayBuffer());
     return {
-      codec,
-      xmlDocument: await codec.container.unwrap(content),
+      format,
+      xmlDocument: await format.container.unwrap(content),
       originalPayload: {
         content,
-        containerFormat: codec.container.containerFormat,
+        containerFormat: format.container.containerFormat,
       },
     };
   }
@@ -40,7 +40,7 @@ export async function prepareIncomingPayload(
 
   const xmlDocument = await new Response(input.body).text();
   return {
-    codec: codec ?? detectPeppolCodec(xmlDocument),
+    format: format ?? detectDocumentFormat(xmlDocument),
     xmlDocument,
     originalPayload: null,
   };

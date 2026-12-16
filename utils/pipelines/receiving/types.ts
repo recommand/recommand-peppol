@@ -1,6 +1,6 @@
 import type { Company } from "@peppol/data/companies";
 import type { OriginalPayloadContainerFormat } from "@peppol/data/offload/storage";
-import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-formats/types";
+import type { AnyDocumentFormat } from "@peppol/utils/type-repository/document-formats/types";
 import type {
   AnyDocumentType,
   DocumentTypeKey,
@@ -38,7 +38,7 @@ export type IncomingOriginalPayload = {
 };
 
 export type PreparedIncomingPayload = {
-  codec: AnyPeppolCodec | undefined;
+  format: AnyDocumentFormat | undefined;
   xmlDocument: string;
   originalPayload: IncomingOriginalPayload | null;
 };

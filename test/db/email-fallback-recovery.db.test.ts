@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from "bun:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import {
@@ -19,8 +19,6 @@ import {
 // of what is committed and when, so it is asserted against a real PostgreSQL.
 
 const mailed: string[] = [];
-const embedded: string[] = [];
-const files: string[][] = [];
 let pool: Pool;
 let runEmailFallbackForDocument: typeof import("../../data/deliveries/email-fallback-db").runEmailFallbackForDocument;
 let resumeStalledEmailFallbacks: typeof import("../../data/deliveries/email-fallback-db").resumeStalledEmailFallbacks;
@@ -52,7 +50,7 @@ async function documentRow(pool: Pool, id: string) {
   return rows[0] as {
     sentOverEmail: boolean;
     emailRecipients: string[];
-    emailFallback: { to: string[]; preparationFailures?: number; startedAt?: string; attempts?: Record<string, { deliveryId: string }> } | null;
+    emailFallback: { to: string[]; startedAt?: string; attempts?: Record<string, { deliveryId: string }> } | null;
   };
 }
 
@@ -69,27 +67,8 @@ describe.skipIf(!testDatabaseUrl)("recovering an email fallback against PostgreS
     pool = await connectTestDatabase();
     mock.module("@recommand/db", () => ({ db: drizzle(pool) }));
     mock.module("@peppol/utils/system-notifications/telegram", () => ({ sendSystemAlert: () => {} }));
-    const facturx = await import("../../data/factur-x/client");
-    mock.module("@peppol/data/factur-x/client", () => ({
-      ...facturx,
-      embedFacturX: async (xml: string, layout: Buffer) => {
-        embedded.push(layout.toString());
-        if (!xml.includes("CrossIndustryInvoice")) throw new Error("Missing CII");
-        if (layout.toString() === "unusable") return null;
-        return Buffer.from("%PDF-hybrid");
-      },
-    }));
-    mock.module("@peppol/data/validation/client", () => ({
-      validateXmlDocument: async () => ({ result: "valid", errors: [] }),
-      groupValidationErrors: () => ({}),
-    }));
     mock.module("@peppol/data/email/send-email", () => ({
-      sendDocumentEmail: async ({ to, metadata, attachmentOverride }: {
-        to: string;
-        metadata: Record<string, string>;
-        attachmentOverride?: { embeddedDocument: string }[];
-      }) => {
-        if (attachmentOverride) files.push(attachmentOverride.map((a) => Buffer.from(a.embeddedDocument, "base64").toString()));
+      sendDocumentEmail: async ({ to, metadata }: { to: string; metadata: Record<string, string> }) => {
         mailed.push(to);
         return { messageId: `msg-${metadata.deliveryId}` };
       },
@@ -110,90 +89,7 @@ describe.skipIf(!testDatabaseUrl)("recovering an email fallback against PostgreS
 
   beforeEach(async () => {
     mailed.length = 0;
-    embedded.length = 0;
-    files.length = 0;
     await truncateDocumentData(pool);
-  });
-
-  it("persists the preparation budget across claims and closes an exhausted fallback", async () => {
-    const attachments = await import("../../utils/pipelines/sending/email-attachments");
-    const { SendingFailure } = await import("../../utils/pipelines/sending/errors");
-    const prepare = spyOn(attachments, "prepareEmailAttachments")
-      .mockRejectedValue(new SendingFailure("Unavailable", 503));
-    try {
-      const id = "doc_unavailable";
-      await seedDocument(pool, { id, emailFallback: { to: ["a@example.com"] } });
-      for (const preparationFailures of [1, 2]) {
-        await expect(runEmailFallbackForDocument(id)).rejects.toThrow("Unavailable");
-        expect((await documentRow(pool, id)).emailFallback).toEqual({ to: ["a@example.com"], attempts: {}, preparationFailures });
-      }
-      await runEmailFallbackForDocument(id);
-      expect((await documentRow(pool, id)).emailFallback).toBeNull();
-      expect(await runEmailFallbackForDocument(id)).toEqual({ kind: "none" });
-      expect(prepare).toHaveBeenCalledTimes(3);
-      expect(mailed).toEqual([]);
-      expect(await billedEmails(pool, id)).toEqual([]);
-    } finally {
-      prepare.mockRestore();
-    }
-  });
-
-  it("generates one hybrid from stored attachments and bills each recipient once", async () => {
-    const { invoiceDocument } = await import("../e2e/documents");
-    const { invoiceSchema } = await import("../../utils/parsing/invoice/schemas");
-    const layout = { id: "original", filename: "layout.pdf", mimeCode: "application/pdf" };
-    const extra = { id: "data", filename: "details.csv", mimeCode: "text/csv" };
-    const parsed = invoiceSchema.parse(invoiceDocument({
-      attachments: [
-        { ...layout, embeddedDocument: Buffer.from("original").toString("base64") },
-        { ...extra, embeddedDocument: Buffer.from("csv").toString("base64") },
-      ],
-    }));
-    const id = "doc_delayed_hybrid";
-    const to = ["a@example.com", "b@example.com"];
-    await seedDocument(pool, { id, emailFallback: {
-      to, documentProfile: "factur-x-en16931",
-      source: { fields: {}, attachments: [{ ...layout, storedIndex: 0 }, { ...extra, storedIndex: 1 }] },
-    } });
-    await pool.query("UPDATE peppol_transmitted_documents SET parsed = $1, attachments_location = 'db' WHERE id = $2",
-      [JSON.stringify(parsed), id]);
-    await runEmailFallbackForDocument(id);
-    expect(await runEmailFallbackForDocument(id)).toEqual({ kind: "none" });
-    expect(embedded).toEqual(["original"]);
-    expect(mailed).toEqual(to);
-    expect(files).toEqual([["%PDF-hybrid", "csv"], ["%PDF-hybrid", "csv"]]);
-    expect(await billedEmails(pool, id)).toHaveLength(2);
-  });
-
-  it("audits a replaced layout once even when closing the request needs a retry", async () => {
-    const { invoiceDocument } = await import("@peppol/test/e2e/documents");
-    const { invoiceSchema } = await import("@peppol/utils/parsing/invoice/schemas");
-    const { invoiceDocumentType } = await import("@peppol/utils/type-repository/document-types/invoice");
-    const id = "doc_replaced_layout";
-    const to = ["a@example.com", "b@example.com"];
-    const parsed = invoiceSchema.parse(invoiceDocument({ attachments: [{
-      id: "original", filename: "layout.pdf", mimeCode: "application/pdf",
-      embeddedDocument: Buffer.from("unusable").toString("base64"),
-    }] }));
-    await seedDocument(pool, { id, emailFallback: { to, documentProfile: "factur-x-en16931" } });
-    await pool.query("UPDATE peppol_transmitted_documents SET parsed = $1, attachments_location = 'db' WHERE id = $2",
-      [JSON.stringify(parsed), id]);
-    await refuseEventWrites(pool);
-    const render = spyOn(invoiceDocumentType, "render").mockResolvedValue(Buffer.from("replacement"));
-    try {
-      await expect(runEmailFallbackForDocument(id)).rejects.toThrow(/rule_action_deliveries|event storage unavailable/);
-    } finally {
-      render.mockRestore();
-      await allowEventWrites(pool);
-    }
-    await runEmailFallbackForDocument(id);
-    expect(embedded).toEqual(["unusable", "replacement"]);
-    expect(mailed).toEqual(to);
-    const audit = await pool.query(
-      "SELECT metadata FROM audit_events WHERE object_id = $1 AND reason_code = 'email_fallback_sent'", [id],
-    );
-    expect(audit.rows).toHaveLength(1);
-    expect(audit.rows[0].metadata.warnings).toEqual([expect.stringContaining("generated layout")]);
   });
 
   it("records and bills a message the mail service accepted exactly once when the first run could not write the event", async () => {

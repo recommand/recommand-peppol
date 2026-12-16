@@ -2,28 +2,26 @@ import { selfBillingInvoiceToUBL } from "@peppol/utils/parsing/self-billing-invo
 import { parseSelfBillingInvoiceFromXML } from "@peppol/utils/parsing/self-billing-invoice/from-xml";
 import { selfBillingInvoiceDocumentType } from "../document-types/selfBillingInvoice";
 import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import type { DocumentFormat } from "./types";
 
 const customizationId =
   "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0";
-const defaultProcessId = "urn:fdc:peppol.eu:2017:poacc:selfbilling:01:1.0";
+const processId = "urn:fdc:peppol.eu:2017:poacc:selfbilling:01:1.0";
 
-export const peppolUblSelfbillingInvoiceCodec: PeppolCodec<
+export const peppolUblSelfbillingInvoiceFormat: DocumentFormat<
   [typeof selfBillingInvoiceDocumentType]
 > = {
   key: "peppol-ubl-selfbilling-invoice",
   translatableTitle: "Peppol BIS Self-Billing 3.0 Invoice",
 
+  docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0::2.1",
   supportedDocumentTypes: [selfBillingInvoiceDocumentType],
-  peppol: {
-    docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0::2.1",
-    supportedProcessIds: [defaultProcessId],
-    smpRegistration: [
-      { processId: defaultProcessId, translatableTitle: "Peppol BIS Self-Billing 3.0 Invoice" },
-    ],
-  },
+  supportedProcessIds: [processId],
+  smpRegistration: [
+    { processId, translatableTitle: "Peppol BIS Self-Billing 3.0 Invoice" },
+  ],
 
-  encode: (document, { processId = defaultProcessId, ...context }) =>
+  encode: (document, processId, context) =>
     selfBillingInvoiceToUBL({
       selfBillingInvoice: document,
       senderAddress: context.senderAddress,
@@ -37,8 +35,8 @@ export const peppolUblSelfbillingInvoiceCodec: PeppolCodec<
 
   detectDocumentType: () => selfBillingInvoiceDocumentType,
 
-  matchesXml: (document) =>
+  isFormat: (document) =>
     ublCustomizationId(document.Invoice) === customizationId,
 };
 
-export default peppolUblSelfbillingInvoiceCodec;
+export default peppolUblSelfbillingInvoiceFormat;

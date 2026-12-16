@@ -60,7 +60,7 @@ export const send = (input: unknown, team?: Team) =>
  * says otherwise.
  */
 export function useSendingPipeline(options: { transmission: () => unknown }) {
-  const sentEmails: { to: string; xmlDocument: string | null; attachmentOverride?: Parameters<typeof email.sendDocumentEmail>[0]["attachmentOverride"] }[] = [];
+  const sentEmails: { to: string; xmlDocument: string | null }[] = [];
   const recorded: any[] = [];
   const sendAs4 = mock();
   const validateDocument = mock();
@@ -83,7 +83,7 @@ export function useSendingPipeline(options: { transmission: () => unknown }) {
     stub(companyIdentifiers, "getSendingCompanyIdentifier").mockResolvedValue(SENDER as any);
     stub(validation, "validateDocument").mockImplementation((...args: any[]) => validateDocument(...args));
     stub(email, "sendDocumentEmail").mockImplementation(async (options: any) => {
-      sentEmails.push({ to: options.to, xmlDocument: options.xmlDocument, ...(options.attachmentOverride && { attachmentOverride: options.attachmentOverride }) });
+      sentEmails.push({ to: options.to, xmlDocument: options.xmlDocument });
       return { messageId: `msg-${sentEmails.length}` };
     });
     stub(accessPoints, "getAccessPointProvider").mockReturnValue({ sendAs4: (options: unknown) => sendAs4(options) } as any);

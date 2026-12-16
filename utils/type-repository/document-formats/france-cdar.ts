@@ -2,7 +2,7 @@ import { franceCdarToXML } from "@peppol/utils/parsing/france-cdar/to-xml";
 import { parseFranceCdarFromXML } from "@peppol/utils/parsing/france-cdar/from-xml";
 import { frenchInvoicingCdarDocumentType } from "../document-types/frenchInvoicingCdar";
 import { ciiGuidelineId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import type { DocumentFormat } from "./types";
 import {
   assertFranceCdarProcessId,
   getFranceCdarProcessId,
@@ -15,38 +15,36 @@ const lifecycleStatusGuidelineId = "urn.cpro.gouv.fr:1p0:CDV:messageCDV";
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const franceCdarCodec: PeppolCodec<
+export const franceCdarFormat: DocumentFormat<
   [typeof frenchInvoicingCdarDocumentType]
 > = {
   key: "france-cdar",
   translatableTitle: "France Invoice Lifecycle Status (CDAR)",
 
+  docTypeId: "urn:un:unece:uncefact:data:standard:CrossDomainAcknowledgementAndResponse:100::CrossDomainAcknowledgementAndResponse##urn:peppol:france:billing:cdv:1.0::D22B",
   supportedDocumentTypes: [frenchInvoicingCdarDocumentType],
-  peppol: {
-    docTypeId: "urn:un:unece:uncefact:data:standard:CrossDomainAcknowledgementAndResponse:100::CrossDomainAcknowledgementAndResponse##urn:peppol:france:billing:cdv:1.0::D22B",
-    supportedProcessIds: [
-      regulatedProcessId,
-      nonRegulatedProcessId,
-    ],
-    smpRegistration: [
-      {
-        processId: regulatedProcessId,
-        translatableTitle: "France Invoice Lifecycle Status (CDAR)",
-      },
-      {
-        processId: nonRegulatedProcessId,
-        translatableTitle: "France Invoice Lifecycle Status (CDAR) (Non-Regulated)",
-      },
-    ],
-    // Only the regulated flows carry lifecycle statuses without a business process.
-    resolveProcessId: (document) =>
-      document.businessProcess
-        ? getFranceCdarProcessId(document.businessProcess)
-        : regulatedProcessId,
-  },
+  supportedProcessIds: [
+    regulatedProcessId,
+    nonRegulatedProcessId,
+  ],
+  smpRegistration: [
+    {
+      processId: regulatedProcessId,
+      translatableTitle: "France Invoice Lifecycle Status (CDAR)",
+    },
+    {
+      processId: nonRegulatedProcessId,
+      translatableTitle: "France Invoice Lifecycle Status (CDAR) (Non-Regulated)",
+    },
+  ],
+  // Only the regulated flows carry lifecycle statuses without a business process.
+  resolveProcessId: (document) =>
+    document.businessProcess
+      ? getFranceCdarProcessId(document.businessProcess)
+      : regulatedProcessId,
 
-  encode: (document, { processId }) => {
-    if (processId !== undefined && document.businessProcess) {
+  encode: (document, processId) => {
+    if (document.businessProcess) {
       assertFranceCdarProcessId(processId, document.businessProcess);
     }
     return franceCdarToXML({
@@ -61,7 +59,7 @@ export const franceCdarCodec: PeppolCodec<
 
   // The guideline the document names is not the customization part of its doc type id,
   // and a CDAR may arrive inside a Standard Business Document envelope.
-  matchesXml: (document) => {
+  isFormat: (document) => {
     const documentGuidelineId = ciiGuidelineId(
       document.CrossDomainAcknowledgementAndResponse ??
         document.StandardBusinessDocument
@@ -74,4 +72,4 @@ export const franceCdarCodec: PeppolCodec<
   },
 };
 
-export default franceCdarCodec;
+export default franceCdarFormat;

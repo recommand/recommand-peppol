@@ -1,8 +1,10 @@
-import { peppolCodecs } from "@peppol/utils/type-repository/document-profiles/registry";
 import { XMLParser } from "fast-xml-parser";
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import { getTextContent } from "@peppol/utils/parsing/xml-helpers";
-import { detectPeppolCodec } from "@peppol/utils/type-repository/document-formats";
+import {
+  detectDocumentFormat,
+  documentFormats,
+} from "@peppol/utils/type-repository/document-formats";
 import {
   parseXmlForDetection,
   selfDeclaredDocTypeId,
@@ -66,7 +68,7 @@ export function assertDocTypeIdMatchesXml(
   if (conflicts.length === 0) return;
 
   const derived =
-    detectPeppolCodec(xml, { processId: process })?.peppol.docTypeId ??
+    detectDocumentFormat(xml, { processId: process })?.docTypeId ??
     selfDeclaredDocTypeId(xml);
   throw new SendingFailure(
     `The doctypeId does not match the XML document: ${conflicts.join("; ")}. ` +
@@ -178,22 +180,22 @@ function contradictsKnownFormat(
   processId: string | undefined
 ): boolean {
   const formatCustomizationId = (docTypeId: string) => parseDocTypeId(docTypeId)?.customizationId;
-  const requestedIsKnown = peppolCodecs.some((codec) => {
-    const customizationId = formatCustomizationId(codec.peppol.docTypeId);
+  const requestedIsKnown = documentFormats.some((format) => {
+    const customizationId = formatCustomizationId(format.docTypeId);
     return customizationId !== undefined && same(customizationId, requestedCustomizationId);
   });
   if (!requestedIsKnown) return false;
 
   const parsed = parseXmlForDetection(xml);
   if (!parsed) return false;
-  const recognising = peppolCodecs.filter((codec) =>
-    [processId, ...codec.peppol.supportedProcessIds].some((candidate) =>
-      codec.matchesXml?.(parsed, { processId: candidate })
+  const recognising = documentFormats.filter((format) =>
+    [processId, ...format.supportedProcessIds].some((candidate) =>
+      format.isFormat?.(parsed, { processId: candidate })
     )
   );
   if (recognising.length === 0) return false;
-  return !recognising.some((codec) => {
-    const customizationId = formatCustomizationId(codec.peppol.docTypeId);
+  return !recognising.some((format) => {
+    const customizationId = formatCustomizationId(format.docTypeId);
     return customizationId !== undefined && related(customizationId, requestedCustomizationId);
   });
 }

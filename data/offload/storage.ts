@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import { transmittedDocuments } from "@peppol/db/schema";
 import { downloadBinaryFile, downloadTextFile, uploadFile } from "@core/lib/s3";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
@@ -249,7 +248,6 @@ export async function resolveDocumentParsedWithAttachments<T>(
 }
 
 type OffloadedDocumentLocator = {
-  emailSourceKey?: string | null;
   xmlLocation: PayloadLocation;
   attachmentsLocation: PayloadLocation;
   originalPayloadLocation: PayloadLocation;
@@ -257,10 +255,7 @@ type OffloadedDocumentLocator = {
 };
 
 // Columns needed to compute the S3 keys of a document's offloaded payloads.
-export const emailSourceKey = sql<string | null>`${transmittedDocuments.emailFallback} #>> '{source,attachmentKey}'`;
-
 export const offloadedDocumentSelect = {
-  emailSourceKey,
   xmlLocation: transmittedDocuments.xmlLocation,
   attachmentsLocation: transmittedDocuments.attachmentsLocation,
   originalPayloadLocation: transmittedDocuments.originalPayloadLocation,
@@ -275,7 +270,6 @@ export function offloadedDocumentS3Prefixes(
 ): string[] {
   const prefixes: string[] = [];
   for (const doc of docs) {
-    if (doc.emailSourceKey) prefixes.push(doc.emailSourceKey);
     if (!doc.s3KeyPrefix) continue;
     if (
       doc.xmlLocation === "s3" ||

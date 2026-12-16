@@ -112,32 +112,3 @@ export function createAttachmentFilenameAllocator(reservedNames: Iterable<string
     return candidate;
   };
 }
-
-/**
- * Offers the file as a download under its name. An attachment keeps the name its sender gave it, which can
- * hold characters a header can't carry, so those names also go in `filename*`, percent-encoded as UTF-8,
- * with an ASCII stand-in in `filename` for clients that don't read it.
- *
- * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Disposition
- * @see https://www.rfc-editor.org/rfc/rfc6266#section-4.3
- * @see https://www.rfc-editor.org/rfc/rfc8187#section-3.2.1
- */
-export const contentDisposition = (filename: string) => {
-  const ascii = filename.replace(/[^\x20-\x7e]|["\\]/g, "_");
-  const encoded = encodeURIComponent(filename).replace(/['()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
-
-  return ascii === filename ? `attachment; filename="${filename}"` : `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
-};
-
-export function downloadFilename(header: string | null): string | null {
-  if (!header) return null;
-  const encoded = /;\s*filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
-  if (encoded) {
-    try {
-      return sanitizeAttachmentFilename(decodeURIComponent(encoded));
-    } catch {
-      return null;
-    }
-  }
-  return sanitizeAttachmentFilename(/;\s*filename="([^"]+)"/i.exec(header)?.[1]);
-}

@@ -1,21 +1,20 @@
-import { getDocumentProfileId } from "@peppol/utils/type-repository/document-profiles/registry";
 import type { AccessPointProviderId } from "@peppol/data/peppol-providers";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import {
-  getPeppolCodecByDocTypeId,
-  getPeppolCodecsForType,
-  resolvePeppolProcessId,
-  resolvePeppolProcessIdCandidates,
+  getDocumentFormatByDocTypeId,
+  getDocumentFormatsByDocumentTypeKey,
+  resolveFormatProcessId,
+  resolveFormatProcessIdCandidates,
 } from "@peppol/utils/type-repository/document-formats";
-import type { AnyPeppolCodec } from "@peppol/utils/type-repository/document-formats/types";
+import type { AnyDocumentFormat } from "@peppol/utils/type-repository/document-formats/types";
 import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { buyerLeitwegId } from "@peppol/utils/parsing/buyer-reference";
 import { SendingFailure } from "./errors";
-import { isSendingSupported } from "./sending-policy";
+import { isFranceRegulatedSendingSupported } from "./france-regulated-guard";
 
-export type PeppolSelection = {
-  codec: AnyPeppolCodec;
+export type FormatSelection = {
+  format: AnyDocumentFormat;
   processId: string;
   /**
    * Set when the recipient was looked up and turned out not to be registered for
@@ -37,26 +36,25 @@ export type PeppolSelection = {
  * document selects are used, which is what sending did before autorouting existed.
  *
  * One recipient changes that order: a German public authority, addressed by its
- * Leitweg-ID, gets XRechnung first. See orderCodecsForRecipient.
+ * Leitweg-ID, gets XRechnung first. See orderFormatsForRecipient.
  */
-export async function selectPeppolCodecAndProcess(options: {
+export async function selectFormatAndProcess(options: {
   documentType: AnyDocumentType;
   document: unknown;
   recipientAddress: string | null;
   doctypeId?: string;
-  explicitProfile?: boolean;
   processId?: string;
   company: { country: string; accessPointProvider: AccessPointProviderId };
   isPlayground: boolean;
   capabilities: RecipientCapabilities | null;
-}): Promise<PeppolSelection> {
+}): Promise<FormatSelection> {
   const { documentType, document, company, isPlayground, capabilities } = options;
 
-  const codecs = getPeppolCodecsForType(documentType.key);
-  const requestedCodec = options.doctypeId
-    ? getPeppolCodecByDocTypeId(options.doctypeId)
+  const formats = getDocumentFormatsByDocumentTypeKey(documentType.key);
+  const requestedFormat = options.doctypeId
+    ? getDocumentFormatByDocTypeId(options.doctypeId)
     : undefined;
-  if (options.doctypeId && (!requestedCodec || !codecs.includes(requestedCodec))) {
+  if (options.doctypeId && (!requestedFormat || !formats.includes(requestedFormat))) {
     throw new SendingFailure(
       `Document type identifier is not supported for ${documentType.key}.`,
       400,
@@ -67,19 +65,19 @@ export async function selectPeppolCodecAndProcess(options: {
     ? normalizeProcessId(options.processId)
     : undefined;
 
-  let candidateCodecs = requestedCodec
-    ? [requestedCodec]
-    : orderCodecsForRecipient(codecs, options.recipientAddress);
+  let candidateFormats = requestedFormat
+    ? [requestedFormat]
+    : orderFormatsForRecipient(formats, options.recipientAddress);
   if (requestedProcessId) {
     // Unlike raw XML, where the process id only names the process the document travels
     // over, here it is written into the document we generate as its profile identifier.
     // An unsupported one therefore produces a document the network refuses, so say which
     // field is at fault instead of letting it come back as a list of failed validation
     // rules.
-    candidateCodecs = candidateCodecs.filter((codec) =>
-      codec.peppol.supportedProcessIds.includes(requestedProcessId),
+    candidateFormats = candidateFormats.filter((format) =>
+      format.supportedProcessIds.includes(requestedProcessId),
     );
-    if (candidateCodecs.length === 0) {
+    if (candidateFormats.length === 0) {
       throw new SendingFailure(
         `Process identifier is not supported for ${documentType.key}.`,
         400,
@@ -87,46 +85,40 @@ export async function selectPeppolCodecAndProcess(options: {
     }
   }
 
-  const defaultCodec = candidateCodecs[0];
-  if (!defaultCodec) {
+  const defaultFormat = candidateFormats[0];
+  if (!defaultFormat) {
     throw new SendingFailure(
       `Document type identifier is not supported for ${documentType.key}.`,
       400,
     );
   }
-  const defaultSelection: PeppolSelection = {
-    codec: defaultCodec,
+  const defaultSelection: FormatSelection = {
+    format: defaultFormat,
     processId:
-      requestedProcessId ?? resolvePeppolProcessId(defaultCodec, document),
+      requestedProcessId ?? resolveFormatProcessId(defaultFormat, document),
   };
 
-  if ((requestedCodec && requestedProcessId && !options.explicitProfile) || !capabilities) {
+  if ((requestedFormat && requestedProcessId) || !capabilities) {
     return defaultSelection;
   }
 
-  for (const codec of candidateCodecs) {
-    if (!capabilities.supportsDocType(codec.peppol.docTypeId)) continue;
+  for (const format of candidateFormats) {
+    if (!capabilities.supportsDocType(format.docTypeId)) continue;
 
     const registeredProcessIds = await capabilities.getProcessIds(
-      codec.peppol.docTypeId,
+      format.docTypeId,
     );
-    if (registeredProcessIds === null) {
-      // A lookup outage cannot justify email fallback. For a fixed profile, let
-      // the access point attempt the exact pair, just as when discovery is down.
-      if (options.explicitProfile) return defaultSelection;
-      continue;
-    }
     const processIds = requestedProcessId
       ? [requestedProcessId]
-      : resolvePeppolProcessIdCandidates(codec, document);
+      : resolveFormatProcessIdCandidates(format, document);
 
     for (const processId of processIds) {
       if (!registeredProcessIds.includes(processId)) continue;
       // A combination this company may not send over is not one to route it over: it
       // would be turned down before it ever reached the recipient.
       if (
-        !isSendingSupported({
-          docTypeId: codec.peppol.docTypeId,
+        !isFranceRegulatedSendingSupported({
+          docTypeId: format.docTypeId,
           processId,
           company,
           isPlayground,
@@ -134,15 +126,13 @@ export async function selectPeppolCodecAndProcess(options: {
       ) {
         continue;
       }
-      return { codec, processId };
+      return { format, processId };
     }
   }
 
   return {
     ...defaultSelection,
-    peppolRoutingFailure: options.explicitProfile
-      ? `Recipient ${options.recipientAddress} is not registered for the requested document profile and process.`
-      : `Recipient ${options.recipientAddress} is not registered to receive ${documentType.translatableTitle.toLowerCase()} documents in any format this company can send.`,
+    peppolRoutingFailure: `Recipient ${options.recipientAddress} is not registered to receive ${documentType.translatableTitle.toLowerCase()} documents in any format this company can send.`,
   };
 }
 
@@ -154,19 +144,16 @@ export async function selectPeppolCodecAndProcess(options: {
  * first, in registry order, followed by the rest. Every other recipient keeps the
  * registry order, which puts Peppol BIS first.
  */
-function orderCodecsForRecipient(
-  codecs: AnyPeppolCodec[],
+function orderFormatsForRecipient(
+  formats: AnyDocumentFormat[],
   recipientAddress: string | null,
-): AnyPeppolCodec[] {
+): AnyDocumentFormat[] {
   if (buyerLeitwegId(recipientAddress) === null) {
-    return codecs;
+    return formats;
   }
-  const isXRechnung = (codec: AnyPeppolCodec) => {
-    const profile = getDocumentProfileId(codec);
-    return profile === "de-xrechnung-3-ubl" || profile === "de-xrechnung-3-cii";
-  };
+  const isXRechnung = (format: AnyDocumentFormat) => format.key.startsWith("xrechnung-");
   return [
-    ...codecs.filter(isXRechnung),
-    ...codecs.filter((codec) => !isXRechnung(codec)),
+    ...formats.filter(isXRechnung),
+    ...formats.filter((format) => !isXRechnung(format)),
   ];
 }

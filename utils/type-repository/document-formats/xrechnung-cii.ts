@@ -8,7 +8,7 @@ import { invoiceDocumentType } from "../document-types/invoice";
 import { creditNoteDocumentType } from "../document-types/creditNote";
 import { ciiDocumentType } from "./cii-document-type";
 import { ciiGuidelineId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import type { DocumentFormat } from "./types";
 import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "./xrechnung";
 
 /**
@@ -16,26 +16,24 @@ import { XRECHNUNG_CUSTOMIZATION_ID, XRECHNUNG_PROCESS_ID } from "./xrechnung";
  * binds CII to, which is what XRechnung validates against. The document is written
  * with the D22B writer, which only uses elements D16B has as well.
  */
-export const xrechnungCiiCodec: PeppolCodec<
+export const xrechnungCiiFormat: DocumentFormat<
   [typeof invoiceDocumentType, typeof creditNoteDocumentType]
 > = {
   key: "xrechnung-cii",
   translatableTitle: "XRechnung 3.0 CII Invoice + Credit Note",
 
+  docTypeId: `urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##${XRECHNUNG_CUSTOMIZATION_ID}::D16B`,
   supportedDocumentTypes: [invoiceDocumentType, creditNoteDocumentType],
+  supportedProcessIds: [XRECHNUNG_PROCESS_ID],
   acceptsEmailEndpoint: true,
-  peppol: {
-    docTypeId: `urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100::CrossIndustryInvoice##${XRECHNUNG_CUSTOMIZATION_ID}::D16B`,
-    supportedProcessIds: [XRECHNUNG_PROCESS_ID],
-    smpRegistration: [
-      {
-        processId: XRECHNUNG_PROCESS_ID,
-        translatableTitle: "XRechnung 3.0 CII Invoice + Credit Note",
-      },
-    ],
-  },
+  smpRegistration: [
+    {
+      processId: XRECHNUNG_PROCESS_ID,
+      translatableTitle: "XRechnung 3.0 CII Invoice + Credit Note",
+    },
+  ],
 
-  encode: (document, { processId = XRECHNUNG_PROCESS_ID, ...context }) => {
+  encode: (document, processId, context) => {
     assertXRechnungRequirements(document, context.recipientAddress);
     // A CII credit note carries no due date, so the payment terms are what satisfies
     // BR-CO-25 for the positive amount it states as due.
@@ -65,8 +63,8 @@ export const xrechnungCiiCodec: PeppolCodec<
   detectDocumentType: (raw) =>
     ciiDocumentType(typeof raw === "string" ? raw : raw.toString("utf8")),
 
-  matchesXml: (document) =>
+  isFormat: (document) =>
     ciiGuidelineId(document.CrossIndustryInvoice) === XRECHNUNG_CUSTOMIZATION_ID,
 };
 
-export default xrechnungCiiCodec;
+export default xrechnungCiiFormat;

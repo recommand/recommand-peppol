@@ -2,9 +2,9 @@ import { frenchRegulatedCreditNoteToUBL } from "@peppol/utils/parsing/creditnote
 import { parseFrenchRegulatedCreditNoteFromUBL } from "@peppol/utils/parsing/creditnote/ubl-france-regulated/from-xml";
 import { creditNoteDocumentType } from "../document-types/creditNote";
 import { ublCustomizationId } from "./xml-detection";
-import type { PeppolCodec } from "./types";
+import type { DocumentFormat } from "./types";
 import {
-  resolveFranceBillingProcessId,
+  assertFranceBillingProcessId,
   FRANCE_CIUS_CUSTOMIZATION_ID,
   isFranceCiusCustomizationId,
 } from "./france-process";
@@ -12,36 +12,34 @@ import {
 const regulatedProcessId = "urn:peppol:france:billing:regulated";
 const nonRegulatedProcessId = "urn:peppol:france:billing:non-regulated";
 
-export const ublFranceCiusCreditnoteCodec: PeppolCodec<
+export const ublFranceCiusCreditnoteFormat: DocumentFormat<
   [typeof creditNoteDocumentType]
 > = {
   key: "ubl-france-cius-creditnote",
   translatableTitle: "France UBL Credit Note CIUS",
 
+  docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##urn:cen.eu:en16931:2017#compliant#urn:peppol:france:billing:cius:1.0::2.1",
   supportedDocumentTypes: [creditNoteDocumentType],
   // A French CIUS document may declare plain EN 16931 in BT-24, so only the doc type says the French rules apply.
   validationProfile: "fr-cius",
-  peppol: {
-    docTypeId: "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2::CreditNote##urn:cen.eu:en16931:2017#compliant#urn:peppol:france:billing:cius:1.0::2.1",
-    supportedProcessIds: [
-      regulatedProcessId,
-      nonRegulatedProcessId,
-    ],
-    smpRegistration: [
-      {
-        processId: regulatedProcessId,
-        translatableTitle: "France UBL Credit Note CIUS",
-      },
-      {
-        processId: nonRegulatedProcessId,
-        translatableTitle: "France UBL Credit Note CIUS (Non-Regulated)",
-      },
-    ],
-  },
+  supportedProcessIds: [
+    regulatedProcessId,
+    nonRegulatedProcessId,
+  ],
+  smpRegistration: [
+    {
+      processId: regulatedProcessId,
+      translatableTitle: "France UBL Credit Note CIUS",
+    },
+    {
+      processId: nonRegulatedProcessId,
+      translatableTitle: "France UBL Credit Note CIUS (Non-Regulated)",
+    },
+  ],
 
-  encode: (document, context) => {
-    const processId = resolveFranceBillingProcessId(
-      context.processId,
+  encode: (document, processId, context) => {
+    assertFranceBillingProcessId(
+      processId,
       document.countrySpecific?.businessProcess,
     );
     return frenchRegulatedCreditNoteToUBL({
@@ -58,8 +56,8 @@ export const ublFranceCiusCreditnoteCodec: PeppolCodec<
 
   detectDocumentType: () => creditNoteDocumentType,
 
-  matchesXml: (document, context) =>
+  isFormat: (document, context) =>
     isFranceCiusCustomizationId(ublCustomizationId(document.CreditNote), context),
 };
 
-export default ublFranceCiusCreditnoteCodec;
+export default ublFranceCiusCreditnoteFormat;

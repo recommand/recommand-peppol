@@ -8,7 +8,6 @@ import { db } from "@recommand/db";
 import { transmittedDocuments } from "@peppol/db/schema";
 import { UserFacingError } from "@peppol/utils/util";
 import { downloadBusinessDocument } from "@peppol/data/at/ap";
-import { resolveArratechEnvelope } from "@peppol/data/at/transaction-envelope";
 import { getArratechConfig } from "@peppol/data/at/client";
 import { recordProviderSentTransaction } from "@peppol/data/provider-sent";
 import {
@@ -207,7 +206,7 @@ server.post(
           eventId: parseResult.data.id,
           eventType,
           payload: (parseResult.data.payload ?? {}) as Record<string, unknown>,
-        }, () => resolveArratechEnvelope(failed.id, useTestNetwork));
+        });
         return c.json(actionSuccess({ outcome }), 200);
       }
 

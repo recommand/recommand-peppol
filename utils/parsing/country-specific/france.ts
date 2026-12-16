@@ -143,8 +143,3 @@ export const resolveFrenchProcessId: CountrySpecificProcessResolver = (
   const businessProcess = getFrenchBusinessProcess(document);
   return businessProcess ? getFranceBillingProcessId(businessProcess) : undefined;
 };
-
-export function isRegulatedFrenchBilling(document: unknown) {
-  const carrier = frenchBusinessProcessCarrierSchema.safeParse(document);
-  return carrier.success && carrier.data.countrySpecific.businessProcess !== "NON_REGULATED";
-}
