@@ -139,8 +139,8 @@ const databaseDependencies: EmailFallbackDependencies = {
     return true;
   },
 
-  async release(documentId) {
-    await releaseEmailFallbackStatement(db, documentId);
+  async release(documentId, preparationFailures) {
+    await releaseEmailFallbackStatement(db, documentId, preparationFailures);
   },
 
   async audit({ documentId, teamId, sent, failed, warnings }) {

@@ -15,13 +15,13 @@ import {
 } from "./envelope-parties";
 import { SendingFailure } from "./errors";
 import {
-  assertFranceRegulatedSendingSupported,
-  assertNotFranceRegulatedByEmailOnly,
-} from "./france-regulated-guard";
+  assertSendingSupported,
+  assertEmailOnlySupported,
+} from "./sending-policy";
 import { prepareJsonDocument } from "./prepare-json-document";
 import { prepareXmlDocument } from "./prepare-xml-document";
 import type { SendingInput } from "./types";
-import { zugferdSource } from "@peppol/utils/pipelines/sending/zugferd";
+import { hybridInvoiceSource } from "@peppol/utils/pipelines/sending/hybrid-invoice";
 import { validateDocument } from "./validate-document";
 
 /**
@@ -141,7 +141,7 @@ export const prepareSend = async ({
     recipientAddress === null &&
     (input.documentType === "xml" || !!input.doctypeId || !!emailProfile);
   if (isStructuredEmail) {
-    assertNotFranceRegulatedByEmailOnly({
+    assertEmailOnlySupported({
       docTypeId: input.doctypeId,
       processId: input.processId,
     });
@@ -157,10 +157,10 @@ export const prepareSend = async ({
     senderAddress, recipientAddress, documentId, type: input.documentType, emailAddress: input.email?.to[0],
   };
   const emailOnly = recipientAddress === null && hybridEmail
-    ? await prepareEmailAttachments({ ...emailContext, parsed: zugferdSource(input, company) }, emailOptions)
+    ? await prepareEmailAttachments({ ...emailContext, parsed: hybridInvoiceSource(input, company) }, emailOptions)
     : undefined;
-  const emailOnlyZugferd = emailOnly?.hybrid;
-  const prepared = emailOnlyZugferd?.prepared ?? (
+  const emailOnlyHybrid = emailOnly?.hybrid;
+  const prepared = emailOnlyHybrid?.prepared ?? (
     input.documentType === "xml"
       ? prepareXmlDocument(input)
       : await prepareJsonDocument({
@@ -187,14 +187,13 @@ export const prepareSend = async ({
   // Checked first: a French regulated document without a Peppol recipient is refused
   // for that reason, whatever the company is set up for.
   if (isStructuredEmail) {
-    assertNotFranceRegulatedByEmailOnly({
+    assertEmailOnlySupported({
       docTypeId: prepared.docTypeId,
       processId: prepared.processId,
     });
   }
 
-  // We want to ensure French regulated flows are only supported for companies in France and over the AT access point.
-  assertFranceRegulatedSendingSupported({
+  assertSendingSupported({
     company,
     docTypeId: prepared.docTypeId,
     isPlayground,
@@ -216,7 +215,7 @@ export const prepareSend = async ({
     });
   }
 
-  const validation = emailOnlyZugferd?.validation ?? (
+  const validation = emailOnlyHybrid?.validation ?? (
     xmlDocument ? await validateDocument(xmlDocument, prepared.docTypeId) : undefined
   );
 

@@ -360,9 +360,19 @@ async function runEmailFallbackAfterFailure(documentId: string): Promise<void> {
  * decides what to do.
  */
 export async function applyProviderDeliveryReport(
-  report: ProviderDeliveryReport
+  report: ProviderDeliveryReport,
+  resolveEnvelope?: () => Promise<string | undefined>,
 ): Promise<ProviderReportOutcome> {
-  const found = await findDeliveryForReport(report);
+  let found = await findDeliveryForReport(report);
+  // Only an unmatched report needs a provider lookup. Keep the report for
+  // reconciliation if the provider cannot identify the original envelope.
+  if (!found && !report.payload.docInstanceId && resolveEnvelope) {
+    const docInstanceId = await resolveEnvelope().catch(() => undefined);
+    if (docInstanceId) {
+      report = { ...report, payload: { ...report.payload, docInstanceId } };
+      found = await findDeliveryForReport(report);
+    }
+  }
   if (found) {
     if (await applyReportToDelivery(found.delivery, found.document, report)) {
       return "applied";

@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from "bun:test";
 import { SendingFailure } from "../utils/pipelines/sending/errors";
-import { assertNotFranceRegulatedByEmailOnly } from "../utils/pipelines/sending/france-regulated-guard";
+import { assertEmailOnlySupported } from "../utils/pipelines/sending/sending-policy";
 import { prepareJsonDocument } from "../utils/pipelines/sending/prepare-json-document";
 import { validateDocument } from "../utils/pipelines/sending/validate-document";
 import {
@@ -329,29 +329,29 @@ describe("French regulated documents delivered by email only", () => {
 
   it("are refused in a French format", () => {
     expect(() =>
-      assertNotFranceRegulatedByEmailOnly({ docTypeId: FRANCE_CIUS_INVOICE, processId: BILLING_PROCESS_ID })
+      assertEmailOnlySupported({ docTypeId: FRANCE_CIUS_INVOICE, processId: BILLING_PROCESS_ID })
     ).toThrow(expect.objectContaining(refusal));
   });
 
   it("are refused over the regulated process", () => {
     expect(() =>
-      assertNotFranceRegulatedByEmailOnly({ docTypeId: BIS3_INVOICE, processId: "urn:peppol:france:billing:regulated" })
+      assertEmailOnlySupported({ docTypeId: BIS3_INVOICE, processId: "urn:peppol:france:billing:regulated" })
     ).toThrow(expect.objectContaining(refusal));
   });
 
   it("are recognised by a process id written with its scheme", () => {
     expect(() =>
-      assertNotFranceRegulatedByEmailOnly({ processId: "cenbii-procid-ubl::urn:peppol:france:billing:regulated" })
+      assertEmailOnlySupported({ processId: "cenbii-procid-ubl::urn:peppol:france:billing:regulated" })
     ).toThrow(expect.objectContaining(refusal));
   });
 
   it("are not assumed when the request names neither", () => {
-    expect(() => assertNotFranceRegulatedByEmailOnly({})).not.toThrow();
+    expect(() => assertEmailOnlySupported({})).not.toThrow();
   });
 
   it("leave a Peppol BIS document alone, over the non-regulated process too", () => {
     for (const processId of [BILLING_PROCESS_ID, "urn:peppol:france:billing:non-regulated"]) {
-      expect(() => assertNotFranceRegulatedByEmailOnly({ docTypeId: BIS3_INVOICE, processId })).not.toThrow();
+      expect(() => assertEmailOnlySupported({ docTypeId: BIS3_INVOICE, processId })).not.toThrow();
     }
   });
 });

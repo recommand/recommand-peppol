@@ -52,7 +52,7 @@ async function documentRow(pool: Pool, id: string) {
   return rows[0] as {
     sentOverEmail: boolean;
     emailRecipients: string[];
-    emailFallback: { to: string[]; startedAt?: string; attempts?: Record<string, { deliveryId: string }> } | null;
+    emailFallback: { to: string[]; preparationFailures?: number; startedAt?: string; attempts?: Record<string, { deliveryId: string }> } | null;
   };
 }
 
@@ -113,6 +113,29 @@ describe.skipIf(!testDatabaseUrl)("recovering an email fallback against PostgreS
     embedded.length = 0;
     files.length = 0;
     await truncateDocumentData(pool);
+  });
+
+  it("persists the preparation budget across claims and closes an exhausted fallback", async () => {
+    const attachments = await import("../../utils/pipelines/sending/email-attachments");
+    const { SendingFailure } = await import("../../utils/pipelines/sending/errors");
+    const prepare = spyOn(attachments, "prepareEmailAttachments")
+      .mockRejectedValue(new SendingFailure("Unavailable", 503));
+    try {
+      const id = "doc_unavailable";
+      await seedDocument(pool, { id, emailFallback: { to: ["a@example.com"] } });
+      for (const preparationFailures of [1, 2]) {
+        await expect(runEmailFallbackForDocument(id)).rejects.toThrow("Unavailable");
+        expect((await documentRow(pool, id)).emailFallback).toEqual({ to: ["a@example.com"], attempts: {}, preparationFailures });
+      }
+      await runEmailFallbackForDocument(id);
+      expect((await documentRow(pool, id)).emailFallback).toBeNull();
+      expect(await runEmailFallbackForDocument(id)).toEqual({ kind: "none" });
+      expect(prepare).toHaveBeenCalledTimes(3);
+      expect(mailed).toEqual([]);
+      expect(await billedEmails(pool, id)).toEqual([]);
+    } finally {
+      prepare.mockRestore();
+    }
   });
 
   it("generates one hybrid from stored attachments and bills each recipient once", async () => {

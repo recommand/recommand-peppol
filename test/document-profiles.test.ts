@@ -33,14 +33,14 @@ const billing = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 
 describe("document profile catalogue", () => {
   it("restricts French network profiles by company and access point, including playgrounds", async () => {
-    const { canUseFrenchProfiles } = await import("@peppol/utils/pipelines/sending/france-regulated-guard");
+    const { availableDocumentProfiles } = await import("@peppol/utils/pipelines/sending/sending-policy");
     const company = { country: "FR", accessPointProvider: "recommand-ap1" } as const;
-    expect(canUseFrenchProfiles(company, false)).toBe(false);
-    expect(canUseFrenchProfiles(company, true)).toBe(true);
-    expect(canUseFrenchProfiles({ ...company, country: "DE" }, true)).toBe(false);
-    expect(canUseFrenchProfiles({ ...company, accessPointProvider: "at-shared-ap-fr" }, false)).toBe(true);
-    expect(getDocumentProfile("fr-factur-x-en16931")?.requiresFrenchAccessPoint).toBe(true);
-    expect(getDocumentProfile("factur-x-en16931")?.requiresFrenchAccessPoint).toBeFalsy();
+    const regulated = "fr-factur-x-en16931";
+    expect(availableDocumentProfiles(company, false)).not.toContain(regulated);
+    expect(availableDocumentProfiles(company, true)).toContain(regulated);
+    expect(availableDocumentProfiles({ ...company, country: "DE" }, true)).not.toContain(regulated);
+    expect(availableDocumentProfiles({ ...company, accessPointProvider: "at-shared-ap-fr" }, false)).toContain(regulated);
+    expect(availableDocumentProfiles(company, false)).toContain("factur-x-en16931");
   });
 
   it("keeps the public identifiers independent of technical format keys", () => {
@@ -93,6 +93,7 @@ describe("document profile catalogue", () => {
     expect(documentCodecs).toHaveLength(21);
     expect(new Set(documentCodecs.map(({ key }) => key)).size).toBe(documentCodecs.length);
     for (const { id, codecs, capabilities } of registeredProfiles) {
+      expect(codecs.map((codec) => codec.key)).toEqual([...getDocumentProfile(id)!.codecs]);
       const types = codecs.flatMap((codec) => codec.supportedDocumentTypes.map(({ key }) => key));
       expect(Object.keys(capabilities).sort(), id).toEqual(types.sort());
     }

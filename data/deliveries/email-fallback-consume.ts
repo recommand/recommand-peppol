@@ -87,12 +87,18 @@ export function noteEmailFallbackAttemptStatement(
 /** Hands a document's request back after a failed run, keeping what it noted. */
 export function releaseEmailFallbackStatement(
   database: NodePgDatabase<Record<string, unknown>>,
-  documentId: string
+  documentId: string,
+  preparationFailures?: number
 ) {
   const request = transmittedDocuments.emailFallback;
+  const released = sql`${request} - 'startedAt'`;
   return database
     .update(transmittedDocuments)
-    .set({ emailFallback: sql`${request} - 'startedAt'` })
+    .set({
+      emailFallback: preparationFailures === undefined
+        ? released
+        : sql`(${released}) || jsonb_build_object('preparationFailures', ${preparationFailures}::int)`,
+    })
     .where(and(eq(transmittedDocuments.id, documentId), isNotNull(request)));
 }
 

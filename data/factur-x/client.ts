@@ -89,8 +89,9 @@ export async function embedFacturX(xml: string, pdf: Buffer): Promise<Buffer | n
       signal: AbortSignal.timeout(60000),
     });
     const mime = response.headers.get("content-type")?.split(";")[0]?.trim();
-    if (response.status === 422) {
-      if (mime === "application/json") {
+    // Only the explicit layout error permits replacing a customer PDF.
+    if (response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) {
+      if (response.status === 422 && mime === "application/json") {
         const failure = await response.json().catch(() => null) as { code?: string } | null;
         if (failure?.code === "invalid_layout") return null;
       }
