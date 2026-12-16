@@ -91,6 +91,19 @@ export function shouldRegisterWithSmp({
 }
 
 /**
+ * Whether deleting a company has to remove its registration from its SMP first. Every
+ * company shouldRegisterWithSmp publishes has one. A company on the French platform can
+ * have one without being published: the platform files its KYC against a participant,
+ * so the participant exists before the company is verified, and a send-only company is
+ * registered there without ever being published. Removing such a registration is a no-op
+ * when the platform holds no participant for the company's identifiers.
+ */
+export function shouldUnregisterOnDelete(options: Parameters<typeof shouldRegisterWithSmp>[0]): boolean {
+    return shouldRegisterWithSmp(options)
+        || (options.smpProvider === "at-shared-smp-fr" && shouldInteractWithPeppolNetwork(options));
+}
+
+/**
  * The same rule for screens, which know a company's country and the team's network
  * but not the company's providers: a French company is on the French providers
  * (resolveDefaultPeppolProviders), so on the production network it has to be

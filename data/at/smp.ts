@@ -1,9 +1,12 @@
 import { UserFacingError } from "@peppol/utils/util";
 import { type Company, getCompanyById, type InsertCompany } from "@peppol/data/companies";
 import { type CompanyDocumentType, getCompanyDocumentTypes } from "@peppol/data/company-document-types";
-import { type CompanyIdentifier, canUpsertCompanyIdentifier, getCompanyIdentifiers, isIdentifierPublishedByAnotherCompany } from "@peppol/data/company-identifiers";
+import { type CompanyIdentifier, anotherFrenchCompanyUsesParticipant, canUpsertCompanyIdentifier, getCompanyIdentifiers, isIdentifierPublishedByAnotherCompany } from "@peppol/data/company-identifiers";
 import { DOCUMENT_SCHEME, PROCESS_SCHEME } from "@peppol/data/phoss-smp/service-metadata";
-import { fetchArratechJson, getArratechConfig } from "./client";
+import { fetchArratech, fetchArratechJson, getArratechConfig } from "./client";
+import { findOrganisationParticipant } from "./external-participant";
+import type { UnregisterCompanyOptions } from "../smp-providers";
+import { isSiren } from "@peppol/utils/identifier-validation";
 import {
   type ArratechSupportedDocumentType,
   mergeSupportedDocumentTypes,
@@ -29,6 +32,7 @@ type ArratechBusinessCard = {
 };
 
 type ArratechParticipant = {
+  participantClass?: string;
   id: string;
   status?: string;
   name: string;
@@ -400,17 +404,33 @@ export async function upsertCompanyRegistration({
 export async function unregisterCompanyRegistrations({
   companyId,
   useTestNetwork,
-}: {
-  companyId: string;
-  useTestNetwork: boolean;
-}) {
-  const identifiers = await getCompanyIdentifiers(companyId);
+  deletingCompany,
+}: UnregisterCompanyOptions) {
+  const identifiers = await getCompanyIdentifiers(companyId, deletingCompany?.tx);
   if (!identifiers) {
     throw new UserFacingError("Identifiers not found, could not unregister company registration");
   }
 
+  if (deletingCompany && !deletingCompany.isSmpRecipient) {
+    // Send-only onboarding creates just one EXTERNAL participant, under the SIREN.
+    // Other addresses may belong to a receiving company still undergoing verification.
+    if (deletingCompany.accessPointProvider !== "at-shared-ap-fr") return;
+    const siren = identifiers.find(i => i.scheme === "0225" && isSiren(i.identifier));
+    if (!siren || await anotherFrenchCompanyUsesParticipant(deletingCompany.tx, siren, useTestNetwork, "sender")) return;
+    const { orgId, smpRef, apRef } = getArratechConfig(useTestNetwork);
+    const signal = AbortSignal.timeout(30_000);
+    const participant = await findOrganisationParticipant(
+      (path, options) => fetchArratech(path, { ...options, useTestNetwork, signal }),
+      orgId,
+      participantIdentifier(siren),
+      { environment: arratechEnvironment(useTestNetwork), smpRef, apRef },
+    );
+    if (participant?.participantClass === "EXTERNAL") await deleteParticipant(participant.id, useTestNetwork);
+    return;
+  }
+
   for (const identifier of identifiers) {
-    await unregisterCompanyIdentifier({ identifier, useTestNetwork });
+    await unregisterCompanyIdentifier({ identifier, useTestNetwork }, deletingCompany?.tx);
   }
 }
 
@@ -456,23 +476,26 @@ export async function unregisterCompanyIdentifier({
 }: {
   identifier: CompanyIdentifier;
   useTestNetwork: boolean;
-}) {
-  // Arratech's organisation has one participant per identifier, shared by every
-  // company that holds it; another published company's participant stays.
-  if (await isIdentifierPublishedByAnotherCompany({ identifier, smpProvider: "at-shared-smp-fr", useTestNetwork })) {
-    return;
-  }
+}, tx?: NonNullable<UnregisterCompanyOptions["deletingCompany"]>["tx"]) {
+  // On deletion another receiver can still be in verification. Ordinary
+  // unregistration (including registration rollback) keeps its publication rule.
+  const shared = tx
+    ? await anotherFrenchCompanyUsesParticipant(tx, identifier, useTestNetwork, "receiver")
+    : await isIdentifierPublishedByAnotherCompany({ identifier, smpProvider: "at-shared-smp-fr", useTestNetwork });
+  if (shared) return;
   const participant = await getParticipantByIdentifier({ identifier, useTestNetwork });
-  if (!participant) {
-    return;
-  }
+  if (!participant || participant.participantClass === "EXTERNAL") return;
+  await deleteParticipant(participant.id, useTestNetwork);
+}
 
+async function deleteParticipant(id: string, useTestNetwork: boolean) {
   const config = getArratechConfig(useTestNetwork);
   await fetchArratechJson(
     `/orgs/${config.orgId}/participants/batch-delete`,
     {
       method: "POST",
-      body: JSON.stringify({ ids: [participant.id] }),
+      body: JSON.stringify({ ids: [id] }),
+      signal: AbortSignal.timeout(30_000),
       useTestNetwork,
     }
   );
