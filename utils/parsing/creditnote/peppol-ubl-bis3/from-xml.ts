@@ -1,6 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { creditNoteSchema, type CreditNote } from "../schemas";
-import { getTextContent, getNumberContent, getPercentage, getNullableTextContent, getNullableNumberContent } from "../../xml-helpers";
+import { XmlDecodeError, getTextContent, getNumberContent, getPercentage, getNullableTextContent, getNullableNumberContent } from "@peppol/utils/parsing/xml-helpers";
 import type { SelfBillingCreditNote } from "../../self-billing-creditnote/schemas";
 import { getPaymentKeyByCode } from "@peppol/utils/payment-means";
 import { parseUblBillingPeriod } from "../../billing-period";
@@ -33,7 +33,7 @@ export function parseCreditNoteFromXML(xml: string): CreditNote {
   const creditNote = parsed.CreditNote;
 
   if (!creditNote) {
-    throw new Error("Invalid XML: No CreditNote element found");
+    throw new XmlDecodeError("Invalid XML: No CreditNote element found");
   }
 
   // Extract basic credit note information
@@ -64,7 +64,7 @@ export function parseCreditNoteFromXML(xml: string): CreditNote {
   // Extract seller information
   const sellerParty = creditNote.AccountingSupplierParty?.Party;
   if (!sellerParty) {
-    throw new Error("Invalid XML: No seller party information found");
+    throw new XmlDecodeError("Invalid XML: No seller party information found");
   }
 
   const seller = {
@@ -88,7 +88,7 @@ export function parseCreditNoteFromXML(xml: string): CreditNote {
   // Extract buyer information
   const buyerParty = creditNote.AccountingCustomerParty?.Party;
   if (!buyerParty) {
-    throw new Error("Invalid XML: No buyer party information found");
+    throw new XmlDecodeError("Invalid XML: No buyer party information found");
   }
 
   const buyer = {
@@ -191,7 +191,7 @@ export function parseCreditNoteFromXML(xml: string): CreditNote {
   // Extract VAT information
   const taxTotal = creditNote.TaxTotal;
   if (!taxTotal) {
-    throw new Error("Invalid XML: No tax total information found");
+    throw new XmlDecodeError("Invalid XML: No tax total information found");
   }
 
   const vat = {
@@ -209,7 +209,7 @@ export function parseCreditNoteFromXML(xml: string): CreditNote {
   // Extract totals
   const legalMonetaryTotal = creditNote.LegalMonetaryTotal;
   if (!legalMonetaryTotal) {
-    throw new Error("Invalid XML: No legal monetary total information found");
+    throw new XmlDecodeError("Invalid XML: No legal monetary total information found");
   }
 
   const totals = {
