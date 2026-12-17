@@ -40,11 +40,11 @@ function getFormType(kind: Kind): "invoice" | "creditNote" | "xml" {
   }
 }
 
-function emptyForm(kind: Kind): Partial<SendDocument> {
+function emptyForm(kind: Kind, recipient = ""): Partial<SendDocument> {
   const documentType = KINDS[kind];
   return {
     documentType,
-    recipient: "",
+    recipient,
     document: (kind === "xml"
       ? ""
       : getFormType(kind) === "creditNote"
@@ -60,7 +60,9 @@ export default function SendDocumentPage() {
   const isLargeScreen = useIsLargeScreen();
   const [searchParams, setSearchParams] = useSearchParams();
   const kind = parseKind(searchParams.get("kind"));
-  const [formData, setFormData] = useState<Partial<SendDocument>>(() => emptyForm(kind));
+  // A link can fill in the recipient, such as Network tools after a check.
+  const linkedRecipient = searchParams.get("recipient") ?? "";
+  const [formData, setFormData] = useState<Partial<SendDocument>>(() => emptyForm(kind, linkedRecipient));
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [lastResponse, setLastResponse] = useState<ApiResponse | null>(null);
@@ -75,7 +77,7 @@ export default function SendDocumentPage() {
   if (formFor.teamId !== activeTeam?.id || formFor.kind !== kind) {
     if (formFor.teamId !== activeTeam?.id) setSelectedCompanyId("");
     setFormFor({ teamId: activeTeam?.id, kind });
-    setFormData(emptyForm(kind));
+    setFormData(emptyForm(kind, linkedRecipient));
     setPreviewHtml(null);
     setLastResponse(null);
   }
