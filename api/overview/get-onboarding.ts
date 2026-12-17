@@ -29,7 +29,7 @@ const _getOverviewOnboarding = server.get(
     operationId: "getOverviewOnboarding",
     summary: "Get Overview Onboarding",
     description:
-      "What the overview needs to know about a team in one call: whether it has a document, whether the signed-in user sent one from a playground, where its companies' verifications stand, the team's settings, the caller's API keys and whether its webhooks reach their endpoints.",
+      "What the overview needs to know about a team in one call: whether it has a document, a playground team of the signed-in user, where its companies' verifications stand, the team's settings, the caller's API keys and whether its webhooks reach their endpoints.",
     tags: ["Documents"],
     responses: {
       ...describeSuccessResponse(
@@ -44,8 +44,8 @@ const _getOverviewOnboarding = server.get(
   zodValidator("param", z.object({ teamId: z.string() })),
   async (c) => {
     try {
-      // Only a signed-in user gets the playground fields: they describe the
-      // user's other teams, which an API key or app for this team may not reach.
+      // Only a signed-in user gets a playground: it is one of the user's other
+      // teams, which an API key or app for this team may not reach.
       const userId = c.get("authenticationMethod") === "cookie" ? (c.var.user?.id ?? null) : null;
       const teamId = c.var.team.id;
       // The API keys and webhooks are each left out, as null, for a caller that may not read them.

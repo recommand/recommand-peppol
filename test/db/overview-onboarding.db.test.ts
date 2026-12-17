@@ -16,7 +16,8 @@ let getOverviewOnboarding: typeof import("../../data/overview-onboarding").getOv
 
 const USER_ID = "usr_onboarding_test";
 const PLAYGROUND_ID = "team_onboarding_playground";
-const OTHER_PLAYGROUND_ID = "team_onboarding_playground_other";
+// Sorts before the user's playground, so only membership keeps it out.
+const OTHER_PLAYGROUND_ID = "team_onboarding_another_playground";
 
 describe.skipIf(!testDatabaseUrl)("overview onboarding against PostgreSQL", () => {
   beforeAll(async () => {
@@ -46,38 +47,25 @@ describe.skipIf(!testDatabaseUrl)("overview onboarding against PostgreSQL", () =
     await pool?.end();
   });
 
-  it("tells whether the team has a document and the user's playground sent one", async () => {
+  it("tells whether the team has a document of its own and gives the user's playground", async () => {
     await truncateDocumentData(pool);
 
     const empty = await getOverviewOnboarding(TEAM_ID, USER_ID);
     expect(empty.hasDocument).toBe(false);
+    // The user's playground; the other one is someone else's.
     expect(empty.playgroundTeamId).toBe(PLAYGROUND_ID);
-    expect(empty.hasSentPlaygroundDocument).toBe(false);
 
-    // Another user's playground does not count.
-    await seedDocument(pool, { id: "elsewhere" });
-    await pool.query(`UPDATE peppol_transmitted_documents SET team_id = $1 WHERE id = 'elsewhere'`, [OTHER_PLAYGROUND_ID]);
-    expect((await getOverviewOnboarding(TEAM_ID, USER_ID)).hasSentPlaygroundDocument).toBe(false);
-
-    // A received document in the playground is not a sent one.
-    await seedDocument(pool, { id: "playground_received", direction: "incoming" });
-    await pool.query(`UPDATE peppol_transmitted_documents SET team_id = $1 WHERE id = 'playground_received'`, [PLAYGROUND_ID]);
-    expect((await getOverviewOnboarding(TEAM_ID, USER_ID)).hasSentPlaygroundDocument).toBe(false);
-
+    // A document sent from the user's playground is not one of the team's.
     await seedDocument(pool, { id: "from_playground" });
     await pool.query(`UPDATE peppol_transmitted_documents SET team_id = $1 WHERE id = 'from_playground'`, [PLAYGROUND_ID]);
-    const afterPlayground = await getOverviewOnboarding(TEAM_ID, USER_ID);
-    expect(afterPlayground.hasSentPlaygroundDocument).toBe(true);
-    expect(afterPlayground.hasDocument).toBe(false);
+    expect((await getOverviewOnboarding(TEAM_ID, USER_ID)).hasDocument).toBe(false);
 
     // A received document puts the team past onboarding as much as a sent one.
     await seedDocument(pool, { id: "received", direction: "incoming" });
     expect((await getOverviewOnboarding(TEAM_ID, USER_ID)).hasDocument).toBe(true);
 
     // Without a user, as with an API key, there are no playgrounds to look at.
-    const withoutUser = await getOverviewOnboarding(TEAM_ID, null);
-    expect(withoutUser.playgroundTeamId).toBeNull();
-    expect(withoutUser.hasSentPlaygroundDocument).toBe(false);
+    expect((await getOverviewOnboarding(TEAM_ID, null)).playgroundTeamId).toBeNull();
   });
 
   it("gives each company's current verification session", async () => {
