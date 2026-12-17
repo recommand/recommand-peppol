@@ -8,22 +8,17 @@ import { describeRoute } from "hono-openapi";
 import { anyCredentialSecurity } from "@peppol/utils/openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import { requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
-import { verifyDocumentSupport } from "@peppol/data/recipient";
-import { getTeamExtension } from "@peppol/data/teams";
-import {
-    isSimulatedPlayground,
-    playgroundRecipientAccepts,
-    resolvePlaygroundAddress,
-} from "@peppol/data/playground/recipients";
+import { lookUpDocumentSupport } from "@peppol/data/recipient-lookup";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { peppolProfileSchema } from "@peppol/utils/parsing/send-document";
 import { getPeppolProfilePairs, resolveDocTypeId, resolveTechnicalPair } from "@peppol/utils/type-repository/peppol";
+import { includeLookupTraceField, lookupFailureFields } from "./lookup-schemas";
 
 const server = new Server();
 
 const verifyDocumentSupportRouteDescription = describeRoute({
     operationId: "verifyDocumentSupport",
-    description: "Check whether a Peppol address is registered to receive one specific document type, optionally under one specific process. Use it before sending a document type the recipient may not accept. A lookup that fails, including an address that is registered but not for this document type, is not an error: the response is `{ isValid: false }` with no further fields. In a playground that is not connected to the Peppol Test Network, an address that belongs to a company in the same playground is checked against that company's document types, and the response has no SMP or endpoint fields; any other address is checked against the production network, as the send endpoint does.",
+    description: "Check whether a Peppol address is registered to receive one specific document type, optionally under one specific process. Use it before sending a document type the recipient may not accept. A lookup that fails, including an address that is registered but not for this document type, is not an error: the response is `{ isValid: false }` with `failureReason` and `failureMessage` saying why, and no endpoint fields. Pass `includeLookupTrace` to see each step of the lookup. In a playground that is not connected to the Peppol Test Network, an address that belongs to a company in the same playground is checked against that company's document types, and the response has no SMP or endpoint fields; any other address is checked against the production network, as the send endpoint does.",
     summary: "Verify Document Support",
     security: anyCredentialSecurity,
     tags: ["Recipients"],
@@ -35,6 +30,7 @@ const verifyDocumentSupportRouteDescription = describeRoute({
             serviceEndpoint: z.string().nullable().optional().openapi({ description: "The endpoint URL the document would be delivered to. Absent when the lookup failed." }),
             technicalContact: z.string().nullable().optional().openapi({ description: "Technical contact URL published by the receiving access point. Absent when the lookup failed." }),
             certificateExpiry: z.string().datetime().nullable().optional().openapi({ description: "When the receiving access point's certificate expires. Absent when the lookup failed." }),
+            ...lookupFailureFields,
         }).openapi({ description: "Whether the recipient can receive this document type over Peppol, and the endpoint it would be delivered to." })),
         ...describeErrorResponse(400, "Invalid profile, document type or process combination"),
     },
@@ -47,6 +43,7 @@ const verifyDocumentSupportJsonBodySchema = z.object({
     }),
     documentType: z.string().openapi({ description: "The document type to verify. You can use a full document type ID, or the simplified versions (e.g. \"invoice\", \"creditNote\", \"selfBillingInvoice\", \"selfBillingCreditNote\", ...).", examples: ["urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1"] }),
     processId: z.string().optional().openapi({ description: "Optional process to verify the document type against, with or without its scheme prefix. When omitted, any published process is accepted except for generic EN 16931 CII, which requires D16B and urn:fdc:peppol.eu:poacc:en16931:any.", examples: ["urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"] }),
+    includeLookupTrace: includeLookupTraceField,
 }).openapi({
     description: "The Peppol address to check, and the document type, and optionally the process, it should receive.",
 });
@@ -70,7 +67,7 @@ const _verifyDocumentSupport = server.post(
 );
 
 async function _verifyDocumentSupportImplementation(c: VerifyDocumentSupportContext) {
-    const { peppolAddress, documentType, processId, documentProfile } = c.req.valid("json");
+    const { peppolAddress, documentType, processId, documentProfile, includeLookupTrace } = c.req.valid("json");
     const type = getDocumentType(documentType);
     const technical = !documentProfile && resolveTechnicalPair(resolveDocTypeId(documentType), processId);
     if (technical === null) {
@@ -87,40 +84,7 @@ async function _verifyDocumentSupportImplementation(c: VerifyDocumentSupportCont
     if (!selected.length) {
         return c.json(actionFailure({ processId: ["This process is not supported by the selected profile."] }), 400);
     }
-    try {
-        const teamExtension = await getTeamExtension(c.var.team.id);
-
-        // Answered from the same place a send would be routed from.
-        if (teamExtension && isSimulatedPlayground(teamExtension)) {
-            const playgroundAddress = await resolvePlaygroundAddress({ recipientAddress: peppolAddress, playgroundTeamId: c.var.team.id });
-            if (playgroundAddress?.kind === "unknown") {
-                return c.json(actionSuccess({ isValid: false }));
-            }
-            if (playgroundAddress?.kind === "company") {
-                return c.json(actionSuccess({
-                    isValid: selected.some((pair) => playgroundRecipientAccepts(playgroundAddress.recipient, pair.docTypeId, pair.processId)),
-                }));
-            }
-        }
-
-        for (const pair of selected) {
-            try {
-                const { smpUrl, endpointDetails } = await verifyDocumentSupport({
-                    recipientAddress: peppolAddress,
-                    documentType: pair.docTypeId,
-                    processId: pair.processId,
-                    useTestNetwork: teamExtension?.useTestNetwork ?? false,
-                });
-                return c.json(actionSuccess({ isValid: true, smpUrl, ...endpointDetails }));
-            } catch (error) {
-                if (pair === selected.at(-1)) throw error;
-            }
-        }
-        return c.json(actionSuccess({ isValid: false }));
-    } catch (error) {
-        console.error(error);
-        return c.json(actionSuccess({ isValid: false }));
-    }
+    return c.json(actionSuccess(await lookUpDocumentSupport(c.var.team.id, { includeLookupTrace, peppolAddress, registrations: selected })));
 }
 
 export type VerifyDocumentSupport = typeof _verifyDocumentSupport | typeof _verifyDocumentSupportMinimal;

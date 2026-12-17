@@ -64,7 +64,8 @@ describe("v1 document formats", () => {
     const coreTeams = await import("@core/data/teams");
     stub(coreTeams, "getTeam").mockResolvedValue({ id: "team_1" });
     stub(teams, "getTeamExtension").mockResolvedValue(null);
-    const lookup = stub(recipient, "verifyDocumentSupport").mockResolvedValue({ smpUrl: "https://example.org" });
+    stub(recipient, "lookUpSmpUrl").mockResolvedValue({ status: "found", smpUrl: "https://example.org" });
+    const lookup = stub(recipient, "fetchServiceMetadata").mockResolvedValue({ certificateExpiry: null });
     const check = (extra: object) => verify.request("/verify-document-support", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer test-integration" },
@@ -75,10 +76,10 @@ describe("v1 document formats", () => {
     expect((await check({ documentType: "selfBillingInvoice" })).status).toBe(400);
     expect(lookup).not.toHaveBeenCalled();
     expect(await (await check({})).json()).toMatchObject({ isValid: true });
-    expect(lookup.mock.calls[0][0]).toMatchObject({
-      documentType: expect.stringContaining("CrossIndustryInvoice"),
-      processId: expect.any(String),
-    });
+    expect(lookup.mock.calls[0]).toEqual([
+      expect.stringContaining("CrossIndustryInvoice"),
+      { processId: expect.any(String) },
+    ]);
   });
 
   it("verifies generic CII only under the published technical pairing", async () => {
@@ -86,7 +87,8 @@ describe("v1 document formats", () => {
     const coreTeams = await import("@core/data/teams");
     stub(coreTeams, "getTeam").mockResolvedValue({ id: "team_1" });
     stub(teams, "getTeamExtension").mockResolvedValue(null);
-    const lookup = stub(recipient, "verifyDocumentSupport").mockResolvedValue({ smpUrl: "https://example.org" });
+    stub(recipient, "lookUpSmpUrl").mockResolvedValue({ status: "found", smpUrl: "https://example.org" });
+    const lookup = stub(recipient, "fetchServiceMetadata").mockResolvedValue({ certificateExpiry: null });
     const check = (documentType: string, processId?: string) => verify.request("/verify-document-support", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer test-integration" },
@@ -100,7 +102,7 @@ describe("v1 document formats", () => {
     expect(lookup).not.toHaveBeenCalled();
     for (const id of [undefined, "cenbii-procid-ubl::" + process]) {
       expect(await (await check(published, id)).json()).toMatchObject({ isValid: true });
-      expect(lookup.mock.calls.at(-1)?.[0]).toMatchObject({ documentType: published, processId: process });
+      expect(lookup.mock.calls.at(-1)).toEqual([recipient.serviceMetadataUrl("https://example.org", published), { processId: process }]);
     }
   });
 
