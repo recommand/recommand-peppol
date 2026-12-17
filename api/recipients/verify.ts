@@ -12,6 +12,7 @@ import {
 } from "@core/lib/api-docs";
 import { requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
 import { lookUpRecipient } from "@peppol/data/recipient-lookup";
+import { includeLookupTraceField, lookupFailureFields } from "./lookup-schemas";
 
 const server = new Server();
 
@@ -29,7 +30,7 @@ const supportedDocumentTypeResponse = z
 
 const verifyRecipientRouteDescription = describeRoute({
     operationId: "verifyRecipient",
-    description: "Look a Peppol address up in the SMP and report what the participant behind it is registered to receive. Use it before sending to check that an address exists and to see its document types. A lookup that fails, including for an address that is not registered at all, is not an error: the response is `{ isValid: false }` with no further fields. In a playground that is not connected to the Peppol Test Network, an address that belongs to a company in the same playground reports that company's document types, without SMP or endpoint fields; any other address is looked up on the production network, as the send endpoint does.",
+    description: "Look a Peppol address up in the SMP and report what the participant behind it is registered to receive. Use it before sending to check that an address exists and to see its document types. A lookup that fails, including for an address that is not registered at all, is not an error: the response is `{ isValid: false }` with `failureReason` and `failureMessage` saying why, and none of the participant's fields. Pass `includeLookupTrace` to see each step of the lookup. In a playground that is not connected to the Peppol Test Network, an address that belongs to a company in the same playground reports that company's document types, without SMP or endpoint fields; any other address is looked up on the production network, as the send endpoint does.",
     summary: "Verify Recipient",
     security: anyCredentialSecurity,
     tags: ["Recipients"],
@@ -42,6 +43,7 @@ const verifyRecipientRouteDescription = describeRoute({
             supportedDocuments: z.array(supportedDocumentTypeResponse).optional().openapi({ description: "Document types supported by this participant. Includes endpoint details when includeEndpointDetails is true. Absent when the lookup failed." }),
             companyName: z.string().nullable().optional().openapi({ description: "Company name from SMP business card." }),
             countryCode: z.string().nullable().optional().openapi({ description: "Country code from SMP business card." }),
+            ...lookupFailureFields,
         }).openapi({ description: "Whether the recipient can be reached over Peppol, and what it publishes there: its SMP, the document types it supports and its business card." })),
         ...describeErrorResponse(401, "Unauthorized"),
     },
@@ -51,6 +53,7 @@ const verifyRecipientJsonBodySchema = z.object({
     peppolAddress: z.string().openapi({ description: "The Peppol address of the recipient to verify." }),
     includeEndpointDetails: z.boolean().optional().openapi({ description: "If true, fetches endpoint details for all supported document types." }),
     includeBusinessCard: z.boolean().optional().openapi({ description: "If true, fetches the business card from the SMP for company name and country." }),
+    includeLookupTrace: includeLookupTraceField,
 });
 
 type VerifyRecipientContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { json: z.input<typeof verifyRecipientJsonBodySchema> }, out: { json: z.infer<typeof verifyRecipientJsonBodySchema> } }>;

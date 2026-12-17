@@ -49,7 +49,7 @@ const DOCUMENT_KIND = /\b(?:Invoice \+ Credit Note|Credit Note|Invoice)\b(?! (?:
  * Orders presets by their standard, such as Peppol BIS Billing 3.0 or XRechnung 3.0 UBL,
  * alphabetically, and within a standard the invoice before the credit note.
  */
-function comparePresets(left: ReceivingCapability, right: ReceivingCapability): number {
+export function comparePresets(left: ReceivingCapability, right: ReceivingCapability): number {
     const standard = (title: string) => title.replace(DOCUMENT_KIND, "").replace(/\s+/g, " ").trim();
     const kind = (title: string) => {
         const match = title.match(DOCUMENT_KIND)?.[0];

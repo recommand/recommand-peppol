@@ -10,6 +10,7 @@ import sendDocumentServer from "./api/send-document";
 import documentDefaultsServer from "./api/document-defaults";
 import previewDocumentServer from "./api/preview-document";
 import generateDocumentServer from "./api/generate-document";
+import validateXmlServer from "./api/validate-xml";
 import receiveDocumentServer from "./api/internal/receive-document";
 import diditWebhookServer from "./api/internal/didit-webhook";
 import mollieVerificationWebhookServer from "./api/internal/mollie-verification-webhook";
@@ -254,6 +255,7 @@ for (const prefix of ["/peppol/", "/v1/"]) {
   server.route(prefix, documentDefaultsServer);
   server.route(prefix, previewDocumentServer);
   server.route(prefix, generateDocumentServer);
+  server.route(prefix, validateXmlServer);
   server.route(prefix, companiesServer);
   server.route(prefix, transmittedDocumentsServer);
   server.route(prefix, overviewServer);
