@@ -188,6 +188,7 @@ describe.skipIf(!testDatabaseUrl)("a key limited to one company against PostgreS
       "POST /playgrounds",
       "POST /search-peppol-directory",
       "POST /searchPeppolDirectory",
+      "POST /validate-xml",
       "POST /verify",
       "POST /verify-document-support",
       "POST /verifyDocumentSupport",

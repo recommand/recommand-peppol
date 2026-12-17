@@ -268,6 +268,7 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
       "POST /playgrounds",
       "POST /search-peppol-directory",
       "POST /searchPeppolDirectory",
+      "POST /validate-xml",
       "POST /verify",
       "POST /verify-document-support",
       "POST /verifyDocumentSupport",
