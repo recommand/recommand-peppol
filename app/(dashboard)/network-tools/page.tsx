@@ -1,10 +1,11 @@
 import { PageTemplate } from "@core/components/page-template";
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { useTranslation } from "@core/hooks/use-translation";
+import { DirectorySearch } from "@peppol/components/network-tools/directory-search";
 import { VerifyRecipient } from "@peppol/components/network-tools/verify-recipient";
 import { useSearchParams } from "react-router-dom";
 
-const TABS = ["verify"] as const;
+const TABS = ["verify", "directory"] as const;
 type Tab = (typeof TABS)[number];
 
 function parseTab(value: string | null): Tab {
@@ -18,6 +19,7 @@ export default function Page() {
 
   const description = {
     verify: t`Check whether a recipient can receive over Peppol before you send`,
+    directory: t`Find a recipient's Peppol ID in the Peppol Directory`,
   }[tab];
 
   const setTab = (next: Tab) => {
@@ -42,10 +44,14 @@ export default function Page() {
               <TabsTrigger value="verify" className="font-normal">
                 {t`Verify recipient`}
               </TabsTrigger>
+              <TabsTrigger value="directory" className="font-normal">
+                {t`Directory search`}
+              </TabsTrigger>
             </TabsList>
           </div>
         </Tabs>
         {tab === "verify" && <VerifyRecipient />}
+        {tab === "directory" && <DirectorySearch />}
       </div>
     </PageTemplate>
   );
