@@ -218,6 +218,7 @@ export default function Page() {
       direction: false,
     },
     urlFilters: URL_FILTERS,
+    rememberParams: ["view"],
   });
   const [searchParams] = useSearchParams();
   const location = useLocation();
