@@ -88,20 +88,24 @@ type DocumentRequestVariant<
     >
   : never;
 
+const componentPrefix = (type: DocumentType) =>
+  type === DocumentType.XML ? "XML" : `${type[0].toUpperCase()}${type.slice(1)}`;
+
 /**
  * Pairs `base` with one variant per document type, discriminated on
  * `documentType`. Zod then validates the document against the single schema the
  * caller asked for, and the OpenAPI spec documents which body belongs to which
  * document type.
+ *
+ * Each variant is a component named after its document type and `componentSuffix`,
+ * such as `InvoiceGenerateRequest`. A variant written out inline would leave its
+ * name to each client generator, which derives one from whatever the schema
+ * happens to contain and so renames it when the schema changes.
  */
 export function documentRequestSchema<
   Base extends z.ZodRawShape,
   Types extends readonly DocumentType[],
->(
-  base: Base,
-  types: Types,
-  variantRef?: (type: Types[number]) => string,
-) {
+>(base: Base, types: Types, componentSuffix: string) {
   const variants = types.map((type) =>
     z
       .object({
@@ -113,8 +117,8 @@ export function documentRequestSchema<
         document: documentRequestTypes[type].sendSchema,
       })
       .openapi({
+        ref: `${componentPrefix(type)}${componentSuffix}`,
         title: documentRequestTypes[type].translatableTitle,
-        ...(variantRef && { ref: variantRef(type) }),
       }),
   ) as unknown as [
     DocumentRequestVariant<Base, Types[number]>,
@@ -220,6 +224,7 @@ export const sendDocumentBaseShape = {
 const sendRequest = documentRequestSchema(
   sendDocumentBaseShape,
   documentTypeSchema.options,
+  "SendDocumentRequest",
 );
 
 export const sendDocumentSchema = z.preprocess((value, ctx) => {
