@@ -1421,7 +1421,7 @@ Webhook failing since {0},Webhook schlägt seit {0} fehl
 {0} keys,{0} Schlüssel
 A director confirms their identity and signs the mandate. Receiving starts after that.,Eine Geschäftsführerin oder ein Geschäftsführer bestätigt die Identität und unterschreibt das Mandat. Danach beginnt der Empfang.
 A playground team has its own API keys. Simulate an incoming invoice\, a delivery failure or a verification result.,Eine Testumgebung hat eigene API-Schlüssel. Simulieren Sie eine eingehende Rechnung\, eine fehlgeschlagene Zustellung oder ein Verifizierungsergebnis.
-A playground team simulates the network\, including failures.,Eine Testumgebung simuliert das Netzwerk\, einschließlich Fehlern.
+It is delivered over Peppol to a real recipient.,Es wird über Peppol an einen echten Empfänger zugestellt.
 Add a webhook rule,Eine Webhook-Regel hinzufügen
 Add rule,Regel hinzufügen
 Add your first company,Ihr erstes Unternehmen hinzufügen
@@ -1441,8 +1441,7 @@ Open playground,Testumgebung öffnen
 Open the link to verify yourself\, or copy it for a director of {0}.,Öffnen Sie den Link\, um selbst zu verifizieren\, oder kopieren Sie ihn für eine Geschäftsführerin oder einen Geschäftsführer von {0}.
 Read the quickstart,Schnellstart lesen
 Send a test document,Ein Testdokument senden
-Send a test document in the playground,Ein Testdokument in der Testumgebung senden
-Sent from a playground,Aus einer Testumgebung gesendet
+Send your first document,Ihr erstes Dokument senden
 Skip,Überspringen
 Skipped,Übersprungen
 Start a new verification\, or contact support@recommand.eu if it fails again.,Starten Sie eine neue Verifizierung oder wenden Sie sich an support@recommand.eu\, falls sie erneut fehlschlägt.

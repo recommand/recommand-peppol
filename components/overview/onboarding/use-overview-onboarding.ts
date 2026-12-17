@@ -20,7 +20,9 @@ export const COMPANY_SIGN_UP_STEP = "peppol.company";
 export const OVERVIEW_ONBOARDING_STEPS = {
   VERIFICATION: "overview.verification",
   API_KEY: "overview.api-key",
-  TEST_DOCUMENT: "overview.test-document",
+  // Keeps the id of the earlier playground test step, so a team that skipped that
+  // step does not see this one again.
+  FIRST_DOCUMENT: "overview.test-document",
   WEBHOOK_RULE: "overview.webhook-rule",
 } as const;
 
@@ -57,11 +59,9 @@ export type OverviewOnboardingState = {
   failingWebhooks: FailingWebhook[];
   /** The team sent or received a document: it is past onboarding. */
   hasDocument: boolean;
-  /** The user sent a document from one of their playgrounds; on a playground's own overview, always false. */
-  hasSentPlaygroundDocument: boolean;
   playgroundTeamId: string | null;
   skipped: Set<string>;
-  done: { verification: boolean; apiKey: boolean; testDocument: boolean; webhookRule: boolean };
+  done: { verification: boolean; apiKey: boolean; firstDocument: boolean; webhookRule: boolean };
   /**
    * The overview shows the dashboard: the team has a document, or every step
    * is done or skipped. This is decided for the team, so every member of an
@@ -95,7 +95,6 @@ export function useOverviewOnboarding(teamId: string): {
     verificationSettings: Pick<Parameters<typeof getCompanyVerificationState>[1], "verificationRequirements" | "useTestNetwork">;
     webhookHealth: WebhookHealth | null;
     hasDocument: boolean;
-    hasSentPlaygroundDocument: boolean;
     playgroundTeamId: string | null;
     companies: OnboardingCompany[];
   } | null>(null);
@@ -131,7 +130,6 @@ export function useOverviewOnboarding(teamId: string): {
           verificationSettings: { verificationRequirements: null, useTestNetwork: false },
           webhookHealth: null,
           hasDocument: false,
-          hasSentPlaygroundDocument: false,
           playgroundTeamId: null,
           companies: [],
         });
@@ -149,7 +147,6 @@ export function useOverviewOnboarding(teamId: string): {
         },
         webhookHealth: onboarding.webhookHealth,
         hasDocument: onboarding.hasDocument,
-        hasSentPlaygroundDocument: onboarding.hasSentPlaygroundDocument,
         playgroundTeamId: onboarding.playgroundTeamId,
         companies: onboarding.companies,
       });
@@ -187,12 +184,8 @@ export function useOverviewOnboarding(teamId: string): {
     const done = {
       verification: companyToVerify === null || skipped.has(OVERVIEW_ONBOARDING_STEPS.VERIFICATION),
       apiKey: facts.apiKeys === null || facts.apiKeys > 0 || skipped.has(OVERVIEW_ONBOARDING_STEPS.API_KEY),
-      // A production team tries sending in any of the user's playgrounds. A playground
-      // is where that test happens, so only a document of its own counts there.
-      testDocument:
-        facts.hasDocument ||
-        (!facts.isPlayground && facts.hasSentPlaygroundDocument) ||
-        skipped.has(OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT),
+      // Only a document of the team's own counts: in a production team that is a real one.
+      firstDocument: facts.hasDocument || skipped.has(OVERVIEW_ONBOARDING_STEPS.FIRST_DOCUMENT),
       webhookRule: webhooks === null || webhooks > 0 || skipped.has(OVERVIEW_ONBOARDING_STEPS.WEBHOOK_RULE),
     };
 
@@ -207,14 +200,13 @@ export function useOverviewOnboarding(teamId: string): {
       webhooks,
       failingWebhooks: facts.webhookHealth?.failing ?? [],
       hasDocument: facts.hasDocument,
-      hasSentPlaygroundDocument: !facts.isPlayground && facts.hasSentPlaygroundDocument,
       playgroundTeamId: facts.playgroundTeamId,
       skipped,
       done,
       isComplete:
         facts.failed ||
         facts.hasDocument ||
-        (facts.companies.length > 0 && done.verification && done.apiKey && done.testDocument && done.webhookRule),
+        (facts.companies.length > 0 && done.verification && done.apiKey && done.firstDocument && done.webhookRule),
       isDocumentAccessDenied: facts.isDocumentAccessDenied,
       hasFailed: facts.failed,
     };
