@@ -1,7 +1,7 @@
 import { PageTemplate } from "@core/components/page-template";
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DocumentForm, type ApiResponse } from "../../../components/send-document/document-form";
 import { ApiPanel } from "../../../components/send-document/api-panel";
 import { hasUserInput, toSendPayload } from "../../../components/send-document/document-updates";
@@ -40,13 +40,13 @@ function getFormType(kind: Kind): "invoice" | "creditNote" | "xml" {
   }
 }
 
-function emptyForm(kind: Kind, recipient = ""): Partial<SendDocument> {
+function emptyForm(kind: Kind, recipient = "", xml = ""): Partial<SendDocument> {
   const documentType = KINDS[kind];
   return {
     documentType,
     recipient,
     document: (kind === "xml"
-      ? ""
+      ? xml
       : getFormType(kind) === "creditNote"
         ? { creditNoteNumber: "", lines: [] }
         : { invoiceNumber: "", lines: [] }) as any,
@@ -62,7 +62,11 @@ export default function SendDocumentPage() {
   const kind = parseKind(searchParams.get("kind"));
   // A link can fill in the recipient, such as Network tools after a check.
   const linkedRecipient = searchParams.get("recipient") ?? "";
-  const [formData, setFormData] = useState<Partial<SendDocument>>(() => emptyForm(kind, linkedRecipient));
+  // Network tools hands over a validated XML document in the navigation state, as it is too long for the URL.
+  const location = useLocation();
+  const linkedXml = (location.state as { xml?: unknown } | null)?.xml;
+  const linkedDocument = kind === "xml" && typeof linkedXml === "string" ? linkedXml : "";
+  const [formData, setFormData] = useState<Partial<SendDocument>>(() => emptyForm(kind, linkedRecipient, linkedDocument));
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [lastResponse, setLastResponse] = useState<ApiResponse | null>(null);
@@ -77,7 +81,7 @@ export default function SendDocumentPage() {
   if (formFor.teamId !== activeTeam?.id || formFor.kind !== kind) {
     if (formFor.teamId !== activeTeam?.id) setSelectedCompanyId("");
     setFormFor({ teamId: activeTeam?.id, kind });
-    setFormData(emptyForm(kind, linkedRecipient));
+    setFormData(emptyForm(kind, linkedRecipient, linkedDocument));
     setPreviewHtml(null);
     setLastResponse(null);
   }
