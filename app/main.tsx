@@ -5,6 +5,7 @@ import {
   Building2,
   FileText,
   LayoutDashboard,
+  Network,
   Tag,
   Workflow,
 } from "lucide-react";
@@ -153,6 +154,15 @@ export default function Main({ children }: { children: React.ReactNode }) {
       href: "/labels",
       requiredPermission: "exchange.labels.read",
       order: 1,
+    });
+
+    registerMenuItem({
+      id: "developer.network-tools",
+      groupId: "developer",
+      title: t`Network tools`,
+      icon: Network,
+      href: "/network-tools",
+      order: 2,
     });
 
     registerMenuItem({
