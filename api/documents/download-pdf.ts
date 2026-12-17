@@ -6,11 +6,51 @@ import { actionFailure } from "@recommand/lib/utils";
 import type { UnofficialStatusCode } from "hono/utils/http-status";
 import type { AuthenticatedTeamContext, AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { describeRoute } from "hono-openapi";
+import { describeErrorResponse } from "@core/lib/api-docs";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
 import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
 import { documentPdfDownload } from "@peppol/utils/document-files";
 
 const server = new Server();
+
+const downloadPdfRouteDescription = describeRoute({
+    hide: true,
+    operationId: "downloadPdf",
+    description: "Download a document's PDF: the one its sender attached, a zip of them when the sender attached several, or a rendering when none is attached. The response is `application/pdf` or `application/zip`, not JSON.",
+    summary: "Download Document PDF",
+    tags: ["Documents"],
+    responses: {
+        "200": {
+            description: "Successfully downloaded the PDF",
+            content: {
+                "application/pdf": {
+                    schema: {
+                        type: "string",
+                        format: "binary",
+                    },
+                },
+                "application/zip": {
+                    schema: {
+                        type: "string",
+                        format: "binary",
+                    },
+                },
+            },
+            headers: {
+                "Content-Disposition": {
+                    description: "Offers the file as a download named after the document.",
+                    schema: {
+                        type: "string",
+                    },
+                },
+            },
+        },
+        ...describeErrorResponse(401, "Unauthorized"),
+        ...describeErrorResponse(404, "Document not found"),
+        ...describeErrorResponse(422, "This document has no PDF attached, and its type can't be rendered as one"),
+        ...describeErrorResponse(500, "Failed to download PDF"),
+    },
+});
 
 const downloadPdfParamSchema = z.object({
     teamId: z.string(),
@@ -31,7 +71,7 @@ const _downloadPdf = server.get(
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
     requirePermission("exchange.documents.read"),
-    describeRoute({ hide: true }),
+    downloadPdfRouteDescription,
     zodValidator("param", downloadPdfParamSchema),
     async (c: DownloadPdfContext) => {
         // Aborts when the client disconnects, so a PDF nobody waits for anymore isn't rendered
