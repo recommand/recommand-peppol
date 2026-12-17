@@ -2,10 +2,11 @@ import { PageTemplate } from "@core/components/page-template";
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { useTranslation } from "@core/hooks/use-translation";
 import { DirectorySearch } from "@peppol/components/network-tools/directory-search";
+import { ValidateXml } from "@peppol/components/network-tools/validate-xml";
 import { VerifyRecipient } from "@peppol/components/network-tools/verify-recipient";
 import { useSearchParams } from "react-router-dom";
 
-const TABS = ["verify", "directory"] as const;
+const TABS = ["verify", "directory", "validate"] as const;
 type Tab = (typeof TABS)[number];
 
 function parseTab(value: string | null): Tab {
@@ -20,6 +21,7 @@ export default function Page() {
   const description = {
     verify: t`Check whether a recipient can receive over Peppol before you send`,
     directory: t`Find a recipient's Peppol ID in the Peppol Directory`,
+    validate: t`Run a document through the same validation as sending, without sending it`,
   }[tab];
 
   const setTab = (next: Tab) => {
@@ -47,11 +49,15 @@ export default function Page() {
               <TabsTrigger value="directory" className="font-normal">
                 {t`Directory search`}
               </TabsTrigger>
+              <TabsTrigger value="validate" className="font-normal">
+                {t`Validate XML`}
+              </TabsTrigger>
             </TabsList>
           </div>
         </Tabs>
         {tab === "verify" && <VerifyRecipient />}
         {tab === "directory" && <DirectorySearch />}
+        {tab === "validate" && <ValidateXml />}
       </div>
     </PageTemplate>
   );
