@@ -52,7 +52,7 @@ function vatSchemeFor(country: string, schemes: VatSchemePolicy): string | null 
  * EL. Countries the code list has a VAT scheme for count too, whether or not they are in
  * our country list.
  */
-function countryOfVatPrefix(prefix: string): string | null {
+export function countryOfVatPrefix(prefix: string): string | null {
   const byPrefix = countryIdentifierRules.find((rules) => rules.vatPrefixes?.includes(prefix));
   if (byPrefix) return byPrefix.country;
   const known =
