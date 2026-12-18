@@ -1,12 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { company, send, useSendingPipeline } from "./utils/sending-pipeline";
 import { frenchInvoiceDocument } from "./e2e/documents";
+process.env.JWT_SECRET ??= "test_secret";
+
+const teams = await import("../data/teams");
+const companies = await import("../data/companies");
+const integration = await import("../data/integrations/auth");
+const { default: generate } = await import("../api/generate-document");
 
 const { facturXFranceCodec } = await import("@peppol/utils/type-repository/document-codecs/pdf/facturx-france");
-const { FRANCE_REGULATED_PROCESS_ID } = await import("@peppol/utils/type-repository/peppol/france-process");
+const { FRANCE_REGULATED_PROCESS_ID, FRANCE_NON_REGULATED_PROCESS_ID } = await import("@peppol/utils/type-repository/peppol/france-process");
 const fx = await import("../data/factur-x/client");
 const renderer = await import("../utils/tailwind-pdf");
 const recipient = await import("../data/recipient");
+const capabilities = await import("../data/recipient-capabilities");
 const identifiers = await import("../data/company-identifiers");
 const { validateXmlDocument } = await import("../data/validation/client");
 
@@ -132,6 +139,104 @@ describe("France Factur-X delivery", () => {
     expect(render.mock.calls[0][2]).not.toMatchObject({ pdfa: true });
     expect(embed).toHaveBeenCalledTimes(1);
     expect(recorded[0].document.xml).not.toContain("AttachmentBinaryObject");
+  });
+});
+
+describe("France Factur-X generation", () => {
+  const generateRequest = (body: unknown, accept = "application/json") =>
+    generate.request("/c_1/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-integration", Accept: accept },
+      body: JSON.stringify(body),
+    });
+  const { doctypeId: _doctypeId, ...selected } = request;
+  const body = { ...selected, documentProfile: "fr-factur-x-en16931" };
+
+  beforeEach(() => {
+    stub(integration, "verifyIntegrationJwt").mockResolvedValue({ teamId: "team_1", companyId: company.id });
+    stub(companies, "getCompanyById").mockResolvedValue({ ...company, teamId: "team_1" });
+    stub(teams, "getExtendedTeam").mockResolvedValue({ id: "team_1", isPlayground: true });
+  });
+
+  it("returns the PDF that send transmits, with its XML and French process", async () => {
+    const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
+    const render = stub(renderer, "renderTailwindTemplate");
+    const response = await generateRequest(body);
+    expect(response.status).toBe(200);
+    const json = await response.json() as any;
+    expect(json).toMatchObject({
+      format: "pdf",
+      documentProfile: "fr-factur-x-en16931",
+      documentType: "invoice",
+      doctypeId: facturXFranceCodec.peppol.docTypeId,
+      processId: FRANCE_REGULATED_PROCESS_ID,
+      file: { filename: "customer.pdf", mimeType: "application/pdf", content: hybrid.toString("base64") },
+    });
+    expect(json.warnings).toBeUndefined();
+    expect(render).not.toHaveBeenCalled();
+    expect(embed).toHaveBeenCalledWith(json.xml, Buffer.from("client layout"));
+    expect(validateDocument).toHaveBeenCalledWith(json.xml, facturXFranceCodec.peppol.docTypeId);
+    expect(json.xml).not.toContain(layout.embeddedDocument);
+    expect(json.xml).toContain(extra.embeddedDocument);
+
+    const sent = await send({ ...request, processId: FRANCE_REGULATED_PROCESS_ID });
+    expect(sent.status).toBe(200);
+    expect(recorded[0].document.xml).toBe(json.xml);
+
+    const pdf = await generateRequest(body, "application/pdf");
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("Content-Type")).toBe("application/pdf");
+    expect(pdf.headers.get("Content-Disposition")).toContain("customer.pdf");
+    expect(Buffer.from(await pdf.arrayBuffer())).toEqual(hybrid);
+    expect(sendAs4).toHaveBeenCalledTimes(1);
+    expect(await generateRequest(body, "application/xml")).toMatchObject({ status: 406 });
+  });
+
+  it("takes the process the recipient registered, as send does", async () => {
+    stub(fx, "embedFacturX").mockResolvedValue(hybrid);
+    const lookup = stub(capabilities, "getRecipientCapabilities").mockResolvedValue({
+      supportsDocType: (docTypeId: string) => docTypeId === facturXFranceCodec.peppol.docTypeId,
+      getProcessIds: async () => [FRANCE_NON_REGULATED_PROCESS_ID],
+    });
+    // A document that states no business process leaves the choice to the recipient.
+    const base = request.document as any;
+    const { businessProcess: _bp, ...countrySpecific } = base.countrySpecific;
+    const document = { ...base, countrySpecific };
+    const { processId: _processId, ...open } = body;
+    const json = await (await generateRequest({ ...open, document })).json() as any;
+    expect(json).toMatchObject({ format: "pdf", processId: FRANCE_NON_REGULATED_PROCESS_ID });
+    expect(lookup).toHaveBeenCalledTimes(1);
+
+    const { doctypeId: _id, processId: _process, ...profiled } = request;
+    const sent = await send({ ...profiled, document, documentProfile: "fr-factur-x-en16931" });
+    expect(sent.status).toBe(200);
+    expect(recorded[0].document.xml).toBe(json.xml);
+    expect(sendAs4.mock.calls[0][0]).toMatchObject({ processId: FRANCE_NON_REGULATED_PROCESS_ID });
+    expect(lookup).toHaveBeenCalledTimes(2);
+
+    // A named process leaves nothing to look up.
+    expect((await generateRequest({ ...open, document, processId: FRANCE_REGULATED_PROCESS_ID })).status).toBe(200);
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the inner XML for a request by technical identifiers", async () => {
+    const embed = stub(fx, "embedFacturX");
+    const response = await generateRequest(request);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ format: "cii", documentProfile: null });
+    expect(embed).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unverifiable PDF instead of returning XML", async () => {
+    stub(fx, "embedFacturX").mockResolvedValue(null);
+    stub(renderer, "renderTailwindTemplate").mockResolvedValue(Buffer.from("failed"));
+    expect((await generateRequest(body)).status).toBe(422);
+  });
+
+  it("is refused for a company outside the French regulated setup", async () => {
+    Object.assign(company, originalCompany);
+    stub(companies, "getCompanyById").mockResolvedValue({ ...company, teamId: "team_1" });
+    expect((await generateRequest(body)).status).toBe(400);
   });
 });
 

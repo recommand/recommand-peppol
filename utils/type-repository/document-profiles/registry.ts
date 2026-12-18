@@ -7,6 +7,7 @@ import {
   resolveDocumentProfile,
 } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import { facturXEn16931Codec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-en16931";
+import { ublEn16931CreditnoteCodec, ublEn16931InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/en16931";
 import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
 import { peppolUblBis3CreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-creditnote";
 import { peppolUblSelfbillingInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-self-billing-invoice";
@@ -52,6 +53,8 @@ export const documentCodecs: AnyDocumentCodec[] = [
   franceCdarCodec,
   peppolUblInvoiceResponseCodec,
   facturXEn16931Codec,
+  ublEn16931InvoiceCodec,
+  ublEn16931CreditnoteCodec,
 ];
 
 const codecsByKey = new Map(documentCodecs.map((codec) => [codec.key, codec]));
