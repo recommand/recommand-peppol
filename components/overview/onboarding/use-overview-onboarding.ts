@@ -171,10 +171,7 @@ export function useOverviewOnboarding(teamId: string): {
     const skipped = new Set(
       completedSteps.filter((step) => step.teamId === teamId).map((step) => step.stepId)
     );
-    const signUpSteps = signUpRegistry.filter(
-      (step) =>
-        step.scope === "team" && !step.checklist?.hidden && !(facts.isPlayground && step.checklist?.hiddenInPlayground)
-    );
+    const signUpSteps = signUpRegistry.filter((step) => step.scope === "team" && !step.checklist?.hidden);
     const unverifiedCompanies = facts.companies.filter(
       (company) =>
         getCompanyVerificationState(
