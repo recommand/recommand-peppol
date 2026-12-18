@@ -21,12 +21,14 @@ import {
 import { normalizePeppolAddress } from "@peppol/utils/parsing/peppol-address";
 import {
   DocumentType,
+  documentProfilesGuide,
   documentRequestSchema,
   documentTypeSchema,
   sendDocumentBaseShape,
   generationProfileSchema,
   visualPdfSchema,
 } from "@peppol/utils/parsing/send-document";
+import { documentTypeProfileSchema } from "@peppol/utils/type-repository/document-profiles/schema";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
 import { assertSendingSupported } from "@peppol/utils/pipelines/sending/sending-policy";
 import { prepareJsonDocument } from "@peppol/utils/pipelines/sending/prepare-json-document";
@@ -55,6 +57,15 @@ const generateDocumentTypes = documentTypeSchema.options.filter(
     type !== DocumentType.XML,
 );
 
+const generationProfileDescription = (type: DocumentType) =>
+  [
+    "Select an exact profile for this document type.",
+    type === DocumentType.INVOICE || type === DocumentType.CREDIT_NOTE
+      ? "Use factur-x-en16931 for a verified Factur-X / ZUGFeRD PDF."
+      : "",
+    `Omit doctypeId when selecting a profile. See ${documentProfilesGuide}.`,
+  ].filter(Boolean).join(" ");
+
 const { email: _email, ...generateBaseShape } = {
   ...sendDocumentBaseShape,
   documentProfile: generationProfileSchema.optional().openapi({
@@ -71,6 +82,11 @@ const generateSchema = documentRequestSchema(
   generateBaseShape,
   generateDocumentTypes,
   "GenerateRequest",
+  (type) => ({
+    documentProfile: documentTypeProfileSchema("generate", type)
+      .optional()
+      .openapi({ description: generationProfileDescription(type) }),
+  }),
 ).openapi({
   description: "The document to generate, as for sending it, without the email delivery options or a raw XML document.",
 });
