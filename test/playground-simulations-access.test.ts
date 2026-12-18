@@ -48,6 +48,10 @@ const runs: [string, () => Promise<unknown>][] = [
     "an Invoice Response",
     () => simulations.simulateInvoiceResponse({ teamId: "team_under_test", status: "paid", runRules: true }),
   ],
+  [
+    "a delivery failure",
+    () => simulations.armDeliveryFailure({ teamId: "team_under_test", companyId: "c_1", failure: "transport" }),
+  ],
 ];
 
 const refusedTeams: [string, TeamExtension | null][] = [

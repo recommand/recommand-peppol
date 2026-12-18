@@ -26,6 +26,7 @@ import {
   type SampleDocumentKey,
   type SimulatedClarification,
 } from "./sample-documents";
+import { ARMED_OUTCOME, type SimulatedDeliveryFailure } from "./delivery-failures";
 
 /** The error code a team that cannot run simulations gets, whatever the simulation. */
 export const SIMULATION_NOT_AVAILABLE = "simulation_not_available";
@@ -452,6 +453,42 @@ export async function simulateInvoiceResponse(input: SimulateInvoiceResponseInpu
     },
     runRules: input.runRules,
     webhookEvents: webhookEventNames(received.publishedEventTypes),
+  });
+  return await getSimulation(input.teamId, simulation.id);
+}
+
+export type ArmDeliveryFailureInput = {
+  teamId: string;
+  companyId: string;
+  failure: SimulatedDeliveryFailure;
+  /** Fail only the send of the document with this number, instead of the next send. */
+  documentNumber?: string;
+};
+
+/**
+ * Makes a coming Peppol send from the company fail: its next send, or the send of
+ * the named document. That send is accepted, and its delivery then fails as the
+ * access point reports it, firing document.delivery_status_changed. Only that send
+ * fails; the sends after it are delivered as usual.
+ */
+export async function armDeliveryFailure(input: ArmDeliveryFailureInput) {
+  await assertCanSimulate(input.teamId);
+  const company = await getSimulationCompany(input.teamId, input.companyId);
+  const documentNumber = input.documentNumber?.trim() || null;
+  const simulation = await recordSimulation({
+    teamId: input.teamId,
+    companyId: company.id,
+    type: "delivery_failure",
+    outcome: ARMED_OUTCOME,
+    details: {
+      failure: input.failure,
+      documentNumber,
+      summary: documentNumber ? `${input.failure} · ${documentNumber}` : `${input.failure} · next send`,
+    },
+    // The failure is reported as an access point reports it, which always runs the
+    // team's rules.
+    runRules: true,
+    webhookEvents: [],
   });
   return await getSimulation(input.teamId, simulation.id);
 }

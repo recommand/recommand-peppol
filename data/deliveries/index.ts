@@ -20,6 +20,7 @@ import { runEmailFallbackForDocument } from "./email-fallback-db";
 import {
   attachDeliveries,
   deliveryStatusMoves,
+  type DeliveryFailure,
   type DeliveryRow,
   type DocumentDelivery,
   type ProviderDeliveryReport,
@@ -207,7 +208,8 @@ async function applyReportToDelivery(
   report: Pick<
     ProviderDeliveryReport,
     "status" | "failure" | "eventId" | "eventType" | "payload" | "providerTransactionId"
-  >
+  >,
+  options: { alert?: boolean } = {}
 ): Promise<boolean> {
   if (!deliveryStatusMoves(delivery.status, report.status)) {
     return false;
@@ -312,7 +314,7 @@ async function applyReportToDelivery(
     },
   });
   if (report.status === "failed") {
-    sendSystemAlert(
+    if (options.alert !== false) sendSystemAlert(
       "Document Delivery Failed",
       `The ${delivery.channel} delivery of document ${document.id} (transaction ${moved.updated.providerTransactionId}) failed after the provider had accepted it.\n` +
         `${report.failure?.providerCode ?? "no code"} ${report.failure?.category ?? "other"}: ${report.failure?.message ?? "no error details"}`,
@@ -326,6 +328,44 @@ async function applyReportToDelivery(
     }
   }
   return true;
+}
+
+/**
+ * Fails the pending Peppol delivery of a playground document, as a report from the
+ * access point would: the delivery moves to `failed` with the given reason, the
+ * document's owner is told, and an email fallback goes out. Nobody at Recommand is
+ * alerted, since nothing went wrong. Returns false when the document has no pending
+ * Peppol delivery.
+ */
+export async function applySimulatedDeliveryFailure(
+  documentId: string,
+  failure: DeliveryFailure
+): Promise<boolean> {
+  const found = await findDelivery(
+    and(
+      eq(documentDeliveries.transmittedDocumentId, documentId),
+      eq(documentDeliveries.channel, "peppol"),
+      eq(documentDeliveries.status, "pending")
+    )!
+  );
+  if (!found) {
+    return false;
+  }
+  return await applyReportToDelivery(
+    found.delivery,
+    found.document,
+    {
+      status: "failed",
+      failure,
+      // A simulated send has no provider transaction. The id only matters when a
+      // report recovers a send that never went out, and this one did.
+      providerTransactionId: found.delivery.providerTransactionId ?? "",
+      eventId: null,
+      eventType: "playground.simulated_failure",
+      payload: { simulated: true },
+    },
+    { alert: false }
+  );
 }
 
 /**

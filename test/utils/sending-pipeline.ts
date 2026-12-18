@@ -20,6 +20,7 @@ const metrics = await import("../../utils/metrics");
 const validation = await import("../../utils/pipelines/sending/validate-document");
 const recording = await import("../../data/record-outgoing-document");
 const accessPoints = await import("../../data/access-point-providers");
+const deliveryFailures = await import("../../data/playground/delivery-failures");
 
 export const SENDER = { scheme: "0208", identifier: "1234567894" };
 
@@ -92,6 +93,8 @@ export function useSendingPipeline(options: { transmission: () => unknown }) {
       return { id: options.id, deliveries: [] } as any;
     });
     stub(metrics, "recordSendDocumentDelivery").mockImplementation(() => {});
+    // No playground delivery failure is armed unless a test arms one.
+    stub(deliveryFailures, "claimArmedDeliveryFailure").mockResolvedValue(null);
   });
 
   afterEach(() => {

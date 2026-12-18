@@ -12,6 +12,13 @@ import {
   type SentDocumentEmail,
 } from "@peppol/data/email/send-document-emails";
 import { playgroundEmailSender } from "@peppol/data/playground/email";
+import {
+  claimArmedDeliveryFailure,
+  releaseArmedDeliveryFailure,
+  settleArmedDeliveryFailure,
+  type ArmedDeliveryFailure,
+} from "@peppol/data/playground/delivery-failures";
+import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { getPlaygroundMemberAddresses } from "@peppol/data/playground/email-db";
 import {
   PlaygroundDocumentNotSupportedError,
@@ -76,6 +83,9 @@ export async function sendingPipeline(c: SendingContext) {
     // in the send itself is reported the same way as one the access point reports
     // afterwards.
     let peppolFailureCategory: DeliveryFailureCategory | null = null;
+    // A delivery failure a playground simulation armed for this send: the document is
+    // accepted, and the failure is reported once it is recorded.
+    let armedFailure: ArmedDeliveryFailure | null = null;
     if (recipientAddress !== null) {
       if (prepared.peppolRoutingFailure) {
         // The recipient receives nothing this document can be written as, so the
@@ -97,32 +107,45 @@ export async function sendingPipeline(c: SendingContext) {
         peppolFailureCategory = "recipient_not_found";
       } else if (isPlayground && !useTestNetwork) {
         channelAttempted = true;
-        try {
-          await simulateSendAs4({
-            senderId: senderAddress,
-            receiverId: recipientAddress,
-            docTypeId: prepared.docTypeId,
-            processId: prepared.processId,
-            countryC1: company.country,
-            body: prepared.body,
-            contentType: prepared.contentType,
-            playgroundTeamId: team.id,
-          });
+        // A simulation that cannot be read must not stop the send: it goes out as usual.
+        armedFailure = await claimArmedDeliveryFailure({
+          teamId: team.id,
+          companyId: company.id,
+          documentNumber: playgroundDocumentNumber(prepared),
+        }).catch((error) => {
+          console.error("Failed to claim an armed delivery failure:", error);
+          return null;
+        });
+        if (armedFailure) {
           sentPeppol = true;
-        } catch (error) {
-          console.error("Failed to simulate send as4:", error);
-          peppolFailure =
-            error instanceof Error
-              ? error.message
-              : "No additional context available, please contact support@recommand.eu if you could use our help.";
-          peppolFailureCategory =
-            error instanceof PlaygroundRecipientNotFoundError
-              ? "recipient_not_found"
-              : error instanceof PlaygroundDocumentNotSupportedError
-                ? "document_not_supported"
-                : "transport";
-          // Any other failure may come after the simulation delivered the document
-          outcomeUnknown ||= peppolFailureCategory === "transport";
+        } else {
+          try {
+            await simulateSendAs4({
+              senderId: senderAddress,
+              receiverId: recipientAddress,
+              docTypeId: prepared.docTypeId,
+              processId: prepared.processId,
+              countryC1: company.country,
+              body: prepared.body,
+              contentType: prepared.contentType,
+              playgroundTeamId: team.id,
+            });
+            sentPeppol = true;
+          } catch (error) {
+            console.error("Failed to simulate send as4:", error);
+            peppolFailure =
+              error instanceof Error
+                ? error.message
+                : "No additional context available, please contact support@recommand.eu if you could use our help.";
+            peppolFailureCategory =
+              error instanceof PlaygroundRecipientNotFoundError
+                ? "recipient_not_found"
+                : error instanceof PlaygroundDocumentNotSupportedError
+                  ? "document_not_supported"
+                  : "transport";
+            // Any other failure may come after the simulation delivered the document
+            outcomeUnknown ||= peppolFailureCategory === "transport";
+          }
         }
       } else {
         channelAttempted = true;
@@ -249,11 +272,27 @@ export async function sendingPipeline(c: SendingContext) {
         // was accepted; it is kept with the document in case the access point
         // reports the transmission failed later.
         emailFallback: emailFallbackRequest(input.email,
-          pendingHandover || (sentPeppol && expectsReport),
+          pendingHandover || (sentPeppol && (expectsReport || armedFailure !== null)),
           emailOptions, prepared),
+        simulatedOutcomePending: armedFailure !== null,
       },
       originalPayload: prepared.originalPayload,
+    }).catch(async (error) => {
+      // The send never happened, so the failure waits for the next one.
+      if (armedFailure) {
+        await releaseArmedDeliveryFailure(armedFailure).catch((releaseError) =>
+          console.error("Failed to re-arm a delivery failure:", releaseError),
+        );
+      }
+      throw error;
     });
+    if (armedFailure) {
+      // The document is recorded and accepted: a simulation that cannot be reported
+      // leaves its delivery pending instead of failing the request.
+      await settleArmedDeliveryFailure(armedFailure, transmittedDocument.id).catch((error) =>
+        console.error("Failed to report a simulated delivery failure:", error),
+      );
+    }
 
     if (pendingHandover) {
       throw new SendingFailure(
@@ -385,3 +424,14 @@ async function isRecipientUnregistered(options: {
 }
 
 export default sendingPipeline;
+
+/** The number of the document being sent, which a delivery failure can be armed for. */
+function playgroundDocumentNumber(prepared: { type: string; parsed: unknown }): string | null {
+  const documentType = getDocumentType(prepared.type as any);
+  if (!documentType || !prepared.parsed) return null;
+  try {
+    return documentType.extractDocumentNumber(prepared.parsed as any) ?? null;
+  } catch {
+    return null;
+  }
+}

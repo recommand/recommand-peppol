@@ -5,6 +5,7 @@ import {
   buildMessageLevelResponse,
   buildSampleDocument,
 } from "../data/playground/sample-documents";
+import { buildOutgoingDocumentDeliveries } from "../data/outgoing-document-row";
 import { parseMessageLevelResponseFromXML } from "../utils/parsing/message-level-response/from-xml";
 import { peppolUblBis3InvoiceCodec } from "../utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
 import { peppolUblBis3CreditnoteCodec } from "../utils/type-repository/document-codecs/ubl/peppol-bis-billing-creditnote";
@@ -87,5 +88,25 @@ describe("a simulated Invoice Response", () => {
     expect(response.documentReference.id).toBe("PB-2026-001");
     expect(response.sender.name).toBe("Atelier Verbeke BV");
     expect(response.clarifications[0]).toMatchObject({ type: "reason", code: "references_incorrect" });
+  });
+});
+
+describe("a playground send whose outcome a simulation decides", () => {
+  it("is recorded as a pending Peppol delivery without a provider", () => {
+    const [row] = buildOutgoingDocumentDeliveries({
+      transmittedDocumentId: "doc_1",
+      teamId: "team_1",
+      company: { id: "cmp_1", accessPointProvider: "recommand-ap1" },
+      document: { receiverId: "0208:0478221975" },
+      delivery: {
+        kind: "peppol",
+        sentPeppol: true,
+        emailRecipients: [],
+        as4Response: null,
+        simulatedOutcomePending: true,
+      },
+      useTestNetwork: false,
+    });
+    expect(row).toMatchObject({ channel: "peppol", status: "pending", provider: null });
   });
 });

@@ -5,7 +5,9 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
+import { SIMULATED_DELIVERY_FAILURES } from "@peppol/data/playground/delivery-failures";
 import {
+  armDeliveryFailure,
   listSimulations,
   simulateIncomingDocument,
   simulateInvoiceResponse,
@@ -249,7 +251,51 @@ const _simulateInvoiceResponse = server.post(
   }
 );
 
+const deliveryFailureBody = z.object({
+  companyId: z.string().openapi({ description: "The playground company whose send fails." }),
+  failure: z.enum(SIMULATED_DELIVERY_FAILURES).openapi({
+    description:
+      "How the send fails: `transport` (the receiving access point cannot be reached), `recipient_rejected` (it refuses the message) or `unknown_outcome` (the delivery stays pending).",
+  }),
+  documentNumber: z.string().trim().min(1).max(200).optional().openapi({
+    description: "Fail only the send of the document with this number. Leave it out to fail the company's next send.",
+    examples: ["INV-2026-0042"],
+  }),
+});
+
+const _armDeliveryFailure = server.post(
+  "/:teamId/playground/simulations/delivery-failure",
+  requireIntegrationSupportedTeamAccess(),
+  requirePermission("exchange.documents.send"),
+  describeRoute({
+    hide: true,
+    operationId: "simulateDeliveryFailure",
+    summary: "Simulate a Delivery Failure",
+    description:
+      "Makes a coming Peppol send from the company fail: its next send, or the send of the named document. The send itself succeeds with a pending delivery, which then fails as the access point reports it: the delivery is recorded as `failed` with the failure category, and `document.delivery_status_changed` fires. With `unknown_outcome` the delivery stays pending. Only that send fails.",
+    tags: ["Playgrounds"],
+    responses: {
+      ...describeSuccessResponse("The failure waits for its send", z.object({ simulation: simulationResponse })),
+      ...describeErrorResponse(400, "Invalid request data"),
+      ...describeErrorResponse(401, "Unauthorized"),
+      ...notAvailable,
+    },
+  }),
+  zodValidator("param", teamParam),
+  zodValidator("json", deliveryFailureBody),
+  async (c) => {
+    try {
+      const body = c.req.valid("json");
+      const simulation = await armDeliveryFailure({ teamId: c.var.team.id, ...body });
+      return c.json(actionSuccess({ simulation: serializeSimulation(simulation) }));
+    } catch (error) {
+      return simulationFailure(c, error);
+    }
+  }
+);
+
 export type PlaygroundSimulations =
+  | typeof _armDeliveryFailure
   | typeof _listSimulations
   | typeof _simulateIncomingDocument
   | typeof _simulateMessageLevelResponse
