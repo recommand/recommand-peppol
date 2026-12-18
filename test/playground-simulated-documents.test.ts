@@ -2,11 +2,9 @@ import { describe, expect, it } from "bun:test";
 import type { Company } from "@peppol/data/companies";
 import {
   buildInvoiceResponse,
-  buildMessageLevelResponse,
   buildSampleDocument,
 } from "../data/playground/sample-documents";
 import { buildOutgoingDocumentDeliveries } from "../data/outgoing-document-row";
-import { parseMessageLevelResponseFromXML } from "../utils/parsing/message-level-response/from-xml";
 import { peppolUblBis3InvoiceCodec } from "../utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
 import { peppolUblBis3CreditnoteCodec } from "../utils/type-repository/document-codecs/ubl/peppol-bis-billing-creditnote";
 import { peppolUblInvoiceResponseCodec } from "../utils/type-repository/document-codecs/ubl/peppol-bis-invoice-response";
@@ -45,30 +43,6 @@ describe("sample documents", () => {
   it("are a Peppol BIS credit note when asked for one", () => {
     const built = buildSampleDocument("creditNote", { ...addresses, buyer });
     expect(detectPeppolCodec(built.xml)?.key).toBe(peppolUblBis3CreditnoteCodec.key);
-  });
-});
-
-describe("a simulated message level response", () => {
-  const envelope = { senderId: "0208:0478221975", receiverId: "0208:0999000030", envelopeId: "env-1" };
-
-  it("states the broken rules of a rejection, and still reads as the MLR it is", () => {
-    const built = buildMessageLevelResponse({
-      ...envelope,
-      responseCode: "RE",
-      lineResponses: [{ ruleCode: "BR-CO-15", description: "Totals do not add up." }],
-    });
-    expect(built.xml).toContain("<cbc:Description>[BR-CO-15] Totals do not add up.</cbc:Description>");
-    expect(built.xml).toContain("<cbc:StatusReasonCode>BV</cbc:StatusReasonCode>");
-    expect(parseMessageLevelResponseFromXML(built.xml)).toMatchObject({ responseCode: "RE", envelopeId: "env-1" });
-  });
-
-  it("leaves the rules out of an acceptance", () => {
-    const built = buildMessageLevelResponse({
-      ...envelope,
-      responseCode: "AP",
-      lineResponses: [{ ruleCode: "BR-CO-15", description: "Totals do not add up." }],
-    });
-    expect(built.xml).not.toContain("LineResponse");
   });
 });
 

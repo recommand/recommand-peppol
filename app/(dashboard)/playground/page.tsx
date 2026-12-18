@@ -20,7 +20,7 @@ import {
 } from "@peppol/lib/client/playground-simulations";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { Download, FileCheck2, MessageSquareReply, Unplug, type LucideIcon } from "lucide-react";
+import { Download, FileCheck2, Unplug, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate } from "react-router-dom";
 
@@ -140,23 +140,6 @@ function Simulations({ teamId }: { teamId: string }) {
             sample: settings.sample,
             runRules: settings.runRules,
           },
-        });
-        return (await response.json()) as ApiResult;
-      },
-    },
-    {
-      type: "message_level_response",
-      icon: MessageSquareReply,
-      title: t`Message Level Response`,
-      description: t`The receiving access point answers the company's last sent document with an MLR: accepted, or rejected with rule codes.`,
-      options: [
-        { value: "AP", label: t`Accepted` },
-        { value: "RE", label: t`Rejected · BR-CO-15` },
-      ],
-      run: async (teamId, settings, option) => {
-        const response = await simulationsClient[":teamId"].playground.simulations["message-level-response"].$post({
-          param: { teamId },
-          json: { companyId: settings.companyId, responseCode: option as "AP" | "RE", runRules: settings.runRules },
         });
         return (await response.json()) as ApiResult;
       },
@@ -374,7 +357,6 @@ function RecentSimulations({ simulations }: { simulations: PlaygroundSimulation[
   const { t, language } = useTranslation();
   const typeTitles: Record<PlaygroundSimulationType, string> = {
     incoming_document: t`Incoming document`,
-    message_level_response: t`Message Level Response`,
     invoice_response: t`Invoice Response`,
     delivery_failure: t`Delivery failure`,
   };
@@ -425,8 +407,6 @@ function SimulationOutcome({ simulation }: { simulation: PlaygroundSimulation })
   const { t } = useTranslation();
   const labels: Record<string, string> = {
     received: t`Received`,
-    accepted: t`Accepted`,
-    rejected: t`Rejected`,
     AB: t`Acknowledged`,
     IP: t`In process`,
     UQ: t`Under query`,
@@ -439,7 +419,7 @@ function SimulationOutcome({ simulation }: { simulation: PlaygroundSimulation })
     recipient_rejected: t`Failed`,
     unknown_outcome: t`Pending`,
   };
-  const attention = ["rejected", "RE", "UQ", "transport", "recipient_rejected"].includes(simulation.outcome);
+  const attention = ["RE", "UQ", "transport", "recipient_rejected"].includes(simulation.outcome);
   const waiting = ["armed", "unknown_outcome"].includes(simulation.outcome);
   return (
     <StatusLabel tone={attention ? "attention" : "normal"} shape={waiting ? "half" : "filled"}>
@@ -460,7 +440,7 @@ function SimulationSubject({ simulation }: { simulation: PlaygroundSimulation })
         to={`/documents/${simulation.documentId}`}
         className="text-foreground underline-offset-4 hover:underline"
       >
-        {simulation.documentNumber ?? (simulation.type === "message_level_response" ? t`MLR` : simulation.documentId)}
+        {simulation.documentNumber ?? simulation.documentId}
       </Link>,
     );
   }

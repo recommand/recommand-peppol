@@ -1564,7 +1564,6 @@ Delivery failure,Échec de livraison
 In process,En cours de traitement
 Incoming document,Document entrant
 Invoice · 3 lines,Facture · 3 lignes
-MLR,MLR
 No simulations yet. Run one above to see what your integration receives.,Aucune simulation pour l'instant. Lancez-en une ci-dessus pour voir ce que reçoit votre intégration.
 Outcome never confirmed,Résultat jamais confirmé
 Outcome,Résultat
@@ -1572,7 +1571,6 @@ Paid,Payé
 Playground company,Entreprise du playground
 Playground data never reaches the Peppol network,Les données du playground n'atteignent jamais le réseau Peppol
 Recent simulations,Simulations récentes
-Rejected · BR-CO-15,Rejeté · BR-CO-15
 Run my rules and webhooks,Exécuter mes règles et webhooks
 Run simulation,Lancer la simulation
 Running…,En cours…
@@ -1581,7 +1579,6 @@ Simulate what the network does to your integration\, without the network,Simulez
 Simulation ran: {0},Simulation lancée : {0}
 The company's next send fails at the receiving access point\, so you can test alerts and retries end to end.,Le prochain envoi de l'entreprise échoue au point d'accès destinataire\, pour tester vos alertes et nouvelles tentatives de bout en bout.
 The company's next send will fail.,Le prochain envoi de l'entreprise échouera.
-The receiving access point answers the company's last sent document with an MLR: accepted\, or rejected with rule codes.,Le point d'accès destinataire répond au dernier document envoyé par l'entreprise avec une MLR : accepté\, ou rejeté avec des codes de règle.
 The simulation failed.,La simulation a échoué.
 This playground is connected to the Peppol test network\, where documents and responses come from real test access points. Simulations are only available in a playground that is not connected to the test network.,Ce playground est connecté au réseau de test Peppol\, où les documents et réponses proviennent de vrais points d'accès de test. Les simulations ne sont disponibles que dans un playground qui n'est pas connecté au réseau de test.
 Under query,En question

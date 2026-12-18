@@ -3923,7 +3923,6 @@
       "schema": "public",
       "values": [
         "incoming_document",
-        "message_level_response",
         "invoice_response",
         "delivery_failure"
       ]

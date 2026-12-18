@@ -1175,7 +1175,6 @@ export const documentDownloadLinks = pgTable(
 // a delivery that fails. Only playground teams that simulate the network have them.
 export const playgroundSimulationTypes = [
   "incoming_document",
-  "message_level_response",
   "invoice_response",
   "delivery_failure",
 ] as const;
@@ -1202,8 +1201,8 @@ export const playgroundSimulations = pgTable(
       .references(() => companies.id, { onDelete: "cascade" })
       .notNull(),
     type: playgroundSimulationTypeEnum("type").notNull(),
-    // What happened, in the simulation's own terms: `received`, `accepted`,
-    // `rejected`, an Invoice Response status code, or a delivery failure category.
+    // What happened, in the simulation's own terms: `received`, an Invoice Response
+    // status code, or a delivery failure category.
     outcome: text("outcome").notNull(),
     documentId: text("document_id").references(() => transmittedDocuments.id, {
       onDelete: "set null",
@@ -1211,8 +1210,8 @@ export const playgroundSimulations = pgTable(
     relatedDocumentId: text("related_document_id").references(() => transmittedDocuments.id, {
       onDelete: "set null",
     }),
-    // The simulation's inputs, such as the counterparty or the rule codes of a
-    // rejection, as the page shows them.
+    // The simulation's inputs, such as the counterparty or the Invoice Response
+    // status, as the page shows them.
     details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
     // Whether the team's rules ran, and the webhook events the simulation published.
     runRules: boolean("run_rules").notNull(),

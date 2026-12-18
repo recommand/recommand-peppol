@@ -18,10 +18,8 @@ import { db } from "@recommand/db";
 import { alias } from "drizzle-orm/pg-core";
 import { and, desc, eq, exists, inArray, isNotNull, notInArray } from "drizzle-orm";
 import { getInvoiceResponseStatusCodeByKey, type InvoiceResponseStatusKey } from "@peppol/utils/invoice-responses";
-import type { MessageLevelLineResponse } from "@peppol/utils/parsing/message-level-response/to-xml";
 import {
   buildInvoiceResponse,
-  buildMessageLevelResponse,
   buildSampleDocument,
   type SampleDocumentKey,
   type SimulatedClarification,
@@ -308,66 +306,6 @@ async function receiveResponse(
     playgroundTeamId: teamId,
     announce: runRules,
   });
-}
-
-export const DEFAULT_RULE_VIOLATIONS: MessageLevelLineResponse[] = [
-  {
-    ruleCode: "BR-CO-15",
-    description:
-      "Invoice total amount with VAT (BT-112) = Invoice total amount without VAT (BT-109) + Invoice total VAT amount (BT-110).",
-  },
-];
-
-export type SimulateMessageLevelResponseInput = {
-  teamId: string;
-  documentId?: string;
-  companyId?: string;
-  responseCode: "AP" | "RE";
-  /** The rules a rejected document broke. A rejection without them gets BR-CO-15. */
-  ruleViolations?: MessageLevelLineResponse[];
-  runRules: boolean;
-};
-
-/**
- * The receiving access point answers a sent document with a message level response.
- * It arrives as an MLR from another access point does: received by the sending
- * company and announced with document.received. As in production, it does not change
- * the sent document's delivery status.
- */
-export async function simulateMessageLevelResponse(input: SimulateMessageLevelResponseInput) {
-  await assertCanSimulate(input.teamId);
-  const sent = await findSentDocument(input.teamId, input);
-  const ruleViolations =
-    input.responseCode === "RE"
-      ? input.ruleViolations && input.ruleViolations.length > 0
-        ? input.ruleViolations
-        : DEFAULT_RULE_VIOLATIONS
-      : [];
-  const built = buildMessageLevelResponse({
-    senderId: sent.receiverId,
-    receiverId: sent.senderId,
-    envelopeId: sent.envelopeId ?? sent.id,
-    responseCode: input.responseCode,
-    lineResponses: ruleViolations,
-  });
-  const received = await receiveResponse(input.teamId, sent, built, input.runRules);
-
-  const simulation = await recordSimulation({
-    teamId: input.teamId,
-    companyId: sent.companyId,
-    type: "message_level_response",
-    outcome: input.responseCode === "AP" ? "accepted" : "rejected",
-    documentId: received.transmittedDocumentId,
-    relatedDocumentId: sent.id,
-    details: {
-      responseCode: input.responseCode,
-      ruleCodes: ruleViolations.map((violation) => violation.ruleCode),
-      summary: [input.responseCode, ...ruleViolations.map((violation) => violation.ruleCode)].join(" · "),
-    },
-    runRules: input.runRules,
-    webhookEvents: webhookEventNames(received.publishedEventTypes),
-  });
-  return await getSimulation(input.teamId, simulation.id);
 }
 
 /** What a buyer typically says with a status, for a status that needs a clarification. */
