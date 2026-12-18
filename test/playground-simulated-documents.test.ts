@@ -1,0 +1,42 @@
+import { describe, expect, it } from "bun:test";
+import type { Company } from "@peppol/data/companies";
+import { buildSampleDocument } from "../data/playground/sample-documents";
+import { peppolUblBis3InvoiceCodec } from "../utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
+import { peppolUblBis3CreditnoteCodec } from "../utils/type-repository/document-codecs/ubl/peppol-bis-billing-creditnote";
+import { detectPeppolCodec } from "../utils/type-repository/peppol";
+
+// The documents a playground simulation delivers are written by the same writers as
+// real ones, so the receiving side reads them as it reads documents from the network.
+
+const buyer = {
+  name: "Playground Bakery BV",
+  address: "Bakkerstraat 1",
+  city: "Gent",
+  postalCode: "9000",
+  country: "BE",
+  vatNumber: "BE0999000030",
+} as Company;
+
+const addresses = { senderId: "0208:0750000040", receiverId: "0208:0999000030" };
+
+describe("sample documents", () => {
+  it("are a Peppol BIS invoice from the counterparty to the company", () => {
+    const built = buildSampleDocument("invoice", { ...addresses, buyer });
+    expect(detectPeppolCodec(built.xml)?.key).toBe(peppolUblBis3InvoiceCodec.key);
+    const invoice = peppolUblBis3InvoiceCodec.decode(built.xml) as any;
+    expect(invoice.seller.vatNumber).toBe("BE0750000040");
+    expect(invoice.buyer.name).toBe("Playground Bakery BV");
+    expect(invoice.lines).toHaveLength(3);
+  });
+
+  it("give the seller a VAT number when its address carries none", () => {
+    const built = buildSampleDocument("invoice", { ...addresses, senderId: "0088:5790000435975", buyer });
+    const invoice = peppolUblBis3InvoiceCodec.decode(built.xml) as any;
+    expect(invoice.seller.vatNumber).toBe("BE0750000040");
+  });
+
+  it("are a Peppol BIS credit note when asked for one", () => {
+    const built = buildSampleDocument("creditNote", { ...addresses, buyer });
+    expect(detectPeppolCodec(built.xml)?.key).toBe(peppolUblBis3CreditnoteCodec.key);
+  });
+});

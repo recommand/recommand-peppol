@@ -1,0 +1,105 @@
+import type { Company } from "@peppol/data/companies";
+import { peppolUblBis3CreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-creditnote";
+import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
+import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
+import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { ulid } from "ulid";
+
+export const SAMPLE_DOCUMENT_KEYS = ["invoice", "creditNote"] as const;
+export type SampleDocumentKey = (typeof SAMPLE_DOCUMENT_KEYS)[number];
+
+const BILLING_PROCESS_ID = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
+
+/** The Belgian VAT number of the sample seller when its address does not give one. */
+const FALLBACK_SELLER_VAT_NUMBER = "BE0750000040";
+
+/**
+ * The seller's VAT number: the one the sender's address gives for a Belgian enterprise
+ * number (0208) or VAT number (9925), or else a fixed one. A standard-rated invoice
+ * needs the seller's VAT number (BR-S-02), whatever address it comes from.
+ */
+function sellerVatNumber(senderId: string): string {
+  const [scheme, identifier = ""] = senderId.split(":");
+  if (scheme === "0208" && /^\d{10}$/.test(identifier)) return `BE${identifier}`;
+  if (scheme === "9925") return identifier.toUpperCase();
+  return FALLBACK_SELLER_VAT_NUMBER;
+}
+
+function isoDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * A realistic document from a simulated supplier to one of the team's companies, as
+ * the supplier's access point would deliver it: Peppol BIS Billing 3.0 UBL.
+ */
+export function buildSampleDocument(
+  key: SampleDocumentKey,
+  context: { senderId: string; receiverId: string; buyer: Company },
+): { xml: string; docTypeId: string; processId: string } {
+  const issueDate = new Date();
+  const dueDate = new Date(issueDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const number = `SIM-${ulid().slice(-8)}`;
+  const party = {
+    seller: {
+      name: "Simulated Supplier BV",
+      street: "Simulatiestraat 1",
+      street2: null,
+      city: "Gent",
+      postalZone: "9000",
+      country: "BE",
+      vatNumber: sellerVatNumber(context.senderId),
+    },
+    buyer: {
+      name: context.buyer.name,
+      street: context.buyer.address,
+      street2: null,
+      city: context.buyer.city,
+      postalZone: context.buyer.postalCode,
+      country: context.buyer.country,
+      vatNumber: context.buyer.vatNumber,
+    },
+  };
+  const lines = [
+    { name: "Bread flour, 25 kg", quantity: "10", unitCode: "C62", netPriceAmount: "32.00", vat: { category: "S", percentage: "6.00" } },
+    { name: "Baking paper, roll", quantity: "20", unitCode: "C62", netPriceAmount: "31.50", vat: { category: "S", percentage: "21.00" } },
+    { name: "Delivery", quantity: "1", unitCode: "C62", netPriceAmount: "80.00", vat: { category: "S", percentage: "21.00" } },
+  ];
+  const encodeContext = {
+    senderAddress: context.senderId,
+    recipientAddress: context.receiverId,
+    processId: BILLING_PROCESS_ID,
+    isDocumentValidationEnforced: false,
+  };
+
+  if (key === "creditNote") {
+    const creditNote = creditNoteDocumentType.documentSchema.parse({
+      creditNoteNumber: number,
+      issueDate: isoDate(issueDate),
+      currency: "EUR",
+      ...party,
+      note: "Credit for the returned baking paper.",
+      lines: [lines[1]],
+    });
+    return {
+      xml: peppolUblBis3CreditnoteCodec.encode(creditNote, encodeContext),
+      docTypeId: peppolUblBis3CreditnoteCodec.peppol.docTypeId,
+      processId: BILLING_PROCESS_ID,
+    };
+  }
+
+  const invoice = invoiceDocumentType.documentSchema.parse({
+    invoiceNumber: number,
+    issueDate: isoDate(issueDate),
+    dueDate: isoDate(dueDate),
+    currency: "EUR",
+    ...party,
+    paymentMeans: [{ paymentMethod: "credit_transfer", reference: number, iban: "BE68539007547034" }],
+    lines,
+  });
+  return {
+    xml: peppolUblBis3InvoiceCodec.encode(invoice, encodeContext),
+    docTypeId: peppolUblBis3InvoiceCodec.peppol.docTypeId,
+    processId: BILLING_PROCESS_ID,
+  };
+}

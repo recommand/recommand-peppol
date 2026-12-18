@@ -25,6 +25,7 @@ import integrationsServer from "./api/integrations";
 import recipientServer from "./api/recipients";
 import receivingCapabilitiesServer from "./api/receiving-capabilities";
 import playgroundsServer from "./api/playgrounds";
+import playgroundSimulationsServer from "./api/playground-simulations";
 import suppliersServer from "@peppol/api/suppliers";
 import teamsServer from "./api/teams/get-team-extension";
 import teamEntitlementsServer from "./api/teams/get-team-entitlements";
@@ -276,6 +277,7 @@ for (const prefix of ["/peppol/", "/v1/"]) {
   server.route(prefix, webhooksServer);
   server.route(prefix, integrationsServer);
   server.route(prefix, playgroundsServer);
+  server.route(prefix, playgroundSimulationsServer);
 
   server.route(prefix, suppliersServer);
   server.route(prefix, customersServer);

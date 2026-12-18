@@ -22,11 +22,12 @@ import { checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/li
 import { db } from "@recommand/db";
 import { ulid } from "ulid";
 import { prepareIncomingDocument } from "./prepare-document";
-import type { ReceivingPipelineInput } from "./types";
+import type { ReceivingPipelineInput, ReceivingPipelineResult } from "./types";
 
 export async function receivingPipeline(
   options: ReceivingPipelineInput,
-) {
+): Promise<ReceivingPipelineResult> {
+  const announce = options.announce ?? true;
   const senderId = options.senderId.startsWith("iso6523-actorid-upis::")
     ? options.senderId.split("::")[1]
     : options.senderId;
@@ -123,6 +124,7 @@ export async function receivingPipeline(
   // The document, its event and its usage are recorded together. A receipt that
   // fails halfway leaves nothing behind, so the provider's retry processes it from
   // the start instead of finding a document whose event or usage never followed.
+  const publishedEventTypes: string[] = [];
   const transmittedDocument = await db.transaction(async (tx) => {
     const inserted = await tx
       .insert(transmittedDocuments)
@@ -159,7 +161,7 @@ export async function receivingPipeline(
       .returning({ id: transmittedDocuments.id })
       .then((rows) => rows[0]);
 
-    if (documentAccess.allowed) {
+    if (documentAccess.allowed && announce) {
       await publishEvent("peppol.document.received.v1", {
         teamId: company.teamId,
         aggregateType: "peppol.document",
@@ -177,6 +179,7 @@ export async function receivingPipeline(
           countryC1: options.countryC1,
         },
       });
+      publishedEventTypes.push("peppol.document.received.v1");
     }
 
     // Transport receipts and platform-level lifecycle statuses are not charged; see
@@ -223,30 +226,35 @@ export async function receivingPipeline(
     }
   }
 
-  try {
-    await sendIncomingDocumentNotifications({
-      transmittedDocumentId: transmittedDocument.id,
-      companyId: company.id,
-      companyName: company.name,
-      type,
-      parsedDocument,
-      xmlDocument: received.xmlDocument,
-      counterpartyAddress: senderId,
-      isPlayground:
-        options.useTestNetwork || options.playgroundTeamId ? true : false,
-    });
-  } catch (error) {
-    console.error("Failed to send incoming document notifications:", error);
-    sendSystemAlert(
-      "Document Notification Sending Failed",
-      `Failed to send incoming document notification for document ${transmittedDocument.id}.`,
-      "error",
-    );
+  if (announce) {
+    try {
+      await sendIncomingDocumentNotifications({
+        transmittedDocumentId: transmittedDocument.id,
+        companyId: company.id,
+        companyName: company.name,
+        type,
+        parsedDocument,
+        xmlDocument: received.xmlDocument,
+        counterpartyAddress: senderId,
+        isPlayground:
+          options.useTestNetwork || options.playgroundTeamId ? true : false,
+      });
+    } catch (error) {
+      console.error("Failed to send incoming document notifications:", error);
+      sendSystemAlert(
+        "Document Notification Sending Failed",
+        `Failed to send incoming document notification for document ${transmittedDocument.id}.`,
+        "error",
+      );
+    }
   }
+
+  return { transmittedDocumentId: transmittedDocument.id, publishedEventTypes };
 }
 
 export type {
   IncomingOriginalPayload,
   PreparedIncomingDocument,
   ReceivingPipelineInput,
+  ReceivingPipelineResult,
 } from "./types";
