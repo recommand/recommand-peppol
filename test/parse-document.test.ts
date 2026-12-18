@@ -696,6 +696,55 @@ function frenchDocument(type: "invoice" | "creditNote", businessProcess: "REGULA
       });
 }
 
+describe("parsing generic EN 16931 UBL", () => {
+  const generic = (xml: string) =>
+    xml.replace(
+      /<cbc:CustomizationID>.*?<\/cbc:CustomizationID>/s,
+      "<cbc:CustomizationID>urn:cen.eu:en16931:2017</cbc:CustomizationID>",
+    );
+
+  for (const type of ["invoice", "creditNote"] as const) {
+    it(`reads a plain EN 16931 ${type} with the same data as BIS Billing`, async () => {
+      const bis = encode("peppol-bis-billing-3-ubl", type);
+      const xml = generic(bis);
+      expect(xml).not.toEqual(bis);
+      const response = await request(upload(xml));
+      expect(response).toMatchObject({
+        status: 200,
+        data: { documentType: type, documentProfile: "en16931-ubl", format: "ubl" },
+      });
+      expect(validate).toHaveBeenLastCalledWith(xml, {});
+      const reference = await request(upload(bis));
+      expect(reference.data.documentProfile).toBe("peppol-bis-billing-3-ubl");
+      expect(response.data.document).toEqual(reference.data.document);
+    });
+
+    it(`reads a French CIUS ${type} as generic EN 16931, like its CII form`, async () => {
+      const ubl = encodeFrench("fr-cius-ubl", type, "REGULATED");
+      expect(ubl).toContain("<cbc:CustomizationID>urn:cen.eu:en16931:2017</cbc:CustomizationID>");
+      const response = await request(upload(ubl));
+      expect(response).toMatchObject({
+        status: 200,
+        data: { documentType: type, documentProfile: "en16931-ubl", format: "ubl" },
+      });
+      expect(response.data.document).not.toHaveProperty("countrySpecific");
+      const cii = await request(upload(encodeFrench("fr-cius-cii", type, "REGULATED")));
+      expect(cii).toMatchObject({ status: 200, data: { documentProfile: "en16931-cii" } });
+    });
+  }
+
+  it("still rejects an unknown UBL specification", async () => {
+    const xml = invoiceXmlDocument().replace(
+      /<cbc:CustomizationID>.*?<\/cbc:CustomizationID>/s,
+      "<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:example:cius</cbc:CustomizationID>",
+    );
+    expect(await request(upload(xml))).toMatchObject({
+      status: 422,
+      data: { code: "unsupported_format" },
+    });
+  });
+});
+
 describe("parsing French EXTENDED-CTC-FR", () => {
   for (const [profile, format] of [
     ["fr-extended-ubl", "ubl"],
@@ -738,12 +787,11 @@ describe("parsing French EXTENDED-CTC-FR", () => {
           "urn:cen.eu:en16931:2017",
         );
       const response = await request(upload(xml));
-      if (format === "ubl") {
-        expect(response).toMatchObject({ status: 422, data: { code: "unsupported_format" } });
-      } else {
-        expect(response).toMatchObject({ status: 200, data: { documentProfile: "en16931-cii" } });
-        expect(response.data.document).not.toHaveProperty("countrySpecific");
-      }
+      expect(response).toMatchObject({
+        status: 200,
+        data: { documentProfile: `en16931-${format}`, format },
+      });
+      expect(response.data.document).not.toHaveProperty("countrySpecific");
     });
   }
 

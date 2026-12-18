@@ -11,7 +11,7 @@ import type {
   AuthenticatedUserContext,
 } from "@core/lib/auth-middleware";
 import { getSendingCompanyIdentifier } from "@peppol/data/company-identifiers";
-import { getRecipientCapabilities } from "@peppol/data/recipient-capabilities";
+import { getRecipientCapabilities, type RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import {
   type CompanyAccessContext,
   requireIntegrationSupportedCompanyAccess,
@@ -127,21 +127,27 @@ const generateResponse = z.object({
 const pdfResponse = z.object({
   documentType: z.string(),
   format: z.literal("pdf"),
-  documentProfile: z.literal("factur-x-en16931").nullable(),
+  documentProfile: z.enum(["factur-x-en16931", "fr-factur-x-en16931"]).nullable(),
   success: z.literal(true),
   file: z.object({
     filename: z.string(),
     mimeType: z.literal("application/pdf"),
     content: z.string().openapi({ description: "Base64-encoded PDF." }),
   }).openapi({ ref: "GeneratedFile" }),
-  xml: z.string().optional().openapi({ description: "Embedded CII for ZUGFeRD." }),
+  xml: z.string().optional().openapi({ description: "The embedded CII of a Factur-X / ZUGFeRD PDF." }),
+  doctypeId: z.string().optional().openapi({
+    description: "For French Factur-X, the Peppol document type the PDF was generated for.",
+  }),
+  processId: z.string().optional().openapi({
+    description: "For French Factur-X, the French process the PDF was generated for.",
+  }),
   warnings: z.array(z.string()).optional(),
 }).openapi({ ref: "PDFGenerateResponse" });
 
 const routeDescription = describeRoute({
   operationId: "generate",
   description:
-    "Generate a document without delivery, storage or subscription usage. By default the recipient determines the XML format just as for send. Naming both doctypeId and processId skips discovery. This does not verify reachability. For a visual PDF or factur-x-en16931 omit those identifiers. ZUGFeRD uses the first embedded PDF as the layout or renders one. If the supplied layout is replaced, check X-Recommand-Warning or the JSON warnings. Returns JSON by default. Request application/pdf or application/xml explicitly for the corresponding file bytes.",
+    "Generate a document without delivery, storage or subscription usage. By default the recipient determines the XML format just as for send. Naming both doctypeId and processId skips discovery. This does not verify reachability. For a visual PDF or factur-x-en16931 omit those identifiers, and for fr-factur-x-en16931 omit doctypeId. Both Factur-X profiles use the first embedded PDF as the layout or render one, and fr-factur-x-en16931 returns the PDF that send would transmit over the French process. If the supplied layout is replaced, check X-Recommand-Warning or the JSON warnings. Returns JSON by default. Request application/pdf or application/xml explicitly for the corresponding file bytes.",
   summary: "Generate Document",
   tags: ["Sending"],
   responses: {
@@ -168,22 +174,44 @@ const routeDescription = describeRoute({
 
 async function generatePdf(options: {
   input: SendingInput;
-  hybrid: boolean;
+  kind: "visual" | "hybrid" | "container";
   company: Company;
   senderAddress: string;
   recipientAddress: string | null;
   documentId: string;
   isPlayground: boolean;
+  recipientCapabilities: RecipientCapabilities | null;
 }) {
   const { input, documentId } = options;
-  if (options.hybrid) {
+  if (options.kind === "container") {
+    const prepared = await prepareJsonDocument({
+      ...options,
+      structuredEmailTo: options.recipientAddress ? undefined : [],
+    });
+    assertSendingSupported({
+      docTypeId: prepared.docTypeId,
+      processId: prepared.processId,
+      company: options.company,
+      isPlayground: options.isPlayground,
+    });
+    await validateDocument(prepared.xml, prepared.docTypeId);
+    const { content } = prepared.originalPayload!;
+    return {
+      bytes: content,
+      filename: prepared.containerFilename!,
+      xml: prepared.xml,
+      warnings: prepared.warnings ?? [],
+      network: { doctypeId: prepared.docTypeId, processId: prepared.processId },
+    };
+  }
+  if (options.kind === "hybrid") {
     const { pdf, filename, prepared, warnings } = await buildHybridInvoice({
       ...options,
       type: input.documentType,
       parsed: hybridInvoiceSource(input, options.company),
       filename: input.pdfGeneration?.filename,
     });
-    return { bytes: pdf, filename, xml: prepared.xml, warnings };
+    return { bytes: pdf, filename, xml: prepared.xml, warnings, network: undefined };
   }
 
   const type = getDocumentType(input.documentType);
@@ -192,13 +220,14 @@ async function generatePdf(options: {
   }
   const prepared = await prepareJsonDocument({
     ...options,
+    recipientCapabilities: null,
     input: { ...input, pdfGeneration: undefined },
     recipientAddress: null,
     wrapContainer: false,
   });
   const bytes = await renderPdfBytes(documentId, type, prepared.parsed);
   const filename = pdfFilename(input.pdfGeneration?.filename || type.generateFilename(prepared.parsed));
-  return { bytes, filename, xml: undefined, warnings: [] };
+  return { bytes, filename, xml: undefined, warnings: [], network: undefined };
 }
 
 async function generateImplementation(c: GenerateContext) {
@@ -209,8 +238,11 @@ async function generateImplementation(c: GenerateContext) {
     const isPlayground = team.isPlayground ?? false;
     const selection = selectOutput({ ...request, format, company, isPlayground, operation: "generate" });
     const codec = selection.kind === "structured" ? selection.codec : undefined;
-    const wantsPdf = selection.kind === "visual" || selection.kind === "hybrid";
-    if (!wantsPdf && !request.recipient?.trim()) {
+    // A profile that travels in a container, French Factur-X, is generated as the file
+    // send would transmit, not as the XML inside it.
+    const container = codec?.container;
+    const wantsPdf = selection.kind === "visual" || selection.kind === "hybrid" || !!container;
+    if ((selection.kind === "automatic" || codec) && !request.recipient?.trim()) {
       if (!codec) invalidSelection("recipient", "A Peppol recipient is required for automatic selection.");
       if (!getDocumentType(request.documentType)?.email?.isEmailDeliverySupported) {
         invalidSelection("recipient", "Provide a Peppol recipient for this document type.");
@@ -257,9 +289,31 @@ async function generateImplementation(c: GenerateContext) {
     const senderAddress = `${senderIdentifier.scheme}:${senderIdentifier.identifier}`;
     const documentId = `draft_${ulid()}`;
 
+    // The same lookup the send endpoint does, so the document comes back written as
+    // the format and process the recipient would have received it in rather than as
+    // the first one the registry declares. A caller that names both identifiers, or a
+    // profile with only one process, leaves nothing to decide and is taken at its word,
+    // so the request is skipped. The lookup only chooses here: a recipient it cannot
+    // find, or finds nothing usable on, falls back to the default rather than failing.
+    const leftToDecide = codec
+      ? !input.processId && codec.peppol.supportedProcessIds.length > 1
+      : !input.doctypeId || !input.processId;
+    const recipientCapabilities =
+      !wantsPdf || container
+        ? recipientAddress !== null && leftToDecide
+          ? await getRecipientCapabilities({
+              recipientAddress,
+              isPlayground,
+              useTestNetwork,
+              teamId: team.id,
+            })
+          : null
+        : null;
+
     if (wantsPdf) {
-      const { bytes, filename, xml, warnings } = await generatePdf({
-        input, company, senderAddress, recipientAddress, documentId, isPlayground, hybrid: selection.kind === "hybrid",
+      const { bytes, filename, xml, warnings, network } = await generatePdf({
+        input, company, senderAddress, recipientAddress, documentId, isPlayground, recipientCapabilities,
+        kind: container ? "container" : selection.kind === "hybrid" ? "hybrid" : "visual",
       });
       c.header("Cache-Control", "no-store");
       if (warnings.length) c.header("X-Recommand-Warning", warnings.join(" "));
@@ -270,6 +324,7 @@ async function generateImplementation(c: GenerateContext) {
           documentProfile: request.documentProfile ?? null,
           file: { filename, mimeType: "application/pdf", content: bytes.toString("base64") },
           ...(xml && { xml }),
+          ...network,
           ...(warnings.length && { warnings }),
         }));
       }
@@ -277,22 +332,6 @@ async function generateImplementation(c: GenerateContext) {
       c.header("Content-Disposition", contentDisposition(filename));
       return c.body(new Uint8Array(bytes));
     }
-
-    // The same lookup the send endpoint does, under the same condition, so the
-    // document comes back written as the format the recipient would have received it
-    // in rather than as the first one the registry declares. A caller that names both
-    // leaves nothing to decide and is taken at its word, so the request is skipped.
-    // The lookup only chooses a format here: a recipient it cannot find, or finds
-    // nothing usable on, falls back to the default format rather than failing.
-    const recipientCapabilities =
-      !codec && recipientAddress !== null && (!input.doctypeId || !input.processId)
-        ? await getRecipientCapabilities({
-            recipientAddress,
-            isPlayground,
-            useTestNetwork,
-            teamId: team.id,
-          })
-        : null;
 
     const prepared = await prepareJsonDocument({
       input,

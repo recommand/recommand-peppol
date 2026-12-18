@@ -196,6 +196,7 @@ export async function prepareJsonDocument(options: {
   let body: BodyInit = xml;
   let originalPayload: PreparedDocument["originalPayload"] = null;
   let warnings: string[] | undefined;
+  let containerFilename: string | undefined;
   if (container) {
     const { layout } = initial;
     const hybrid = await container.wrap({
@@ -205,8 +206,9 @@ export async function prepareJsonDocument(options: {
     });
     const { pdf } = hybrid;
     warnings = hybrid.warnings;
+    const filename = input.pdfGeneration?.filename || layout?.filename || documentType.generateFilename(parsed);
+    containerFilename = pdfFilename(filename);
     if (layout || input.pdfGeneration?.enabled) {
-      const filename = input.pdfGeneration?.filename || layout?.filename || documentType.generateFilename(parsed);
       const attachment = hybrid.rendered ? pdfAttachment(pdfFilename(filename), hybrid.rendered) : layout;
       if (attachment) {
         parsed = { ...parsed, attachments: [attachment, ...(parsed.attachments ?? [])] };
@@ -237,5 +239,6 @@ export async function prepareJsonDocument(options: {
     body,
     contentType: container?.contentType ?? "application/xml",
     originalPayload,
+    containerFilename,
   };
 }

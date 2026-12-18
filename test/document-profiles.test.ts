@@ -50,6 +50,7 @@ describe("document profile catalogue", () => {
       "peppol-bis-invoice-response-3",
       "peppol-bis-message-level-response-3",
       "en16931-cii",
+      "en16931-ubl",
       "factur-x-en16931",
       "de-xrechnung-3-ubl",
       "de-xrechnung-3-cii",
@@ -91,7 +92,7 @@ describe("document profile catalogue", () => {
       "france-cdar",
       "peppol-ubl-invoice-response",
     ]);
-    expect(documentCodecs).toHaveLength(22);
+    expect(documentCodecs).toHaveLength(24);
     expect(new Set(documentCodecs.map(({ key }) => key)).size).toBe(documentCodecs.length);
     for (const { id, codecs, capabilities } of registeredProfiles) {
       expect(codecs.map((codec) => codec.key)).toEqual([...getDocumentProfile(id)!.codecs]);

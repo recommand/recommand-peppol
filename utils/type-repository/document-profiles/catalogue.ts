@@ -69,6 +69,13 @@ const profiles = [
     capabilities: invoices(...standalone, "parse"),
   },
   {
+    id: "en16931-ubl",
+    codecs: ["ubl-en16931-invoice", "ubl-en16931-creditnote"],
+    title: "EN 16931 UBL",
+    format: "ubl",
+    capabilities: invoices("parse"),
+  },
+  {
     id: "factur-x-en16931",
     codecs: ["facturx-en16931"],
     title: "ZUGFeRD / Factur-X EN 16931",
@@ -134,7 +141,7 @@ const profiles = [
     restriction: "fr-regulated",
     title: "France Factur-X EN 16931",
     format: "pdf",
-    capabilities: invoices(...peppol),
+    capabilities: invoices(...networkDocument),
   },
   {
     id: "fr-cdar",
