@@ -68,13 +68,19 @@ test("ParseResponse covers every parseable document type", async () => {
   expect(components?.schemas?.ParsedDocumentFormat).toMatchObject({
     enum: ["ubl", "cii", "cdar", "pdf"],
   });
-  expect(components?.schemas?.ParsedDocumentProfile).toMatchObject({
-    enum: expect.arrayContaining([
-      "peppol-bis-invoice-response-3",
-      "peppol-bis-message-level-response-3",
-      "fr-extended-ubl",
-      "fr-extended-cii",
-      "fr-cdar",
-    ]),
+  // Each document type lists only the profiles it can be read as.
+  expect(components?.schemas?.BillingParsedDocumentProfile?.enum).toEqual(
+    expect.arrayContaining(["en16931-ubl", "factur-x-en16931", "fr-extended-ubl", "fr-extended-cii"]),
+  );
+  expect(components?.schemas?.BillingParsedDocumentProfile?.enum).not.toContain("fr-cdar");
+  expect(components?.schemas?.InvoiceResponseParsedDocumentProfile).toMatchObject({
+    enum: ["peppol-bis-invoice-response-3"],
   });
+  expect(components?.schemas?.MessageLevelResponseParsedDocumentProfile).toMatchObject({
+    enum: ["peppol-bis-message-level-response-3"],
+  });
+  expect(components?.schemas?.FrenchInvoicingCdarParsedDocumentProfile).toMatchObject({ enum: ["fr-cdar"] });
+  expect(JSON.stringify(components?.schemas?.InvoiceParseResponse?.properties?.documentProfile)).toContain(
+    "#/components/schemas/BillingParsedDocumentProfile",
+  );
 });

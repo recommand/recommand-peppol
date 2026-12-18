@@ -13,7 +13,8 @@ import { invoiceSchema } from "@peppol/utils/parsing/invoice/schemas";
 import { messageLevelResponseSchema } from "@peppol/utils/parsing/message-level-response/schemas";
 import { selfBillingInvoiceSchema } from "@peppol/utils/parsing/self-billing-invoice/schemas";
 import { selfBillingCreditNoteSchema } from "@peppol/utils/parsing/self-billing-creditnote/schemas";
-import { profileSchema } from "@peppol/utils/type-repository/document-profiles/schema";
+import { documentTypeProfileSchema } from "@peppol/utils/type-repository/document-profiles/schema";
+import type { DocumentType } from "@peppol/utils/parsing/send-document";
 import { parseStructuredDocument } from "@peppol/utils/pipelines/parsing/parse";
 import { MAX_FILE_BYTES, MAX_FORM_BYTES } from "@peppol/utils/pipelines/parsing/limits";
 import {
@@ -34,39 +35,48 @@ const server = new Server();
 const result = z.object({
   success: z.literal(true),
   format: z.enum(["ubl", "cii", "cdar", "pdf"]).openapi({ ref: "ParsedDocumentFormat" }),
-  documentProfile: profileSchema("parse").openapi({ ref: "ParsedDocumentProfile" }).nullable().openapi({
-    description:
-      "The identified profile, or null for a PDF with generic EN 16931 CII and no confirmed hybrid profile.",
-  }),
   validation: validationResponse,
 });
+// Each document type lists the profiles it can be read as.
+const parsedProfile = (type: DocumentType) =>
+  documentTypeProfileSchema("parse", type).nullable().openapi({
+    description:
+      "The identified profile, or null for a PDF with generic EN 16931 CII and no confirmed hybrid profile.",
+  });
 const parseResponse = z.discriminatedUnion("documentType", [
   result.extend({
     documentType: z.literal("invoice"),
+    documentProfile: parsedProfile("invoice"),
     document: invoiceSchema,
   }).openapi({ ref: "InvoiceParseResponse" }),
   result.extend({
     documentType: z.literal("creditNote"),
+    documentProfile: parsedProfile("creditNote"),
     document: creditNoteSchema,
   }).openapi({ ref: "CreditNoteParseResponse" }),
   result.extend({
     documentType: z.literal("selfBillingInvoice"),
+    documentProfile: parsedProfile("selfBillingInvoice"),
     document: selfBillingInvoiceSchema,
   }).openapi({ ref: "SelfBillingInvoiceParseResponse" }),
   result.extend({
     documentType: z.literal("selfBillingCreditNote"),
+    documentProfile: parsedProfile("selfBillingCreditNote"),
     document: selfBillingCreditNoteSchema,
   }).openapi({ ref: "SelfBillingCreditNoteParseResponse" }),
   result.extend({
     documentType: z.literal("invoiceResponse"),
+    documentProfile: parsedProfile("invoiceResponse"),
     document: invoiceResponseSchema,
   }).openapi({ ref: "InvoiceResponseParseResponse" }),
   result.extend({
     documentType: z.literal("messageLevelResponse"),
+    documentProfile: parsedProfile("messageLevelResponse"),
     document: messageLevelResponseSchema,
   }).openapi({ ref: "MessageLevelResponseParseResponse" }),
   result.extend({
     documentType: z.literal("frenchInvoicingCdar"),
+    documentProfile: parsedProfile("frenchInvoicingCdar"),
     document: franceCdarSchema,
   }).openapi({ ref: "FrenchInvoicingCdarParseResponse" }),
 ]).openapi({ ref: "ParseResponse" });
