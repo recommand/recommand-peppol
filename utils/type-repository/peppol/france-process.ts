@@ -53,25 +53,28 @@ export function isFranceBillingProcessId(processId: string): boolean {
 }
 
 /**
- * A received French invoice or credit note states its billing mode, but whether it is
- * inside the French e-invoicing perimeter is told by the process it travelled over
- * only. The decoded document takes its business process from there, so a document
- * received over the non-regulated process is not read as regulated. A document without
- * a French process, such as one read outside a Peppol transport, keeps what it has.
+ * A French invoice or credit note states its billing mode, but whether it is inside the
+ * French e-invoicing perimeter is told by the process it travels over only. The decoded
+ * document takes its business process from there, so a document received over the
+ * non-regulated process is not read as regulated. Without a French process, such as for
+ * a file read outside a Peppol transport, the business process is unknown and left out:
+ * the regulated default belongs to sending, and a file cannot establish it.
  */
 export function withFranceBusinessProcess<
   Document extends { countrySpecific?: { businessProcess?: FranceBillingBusinessProcess } | null },
 >(document: Document, processId: string | null | undefined): Document {
-  if (!document.countrySpecific || !processId || !isFranceBillingProcessId(processId)) {
-    return document;
+  if (!document.countrySpecific) return document;
+  if (processId && isFranceBillingProcessId(processId)) {
+    return {
+      ...document,
+      countrySpecific: {
+        ...document.countrySpecific,
+        businessProcess: processId === FRANCE_REGULATED_PROCESS_ID ? "REGULATED" : "NON_REGULATED",
+      },
+    };
   }
-  return {
-    ...document,
-    countrySpecific: {
-      ...document.countrySpecific,
-      businessProcess: processId === FRANCE_REGULATED_PROCESS_ID ? "REGULATED" : "NON_REGULATED",
-    },
-  };
+  const { businessProcess: _, ...countrySpecific } = document.countrySpecific;
+  return { ...document, countrySpecific };
 }
 
 export function getFranceBillingProcessId(

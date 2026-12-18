@@ -8,11 +8,11 @@ import {
 } from "@peppol/utils/type-repository/document-profiles";
 import { resolveDocumentProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import { ParseFailure } from "@peppol/utils/pipelines/parsing/errors";
-import { readBillingSource } from "@peppol/utils/pipelines/parsing/source";
+import { readDocumentSource } from "@peppol/utils/pipelines/parsing/source";
 
-type BillingSource = Awaited<ReturnType<typeof readBillingSource>>;
+type DocumentSource = Awaited<ReturnType<typeof readDocumentSource>>;
 
-function resolveReader({ xml, cii, kind }: BillingSource) {
+function resolveReader({ xml, cii, kind }: DocumentSource) {
   const codec = detectDocumentCodec(xml);
   const id = codec && getDocumentProfileId(codec);
   if (!codec || !id) throw new ParseFailure("unsupported_format");
@@ -35,8 +35,8 @@ function resolveReader({ xml, cii, kind }: BillingSource) {
   return { type, reader, format: "pdf", documentProfile };
 }
 
-export async function parseBillingDocument(bytes: Uint8Array) {
-  const source = await readBillingSource(bytes);
+export async function parseStructuredDocument(bytes: Uint8Array) {
+  const source = await readDocumentSource(bytes);
   const { type, reader, format, documentProfile } = resolveReader(source);
   try {
     const document = type.documentSchema.parse(reader.decode(source.xml));

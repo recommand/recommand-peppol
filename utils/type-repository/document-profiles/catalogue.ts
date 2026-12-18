@@ -52,14 +52,14 @@ const profiles = [
     codecs: ["peppol-ubl-invoice-response"],
     title: "Peppol BIS Invoice Response 3",
     format: "ubl",
-    capabilities: { invoiceResponse: networkDocument },
+    capabilities: { invoiceResponse: [...networkDocument, "parse"] },
   },
   {
     id: "peppol-bis-message-level-response-3",
     codecs: ["peppol-ubl-mlr"],
     title: "Peppol BIS Message Level Response 3",
     format: "ubl",
-    capabilities: { messageLevelResponse: networkDocument },
+    capabilities: { messageLevelResponse: [...networkDocument, "parse"] },
   },
   {
     id: "en16931-cii",
@@ -118,7 +118,7 @@ const profiles = [
     restriction: "fr-regulated",
     title: "France EXTENDED-CTC-FR UBL",
     format: "ubl",
-    capabilities: invoices(...networkDocument),
+    capabilities: invoices(...networkDocument, "parse"),
   },
   {
     id: "fr-extended-cii",
@@ -126,7 +126,7 @@ const profiles = [
     restriction: "fr-regulated",
     title: "France EXTENDED-CTC-FR CII",
     format: "cii",
-    capabilities: invoices(...networkDocument),
+    capabilities: invoices(...networkDocument, "parse"),
   },
   {
     id: "fr-factur-x-en16931",
@@ -142,7 +142,7 @@ const profiles = [
     restriction: "fr-regulated",
     title: "France CDAR",
     format: "cdar",
-    capabilities: { frenchInvoicingCdar: networkDocument },
+    capabilities: { frenchInvoicingCdar: [...networkDocument, "parse"] },
   },
 ] as const satisfies readonly ProfileDefinition[];
 

@@ -50,7 +50,7 @@ test("generate names each request after its document type", async () => {
   });
 });
 
-test("ParseResponse covers all four document types", async () => {
+test("ParseResponse covers every parseable document type", async () => {
   const { default: api } = await import("../api/parse-document");
   const { paths, components } = await generateSpecs(api);
   expect(paths["/{companyId}/parse"]?.post?.responses?.[200]).toMatchObject({
@@ -61,5 +61,20 @@ test("ParseResponse covers all four document types", async () => {
     creditNote: "#/components/schemas/CreditNoteParseResponse",
     selfBillingInvoice: "#/components/schemas/SelfBillingInvoiceParseResponse",
     selfBillingCreditNote: "#/components/schemas/SelfBillingCreditNoteParseResponse",
+    invoiceResponse: "#/components/schemas/InvoiceResponseParseResponse",
+    messageLevelResponse: "#/components/schemas/MessageLevelResponseParseResponse",
+    frenchInvoicingCdar: "#/components/schemas/FrenchInvoicingCdarParseResponse",
   }));
+  expect(components?.schemas?.ParsedDocumentFormat).toMatchObject({
+    enum: ["ubl", "cii", "cdar", "pdf"],
+  });
+  expect(components?.schemas?.ParsedDocumentProfile).toMatchObject({
+    enum: expect.arrayContaining([
+      "peppol-bis-invoice-response-3",
+      "peppol-bis-message-level-response-3",
+      "fr-extended-ubl",
+      "fr-extended-cii",
+      "fr-cdar",
+    ]),
+  });
 });

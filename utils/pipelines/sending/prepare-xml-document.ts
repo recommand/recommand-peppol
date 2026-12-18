@@ -4,6 +4,7 @@ import {
   getPeppolCodecByDocTypeId,
   resolvePeppolProcessId,
 } from "@peppol/utils/type-repository/peppol";
+import { withFranceBusinessProcess } from "@peppol/utils/type-repository/peppol/france-process";
 import { selfDeclaredDocTypeId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
 import { assertDocTypeIdMatchesXml } from "./doctype-consistency";
 import { SendingFailure } from "./errors";
@@ -25,11 +26,10 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
       console.error("Failed to compare the doctypeId with the XML document:", error);
     }
   }
+  const requestedProcessId = input.processId ? normalizeProcessId(input.processId) : undefined;
   const codec = input.doctypeId
     ? getPeppolCodecByDocTypeId(input.doctypeId)
-    : detectPeppolCodec(xml, {
-        processId: input.processId ? normalizeProcessId(input.processId) : undefined,
-      });
+    : detectPeppolCodec(xml, { processId: requestedProcessId });
   
   const docTypeId =
     input.doctypeId ?? codec?.peppol.docTypeId ?? selfDeclaredDocTypeId(xml);
@@ -41,14 +41,18 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
   }
   if (input.processId) assertProcessIdMatchesDocument(xml, input.processId);
 
+  const knownProcessId =
+    requestedProcessId ??
+    (codec && codec.peppol.supportedProcessIds.length > 1
+      ? declaredProcessIdAmong(xml, codec.peppol.supportedProcessIds)
+      : undefined);
+
   let type = "unknown";
   let parsed: any = null;
   if (codec) {
     try {
       const documentType = codec.detectDocumentType(xml);
-      parsed = documentType.documentSchema.parse(
-        codec.decode(xml),
-      );
+      parsed = documentType.documentSchema.parse(codec.decode(xml, knownProcessId));
       type = documentType.key;
     } catch (error) {
       console.error("Failed to parse outgoing XML document:", error);
@@ -58,9 +62,7 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
   let processId = input.processId;
   if (!processId && codec) {
     processId =
-      (codec.peppol.supportedProcessIds.length > 1
-        ? declaredProcessIdAmong(xml, codec.peppol.supportedProcessIds)
-        : undefined) ??
+      knownProcessId ??
       (parsed
         ? resolvePeppolProcessId(codec, parsed)
         : codec.peppol.supportedProcessIds[0]);
@@ -71,6 +73,7 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
       400,
     );
   }
+  if (parsed && !knownProcessId) parsed = withFranceBusinessProcess(parsed, normalizeProcessId(processId));
 
   return {
     type,

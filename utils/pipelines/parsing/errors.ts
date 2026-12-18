@@ -11,8 +11,8 @@ export const uploadErrors = {
 
 export const documentErrors = {
   malformed_xml: "Expected well-formed UTF-8 XML without a document type declaration.",
-  unsupported_format: "The document type or billing profile is not supported.",
-  unmappable_document: "The document could not be mapped to the billing schema.",
+  unsupported_format: "The document type or profile is not supported.",
+  unmappable_document: "The document could not be mapped to the v1 schema of its document type.",
   unreadable_pdf: "The PDF is damaged, encrypted or unreadable.",
   missing_xml: "The PDF contains no embedded billing XML.",
   ambiguous_xml: "The PDF contains more than one possible billing document.",
