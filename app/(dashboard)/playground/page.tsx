@@ -15,12 +15,12 @@ import {
   type PlaygroundSimulation,
   type PlaygroundSimulationType,
   type SampleDocument,
-  type SimulatedDeliveryFailure,
+  type SimulatedDeliveryOutcome,
   type SimulatedInvoiceResponseStatus,
 } from "@peppol/lib/client/playground-simulations";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { Download, FileCheck2, Unplug, type LucideIcon } from "lucide-react";
+import { Download, FileCheck2, Upload, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate } from "react-router-dom";
 
@@ -33,10 +33,14 @@ const DEFAULT_COUNTERPARTY = "0208:0750000040";
 
 type Settings = {
   companyId: string;
-  senderId: string;
-  sample: SampleDocument;
+  counterparty: string;
   runRules: boolean;
 };
+
+type Option = { value: string; label: string };
+
+/** A choice only one simulation makes, such as its sample document. */
+type Choice = { key: string; label: string; options: Option[]; className?: string };
 
 type ApiResult = { success: true; simulation: PlaygroundSimulation } | { success: false; errors: Record<string, string[] | undefined> };
 
@@ -45,9 +49,8 @@ type SimulationDefinition = {
   icon: LucideIcon;
   title: string;
   description: string;
-  options?: { value: string; label: string }[];
-  successMessage?: string;
-  run: (teamId: string, settings: Settings, option: string | null) => Promise<ApiResult>;
+  choices: Choice[];
+  run: (teamId: string, settings: Settings, choices: Record<string, string>) => Promise<ApiResult>;
 };
 
 export default function Page() {
@@ -98,8 +101,7 @@ function Simulations({ teamId }: { teamId: string }) {
   const [simulations, setSimulations] = useState<PlaygroundSimulation[]>([]);
   const [settings, setSettings] = useState<Settings>({
     companyId: "",
-    senderId: DEFAULT_COUNTERPARTY,
-    sample: "invoice",
+    counterparty: DEFAULT_COUNTERPARTY,
     runRules: true,
   });
 
@@ -125,19 +127,63 @@ function Simulations({ teamId }: { teamId: string }) {
     };
   }, [teamId, loadSimulations]);
 
+  const sampleChoice: Choice = {
+    key: "sample",
+    label: t`Sample document`,
+    className: "w-full sm:w-48",
+    options: [
+      { value: "invoice", label: t`Invoice · 3 lines` },
+      { value: "creditNote", label: t`Credit note · 1 line` },
+    ],
+  };
+
   const definitions: SimulationDefinition[] = [
     {
       type: "incoming_document",
       icon: Download,
       title: t`Incoming document`,
-      description: t`A supplier sends a document to your playground company. It arrives like one from the network and fires document.received.`,
-      run: async (teamId, settings) => {
+      description: t`The counterparty sends an invoice or credit note to your playground company. It arrives like one from the network and fires document.received.`,
+      choices: [sampleChoice],
+      run: async (teamId, settings, choices) => {
         const response = await simulationsClient[":teamId"].playground.simulations["incoming-document"].$post({
           param: { teamId },
           json: {
             companyId: settings.companyId,
-            senderId: settings.senderId.trim(),
-            sample: settings.sample,
+            senderId: settings.counterparty.trim(),
+            sample: choices.sample as SampleDocument,
+            runRules: settings.runRules,
+          },
+        });
+        return (await response.json()) as ApiResult;
+      },
+    },
+    {
+      type: "outgoing_document",
+      icon: Upload,
+      title: t`Outgoing document`,
+      description: t`Your playground company sends a document to the counterparty, and its delivery ends the way you pick. A delivered or failed delivery fires document.delivery_status_changed.`,
+      choices: [
+        sampleChoice,
+        {
+          key: "outcome",
+          label: t`Delivery outcome`,
+          className: "w-full sm:w-60",
+          options: [
+            { value: "delivered", label: t`Delivered` },
+            { value: "transport", label: t`Access point unreachable` },
+            { value: "recipient_rejected", label: t`Refused by the access point` },
+            { value: "unknown_outcome", label: t`Never confirmed` },
+          ],
+        },
+      ],
+      run: async (teamId, settings, choices) => {
+        const response = await simulationsClient[":teamId"].playground.simulations["outgoing-document"].$post({
+          param: { teamId },
+          json: {
+            companyId: settings.companyId,
+            recipientId: settings.counterparty.trim(),
+            sample: choices.sample as SampleDocument,
+            outcome: choices.outcome as SimulatedDeliveryOutcome,
             runRules: settings.runRules,
           },
         });
@@ -148,53 +194,37 @@ function Simulations({ teamId }: { teamId: string }) {
       type: "invoice_response",
       icon: FileCheck2,
       title: t`Invoice Response`,
-      description: t`Your customer answers the company's last sent invoice with an Invoice Response in the status you pick.`,
-      options: [
-        { value: "acknowledged", label: t`Acknowledged` },
-        { value: "in_process", label: t`In process` },
-        { value: "under_query", label: t`Under query` },
-        { value: "conditionally_accepted", label: t`Conditionally accepted` },
-        { value: "rejected", label: t`Rejected` },
-        { value: "accepted", label: t`Accepted` },
-        { value: "paid", label: t`Paid` },
+      description: t`Your customer answers your company's last delivered invoice with an Invoice Response in the status you pick.`,
+      choices: [
+        {
+          key: "status",
+          label: t`Status`,
+          className: "w-full sm:w-48",
+          options: [
+            { value: "acknowledged", label: t`Acknowledged` },
+            { value: "in_process", label: t`In process` },
+            { value: "under_query", label: t`Under query` },
+            { value: "conditionally_accepted", label: t`Conditionally accepted` },
+            { value: "rejected", label: t`Rejected` },
+            { value: "accepted", label: t`Accepted` },
+            { value: "paid", label: t`Paid` },
+          ],
+        },
       ],
-      run: async (teamId, settings, option) => {
+      run: async (teamId, settings, choices) => {
         const response = await simulationsClient[":teamId"].playground.simulations["invoice-response"].$post({
           param: { teamId },
           json: {
             companyId: settings.companyId,
-            status: option as SimulatedInvoiceResponseStatus,
+            status: choices.status as SimulatedInvoiceResponseStatus,
             runRules: settings.runRules,
           },
         });
         return (await response.json()) as ApiResult;
       },
     },
-    {
-      type: "outgoing_document",
-      icon: Unplug,
-      title: t`Delivery failure`,
-      description: t`The company's next send fails at the receiving access point, so you can test alerts and retries end to end.`,
-      options: [
-        { value: "transport", label: t`Access point unreachable` },
-        { value: "recipient_rejected", label: t`Refused by the recipient` },
-        { value: "unknown_outcome", label: t`Outcome never confirmed` },
-      ],
-      successMessage: t`The company's next send will fail.`,
-      run: async (teamId, settings, option) => {
-        const response = await simulationsClient[":teamId"].playground.simulations["delivery-failure"].$post({
-          param: { teamId },
-          json: { companyId: settings.companyId, failure: option as SimulatedDeliveryFailure },
-        });
-        return (await response.json()) as ApiResult;
-      },
-    },
   ];
 
-  const sampleLabels: Record<SampleDocument, string> = {
-    invoice: t`Invoice · 3 lines`,
-    creditNote: t`Credit note · 1 line`,
-  };
   const companyLabels = Object.fromEntries(companies.map((company) => [company.id, company.name]));
 
   if (companies.length === 0) {
@@ -232,28 +262,10 @@ function Simulations({ teamId }: { teamId: string }) {
         <Field label={t`Counterparty`} className="min-w-48">
           <Input
             className="bg-background font-mono"
-            value={settings.senderId}
-            onChange={(event) => setSettings({ ...settings, senderId: event.target.value })}
+            value={settings.counterparty}
+            onChange={(event) => setSettings({ ...settings, counterparty: event.target.value })}
             aria-label={t`Counterparty`}
           />
-        </Field>
-        <Field label={t`Sample document`} className="min-w-56">
-          <Select
-            value={settings.sample}
-            onValueChange={(sample) => setSettings({ ...settings, sample: sample as SampleDocument })}
-            items={sampleLabels}
-          >
-            <SelectTrigger className="w-full bg-background" aria-label={t`Sample document`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(sampleLabels) as SampleDocument[]).map((sample) => (
-                <SelectItem key={sample} value={sample}>
-                  {sampleLabels[sample]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </Field>
         <label className="flex h-9 items-center gap-2 text-sm">
           <Switch
@@ -264,9 +276,9 @@ function Simulations({ teamId }: { teamId: string }) {
         </label>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="@container flex flex-col gap-3">
         {definitions.map((definition) => (
-          <SimulationCard
+          <SimulationRow
             key={definition.type}
             definition={definition}
             teamId={teamId}
@@ -290,7 +302,7 @@ function Field({ label, className, children }: { label: string; className?: stri
   );
 }
 
-function SimulationCard({
+function SimulationRow({
   definition,
   teamId,
   settings,
@@ -302,20 +314,21 @@ function SimulationCard({
   onDone: () => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const [option, setOption] = useState<string | null>(definition.options?.[0]?.value ?? null);
+  const [choices, setChoices] = useState<Record<string, string>>(() =>
+    Object.fromEntries(definition.choices.map((choice) => [choice.key, choice.options[0]!.value])),
+  );
   const [isRunning, setIsRunning] = useState(false);
   const Icon = definition.icon;
-  const optionLabels = Object.fromEntries((definition.options ?? []).map((item) => [item.value, item.label]));
 
   const run = async () => {
     setIsRunning(true);
     try {
-      const result = await definition.run(teamId, settings, option);
+      const result = await definition.run(teamId, settings, choices);
       if (!result.success) {
         toast.error(stringifyActionFailure(result.errors));
         return;
       }
-      toast.success(definition.successMessage ?? t`Simulation ran: ${definition.title}`);
+      toast.success(t`Simulation ran: ${definition.title}`);
       await onDone();
     } catch (error) {
       console.error(error);
@@ -326,29 +339,39 @@ function SimulationCard({
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border bg-card px-5 py-4">
-      <div className="flex items-center gap-3">
-        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <h2 className="flex-1 text-base font-semibold">{definition.title}</h2>
-        {definition.options && (
-          <Select value={option} onValueChange={(next) => setOption(next as string)} items={optionLabels}>
-            <SelectTrigger size="sm" aria-label={t`Outcome`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {definition.options.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        <Button size="sm" variant="outline" onClick={run} disabled={isRunning || !settings.companyId}>
+    <section className="flex flex-col gap-4 rounded-lg border bg-card p-6 @5xl:flex-row @5xl:items-end @5xl:justify-between @5xl:gap-12">
+      <div className="flex min-w-0 flex-col gap-1.5 @5xl:flex-1">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          {definition.title}
+        </h2>
+        <p className="max-w-xl text-sm text-muted-foreground">{definition.description}</p>
+      </div>
+      <div className="flex flex-wrap items-end gap-3 @5xl:shrink-0 @5xl:flex-nowrap">
+        {definition.choices.map((choice) => (
+          <Field key={choice.key} label={choice.label} className={choice.className}>
+            <Select
+              value={choices[choice.key]}
+              onValueChange={(value) => setChoices({ ...choices, [choice.key]: value as string })}
+              items={Object.fromEntries(choice.options.map((option) => [option.value, option.label]))}
+            >
+              <SelectTrigger className="w-full" aria-label={choice.label}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {choice.options.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        ))}
+        <Button variant="outline" onClick={run} disabled={isRunning || !settings.companyId}>
           {isRunning ? t`Running…` : t`Run simulation`}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{definition.description}</p>
     </section>
   );
 }
@@ -358,7 +381,7 @@ function RecentSimulations({ simulations }: { simulations: PlaygroundSimulation[
   const typeTitles: Record<PlaygroundSimulationType, string> = {
     incoming_document: t`Incoming document`,
     invoice_response: t`Invoice Response`,
-    outgoing_document: t`Delivery failure`,
+    outgoing_document: t`Outgoing document`,
   };
 
   return (
@@ -407,6 +430,7 @@ function SimulationOutcome({ simulation }: { simulation: PlaygroundSimulation })
   const { t } = useTranslation();
   const labels: Record<string, string> = {
     received: t`Received`,
+    delivered: t`Delivered`,
     AB: t`Acknowledged`,
     IP: t`In process`,
     UQ: t`Under query`,
@@ -430,8 +454,29 @@ function SimulationOutcome({ simulation }: { simulation: PlaygroundSimulation })
 
 function SimulationSubject({ simulation }: { simulation: PlaygroundSimulation }) {
   const { t } = useTranslation();
+  const details = simulation.details as Record<string, unknown>;
+  const failures: Record<string, string> = {
+    transport: t`access point unreachable`,
+    recipient_rejected: t`refused by the access point`,
+    unknown_outcome: t`never confirmed`,
+  };
+  const failure = typeof details.failure === "string" ? details.failure : simulation.outcome;
   const summary =
-    typeof simulation.details.summary === "string" ? simulation.details.summary : simulation.companyName;
+    simulation.type === "outgoing_document"
+      ? [
+          typeof details.recipientId === "string" ? details.recipientId : null,
+          failures[failure] ?? null,
+          simulation.outcome === "armed"
+            ? typeof details.documentNumber === "string"
+              ? t`for ${details.documentNumber}`
+              : t`next send`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : typeof details.summary === "string"
+        ? details.summary
+        : simulation.companyName;
   const parts: ReactNode[] = [];
   if (simulation.documentId) {
     parts.push(

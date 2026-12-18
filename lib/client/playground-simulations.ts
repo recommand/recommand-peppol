@@ -17,4 +17,4 @@ type RequestBody<Route extends { $post: (...args: any[]) => any }> = InferReques
 
 export type SampleDocument = NonNullable<RequestBody<SimulationRoutes["incoming-document"]>["sample"]>;
 export type SimulatedInvoiceResponseStatus = RequestBody<SimulationRoutes["invoice-response"]>["status"];
-export type SimulatedDeliveryFailure = RequestBody<SimulationRoutes["delivery-failure"]>["failure"];
+export type SimulatedDeliveryOutcome = NonNullable<RequestBody<SimulationRoutes["outgoing-document"]>["outcome"]>;

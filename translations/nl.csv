@@ -1552,7 +1552,6 @@ Delivery is uncertain. Check the document before retrying.,De aflevering is onze
 Amount due,Te betalen
 Download PDFs,PDF's downloaden
 {0} of {1} PDFs could not be downloaded,{0} van {1} PDF's konden niet worden gedownload
-A supplier sends a document to your playground company. It arrives like one from the network and fires document.received.,Een leverancier stuurt een document naar je playgroundbedrijf. Het komt binnen zoals een document van het netwerk en activeert document.received.
 Accepted,Aanvaard
 Access point unreachable,Access point onbereikbaar
 Acknowledged,Ontvangen
@@ -1560,13 +1559,10 @@ Add a company to this playground first: simulations act for one of its companies
 Armed,Klaar
 Conditionally accepted,Voorwaardelijk aanvaard
 Credit note · 1 line,Creditnota · 1 regel
-Delivery failure,Mislukte aflevering
 In process,In behandeling
 Incoming document,Inkomend document
 Invoice · 3 lines,Factuur · 3 regels
 No simulations yet. Run one above to see what your integration receives.,Nog geen simulaties. Voer er hierboven een uit om te zien wat je integratie ontvangt.
-Outcome never confirmed,Uitkomst nooit bevestigd
-Outcome,Uitkomst
 Paid,Betaald
 Playground company,Playgroundbedrijf
 Playground data never reaches the Peppol network,Playgroundgegevens bereiken het Peppol-netwerk nooit
@@ -1577,12 +1573,21 @@ Running…,Bezig…
 Sample document,Voorbeelddocument
 Simulate what the network does to your integration\, without the network,Simuleer wat het netwerk met je integratie doet\, zonder het netwerk
 Simulation ran: {0},Simulatie uitgevoerd: {0}
-The company's next send fails at the receiving access point\, so you can test alerts and retries end to end.,De volgende verzending van het bedrijf mislukt bij het ontvangende access point\, zodat je meldingen en nieuwe pogingen van begin tot eind kunt testen.
-The company's next send will fail.,De volgende verzending van het bedrijf zal mislukken.
 The simulation failed.,De simulatie is mislukt.
 This playground is connected to the Peppol test network\, where documents and responses come from real test access points. Simulations are only available in a playground that is not connected to the test network.,Deze playground is verbonden met het Peppol-testnetwerk\, waar documenten en antwoorden van echte test-access points komen. Simulaties zijn alleen beschikbaar in een playground die niet met het testnetwerk verbonden is.
 Under query,In vraag gesteld
-Your customer answers the company's last sent invoice with an Invoice Response in the status you pick.,Je klant beantwoordt de laatst verzonden factuur van het bedrijf met een factuurantwoord in de status die je kiest.
 for,voor
 no events,geen events
 rules and webhooks skipped,regels en webhooks overgeslagen
+Delivery outcome,Afleveringsresultaat
+Never confirmed,Nooit bevestigd
+Outgoing document,Uitgaand document
+Refused by the access point,Geweigerd door het access point
+The counterparty sends an invoice or credit note to your playground company. It arrives like one from the network and fires document.received.,De tegenpartij stuurt een factuur of creditnota naar je playgroundbedrijf. Die komt binnen zoals een document van het netwerk en activeert document.received.
+Your customer answers your company's last delivered invoice with an Invoice Response in the status you pick.,Je klant beantwoordt de laatst afgeleverde factuur van je bedrijf met een factuurantwoord in de status die je kiest.
+Your playground company sends a document to the counterparty\, and its delivery ends the way you pick. A delivered or failed delivery fires document.delivery_status_changed.,Je playgroundbedrijf stuurt een document naar de tegenpartij\, en de aflevering loopt af zoals je kiest. Een geslaagde of mislukte aflevering activeert document.delivery_status_changed.
+access point unreachable,access point onbereikbaar
+for {0},voor {0}
+never confirmed,nooit bevestigd
+next send,volgende verzending
+refused by the access point,geweigerd door het access point
