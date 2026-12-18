@@ -596,6 +596,26 @@ export const transmittedDocuments = pgTable(
       table.teamId,
       table.createdAt.desc().nullsLast()
     ),
+    // A team's sent or received documents by date: the documents list's Sent and
+    // Received tabs, and their counts. Without it a direction filter reads every
+    // one of the team's documents to find the ones going that way.
+    // A team's documents of one company by date: the list and the overview
+    // filtered to a company.
+    // Like the index above, their migration creates them only where they do not
+    // exist yet, so that a large table can get them concurrently first. Queries
+    // that page through these indexes order by `created_at desc nulls last`, as
+    // they are built: PostgreSQL uses an index for an order only when the nulls
+    // come in the same place, even though created_at is never null.
+    index("peppol_transmitted_documents_team_direction_created_at_idx").on(
+      table.teamId,
+      table.direction,
+      table.createdAt.desc().nullsLast()
+    ),
+    index("peppol_transmitted_documents_team_company_created_at_idx").on(
+      table.teamId,
+      table.companyId,
+      table.createdAt.desc().nullsLast()
+    ),
     // Unique: one transmitted document per access point transaction. Both the
     // sending pipeline and the provider webhooks write this id, and the
     // constraint is what makes a transaction impossible to record twice

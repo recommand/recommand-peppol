@@ -911,6 +911,13 @@
       "when": 1797591345717,
       "tag": "20261218105545_iso_icd_schemes_0241_to_0248",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1797591603630,
+      "tag": "20261218110003_transmitted_documents_direction_company_indexes",
+      "breakpoints": true
     }
   ]
 }
