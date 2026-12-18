@@ -21,7 +21,6 @@ const assignLabelRouteDescription = describeRoute({
     responses: {
         ...describeSuccessResponse("Successfully assigned label to supplier"),
         ...describeErrorResponse(400, "Invalid request data"),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Supplier or label not found"),
         ...describeErrorResponse(500, "Failed to assign label"),
     },

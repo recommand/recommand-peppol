@@ -24,7 +24,6 @@ const updateLabelRouteDescription = describeRoute({
     responses: {
         ...describeSuccessResponse("Successfully updated label", z.object({ label: labelResponse.openapi({ description: "The label, as updated." }) })),
         ...describeErrorResponse(400, "Invalid request data"),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Label not found"),
         ...describeErrorResponse(500, "Failed to update label"),
     },

@@ -6,10 +6,7 @@ import { actionSuccess } from "@recommand/lib/utils";
 import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { describeRoute } from "hono-openapi";
 import { anyCredentialSecurity } from "@peppol/utils/openapi";
-import {
-    describeErrorResponse,
-    describeSuccessResponse,
-} from "@core/lib/api-docs";
+import { describeSuccessResponse } from "@core/lib/api-docs";
 import { requireIntegrationSupportedTeamAccess, type CompanyAccessContext } from "@peppol/utils/auth-middleware";
 import { lookUpRecipient } from "@peppol/data/recipient-lookup";
 
@@ -43,7 +40,6 @@ const verifyRecipientRouteDescription = describeRoute({
             companyName: z.string().nullable().optional().openapi({ description: "Company name from SMP business card." }),
             countryCode: z.string().nullable().optional().openapi({ description: "Country code from SMP business card." }),
         }).openapi({ description: "Whether the recipient can be reached over Peppol, and what it publishes there: its SMP, the document types it supports and its business card." })),
-        ...describeErrorResponse(401, "Unauthorized"),
     },
 });
 

@@ -48,7 +48,6 @@ const getTransmittedDocumentsRouteDescription = describeRoute({
       documents: z.array(transmittedDocumentSummaryResponse).openapi({ description: "The documents on this page." }),
       pagination: paginationResponse,
     })),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(500, "Failed to fetch transmitted documents"),
   },
 });
@@ -158,7 +157,6 @@ const getDocumentsCountRouteDescription = describeRoute({
   tags: ["Documents"],
   responses: {
     ...describeSuccessResponse("Successfully counted transmitted documents", documentCountResponse),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(500, "Failed to count transmitted documents"),
   },
 });
@@ -183,7 +181,6 @@ const getDocumentsFeedRouteDescription = describeRoute({
       })
     ),
     ...describeErrorResponse(400, "Invalid cursor"),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(500, "Failed to fetch transmitted documents"),
   },
 });

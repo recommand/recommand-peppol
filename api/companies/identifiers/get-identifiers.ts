@@ -21,7 +21,6 @@ const getIdentifiersRouteDescription = describeRoute({
   tags: ["Company Identifiers"],
   responses: {
     ...describeSuccessResponse("Successfully retrieved company identifiers", z.object({ identifiers: z.array(companyIdentifierResponse).openapi({ description: "The company's Peppol identifiers." }) })),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(500, "Failed to fetch company identifiers"),
   },
 });

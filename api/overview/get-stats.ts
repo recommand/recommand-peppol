@@ -33,7 +33,6 @@ const _getOverviewStats = server.get(
         z.object({ stats: documentStatsResponse })
       ),
       ...describeErrorResponse(400, "Invalid period or time zone"),
-      ...describeErrorResponse(401, "Unauthorized"),
       ...describeErrorResponse(403, "This team cannot access its documents"),
       ...describeErrorResponse(500, "Failed to fetch document statistics"),
     },

@@ -143,7 +143,6 @@ const routeDescription = describeRoute({
       content: { "application/json": { schema: zodResolver(parseResponse) } },
     },
     ...describeUploadError(400),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(403, "Access denied"),
     ...describeErrorResponse(404, "Company or team not found"),
     ...describeUploadError(413),

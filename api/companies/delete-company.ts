@@ -24,7 +24,6 @@ const deleteCompanyRouteDescription = describeRoute({
     tags: ["Companies"],
     responses: {
         ...describeSuccessResponse("Successfully deleted company"),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(500, "Failed to delete company"),
     },
 });

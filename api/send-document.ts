@@ -132,7 +132,6 @@ const routeDescription = describeRoute({
   responses: {
     200: { ...sendDocumentSuccess[200], headers: idempotencyResponseHeaders },
     ...describeIdempotentValidationErrorResponse("Invalid document data provided, or an invalid `Idempotency-Key` (code `invalid_idempotency_key`)"),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(503, "Email attachment generation temporarily unavailable. No document was delivered."),
     ...describeIdempotencyConflictResponse(),
     ...describeIdempotentUnprocessableResponse(

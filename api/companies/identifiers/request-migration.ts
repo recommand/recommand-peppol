@@ -22,7 +22,6 @@ const requestMigrationRouteDescription = describeRoute({
     responses: {
         ...describeSuccessResponse("The migration completed or was stored to run at registration", z.object({ migration: participantMigrationResponse.openapi({ description: "The migration, completed or stored to run when the identifier is registered." }) })),
         ...describeErrorResponse(400, "The key was refused, is malformed, or the identifier cannot be migrated"),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Company identifier not found"),
         ...describeErrorResponse(500, "Failed to migrate company identifier"),
     },

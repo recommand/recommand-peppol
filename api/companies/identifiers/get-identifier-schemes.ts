@@ -23,7 +23,6 @@ const getIdentifierSchemesRouteDescription = describeRoute({
         examples: [["0225"]],
       }),
     })),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(500, "Failed to fetch supported identifier schemes"),
   },
 });

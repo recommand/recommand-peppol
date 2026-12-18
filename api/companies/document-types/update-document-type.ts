@@ -22,7 +22,6 @@ const updateDocumentTypeRouteDescription = describeRoute({
     responses: {
         ...describeSuccessResponse("Successfully updated company document type", z.object({ documentType: companyDocumentTypeResponse.openapi({ description: "The document type, as updated." }) })),
         ...describeErrorResponse(400, "Invalid request data"),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Company document type not found"),
         ...describeErrorResponse(500, "Failed to update company document type"),
     },

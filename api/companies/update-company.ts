@@ -26,7 +26,6 @@ const updateCompanyRouteDescription = describeRoute({
     responses: {
         ...describeSuccessResponse("Successfully updated company", z.object({ company: companyResponse.openapi({ description: "The company, as updated." }) })),
         ...describeValidationErrorResponse("Invalid request data"),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Company not found"),
         ...describeErrorResponse(500, "Failed to update company"),
     },

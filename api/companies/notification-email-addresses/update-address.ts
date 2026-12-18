@@ -21,7 +21,6 @@ const updateAddressRouteDescription = describeRoute({
     responses: {
         ...describeSuccessResponse("Successfully updated company notification email address", z.object({ notificationEmailAddress: companyNotificationEmailAddressResponse.openapi({ description: "The notification email address, as updated." }) })),
         ...describeErrorResponse(400, "Invalid request data"),
-        ...describeErrorResponse(401, "Unauthorized"),
         ...describeErrorResponse(404, "Company notification email address not found"),
         ...describeErrorResponse(500, "Failed to update company notification email address"),
     },

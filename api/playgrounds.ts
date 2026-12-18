@@ -36,7 +36,6 @@ const getPlaygroundRouteDescription = describeRoute({
     ...describeSuccessResponse("Successfully retrieved playground", z.object({
       playground: playgroundResponse.openapi({ description: "The team's playground settings." }),
     })),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(404, "Playground not found for this team"),
     ...describeErrorResponse(500, "Failed to fetch playground"),
   },
@@ -81,7 +80,6 @@ const createPlaygroundRouteDescription = describeRoute({
       playground: playgroundResponse.openapi({ description: "The playground team, as created." }),
     })),
     ...describeErrorResponse(400, "Invalid request data"),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(403, "The request used an OAuth access token, which can't create a playground"),
     ...describeErrorResponse(500, "Failed to create playground"),
   },

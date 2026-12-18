@@ -31,7 +31,6 @@ const getSuppliersRouteDescription = describeRoute({
       suppliers: z.array(supplierResponse).openapi({ description: "The suppliers on this page." }),
       pagination: paginationResponse,
     })),
-    ...describeErrorResponse(401, "Unauthorized"),
     ...describeErrorResponse(500, "Failed to fetch suppliers"),
   },
 });
