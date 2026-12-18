@@ -8,8 +8,16 @@ import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-do
 import {
   listSimulations,
   simulateIncomingDocument,
+  simulateInvoiceResponse,
   simulateMessageLevelResponse,
 } from "@peppol/data/playground/simulations";
+import {
+  INVOICE_RESPONSE_ACTIONS,
+  INVOICE_RESPONSE_REASONS,
+  INVOICE_RESPONSE_STATUSES,
+  describeKeys,
+  keysOf,
+} from "@peppol/utils/invoice-responses";
 import { SAMPLE_DOCUMENT_KEYS } from "@peppol/data/playground/sample-documents";
 import {
   requireIntegrationSupportedTeamAccess,
@@ -182,9 +190,69 @@ const _simulateMessageLevelResponse = server.post(
   }
 );
 
+const invoiceResponseBody = z.object({
+  ...answeredDocumentFields,
+  status: z.enum(keysOf(INVOICE_RESPONSE_STATUSES)).openapi({
+    description: `The status the buyer gives the invoice: ${describeKeys(INVOICE_RESPONSE_STATUSES)}.`,
+  }),
+  clarifications: z
+    .array(
+      z.discriminatedUnion("type", [
+        z.object({
+          type: z.literal("reason"),
+          code: z.enum(keysOf(INVOICE_RESPONSE_REASONS)),
+          description: z.string().nullish(),
+        }),
+        z.object({
+          type: z.literal("action"),
+          code: z.enum(keysOf(INVOICE_RESPONSE_ACTIONS)),
+          description: z.string().nullish(),
+        }),
+      ]),
+    )
+    .optional()
+    .openapi({
+      description:
+        "Why the invoice has the status and what the buyer asks. `under_query`, `conditionally_accepted` and `rejected` need one: without it, a typical one is used.",
+    }),
+  runRules: runRulesField,
+});
+
+const _simulateInvoiceResponse = server.post(
+  "/:teamId/playground/simulations/invoice-response",
+  requireIntegrationSupportedTeamAccess(),
+  requirePermission("exchange.documents.send"),
+  describeRoute({
+    hide: true,
+    operationId: "simulateInvoiceResponse",
+    summary: "Simulate an Invoice Response",
+    description:
+      "The buyer answers a sent invoice or credit note with an Invoice Response in the chosen status. It is received by the company that sent the invoice and announced with `document.received`. Responses only arrive when simulated: the playground never answers an invoice by itself.",
+    tags: ["Playgrounds"],
+    responses: {
+      ...describeSuccessResponse("The response was received", z.object({ simulation: simulationResponse })),
+      ...describeErrorResponse(400, "Invalid request data, or no sent invoice to answer"),
+      ...describeErrorResponse(401, "Unauthorized"),
+      ...notAvailable,
+    },
+  }),
+  zodValidator("param", teamParam),
+  zodValidator("json", invoiceResponseBody),
+  async (c) => {
+    try {
+      const body = c.req.valid("json");
+      const simulation = await simulateInvoiceResponse({ teamId: c.var.team.id, ...body });
+      return c.json(actionSuccess({ simulation: serializeSimulation(simulation) }));
+    } catch (error) {
+      return simulationFailure(c, error);
+    }
+  }
+);
+
 export type PlaygroundSimulations =
   | typeof _listSimulations
   | typeof _simulateIncomingDocument
-  | typeof _simulateMessageLevelResponse;
+  | typeof _simulateMessageLevelResponse
+  | typeof _simulateInvoiceResponse;
 
 export default server;

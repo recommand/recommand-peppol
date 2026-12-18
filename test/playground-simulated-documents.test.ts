@@ -1,12 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import type { Company } from "@peppol/data/companies";
 import {
+  buildInvoiceResponse,
   buildMessageLevelResponse,
   buildSampleDocument,
 } from "../data/playground/sample-documents";
 import { parseMessageLevelResponseFromXML } from "../utils/parsing/message-level-response/from-xml";
 import { peppolUblBis3InvoiceCodec } from "../utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
 import { peppolUblBis3CreditnoteCodec } from "../utils/type-repository/document-codecs/ubl/peppol-bis-billing-creditnote";
+import { peppolUblInvoiceResponseCodec } from "../utils/type-repository/document-codecs/ubl/peppol-bis-invoice-response";
 import { detectPeppolCodec } from "../utils/type-repository/peppol";
 
 // The documents a playground simulation delivers are written by the same writers as
@@ -66,5 +68,24 @@ describe("a simulated message level response", () => {
       lineResponses: [{ ruleCode: "BR-CO-15", description: "Totals do not add up." }],
     });
     expect(built.xml).not.toContain("LineResponse");
+  });
+});
+
+describe("a simulated Invoice Response", () => {
+  it("answers the invoice by its number, from the buyer to the seller", () => {
+    const built = buildInvoiceResponse({
+      senderId: "0208:0478221975",
+      receiverId: "0208:0999000030",
+      buyerName: "Atelier Verbeke BV",
+      sellerName: "Playground Bakery BV",
+      documentReference: { id: "PB-2026-001", issueDate: "2026-12-18", documentTypeCode: "380" },
+      status: "rejected",
+      clarifications: [{ type: "reason", code: "references_incorrect" }],
+    });
+    const response = peppolUblInvoiceResponseCodec.decode(built.xml) as any;
+    expect(response.status).toBe("rejected");
+    expect(response.documentReference.id).toBe("PB-2026-001");
+    expect(response.sender.name).toBe("Atelier Verbeke BV");
+    expect(response.clarifications[0]).toMatchObject({ type: "reason", code: "references_incorrect" });
   });
 });

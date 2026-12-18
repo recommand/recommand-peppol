@@ -17,11 +17,14 @@ import { UserFacingError } from "@peppol/utils/util";
 import { db } from "@recommand/db";
 import { alias } from "drizzle-orm/pg-core";
 import { and, desc, eq, exists, inArray, isNotNull, notInArray } from "drizzle-orm";
+import { getInvoiceResponseStatusCodeByKey, type InvoiceResponseStatusKey } from "@peppol/utils/invoice-responses";
 import type { MessageLevelLineResponse } from "@peppol/utils/parsing/message-level-response/to-xml";
 import {
+  buildInvoiceResponse,
   buildMessageLevelResponse,
   buildSampleDocument,
   type SampleDocumentKey,
+  type SimulatedClarification,
 } from "./sample-documents";
 
 /** The error code a team that cannot run simulations gets, whatever the simulation. */
@@ -359,6 +362,93 @@ export async function simulateMessageLevelResponse(input: SimulateMessageLevelRe
       responseCode: input.responseCode,
       ruleCodes: ruleViolations.map((violation) => violation.ruleCode),
       summary: [input.responseCode, ...ruleViolations.map((violation) => violation.ruleCode)].join(" · "),
+    },
+    runRules: input.runRules,
+    webhookEvents: webhookEventNames(received.publishedEventTypes),
+  });
+  return await getSimulation(input.teamId, simulation.id);
+}
+
+/** What a buyer typically says with a status, for a status that needs a clarification. */
+const DEFAULT_CLARIFICATIONS: Partial<Record<InvoiceResponseStatusKey, SimulatedClarification[]>> = {
+  under_query: [
+    { type: "reason", code: "references_incorrect", description: "The purchase order number is missing." },
+    { type: "action", code: "provide_information" },
+  ],
+  conditionally_accepted: [
+    { type: "reason", code: "prices_incorrect", description: "The delivery is charged twice; we pay the invoice without it." },
+  ],
+  rejected: [
+    { type: "reason", code: "references_incorrect", description: "The purchase order number is missing." },
+    { type: "action", code: "issue_new_invoice" },
+  ],
+};
+
+export type SimulateInvoiceResponseInput = {
+  teamId: string;
+  documentId?: string;
+  companyId?: string;
+  status: InvoiceResponseStatusKey;
+  /** Why the invoice has the status. A status that needs one and has none gets a typical one. */
+  clarifications?: SimulatedClarification[];
+  runRules: boolean;
+};
+
+/**
+ * The buyer answers a sent invoice or credit note with an Invoice Response. It is
+ * written as a response sent through Recommand is, and arrives as one from the network
+ * does: received by the seller's company and announced with document.received.
+ */
+export async function simulateInvoiceResponse(input: SimulateInvoiceResponseInput) {
+  await assertCanSimulate(input.teamId);
+  const sent = await findSentDocument(input.teamId, { ...input, types: ["invoice", "creditNote"] });
+  const parsed = (sent.parsed ?? {}) as {
+    invoiceNumber?: string;
+    creditNoteNumber?: string;
+    issueDate?: string;
+    seller?: { name?: string };
+    buyer?: { name?: string };
+  };
+  const isCreditNote = sent.type === "creditNote";
+  const clarifications =
+    input.clarifications && input.clarifications.length > 0
+      ? input.clarifications
+      : (DEFAULT_CLARIFICATIONS[input.status] ?? []);
+
+  let built: ReturnType<typeof buildInvoiceResponse>;
+  try {
+    built = buildInvoiceResponse({
+      senderId: sent.receiverId,
+      receiverId: sent.senderId,
+      buyerName: parsed.buyer?.name ?? sent.receiverId,
+      sellerName: parsed.seller?.name ?? sent.senderId,
+      documentReference: {
+        id: (isCreditNote ? parsed.creditNoteNumber : parsed.invoiceNumber) ?? sent.documentNumber ?? sent.id,
+        issueDate: parsed.issueDate ?? null,
+        documentTypeCode: isCreditNote ? "381" : "380",
+      },
+      status: input.status,
+      clarifications,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "ZodError") {
+      throw new UserFacingError(`The Invoice Response is not valid: ${error.message}`);
+    }
+    throw error;
+  }
+  const received = await receiveResponse(input.teamId, sent, built, input.runRules);
+
+  const simulation = await recordSimulation({
+    teamId: input.teamId,
+    companyId: sent.companyId,
+    type: "invoice_response",
+    outcome: getInvoiceResponseStatusCodeByKey(input.status),
+    documentId: received.transmittedDocumentId,
+    relatedDocumentId: sent.id,
+    details: {
+      status: input.status,
+      clarifications,
+      summary: `status ${getInvoiceResponseStatusCodeByKey(input.status)}`,
     },
     runRules: input.runRules,
     webhookEvents: webhookEventNames(received.publishedEventTypes),

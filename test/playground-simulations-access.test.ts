@@ -44,6 +44,10 @@ const runs: [string, () => Promise<unknown>][] = [
     "a message level response",
     () => simulations.simulateMessageLevelResponse({ teamId: "team_under_test", responseCode: "RE", runRules: true }),
   ],
+  [
+    "an Invoice Response",
+    () => simulations.simulateInvoiceResponse({ teamId: "team_under_test", status: "paid", runRules: true }),
+  ],
 ];
 
 const refusedTeams: [string, TeamExtension | null][] = [

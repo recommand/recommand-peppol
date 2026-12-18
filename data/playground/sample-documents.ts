@@ -3,11 +3,14 @@ import { peppolUblBis3CreditnoteCodec } from "@peppol/utils/type-repository/docu
 import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { invoiceResponseDocumentType } from "@peppol/utils/type-repository/document-types/invoiceResponse";
+import { peppolUblInvoiceResponseCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-invoice-response";
 import { peppolUblMlrCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-message-level-response";
 import {
   messageLevelResponseToXML,
   type MessageLevelLineResponse,
 } from "@peppol/utils/parsing/message-level-response/to-xml";
+import type { InvoiceResponseStatusKey } from "@peppol/utils/invoice-responses";
 import { ulid } from "ulid";
 
 export const SAMPLE_DOCUMENT_KEYS = ["invoice", "creditNote"] as const;
@@ -139,4 +142,50 @@ export function buildMessageLevelResponse(context: {
     lineResponses: context.responseCode === "RE" ? context.lineResponses : [],
   });
   return { xml, docTypeId: peppolUblMlrCodec.peppol.docTypeId, processId: MLR_PROCESS_ID };
+}
+
+const INVOICE_RESPONSE_PROCESS_ID = "urn:fdc:peppol.eu:poacc:bis:invoice_response:3";
+
+export type SimulatedClarification = {
+  type: "reason" | "action";
+  code: string;
+  description?: string | null;
+};
+
+/**
+ * The Invoice Response a buyer sends about an invoice or credit note it received,
+ * written by the same writer as a response sent through Recommand.
+ */
+export function buildInvoiceResponse(context: {
+  /** The buyer, which answers. */
+  senderId: string;
+  /** The seller's company, which sent the invoice. */
+  receiverId: string;
+  buyerName: string;
+  sellerName: string;
+  documentReference: { id: string; issueDate: string | null; documentTypeCode: string };
+  status: InvoiceResponseStatusKey;
+  clarifications: SimulatedClarification[];
+}): { xml: string; docTypeId: string; processId: string } {
+  const today = isoDate(new Date());
+  const invoiceResponse = invoiceResponseDocumentType.documentSchema.parse({
+    invoiceResponseNumber: `IMR-${ulid().slice(-8)}`,
+    issueDate: today,
+    status: context.status,
+    effectiveDate: today,
+    clarifications: context.clarifications.map((clarification) => ({ conditions: [], ...clarification })),
+    documentReference: context.documentReference,
+    sender: { name: context.buyerName },
+    receiver: { name: context.sellerName },
+  });
+  return {
+    xml: peppolUblInvoiceResponseCodec.encode(invoiceResponse, {
+      processId: INVOICE_RESPONSE_PROCESS_ID,
+      senderAddress: context.senderId,
+      recipientAddress: context.receiverId,
+      isDocumentValidationEnforced: false,
+    }),
+    docTypeId: peppolUblInvoiceResponseCodec.peppol.docTypeId,
+    processId: INVOICE_RESPONSE_PROCESS_ID,
+  };
 }
