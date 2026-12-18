@@ -48,7 +48,7 @@ async function embeddedBillingXml(bytes: Uint8Array) {
   return { xml: result.slice(boundary + 1), kind, cii: true } as const;
 }
 
-export async function readBillingSource(bytes: Uint8Array) {
+export async function readDocumentSource(bytes: Uint8Array) {
   if (bytes.length > MAX_FILE_BYTES) throw new ParseFailure("file_too_large");
   if (looksLikeXml(bytes)) {
     const source = inspectXml(bytes);

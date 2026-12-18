@@ -7,11 +7,14 @@ import {
   requireTransactionEntitlement,
 } from "@peppol/utils/auth-middleware";
 import { creditNoteSchema } from "@peppol/utils/parsing/creditnote/schemas";
+import { franceCdarSchema } from "@peppol/utils/parsing/france-cdar/schemas";
+import { invoiceResponseSchema } from "@peppol/utils/parsing/invoice-response/schemas";
 import { invoiceSchema } from "@peppol/utils/parsing/invoice/schemas";
+import { messageLevelResponseSchema } from "@peppol/utils/parsing/message-level-response/schemas";
 import { selfBillingInvoiceSchema } from "@peppol/utils/parsing/self-billing-invoice/schemas";
 import { selfBillingCreditNoteSchema } from "@peppol/utils/parsing/self-billing-creditnote/schemas";
 import { profileSchema } from "@peppol/utils/type-repository/document-profiles/schema";
-import { parseBillingDocument } from "@peppol/utils/pipelines/parsing/parse";
+import { parseStructuredDocument } from "@peppol/utils/pipelines/parsing/parse";
 import { MAX_FILE_BYTES, MAX_FORM_BYTES } from "@peppol/utils/pipelines/parsing/limits";
 import {
   ParseFailure,
@@ -30,7 +33,7 @@ const server = new Server();
 
 const result = z.object({
   success: z.literal(true),
-  format: z.enum(["ubl", "cii", "pdf"]).openapi({ ref: "ParsedDocumentFormat" }),
+  format: z.enum(["ubl", "cii", "cdar", "pdf"]).openapi({ ref: "ParsedDocumentFormat" }),
   documentProfile: profileSchema("parse").openapi({ ref: "ParsedDocumentProfile" }).nullable().openapi({
     description:
       "The identified profile, or null for a PDF with generic EN 16931 CII and no confirmed hybrid profile.",
@@ -54,6 +57,18 @@ const parseResponse = z.discriminatedUnion("documentType", [
     documentType: z.literal("selfBillingCreditNote"),
     document: selfBillingCreditNoteSchema,
   }).openapi({ ref: "SelfBillingCreditNoteParseResponse" }),
+  result.extend({
+    documentType: z.literal("invoiceResponse"),
+    document: invoiceResponseSchema,
+  }).openapi({ ref: "InvoiceResponseParseResponse" }),
+  result.extend({
+    documentType: z.literal("messageLevelResponse"),
+    document: messageLevelResponseSchema,
+  }).openapi({ ref: "MessageLevelResponseParseResponse" }),
+  result.extend({
+    documentType: z.literal("frenchInvoicingCdar"),
+    document: franceCdarSchema,
+  }).openapi({ ref: "FrenchInvoicingCdarParseResponse" }),
 ]).openapi({ ref: "ParseResponse" });
 
 const parseErrorBody = z
@@ -92,7 +107,7 @@ const routeDescription = describeRoute({
   summary: "Parse Document",
   tags: ["Documents"],
   description:
-    "Convert one invoice or credit note to v1 JSON without sending or storing it. Upload UTF-8 XML in Peppol BIS Billing 3.0 UBL, BIS Self-Billing 3.0, SI-UBL 2.0, XRechnung 3.0 UBL or CII, or EN 16931 CII. PDF uploads must contain one EN 16931 CII document. Matching ZUGFeRD or Factur-X metadata identifies the hybrid profile. The upload limit is 25 MiB, plus 64 KiB for the multipart envelope. A PDF may have up to 32 attachments. Extracted attachments and XMP metadata together may use up to 25 MiB. XML must be UTF-8 without a DTD, with at most 250,000 elements and 128 levels of nesting. Validation covers only the structured XML. PDF/A conformance and agreement with the visible layout remain unchecked. Check `validation.result` even on success. Requires `exchange.documents.generate`.",
+    "Convert one structured document to v1 JSON without sending or storing it. Upload UTF-8 XML for an invoice or credit note in Peppol BIS Billing 3.0 UBL, BIS Self-Billing 3.0, SI-UBL 2.0, XRechnung 3.0 UBL or CII, EN 16931 CII or French EXTENDED-CTC-FR UBL or CII, a Peppol Invoice Response 3 or Message Level Response 3, or a French CDAR lifecycle status. A UBL document must name its specification in exactly one `CustomizationID`. That is how an Invoice Response and a Message Level Response, which share the `ApplicationResponse` root, are told apart. A CDAR must be the document root and declare the guideline `urn.cpro.gouv.fr:1p0:CDV:invoice` or `urn.cpro.gouv.fr:1p0:CDV:messageCDV`. Other declarations return 422 with `unsupported_format`. A plain EN 16931 declaration is read as generic EN 16931, never as French CIUS. A file carries no transport process, so a French invoice or credit note is returned without `countrySpecific.businessProcess`, and a CDAR has `businessProcess` only when the file states it. PDF uploads must contain one EN 16931 CII document. Matching ZUGFeRD or Factur-X metadata identifies the hybrid profile. The upload limit is 25 MiB, plus 64 KiB for the multipart envelope. A PDF may have up to 32 attachments. Extracted attachments and XMP metadata together may use up to 25 MiB. XML must be UTF-8 without a DTD, with at most 250,000 elements and 128 levels of nesting. Validation covers only the structured XML. PDF/A conformance and agreement with the visible layout remain unchecked. Check `validation.result` even on success. Requires `exchange.documents.generate`.",
   requestBody: {
     required: true,
     content: {
@@ -162,7 +177,7 @@ const parseDocument = server.post(
 
     try {
       const { documentType, format, documentProfile, document, xml, validationProfile } =
-        await parseBillingDocument(new Uint8Array(await file.arrayBuffer()));
+        await parseStructuredDocument(new Uint8Array(await file.arrayBuffer()));
       const validation = await validateXmlDocument(xml, {
         profile: validationProfile,
       });

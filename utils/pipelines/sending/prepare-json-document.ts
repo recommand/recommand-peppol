@@ -41,10 +41,11 @@ function parseEncodedDocument(
   documentType: AnyDocumentType,
   codec: AnyDocumentCodec,
   xml: string,
+  processId: string,
   fallback: any,
 ): any {
   try {
-    return documentType.documentSchema.parse(codec.decode(xml));
+    return documentType.documentSchema.parse(codec.decode(xml, processId));
   } catch (error) {
     console.error(`Failed to parse ${codec.translatableTitle} XML:`, error);
     return fallback;
@@ -175,7 +176,7 @@ export async function prepareJsonDocument(options: {
 
   const original = document;
   let { xml } = initial;
-  let parsed = parseEncodedDocument(documentType, codec, xml, initial.billing);
+  let parsed = parseEncodedDocument(documentType, codec, xml, processId, initial.billing);
   if (input.pdfGeneration?.enabled && !container) {
     document = await addGeneratedPdf(
       input,
@@ -189,7 +190,7 @@ export async function prepareJsonDocument(options: {
     } catch (error) {
       return asBadRequest(error);
     }
-    parsed = parseEncodedDocument(documentType, codec, xml, document);
+    parsed = parseEncodedDocument(documentType, codec, xml, processId, document);
   }
 
   let body: BodyInit = xml;

@@ -9,7 +9,16 @@ const namespaces = new Map([
   ["CreditNote", "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"],
   ["CrossIndustryInvoice", "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"],
   ["CrossIndustryDocument", "urn:ferd:CrossIndustryDocument:invoice:1p0"],
+  ["ApplicationResponse", "urn:oasis:names:specification:ubl:schema:xsd:ApplicationResponse-2"],
+  [
+    "CrossDomainAcknowledgementAndResponse",
+    "urn:un:unece:uncefact:data:standard:CrossDomainAcknowledgementAndResponse:100",
+  ],
 ]);
+
+// Roots that name their specification in a context parameter rather than in a single
+// UBL CustomizationID. The format that recognises the parameter decides whether it is supported.
+const contextDeclaredRoots = new Set(["CrossIndustryInvoice", "CrossDomainAcknowledgementAndResponse"]);
 
 export function inspectXml(bytes: Uint8Array) {
   let depth = 0;
@@ -52,12 +61,11 @@ export function inspectXml(bytes: Uint8Array) {
     const xml = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     parser.write(xml).close();
     if (namespaces.get(root) !== namespace) return null;
-    const cii = root === "CrossIndustryInvoice";
     return {
       xml,
-      cii,
+      cii: root === "CrossIndustryInvoice",
       supported:
-        cii ||
+        contextDeclaredRoots.has(root) ||
         (root !== "CrossIndustryDocument" && customizationCount === 1 && !!customization.trim()),
     };
   } catch (error) {

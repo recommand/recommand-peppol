@@ -264,6 +264,7 @@ function roundTripFormat(format: AnyCodecWithPeppolBinding, document: ParsedDocu
       recipientAddress,
       isDocumentValidationEnforced: false,
     }),
+    processId,
   );
   const reparsed = format.decode(
     format.encode(parsed, {
@@ -272,6 +273,7 @@ function roundTripFormat(format: AnyCodecWithPeppolBinding, document: ParsedDocu
       recipientAddress,
       isDocumentValidationEnforced: false,
     }),
+    processId,
   );
 
   return { parsed, reparsed };
