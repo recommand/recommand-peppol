@@ -225,7 +225,7 @@ export default function Page() {
   const navigationType = useNavigationType();
   const activeTeam = useActiveTeam();
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";
-  const [counts, setCounts] = useState<Partial<Record<View, number>>>({});
+  const [counts, setCounts] = useState<Partial<Record<View, { count: number; isCapped: boolean }>>>({});
 
   const sort = useMemo(() => {
     const [first] = sortingState;
@@ -499,7 +499,9 @@ export default function Page() {
         setDocuments(mergeDocumentPages([], deserializeDocuments(json.documents)));
         nextCursorRef.current = json.nextCursor;
         setHasMore(json.hasMore);
-        setTotalDocuments(json.total);
+        // Past the cap the total is only a lower bound, so the list shows how
+        // many it loaded instead of "50 of 10,000"; the tab says "10,000+".
+        setTotalDocuments(json.isTotalCapped ? null : json.total);
       }
     } catch (error) {
       if (controller.signal.aborted || generation !== feedGenerationRef.current) return;
@@ -584,17 +586,19 @@ export default function Page() {
     try {
       const results = await Promise.all(
         VIEWS.map(async (countedView) => {
-          const response = await client[":teamId"]["documents"].$get({
+          const { excludeAttachments: _, ...countQuery } = baseQuery;
+          const response = await client[":teamId"]["documents"]["count"].$get({
             param: { teamId: activeTeam.id },
             query: {
-              ...baseQuery,
+              ...countQuery,
               ...filterQuery(countedView),
-              page: 1,
-              limit: 1,
             },
           });
           const json = await response.json();
-          return [countedView, json.success ? json.pagination.total : undefined] as const;
+          return [
+            countedView,
+            json.success ? { count: json.count, isCapped: json.isCapped } : undefined,
+          ] as const;
         })
       );
       setCounts(Object.fromEntries(results));
@@ -1848,10 +1852,11 @@ export default function Page() {
                   <span
                     className={cn(
                       "text-xs tabular-nums text-muted-foreground",
-                      tab === "failed" && count > 0 && "text-warning-foreground"
+                      tab === "failed" && count.count > 0 && "text-warning-foreground"
                     )}
                   >
-                    {formatNumber(count, language)}
+                    {formatNumber(count.count, language)}
+                    {count.isCapped && "+"}
                   </span>
                 )}
               </TabsTrigger>

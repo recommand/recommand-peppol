@@ -30,7 +30,10 @@ const ATTENTION_WINDOW_DAYS = 30;
 const ATTENTION_WINDOW_MS = ATTENTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
 type DocumentsSample = {
+  /** How many documents match, up to the server's cap. */
   total: number;
+  /** Whether more documents match than `total`. */
+  isTotalCapped: boolean;
   /** What the first documents are about: their number and the other party. */
   first: { number: string | null; counterparty: string | null }[];
 };
@@ -41,19 +44,27 @@ async function sampleDocuments(
   companyIds: string[],
   query: DocumentsQuery
 ): Promise<DocumentsSample | null> {
-  const response = await client[":teamId"]["documents"].$get({
+  // The feed, because it counts only up to a cap: an exact count of a large
+  // team's sends takes long and says no more than "10,000+".
+  const response = await client[":teamId"]["documents"]["feed"].$get({
     param: { teamId },
-    query: { ...query, companyId: companyIds, page: 1, limit: 3, excludeAttachments: "true" },
+    query: { ...query, companyId: companyIds, limit: 3, excludeAttachments: "true" },
   });
   const json = await response.json();
   if (!json.success) return null;
   return {
-    total: json.pagination.total,
+    total: json.total ?? 0,
+    isTotalCapped: json.isTotalCapped,
     first: json.documents.map((document) => {
       const summary = getDocumentSummary(document);
       return { number: summary.number, counterparty: summary.counterpartyName ?? summary.counterpartyAddress };
     }),
   };
+}
+
+/** A sample's total for a sentence, with a "+" when more documents match. */
+function formatSampleTotal(sample: DocumentsSample, language: string): string {
+  return `${formatNumber(sample.total, language)}${sample.isTotalCapped ? "+" : ""}`;
 }
 
 /** The first names in a list, and how many more there are. */
@@ -157,7 +168,7 @@ export function NeedsAttention({
         title={
           failed.total === 1
             ? t`1 delivery failed`
-            : t`${formatNumber(failed.total, language)} deliveries failed`
+            : t`${formatSampleTotal(failed, language)} deliveries failed`
         }
         detail={namesWithMore(
           failed.first.map((document) => document.counterparty),
@@ -179,7 +190,7 @@ export function NeedsAttention({
         title={
           unknown.total === 1
             ? t`1 delivery outcome unknown`
-            : t`${formatNumber(unknown.total, language)} delivery outcomes unknown`
+            : t`${formatSampleTotal(unknown, language)} delivery outcomes unknown`
         }
         detail={[t`No confirmation after ${formatNumber(UNKNOWN_OUTCOME_AFTER_MS / 3_600_000, language)} h`, first]
           .filter(Boolean)
