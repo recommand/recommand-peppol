@@ -331,15 +331,15 @@ async function applyReportToDelivery(
 }
 
 /**
- * Fails the pending Peppol delivery of a playground document, as a report from the
- * access point would: the delivery moves to `failed` with the given reason, the
- * document's owner is told, and an email fallback goes out. Nobody at Recommand is
- * alerted, since nothing went wrong. Returns false when the document has no pending
- * Peppol delivery.
+ * Settles the pending Peppol delivery of a playground document, as a report from the
+ * access point would: the delivery moves to `delivered`, or to `failed` with the given
+ * reason, in which case the document's owner is told and an email fallback goes out.
+ * Nobody at Recommand is alerted, since nothing went wrong. Returns false when the
+ * document has no pending Peppol delivery.
  */
-export async function applySimulatedDeliveryFailure(
+export async function applySimulatedDeliveryOutcome(
   documentId: string,
-  failure: DeliveryFailure
+  outcome: { status: "delivered" } | { status: "failed"; failure: DeliveryFailure }
 ): Promise<boolean> {
   const found = await findDelivery(
     and(
@@ -355,13 +355,13 @@ export async function applySimulatedDeliveryFailure(
     found.delivery,
     found.document,
     {
-      status: "failed",
-      failure,
+      status: outcome.status,
+      failure: outcome.status === "failed" ? outcome.failure : null,
       // A simulated send has no provider transaction. The id only matters when a
       // report recovers a send that never went out, and this one did.
       providerTransactionId: found.delivery.providerTransactionId ?? "",
       eventId: null,
-      eventType: "playground.simulated_failure",
+      eventType: outcome.status === "failed" ? "playground.simulated_failure" : "playground.simulated_delivery",
       payload: { simulated: true },
     },
     { alert: false }

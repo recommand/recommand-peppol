@@ -3923,8 +3923,8 @@
       "schema": "public",
       "values": [
         "incoming_document",
-        "invoice_response",
-        "delivery_failure"
+        "outgoing_document",
+        "invoice_response"
       ]
     },
     "public.peppol_smp_provider": {

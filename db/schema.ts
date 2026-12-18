@@ -1171,12 +1171,13 @@ export const documentDownloadLinks = pgTable(
 );
 
 // What a playground team can make the network do to its integration on demand: a
-// document arriving for one of its companies, a response to a document it sent, or
-// a delivery that fails. Only playground teams that simulate the network have them.
+// document arriving for one of its companies, a document one of them sends whose
+// delivery ends as chosen, or a response to a sent document. Only playground teams
+// that simulate the network have them.
 export const playgroundSimulationTypes = [
   "incoming_document",
+  "outgoing_document",
   "invoice_response",
-  "delivery_failure",
 ] as const;
 export const playgroundSimulationTypeEnum = pgEnum(
   "peppol_playground_simulation_type",
@@ -1186,8 +1187,8 @@ export type PlaygroundSimulationType = (typeof playgroundSimulationTypes)[number
 
 // One row per simulation a playground team ran, so the Playground page can list what
 // happened. The document is the one the simulation produced (the incoming document,
-// the response) or acted on (the send that failed); the related document is the one a
-// response answers.
+// the outgoing document, the response) or acted on (the send that failed); the related
+// document is the one a response answers.
 export const playgroundSimulations = pgTable(
   "peppol_playground_simulations",
   {
@@ -1202,7 +1203,8 @@ export const playgroundSimulations = pgTable(
       .notNull(),
     type: playgroundSimulationTypeEnum("type").notNull(),
     // What happened, in the simulation's own terms: `received`, an Invoice Response
-    // status code, or a delivery failure category.
+    // status code, `delivered`, a delivery failure category, or `armed` for a failure
+    // that waits for the company's next send.
     outcome: text("outcome").notNull(),
     documentId: text("document_id").references(() => transmittedDocuments.id, {
       onDelete: "set null",

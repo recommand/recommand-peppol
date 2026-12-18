@@ -26,7 +26,7 @@ let failures: typeof import("../../data/playground/delivery-failures");
 async function arm(id: string, failure: string, documentNumber: string | null, createdAt: string) {
   await pool.query(
     `INSERT INTO peppol_playground_simulations (id, team_id, company_id, type, outcome, details, run_rules, created_at)
-     VALUES ($1, $2, $3, 'delivery_failure', 'armed', $4, true, $5)`,
+     VALUES ($1, $2, $3, 'outgoing_document', 'armed', $4, true, $5)`,
     [id, TEAM_ID, COMPANY_ID, JSON.stringify({ failure, documentNumber }), createdAt],
   );
 }
@@ -140,5 +140,26 @@ describe.skipIf(!testDatabaseUrl)("playground delivery failures against PostgreS
     expect(await deliveryRows(pool, "doc_pending")).toMatchObject([{ status: "pending" }]);
     expect(await deliveryStatusEventRows(pool)).toEqual([]);
     expect(await simulationRows()).toMatchObject([{ outcome: "unknown_outcome", webhookEvents: [] }]);
+  });
+
+  it("reports a delivered outcome as the access point would, which announces the status change", async () => {
+    await seedDocument(pool, { id: "doc_delivered" });
+    await seedDelivery(pool, { id: "dlv_delivered", documentId: "doc_delivered", status: "pending" });
+
+    expect(await failures.reportSimulatedDeliveryOutcome("doc_delivered", "delivered")).toBe(true);
+
+    expect(await deliveryRows(pool, "doc_delivered")).toMatchObject([{ status: "delivered", failureCategory: null }]);
+    const events = await deliveryStatusEventRows(pool);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.payload.payload).toMatchObject({ status: "delivered", previousStatus: "pending" });
+  });
+
+  it("reports nothing for an outcome that is never confirmed", async () => {
+    await seedDocument(pool, { id: "doc_unconfirmed" });
+    await seedDelivery(pool, { id: "dlv_unconfirmed", documentId: "doc_unconfirmed", status: "pending" });
+
+    expect(await failures.reportSimulatedDeliveryOutcome("doc_unconfirmed", "unknown_outcome")).toBe(false);
+    expect(await deliveryRows(pool, "doc_unconfirmed")).toMatchObject([{ status: "pending" }]);
+    expect(await deliveryStatusEventRows(pool)).toEqual([]);
   });
 });

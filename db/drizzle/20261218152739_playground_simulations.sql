@@ -1,4 +1,4 @@
-CREATE TYPE "public"."peppol_playground_simulation_type" AS ENUM('incoming_document', 'invoice_response', 'delivery_failure');--> statement-breakpoint
+CREATE TYPE "public"."peppol_playground_simulation_type" AS ENUM('incoming_document', 'outgoing_document', 'invoice_response');--> statement-breakpoint
 CREATE TABLE "peppol_playground_simulations" (
 	"id" text PRIMARY KEY NOT NULL,
 	"team_id" text NOT NULL,

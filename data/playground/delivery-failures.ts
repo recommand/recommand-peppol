@@ -1,4 +1,4 @@
-import { applySimulatedDeliveryFailure, type DeliveryFailure } from "@peppol/data/deliveries";
+import { applySimulatedDeliveryOutcome, type DeliveryFailure } from "@peppol/data/deliveries";
 import { playgroundSimulations } from "@peppol/db/schema";
 import { db } from "@recommand/db";
 import { sql } from "drizzle-orm";
@@ -9,6 +9,10 @@ import { sql } from "drizzle-orm";
  */
 export const SIMULATED_DELIVERY_FAILURES = ["transport", "recipient_rejected", "unknown_outcome"] as const;
 export type SimulatedDeliveryFailure = (typeof SIMULATED_DELIVERY_FAILURES)[number];
+
+/** How a simulated outgoing document's delivery ends: delivered, or one of the failures. */
+export const SIMULATED_DELIVERY_OUTCOMES = ["delivered", ...SIMULATED_DELIVERY_FAILURES] as const;
+export type SimulatedDeliveryOutcome = (typeof SIMULATED_DELIVERY_OUTCOMES)[number];
 
 /** The outcome of a delivery failure that waits for its send. */
 export const ARMED_OUTCOME = "armed";
@@ -48,7 +52,7 @@ export async function claimArmedDeliveryFailure(options: {
       select id from ${playgroundSimulations}
       where team_id = ${options.teamId}
         and company_id = ${options.companyId}
-        and type = 'delivery_failure'
+        and type = 'outgoing_document'
         and outcome = ${ARMED_OUTCOME}
         and (details->>'documentNumber' is null or details->>'documentNumber' = ${options.documentNumber})
       order by (details->>'documentNumber' is null), created_at
@@ -85,14 +89,33 @@ export async function settleArmedDeliveryFailure(armed: ArmedDeliveryFailure, do
     set document_id = ${documentId}
     where id = ${armed.simulationId}
   `);
-  const failed =
-    armed.failure !== "unknown_outcome" &&
-    (await applySimulatedDeliveryFailure(documentId, FAILURES[armed.failure]));
-  if (failed) {
+  if (await reportSimulatedDeliveryOutcome(documentId, armed.failure)) {
     await db.execute(sql`
       update ${playgroundSimulations}
       set webhook_events = array['document.delivery_status_changed']
       where id = ${armed.simulationId}
     `);
   }
+}
+
+/**
+ * Reports what became of a playground document's pending Peppol delivery, as the
+ * access point would: delivered or failed, which fires
+ * document.delivery_status_changed. An unknown outcome is never reported, so the
+ * delivery stays pending. Returns whether a report was applied.
+ */
+export async function reportSimulatedDeliveryOutcome(
+  documentId: string,
+  outcome: SimulatedDeliveryOutcome,
+): Promise<boolean> {
+  if (outcome === "unknown_outcome") return false;
+  return await applySimulatedDeliveryOutcome(
+    documentId,
+    outcome === "delivered" ? { status: "delivered" } : { status: "failed", failure: FAILURES[outcome] },
+  );
+}
+
+/** The failure a simulated delivery outcome records, for a delivery written as failed. */
+export function simulatedDeliveryFailure(outcome: Exclude<SimulatedDeliveryOutcome, "delivered" | "unknown_outcome">) {
+  return FAILURES[outcome];
 }

@@ -1,6 +1,9 @@
 import { getEventTypeDefinition } from "@core/data/rules/events";
 import { findCompanyByPeppolId, getCompany } from "@peppol/data/companies";
-import { getCompanyIdentifiers } from "@peppol/data/company-identifiers";
+import { getCompanyIdentifiers, getSendingCompanyIdentifier } from "@peppol/data/company-identifiers";
+import { recordOutgoingDocument } from "@peppol/data/record-outgoing-document";
+import { prepareXmlDocument } from "@peppol/utils/pipelines/sending/prepare-xml-document";
+import { ulid } from "ulid";
 import { getTeamExtension } from "@peppol/data/teams";
 import {
   companies,
@@ -24,7 +27,13 @@ import {
   type SampleDocumentKey,
   type SimulatedClarification,
 } from "./sample-documents";
-import { ARMED_OUTCOME, type SimulatedDeliveryFailure } from "./delivery-failures";
+import {
+  ARMED_OUTCOME,
+  reportSimulatedDeliveryOutcome,
+  simulatedDeliveryFailure,
+  type SimulatedDeliveryFailure,
+  type SimulatedDeliveryOutcome,
+} from "./delivery-failures";
 
 /** The error code a team that cannot run simulations gets, whatever the simulation. */
 export const SIMULATION_NOT_AVAILABLE = "simulation_not_available";
@@ -189,7 +198,8 @@ export async function simulateIncomingDocument(input: SimulateIncomingDocumentIn
       const built = buildSampleDocument(input.document.sample, {
         senderId: input.senderId,
         receiverId,
-        buyer: company,
+        company,
+        companyRole: "buyer",
       });
       return { ...built, sample: input.document.sample };
     }
@@ -230,6 +240,102 @@ export async function simulateIncomingDocument(input: SimulateIncomingDocumentIn
     details: { senderId: input.senderId, receiverId, sample },
     runRules: input.runRules,
     webhookEvents: webhookEventNames(received.publishedEventTypes),
+  });
+  return await getSimulation(input.teamId, simulation.id);
+}
+
+export type SimulateOutgoingDocumentInput = {
+  teamId: string;
+  companyId: string;
+  /** The counterparty's Peppol address, which receives the document. */
+  recipientId: string;
+  sample: SampleDocumentKey;
+  outcome: SimulatedDeliveryOutcome;
+  runRules: boolean;
+};
+
+/** The delivery status change a simulated access point report announces. */
+const DELIVERY_STATUS_EVENT = "peppol.document.delivery_status.v1";
+
+/**
+ * One of the team's companies sends a sample document to the counterparty, and its
+ * delivery ends as chosen. The document is stored as a sent one is, but never leaves
+ * the platform: the counterparty is outside the playground, where a real send would
+ * not find it. With the team's rules, the delivery starts pending and is settled by a
+ * report as an access point's would be, which fires document.delivery_status_changed.
+ * Without them, the delivery is stored with its outcome and nothing is announced. A
+ * delivery whose outcome is never confirmed stays pending either way.
+ */
+export async function simulateOutgoingDocument(input: SimulateOutgoingDocumentInput) {
+  await assertCanSimulate(input.teamId);
+  const company = await getSimulationCompany(input.teamId, input.companyId);
+  const sender = await getSendingCompanyIdentifier(company, input.recipientId).catch(() => null);
+  if (!sender) {
+    throw new UserFacingError("The company has no Peppol identifier to send the document from.");
+  }
+  const senderId = `${sender.scheme}:${sender.identifier}`;
+  if (senderId === input.recipientId) {
+    throw new UserFacingError("The counterparty has to be another party than the company itself.");
+  }
+
+  const built = buildSampleDocument(input.sample, {
+    senderId,
+    receiverId: input.recipientId,
+    company,
+    companyRole: "seller",
+  });
+  // Prepared as a send of the same XML would be, so it is stored the same way.
+  const prepared = prepareXmlDocument({
+    documentType: "xml",
+    document: built.xml,
+    doctypeId: built.docTypeId,
+    processId: built.processId,
+  } as Parameters<typeof prepareXmlDocument>[0]);
+
+  const reported = input.runRules && input.outcome !== "unknown_outcome";
+  const failedOnRecord = !reported && input.outcome !== "delivered" && input.outcome !== "unknown_outcome";
+  const document = await recordOutgoingDocument({
+    c: null,
+    id: `doc_${ulid()}`,
+    teamId: input.teamId,
+    company,
+    isPlayground: true,
+    useTestNetwork: false,
+    inputFormat: "xml",
+    document: {
+      senderId,
+      receiverId: input.recipientId,
+      docTypeId: prepared.docTypeId,
+      processId: prepared.processId,
+      countryC1: company.country,
+      type: prepared.type as any,
+      parsed: prepared.parsed,
+      xml: prepared.xml,
+    },
+    delivery: {
+      kind: "peppol",
+      sentPeppol: !failedOnRecord,
+      emailRecipients: [],
+      as4Response: null,
+      peppolFailure: failedOnRecord ? simulatedDeliveryFailure(input.outcome as "transport" | "recipient_rejected") : null,
+      simulatedOutcomePending: reported || input.outcome === "unknown_outcome",
+    },
+  });
+
+  const applied = reported && (await reportSimulatedDeliveryOutcome(document.id, input.outcome));
+  const simulation = await recordSimulation({
+    teamId: input.teamId,
+    companyId: company.id,
+    type: "outgoing_document",
+    outcome: input.outcome,
+    documentId: document.id,
+    details: {
+      recipientId: input.recipientId,
+      sample: input.sample,
+      summary: `${input.recipientId} · ${input.outcome}`,
+    },
+    runRules: input.runRules,
+    webhookEvents: applied ? webhookEventNames([DELIVERY_STATUS_EVENT]) : [],
   });
   return await getSimulation(input.teamId, simulation.id);
 }
@@ -405,7 +511,8 @@ export type ArmDeliveryFailureInput = {
 
 /**
  * Makes a coming Peppol send from the company fail: its next send, or the send of
- * the named document. That send is accepted, and its delivery then fails as the
+ * the named document. It is an outgoing document simulation that waits for a send
+ * the integration makes itself. That send is accepted, and its delivery then fails as the
  * access point reports it, firing document.delivery_status_changed. Only that send
  * fails; the sends after it are delivered as usual.
  */
@@ -416,7 +523,7 @@ export async function armDeliveryFailure(input: ArmDeliveryFailureInput) {
   const simulation = await recordSimulation({
     teamId: input.teamId,
     companyId: company.id,
-    type: "delivery_failure",
+    type: "outgoing_document",
     outcome: ARMED_OUTCOME,
     details: {
       failure: input.failure,

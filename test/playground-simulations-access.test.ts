@@ -41,11 +41,23 @@ const runs: [string, () => Promise<unknown>][] = [
       }),
   ],
   [
+    "an outgoing document",
+    () =>
+      simulations.simulateOutgoingDocument({
+        teamId: "team_under_test",
+        companyId: "c_1",
+        recipientId: "0208:0750000040",
+        sample: "invoice",
+        outcome: "delivered",
+        runRules: true,
+      }),
+  ],
+  [
     "an Invoice Response",
     () => simulations.simulateInvoiceResponse({ teamId: "team_under_test", status: "paid", runRules: true }),
   ],
   [
-    "a delivery failure",
+    "a failure of the next send",
     () => simulations.armDeliveryFailure({ teamId: "team_under_test", companyId: "c_1", failure: "transport" }),
   ],
 ];

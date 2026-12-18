@@ -5,12 +5,13 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { SIMULATED_DELIVERY_FAILURES } from "@peppol/data/playground/delivery-failures";
+import { SIMULATED_DELIVERY_FAILURES, SIMULATED_DELIVERY_OUTCOMES } from "@peppol/data/playground/delivery-failures";
 import {
   armDeliveryFailure,
   listSimulations,
   simulateIncomingDocument,
   simulateInvoiceResponse,
+  simulateOutgoingDocument,
 } from "@peppol/data/playground/simulations";
 import {
   INVOICE_RESPONSE_ACTIONS,
@@ -67,13 +68,12 @@ const _listSimulations = server.get(
   }
 );
 
+const peppolAddress = z.string().regex(/^[0-9]{4}:[^\s]+$/, "Use a Peppol address such as 0208:0999000030.");
+
 const incomingDocumentBody = z
   .object({
     companyId: z.string().openapi({ description: "The playground company that receives the document." }),
-    senderId: z
-      .string()
-      .regex(/^[0-9]{4}:[^\s]+$/, "Use a Peppol address such as 0208:0999000030.")
-      .openapi({ description: "The Peppol address of the counterparty that sends the document." }),
+    senderId: peppolAddress.openapi({ description: "The Peppol address of the counterparty that sends the document." }),
     sample: z.enum(SAMPLE_DOCUMENT_KEYS).optional().openapi({
       description: "A sample document to send: an invoice or a credit note. Leave it out to send your own `xml`.",
     }),
@@ -123,6 +123,53 @@ const _simulateIncomingDocument = server.post(
         document: body.sample ? { sample: body.sample } : { xml: body.xml! },
         runRules: body.runRules,
       });
+      return c.json(actionSuccess({ simulation: serializeSimulation(simulation) }));
+    } catch (error) {
+      return simulationFailure(c, error);
+    }
+  }
+);
+
+
+const outgoingDocumentBody = z.object({
+  companyId: z.string().openapi({ description: "The playground company that sends the document." }),
+  recipientId: peppolAddress.openapi({
+    description: "The Peppol address of the counterparty that receives the document. It stands for a party outside the playground.",
+  }),
+  sample: z.enum(SAMPLE_DOCUMENT_KEYS).default("invoice").openapi({
+    description: "The sample document to send: an invoice or a credit note.",
+  }),
+  outcome: z.enum(SIMULATED_DELIVERY_OUTCOMES).default("delivered").openapi({
+    description:
+      "How the delivery ends: `delivered`, `transport` (the receiving access point cannot be reached), `recipient_rejected` (it refuses the message) or `unknown_outcome` (the delivery stays pending).",
+  }),
+  runRules: runRulesField,
+});
+
+const _simulateOutgoingDocument = server.post(
+  "/:teamId/playground/simulations/outgoing-document",
+  requireIntegrationSupportedTeamAccess(),
+  requirePermission("exchange.documents.send"),
+  describeRoute({
+    hide: true,
+    operationId: "simulateOutgoingDocument",
+    summary: "Simulate an Outgoing Document",
+    description:
+      "One of the playground team's companies sends a sample document to the counterparty, and its delivery ends as chosen. The document is stored as a sent document is. With `runRules`, its Peppol delivery starts pending and is then settled as an access point reports it, firing `document.delivery_status_changed`; without, it is stored with its outcome and nothing is announced. With `unknown_outcome` the delivery stays pending. Nothing reaches the Peppol network.",
+    tags: ["Playgrounds"],
+    responses: {
+      ...describeSuccessResponse("The document was sent", z.object({ simulation: simulationResponse })),
+      ...describeErrorResponse(400, "Invalid request data"),
+      ...describeErrorResponse(401, "Unauthorized"),
+      ...notAvailable,
+    },
+  }),
+  zodValidator("param", teamParam),
+  zodValidator("json", outgoingDocumentBody),
+  async (c) => {
+    try {
+      const body = c.req.valid("json");
+      const simulation = await simulateOutgoingDocument({ teamId: c.var.team.id, ...body });
       return c.json(actionSuccess({ simulation: serializeSimulation(simulation) }));
     } catch (error) {
       return simulationFailure(c, error);
@@ -245,6 +292,7 @@ export type PlaygroundSimulations =
   | typeof _armDeliveryFailure
   | typeof _listSimulations
   | typeof _simulateIncomingDocument
+  | typeof _simulateOutgoingDocument
   | typeof _simulateInvoiceResponse;
 
 export default server;

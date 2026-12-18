@@ -26,7 +26,7 @@ const addresses = { senderId: "0208:0750000040", receiverId: "0208:0999000030" }
 
 describe("sample documents", () => {
   it("are a Peppol BIS invoice from the counterparty to the company", () => {
-    const built = buildSampleDocument("invoice", { ...addresses, buyer });
+    const built = buildSampleDocument("invoice", { ...addresses, company: buyer, companyRole: "buyer" });
     expect(detectPeppolCodec(built.xml)?.key).toBe(peppolUblBis3InvoiceCodec.key);
     const invoice = peppolUblBis3InvoiceCodec.decode(built.xml) as any;
     expect(invoice.seller.vatNumber).toBe("BE0750000040");
@@ -35,13 +35,35 @@ describe("sample documents", () => {
   });
 
   it("give the seller a VAT number when its address carries none", () => {
-    const built = buildSampleDocument("invoice", { ...addresses, senderId: "0088:5790000435975", buyer });
+    const built = buildSampleDocument("invoice", { ...addresses, senderId: "0088:5790000435975", company: buyer, companyRole: "buyer" });
     const invoice = peppolUblBis3InvoiceCodec.decode(built.xml) as any;
     expect(invoice.seller.vatNumber).toBe("BE0750000040");
   });
 
+  it("are from the company to the counterparty when the company sends them", () => {
+    const built = buildSampleDocument("invoice", {
+      senderId: "0208:0999000030",
+      receiverId: "0208:0750000040",
+      company: buyer,
+      companyRole: "seller",
+    });
+    const invoice = peppolUblBis3InvoiceCodec.decode(built.xml) as any;
+    expect(invoice.seller).toMatchObject({ name: "Playground Bakery BV", vatNumber: "BE0999000030" });
+    expect(invoice.buyer).toMatchObject({ name: "Simulated Customer BV", vatNumber: "BE0750000040" });
+  });
+
+  it("give a sending company without a VAT number the one its address carries", () => {
+    const built = buildSampleDocument("invoice", {
+      senderId: "0208:0999000030",
+      receiverId: "0208:0750000040",
+      company: { ...buyer, vatNumber: null } as Company,
+      companyRole: "seller",
+    });
+    expect((peppolUblBis3InvoiceCodec.decode(built.xml) as any).seller.vatNumber).toBe("BE0999000030");
+  });
+
   it("are a Peppol BIS credit note when asked for one", () => {
-    const built = buildSampleDocument("creditNote", { ...addresses, buyer });
+    const built = buildSampleDocument("creditNote", { ...addresses, company: buyer, companyRole: "buyer" });
     expect(detectPeppolCodec(built.xml)?.key).toBe(peppolUblBis3CreditnoteCodec.key);
   });
 });

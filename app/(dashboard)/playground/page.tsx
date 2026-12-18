@@ -171,7 +171,7 @@ function Simulations({ teamId }: { teamId: string }) {
       },
     },
     {
-      type: "delivery_failure",
+      type: "outgoing_document",
       icon: Unplug,
       title: t`Delivery failure`,
       description: t`The company's next send fails at the receiving access point, so you can test alerts and retries end to end.`,
@@ -358,7 +358,7 @@ function RecentSimulations({ simulations }: { simulations: PlaygroundSimulation[
   const typeTitles: Record<PlaygroundSimulationType, string> = {
     incoming_document: t`Incoming document`,
     invoice_response: t`Invoice Response`,
-    delivery_failure: t`Delivery failure`,
+    outgoing_document: t`Delivery failure`,
   };
 
   return (

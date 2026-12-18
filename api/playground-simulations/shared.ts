@@ -12,7 +12,7 @@ export const simulationResponse = z
     type: z.enum(playgroundSimulationTypes),
     outcome: z.string().openapi({
       description:
-        "What happened: `received` for an incoming document, the status code of an Invoice Response, or the failure category of a delivery failure.",
+        "What happened: `received` for an incoming document; for an outgoing document `delivered`, the failure category, or `armed` for a failure that waits for the next send; the status code of an Invoice Response.",
     }),
     companyId: z.string(),
     companyName: z.string(),

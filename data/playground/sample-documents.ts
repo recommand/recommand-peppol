@@ -13,16 +13,16 @@ export type SampleDocumentKey = (typeof SAMPLE_DOCUMENT_KEYS)[number];
 
 const BILLING_PROCESS_ID = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 
-/** The Belgian VAT number of the sample seller when its address does not give one. */
+/** The Belgian VAT number of a simulated party when its address does not give one. */
 const FALLBACK_SELLER_VAT_NUMBER = "BE0750000040";
 
 /**
- * The seller's VAT number: the one the sender's address gives for a Belgian enterprise
- * number (0208) or VAT number (9925), or else a fixed one. A standard-rated invoice
- * needs the seller's VAT number (BR-S-02), whatever address it comes from.
+ * The VAT number of a simulated party: the one its Peppol address gives for a Belgian
+ * enterprise number (0208) or VAT number (9925), or else a fixed one. A standard-rated
+ * invoice needs the seller's VAT number (BR-S-02), whatever address it comes from.
  */
-function sellerVatNumber(senderId: string): string {
-  const [scheme, identifier = ""] = senderId.split(":");
+function simulatedVatNumber(address: string): string {
+  const [scheme, identifier = ""] = address.split(":");
   if (scheme === "0208" && /^\d{10}$/.test(identifier)) return `BE${identifier}`;
   if (scheme === "9925") return identifier.toUpperCase();
   return FALLBACK_SELLER_VAT_NUMBER;
@@ -32,37 +32,55 @@ function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** A party of a sample document that is one of the team's companies. */
+function companyParty(company: Company, vatNumber: string | null) {
+  return {
+    name: company.name,
+    street: company.address,
+    street2: null,
+    city: company.city,
+    postalZone: company.postalCode,
+    country: company.country,
+    vatNumber,
+  };
+}
+
+/** A party of a sample document that is the simulated counterparty. */
+function counterpartyParty(name: string, address: string) {
+  return {
+    name,
+    street: "Simulatiestraat 1",
+    street2: null,
+    city: "Gent",
+    postalZone: "9000",
+    country: "BE",
+    vatNumber: simulatedVatNumber(address),
+  };
+}
+
 /**
- * A realistic document from a simulated supplier to one of the team's companies, as
- * the supplier's access point would deliver it: Peppol BIS Billing 3.0 UBL.
+ * A realistic Peppol BIS Billing 3.0 UBL document between one of the team's companies
+ * and a simulated counterparty. The company is the buyer of a document a supplier
+ * sends it, and the seller of one it sends to a customer.
  */
 export function buildSampleDocument(
   key: SampleDocumentKey,
-  context: { senderId: string; receiverId: string; buyer: Company },
+  context: { senderId: string; receiverId: string; company: Company; companyRole: "buyer" | "seller" },
 ): { xml: string; docTypeId: string; processId: string } {
   const issueDate = new Date();
   const dueDate = new Date(issueDate.getTime() + 30 * 24 * 60 * 60 * 1000);
   const number = `SIM-${ulid().slice(-8)}`;
-  const party = {
-    seller: {
-      name: "Simulated Supplier BV",
-      street: "Simulatiestraat 1",
-      street2: null,
-      city: "Gent",
-      postalZone: "9000",
-      country: "BE",
-      vatNumber: sellerVatNumber(context.senderId),
-    },
-    buyer: {
-      name: context.buyer.name,
-      street: context.buyer.address,
-      street2: null,
-      city: context.buyer.city,
-      postalZone: context.buyer.postalCode,
-      country: context.buyer.country,
-      vatNumber: context.buyer.vatNumber,
-    },
-  };
+  const party =
+    context.companyRole === "buyer"
+      ? {
+          seller: counterpartyParty("Simulated Supplier BV", context.senderId),
+          buyer: companyParty(context.company, context.company.vatNumber),
+        }
+      : {
+          // The seller needs a VAT number, which a company may not have entered.
+          seller: companyParty(context.company, context.company.vatNumber ?? simulatedVatNumber(context.senderId)),
+          buyer: counterpartyParty("Simulated Customer BV", context.receiverId),
+        };
   const lines = [
     { name: "Bread flour, 25 kg", quantity: "10", unitCode: "C62", netPriceAmount: "32.00", vat: { category: "S", percentage: "6.00" } },
     { name: "Baking paper, roll", quantity: "20", unitCode: "C62", netPriceAmount: "31.50", vat: { category: "S", percentage: "21.00" } },
