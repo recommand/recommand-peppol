@@ -40,6 +40,10 @@ const runs: [string, () => Promise<unknown>][] = [
         runRules: true,
       }),
   ],
+  [
+    "a message level response",
+    () => simulations.simulateMessageLevelResponse({ teamId: "team_under_test", responseCode: "RE", runRules: true }),
+  ],
 ];
 
 const refusedTeams: [string, TeamExtension | null][] = [

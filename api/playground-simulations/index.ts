@@ -5,7 +5,11 @@ import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { listSimulations, simulateIncomingDocument } from "@peppol/data/playground/simulations";
+import {
+  listSimulations,
+  simulateIncomingDocument,
+  simulateMessageLevelResponse,
+} from "@peppol/data/playground/simulations";
 import { SAMPLE_DOCUMENT_KEYS } from "@peppol/data/playground/sample-documents";
 import {
   requireIntegrationSupportedTeamAccess,
@@ -117,8 +121,70 @@ const _simulateIncomingDocument = server.post(
   }
 );
 
+const answeredDocumentFields = {
+  documentId: z.string().optional().openapi({
+    description: "The sent document to answer. Leave it out to answer the team's most recent sent document.",
+  }),
+  companyId: z.string().optional().openapi({
+    description: "Without `documentId`: answer the most recent document this company sent.",
+  }),
+};
+
+const messageLevelResponseBody = z.object({
+  ...answeredDocumentFields,
+  responseCode: z.enum(["AP", "RE"]).openapi({
+    description: "`AP` accepts the document, `RE` rejects it.",
+  }),
+  ruleViolations: z
+    .array(
+      z.object({
+        ruleCode: z.string().min(1).max(100).openapi({ examples: ["BR-CO-15"] }),
+        description: z.string().min(1).max(1000),
+        location: z.string().max(1000).optional().openapi({
+          description: "Where the rule failed, as an XPath. Leave it out for the whole document.",
+        }),
+      }),
+    )
+    .max(50)
+    .optional()
+    .openapi({ description: "The rules a rejected document broke, at most 50. A rejection without them reports BR-CO-15." }),
+  runRules: runRulesField,
+});
+
+const _simulateMessageLevelResponse = server.post(
+  "/:teamId/playground/simulations/message-level-response",
+  requireIntegrationSupportedTeamAccess(),
+  requirePermission("exchange.documents.send"),
+  describeRoute({
+    hide: true,
+    operationId: "simulateMessageLevelResponse",
+    summary: "Simulate a Message Level Response",
+    description:
+      "The receiving access point answers a sent document with a message level response, accepting it or rejecting it with rule codes. It is received by the company that sent the document and announced with `document.received`. As in production, it does not change the sent document's delivery status.",
+    tags: ["Playgrounds"],
+    responses: {
+      ...describeSuccessResponse("The response was received", z.object({ simulation: simulationResponse })),
+      ...describeErrorResponse(400, "Invalid request data, or no sent document to answer"),
+      ...describeErrorResponse(401, "Unauthorized"),
+      ...notAvailable,
+    },
+  }),
+  zodValidator("param", teamParam),
+  zodValidator("json", messageLevelResponseBody),
+  async (c) => {
+    try {
+      const body = c.req.valid("json");
+      const simulation = await simulateMessageLevelResponse({ teamId: c.var.team.id, ...body });
+      return c.json(actionSuccess({ simulation: serializeSimulation(simulation) }));
+    } catch (error) {
+      return simulationFailure(c, error);
+    }
+  }
+);
+
 export type PlaygroundSimulations =
   | typeof _listSimulations
-  | typeof _simulateIncomingDocument;
+  | typeof _simulateIncomingDocument
+  | typeof _simulateMessageLevelResponse;
 
 export default server;

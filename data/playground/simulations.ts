@@ -4,6 +4,7 @@ import { getCompanyIdentifiers } from "@peppol/data/company-identifiers";
 import { getTeamExtension } from "@peppol/data/teams";
 import {
   companies,
+  documentDeliveries,
   playgroundSimulations,
   transmittedDocuments,
   type PlaygroundSimulationType,
@@ -15,8 +16,13 @@ import { selfDeclaredDocTypeId } from "@peppol/utils/type-repository/document-co
 import { UserFacingError } from "@peppol/utils/util";
 import { db } from "@recommand/db";
 import { alias } from "drizzle-orm/pg-core";
-import { and, desc, eq } from "drizzle-orm";
-import { buildSampleDocument, type SampleDocumentKey } from "./sample-documents";
+import { and, desc, eq, exists, inArray, isNotNull, notInArray } from "drizzle-orm";
+import type { MessageLevelLineResponse } from "@peppol/utils/parsing/message-level-response/to-xml";
+import {
+  buildMessageLevelResponse,
+  buildSampleDocument,
+  type SampleDocumentKey,
+} from "./sample-documents";
 
 /** The error code a team that cannot run simulations gets, whatever the simulation. */
 export const SIMULATION_NOT_AVAILABLE = "simulation_not_available";
@@ -220,6 +226,140 @@ export async function simulateIncomingDocument(input: SimulateIncomingDocumentIn
     outcome: "received",
     documentId: received.transmittedDocumentId,
     details: { senderId: input.senderId, receiverId, sample },
+    runRules: input.runRules,
+    webhookEvents: webhookEventNames(received.publishedEventTypes),
+  });
+  return await getSimulation(input.teamId, simulation.id);
+}
+
+/** Documents that answer another document: a response is never itself answered. */
+const RESPONSE_DOCUMENT_TYPES = ["messageLevelResponse", "invoiceResponse"] as const;
+
+/**
+ * The sent document a response answers: the one named, or else the team's most recent
+ * one, from the given company when one is given. Its Peppol delivery has to be
+ * confirmed: a recipient never answers a document it did not get, and one whose
+ * delivery failed or is still pending may not have arrived.
+ */
+async function findSentDocument(
+  teamId: string,
+  options: { documentId?: string; companyId?: string; types?: string[] },
+) {
+  const conditions = [
+    eq(transmittedDocuments.teamId, teamId),
+    eq(transmittedDocuments.direction, "outgoing"),
+    isNotNull(transmittedDocuments.receiverId),
+    notInArray(transmittedDocuments.type, [...RESPONSE_DOCUMENT_TYPES]),
+    exists(
+      db
+        .select({ id: documentDeliveries.id })
+        .from(documentDeliveries)
+        .where(
+          and(
+            eq(documentDeliveries.transmittedDocumentId, transmittedDocuments.id),
+            eq(documentDeliveries.channel, "peppol"),
+            eq(documentDeliveries.status, "delivered"),
+          ),
+        ),
+    ),
+  ];
+  if (options.documentId) conditions.push(eq(transmittedDocuments.id, options.documentId));
+  if (options.companyId) conditions.push(eq(transmittedDocuments.companyId, options.companyId));
+  if (options.types) conditions.push(inArray(transmittedDocuments.type, options.types as any));
+
+  const [document] = await db
+    .select()
+    .from(transmittedDocuments)
+    .where(and(...conditions))
+    .orderBy(desc(transmittedDocuments.createdAt))
+    .limit(1);
+  if (!document) {
+    throw new UserFacingError(
+      options.documentId
+        ? "No document with this id was sent and delivered over Peppol by this team."
+        : "Send a document first: there is no delivered document to answer.",
+    );
+  }
+  return document as typeof document & { receiverId: string };
+}
+
+/** Delivers a response to the company that sent the answered document. */
+async function receiveResponse(
+  teamId: string,
+  sent: Awaited<ReturnType<typeof findSentDocument>>,
+  built: { xml: string; docTypeId: string; processId: string },
+  runRules: boolean,
+) {
+  const company = await getSimulationCompany(teamId, sent.companyId);
+  await assertReceivedAt(teamId, sent.senderId);
+  return await receivingPipeline({
+    senderId: sent.receiverId,
+    receiverId: sent.senderId,
+    docTypeId: built.docTypeId,
+    processId: built.processId,
+    countryC1: company.country,
+    body: built.xml,
+    contentType: "application/xml",
+    skipBilling: true,
+    playgroundTeamId: teamId,
+    announce: runRules,
+  });
+}
+
+export const DEFAULT_RULE_VIOLATIONS: MessageLevelLineResponse[] = [
+  {
+    ruleCode: "BR-CO-15",
+    description:
+      "Invoice total amount with VAT (BT-112) = Invoice total amount without VAT (BT-109) + Invoice total VAT amount (BT-110).",
+  },
+];
+
+export type SimulateMessageLevelResponseInput = {
+  teamId: string;
+  documentId?: string;
+  companyId?: string;
+  responseCode: "AP" | "RE";
+  /** The rules a rejected document broke. A rejection without them gets BR-CO-15. */
+  ruleViolations?: MessageLevelLineResponse[];
+  runRules: boolean;
+};
+
+/**
+ * The receiving access point answers a sent document with a message level response.
+ * It arrives as an MLR from another access point does: received by the sending
+ * company and announced with document.received. As in production, it does not change
+ * the sent document's delivery status.
+ */
+export async function simulateMessageLevelResponse(input: SimulateMessageLevelResponseInput) {
+  await assertCanSimulate(input.teamId);
+  const sent = await findSentDocument(input.teamId, input);
+  const ruleViolations =
+    input.responseCode === "RE"
+      ? input.ruleViolations && input.ruleViolations.length > 0
+        ? input.ruleViolations
+        : DEFAULT_RULE_VIOLATIONS
+      : [];
+  const built = buildMessageLevelResponse({
+    senderId: sent.receiverId,
+    receiverId: sent.senderId,
+    envelopeId: sent.envelopeId ?? sent.id,
+    responseCode: input.responseCode,
+    lineResponses: ruleViolations,
+  });
+  const received = await receiveResponse(input.teamId, sent, built, input.runRules);
+
+  const simulation = await recordSimulation({
+    teamId: input.teamId,
+    companyId: sent.companyId,
+    type: "message_level_response",
+    outcome: input.responseCode === "AP" ? "accepted" : "rejected",
+    documentId: received.transmittedDocumentId,
+    relatedDocumentId: sent.id,
+    details: {
+      responseCode: input.responseCode,
+      ruleCodes: ruleViolations.map((violation) => violation.ruleCode),
+      summary: [input.responseCode, ...ruleViolations.map((violation) => violation.ruleCode)].join(" · "),
+    },
     runRules: input.runRules,
     webhookEvents: webhookEventNames(received.publishedEventTypes),
   });

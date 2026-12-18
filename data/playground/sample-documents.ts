@@ -3,6 +3,11 @@ import { peppolUblBis3CreditnoteCodec } from "@peppol/utils/type-repository/docu
 import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
 import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { peppolUblMlrCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-message-level-response";
+import {
+  messageLevelResponseToXML,
+  type MessageLevelLineResponse,
+} from "@peppol/utils/parsing/message-level-response/to-xml";
 import { ulid } from "ulid";
 
 export const SAMPLE_DOCUMENT_KEYS = ["invoice", "creditNote"] as const;
@@ -102,4 +107,36 @@ export function buildSampleDocument(
     docTypeId: peppolUblBis3InvoiceCodec.peppol.docTypeId,
     processId: BILLING_PROCESS_ID,
   };
+}
+
+const MLR_CUSTOMIZATION_ID = "urn:fdc:peppol.eu:poacc:trns:mlr:3";
+const MLR_PROCESS_ID = "urn:fdc:peppol.eu:poacc:bis:mlr:3";
+
+/**
+ * The message level response a receiving access point sends back for a document it
+ * received: accepted, or rejected with the business rules the document broke.
+ */
+export function buildMessageLevelResponse(context: {
+  /** The receiving side, which answers. */
+  senderId: string;
+  /** The sending company, which gets the answer. */
+  receiverId: string;
+  /** The envelope of the answered document. */
+  envelopeId: string;
+  responseCode: "AP" | "RE";
+  lineResponses: MessageLevelLineResponse[];
+}): { xml: string; docTypeId: string; processId: string } {
+  const xml = messageLevelResponseToXML({
+    messageLevelResponse: {
+      id: `MLR-${ulid().slice(-8)}`,
+      issueDate: isoDate(new Date()),
+      responseCode: context.responseCode,
+      envelopeId: context.envelopeId,
+    },
+    senderAddress: context.senderId,
+    recipientAddress: context.receiverId,
+    profile: { customizationId: MLR_CUSTOMIZATION_ID, processId: MLR_PROCESS_ID },
+    lineResponses: context.responseCode === "RE" ? context.lineResponses : [],
+  });
+  return { xml, docTypeId: peppolUblMlrCodec.peppol.docTypeId, processId: MLR_PROCESS_ID };
 }
