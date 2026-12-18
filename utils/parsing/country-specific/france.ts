@@ -3,12 +3,12 @@ import "zod-openapi/extend";
 import {
   getFranceBillingProcessId,
   isFranceBillingProcessId,
-} from "@peppol/utils/type-repository/document-formats/france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 import type { CountrySpecificProcessResolver } from "./process";
 
-export { isFranceBillingProcessId } from "@peppol/utils/type-repository/document-formats/france-process";
+export { isFranceBillingProcessId } from "@peppol/utils/type-repository/peppol/france-process";
 
-const frenchBusinessProcessDescription = `Determines which French Peppol process the document is sent over. Defaults to \`REGULATED\`.
+const frenchBusinessProcessDescription = `Determines which French Peppol process the document is sent over. Defaults to \`REGULATED\` when sending. A received document has the process it arrived over. A parsed file carries no process, so the field is absent there.
 
 | Value | Description |
 | --- | --- |
@@ -80,7 +80,7 @@ export const frenchCountrySpecificSchema = z.object({
   billingMode: frenchBillingModeSchema.openapi({
     description: frenchBillingModeDescription,
   }),
-  businessProcess: frenchBusinessProcessSchema.optional().default("REGULATED").openapi({
+  businessProcess: frenchBusinessProcessSchema.optional().openapi({
     description: frenchBusinessProcessDescription,
     examples: ["REGULATED"],
   }),
@@ -143,3 +143,8 @@ export const resolveFrenchProcessId: CountrySpecificProcessResolver = (
   const businessProcess = getFrenchBusinessProcess(document);
   return businessProcess ? getFranceBillingProcessId(businessProcess) : undefined;
 };
+
+export function isRegulatedFrenchBilling(document: unknown) {
+  const carrier = frenchBusinessProcessCarrierSchema.safeParse(document);
+  return carrier.success && carrier.data.countrySpecific.businessProcess !== "NON_REGULATED";
+}

@@ -10,7 +10,7 @@ import {
 } from "@peppol/data/offload/storage";
 import type { PublicTransmittedDocumentWithLabels } from "@peppol/data/transmitted-documents";
 import { createAttachmentFilenameAllocator, extensionForMimeCode, sanitizeAttachmentFilename } from "@peppol/utils/attachment-filenames";
-import { renderDocumentPdf } from "@peppol/utils/document-renderer";
+import { canRenderStoredDocument, renderDocumentPdf } from "@peppol/utils/document-renderer";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 
@@ -201,6 +201,89 @@ export const invoicePdfAttachment = (
 
   return { ...pdfs[0]!, match: pdfs.length === 1 ? "only" : "first" };
 };
+
+const MAX_PARTY_IN_FILENAME = 60;
+const MAX_DOCUMENT_NUMBER_IN_FILENAME = 100;
+
+/**
+ * Text the sender chose, as part of a file name: letters without accents, digits, `.` and `-`, which every
+ * operating system accepts and a `Content-Disposition` header carries as it is, with spaces and anything
+ * else as a single `_`. Empty when nothing is left.
+ */
+const filenamePart = (text: string | null | undefined, maxLength: number) =>
+  (text ?? "")
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^A-Za-z0-9.-]+/g, "_")
+    // "2026 - 001" keeps its hyphen, not the spaces around it
+    .replace(/_*-[-_]*/g, "-")
+    .slice(0, maxLength)
+    .replace(/^[-._]+|[-._]+$/g, "");
+
+/**
+ * The name, without extension, a file downloaded for a document gets: the other party, the document's
+ * number and its ID, joined by `-`, such as `Acme_NV-INV-2026-001-doc_01JQZ8X0M4T7RB6K9V2NDHW3PA`, so the
+ * files of several documents can be told apart and never share a name. The other party is the one the
+ * team exchanged the document with: the receiver of a document it sent, and the sender of one it received.
+ * The party or the number is left out when the document doesn't have it, leaving just the ID at least.
+ */
+export const documentDownloadName = (document: Pick<PublicTransmittedDocumentWithLabels, "direction" | "id" | "parsed" | "type">) => {
+  const documentType = document.parsed ? getDocumentType(document.type) : undefined;
+  const parties = documentType?.extractCounterparties(document.parsed as never);
+  const party = filenamePart(document.direction === "outgoing" ? parties?.receiverName : parties?.senderName, MAX_PARTY_IN_FILENAME);
+  const number = filenamePart(documentType?.extractDocumentNumber(document.parsed as never), MAX_DOCUMENT_NUMBER_IN_FILENAME);
+
+  return [party, number, document.id].filter(Boolean).join("-");
+};
+
+/**
+ * A document's PDF as one file to download: the PDF its sender attached; when the sender attached several,
+ * all of them in a zip, as none of them is certain to be the invoice; and when none is attached, a rendering
+ * of the document. Null when no PDF is attached and the document's type has no rendering or its contents
+ * couldn't be read. The file is named by `documentDownloadName`.
+ */
+export async function documentPdfDownload(
+  document: PublicTransmittedDocumentWithLabels,
+  { signal }: { signal?: AbortSignal } = {}
+): Promise<DocumentFile | null> {
+  signal?.throwIfAborted();
+  const name = documentDownloadName(document);
+  const pdfs = (await resolveDocumentAttachments(document, { signal })).filter(isPdf);
+  signal?.throwIfAborted();
+
+  if (pdfs.length === 1) {
+    return {
+      body: new Uint8Array(Buffer.from(pdfs[0]!.embeddedDocument!, "base64")),
+      contentType: "application/pdf",
+      filename: `${name}.pdf`,
+    };
+  }
+
+  if (pdfs.length > 1) {
+    const zip = new JSZip();
+    const pdfFilename = createAttachmentFilenameAllocator([]);
+    for (const pdf of pdfs) {
+      zip.file(pdfFilename(pdf), Buffer.from(pdf.embeddedDocument!, "base64"));
+    }
+
+    return {
+      body: new Uint8Array(await zip.generateAsync({ type: "nodebuffer" })),
+      contentType: "application/zip",
+      filename: `${name}.zip`,
+    };
+  }
+
+  if (!(await canRenderStoredDocument(document))) {
+    return null;
+  }
+  signal?.throwIfAborted();
+
+  return {
+    body: new Uint8Array(await renderDocumentPdf(document)),
+    contentType: "application/pdf",
+    filename: `${name}.pdf`,
+  };
+}
 
 /** One of a document's attachments with contents, by its position among them, or `null` when there's none there. */
 export const attachmentAt = (attachments: Attachment[], index: number): Attachment | null => {

@@ -7,6 +7,7 @@ import deleteAllDocumentsServer, { type DeleteAllTransmittedDocuments } from "./
 import getInboxServer, { type GetInbox } from "./get-inbox";
 import markAsReadServer, { type MarkAsRead } from "./mark-as-read";
 import downloadPackageServer, { type DownloadPackage } from "./download-package";
+import downloadPdfServer, { type DownloadPdf } from "./download-pdf";
 import assignLabelServer, { type AssignLabel } from "./assign-label";
 import unassignLabelServer, { type UnassignLabel } from "./unassign-label";
 import renderDocumentServer, { type RenderDocument } from "./render-document";
@@ -16,7 +17,7 @@ import bulkAssignLabelServer, { type BulkAssignLabel } from "./bulk-assign-label
 import bulkExportServer, { type BulkExport } from "./bulk-export";
 import bulkDeleteServer, { type BulkDelete } from "./bulk-delete";
 
-export type TransmittedDocuments = ListTransmittedDocuments | GetTransmittedDocument | DeleteTransmittedDocument | DeleteAllTransmittedDocuments | GetInbox | MarkAsRead | DownloadPackage | AssignLabel | UnassignLabel | RenderDocument | ExportDocuments | BulkMarkAsRead | BulkAssignLabel | BulkExport | BulkDelete;
+export type TransmittedDocuments = ListTransmittedDocuments | GetTransmittedDocument | DeleteTransmittedDocument | DeleteAllTransmittedDocuments | GetInbox | MarkAsRead | DownloadPackage | DownloadPdf | AssignLabel | UnassignLabel | RenderDocument | ExportDocuments | BulkMarkAsRead | BulkAssignLabel | BulkExport | BulkDelete;
 
 const server = new Server();
 server.route("/", listDocumentsServer);
@@ -27,6 +28,7 @@ server.route("/", deleteDocumentServer);
 server.route("/", getInboxServer);
 server.route("/", markAsReadServer);
 server.route("/", downloadPackageServer);
+server.route("/", downloadPdfServer);
 server.route("/", assignLabelServer);
 server.route("/", unassignLabelServer);
 server.route("/", renderDocumentServer);

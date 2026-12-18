@@ -806,6 +806,7 @@ function DocumentPreview({ html, loading }: { html: string | null; loading: bool
       {/* The same colour scheme as the rendered page, so the browser keeps the frame transparent in dark mode. */}
       <iframe
         title={t`Document preview`}
+        sandbox="allow-same-origin"
         srcDoc={withTransparentPage(html)}
         className="block w-full border-0 [color-scheme:light]"
         style={{ height }}

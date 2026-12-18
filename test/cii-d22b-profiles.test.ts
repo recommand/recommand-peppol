@@ -1,19 +1,26 @@
 import { describe, expect, it } from "bun:test";
+import type { Company } from "@peppol/data/companies";
+import { prepareIncomingDocument } from "@peppol/utils/pipelines/receiving/prepare-document";
+import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
 import type { Invoice } from "../utils/parsing/invoice/schemas";
-import { ciiD22bEn16931Format } from "../utils/type-repository/document-formats/cii-d22b-en16931";
-import { ciiD22bFranceCiusFormat } from "../utils/type-repository/document-formats/cii-d22b-france-cius";
-import { ciiD22bFranceExtendedFormat } from "../utils/type-repository/document-formats/cii-d22b-france-extended";
-import { facturxFranceFormat } from "../utils/type-repository/document-formats/facturx-france";
-import { peppolUblBis3InvoiceFormat } from "../utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
-import { ublFranceCiusInvoiceFormat } from "../utils/type-repository/document-formats/ubl-france-cius-invoice";
-import { ublFranceExtendedCreditnoteFormat } from "../utils/type-repository/document-formats/ubl-france-extended-creditnote";
-import { ublFranceExtendedInvoiceFormat } from "../utils/type-repository/document-formats/ubl-france-extended-invoice";
-import type { AnyDocumentFormat } from "../utils/type-repository/document-formats/types";
-import { detectDocumentFormat } from "../utils/type-repository/document-formats";
+import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
+import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { ciiD16bEn16931Codec, ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
+import { ciiD22bFranceCiusCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-cius";
+import { ciiD22bFranceExtendedCodec } from "@peppol/utils/type-repository/document-codecs/cii/france-extended";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
+import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
+import { ublFranceCiusCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-creditnote";
+import { ublFranceCiusInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-invoice";
+import { ublFranceExtendedCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-creditnote";
+import { ublFranceExtendedInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-invoice";
+import type { AnyCodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
+import { detectPeppolCodec } from "@peppol/utils/type-repository/peppol";
 import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
-} from "../utils/type-repository/document-formats/france-process";
+  getFranceBillingProcessId,
+} from "@peppol/utils/type-repository/peppol/france-process";
 
 const invoice: Invoice = {
   invoiceNumber: "INV-FR-001",
@@ -62,8 +69,8 @@ const invoice: Invoice = {
   ],
 };
 
-function toXml(format: AnyDocumentFormat): string {
-  return format.encode(invoice, format.supportedProcessIds[0], {
+function toXml(format: AnyCodecWithPeppolBinding): string {
+  return format.encode(invoice, {
     senderAddress: "0225:303265045",
     recipientAddress: "0225:341815675",
     isDocumentValidationEnforced: true,
@@ -79,7 +86,7 @@ describe("CII D22B profiles", () => {
       FRANCE_REGULATED_PROCESS_ID,
       FRANCE_NON_REGULATED_PROCESS_ID,
     ]) {
-      const xml = peppolUblBis3InvoiceFormat.encode(
+      const xml = peppolUblBis3InvoiceCodec.encode(
         {
           ...invoice,
           countrySpecific: {
@@ -90,8 +97,8 @@ describe("CII D22B profiles", () => {
                 : "NON_REGULATED",
           },
         },
-        processId,
         {
+          processId,
           senderAddress: "0225:303265045",
           recipientAddress: "0225:341815675",
           isDocumentValidationEnforced: true,
@@ -113,10 +120,10 @@ describe("CII D22B profiles", () => {
         businessProcess: "NON_REGULATED",
       },
     };
-    const xml = ublFranceCiusInvoiceFormat.encode(
+    const xml = ublFranceCiusInvoiceCodec.encode(
       nonRegulatedInvoice,
-      FRANCE_NON_REGULATED_PROCESS_ID,
       {
+        processId: FRANCE_NON_REGULATED_PROCESS_ID,
         senderAddress: "0225:303265045",
         recipientAddress: "0225:341815675",
         isDocumentValidationEnforced: true,
@@ -129,10 +136,10 @@ describe("CII D22B profiles", () => {
 
   it("rejects a transport process that conflicts with the French document", () => {
     expect(() =>
-      ublFranceCiusInvoiceFormat.encode(
+      ublFranceCiusInvoiceCodec.encode(
         invoice,
-        FRANCE_NON_REGULATED_PROCESS_ID,
         {
+          processId: FRANCE_NON_REGULATED_PROCESS_ID,
           senderAddress: "0225:303265045",
           recipientAddress: "0225:341815675",
           isDocumentValidationEnforced: true,
@@ -142,7 +149,7 @@ describe("CII D22B profiles", () => {
   });
 
   it("keeps plain EN 16931 independent from French regulation", () => {
-    const xml = toXml(ciiD22bEn16931Format);
+    const xml = toXml(ciiD22bEn16931Codec);
 
     expect(xml).toContain("<ram:ID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</ram:ID>");
     expect(xml).toContain("<ram:ID>urn:cen.eu:en16931:2017</ram:ID>");
@@ -151,7 +158,7 @@ describe("CII D22B profiles", () => {
   });
 
   it("applies the French regulated CII context through the shared serializer", () => {
-    const xml = toXml(ciiD22bFranceCiusFormat);
+    const xml = toXml(ciiD22bFranceCiusCodec);
 
     expect(xml).toContain("<ram:ID>S1</ram:ID>");
     // BT-24 carries the XP Z12-012 value; the Peppol id stays in the SMP and the SBDH
@@ -167,17 +174,14 @@ describe("CII D22B profiles", () => {
     expect(xml).toContain("Pénalités de retard selon les conditions de paiement.");
     expect(xml).toContain("Aucun escompte accordé pour paiement anticipé.");
 
-    const parsed = ciiD22bFranceCiusFormat.decode(
-      xml,
-      ciiD22bFranceCiusFormat.supportedProcessIds[0],
-    ) as Invoice;
+    const parsed = ciiD22bFranceCiusCodec.decode(xml, FRANCE_REGULATED_PROCESS_ID) as Invoice;
 
     expect(parsed.countrySpecific).toEqual(invoice.countrySpecific);
   });
 
   it("requires an AAB note even when no early-payment discount is offered", () => {
     expect(() =>
-      ciiD22bFranceCiusFormat.encode(
+      ciiD22bFranceCiusCodec.encode(
         {
           ...invoice,
           countrySpecific: {
@@ -185,7 +189,6 @@ describe("CII D22B profiles", () => {
             earlyPaymentDiscountNote: "",
           },
         },
-        ciiD22bFranceCiusFormat.supportedProcessIds[0],
         {
           senderAddress: "0225:303265045",
           recipientAddress: "0225:341815675",
@@ -196,9 +199,8 @@ describe("CII D22B profiles", () => {
   });
 
   it("uses the French regulation with the Factur-X EN 16931 guideline", () => {
-    const xml = facturxFranceFormat.encode(
+    const xml = facturXFranceCodec.encode(
       invoice,
-      facturxFranceFormat.supportedProcessIds[0],
       {
         senderAddress: "0225:303265045",
         recipientAddress: "0225:341815675",
@@ -212,7 +214,7 @@ describe("CII D22B profiles", () => {
   });
 
   it("applies the same French country-specific data to UBL France CIUS", () => {
-    const xml = toXml(ublFranceCiusInvoiceFormat);
+    const xml = toXml(ublFranceCiusInvoiceCodec);
 
     expect(xml).toContain(
       "<cbc:CustomizationID>urn:cen.eu:en16931:2017</cbc:CustomizationID>"
@@ -223,16 +225,13 @@ describe("CII D22B profiles", () => {
     expect(xml).toContain("<cbc:Note>#AAB#");
     expect(xml).not.toContain("subjectCode=");
 
-    const parsed = ublFranceCiusInvoiceFormat.decode(
-      xml,
-      ublFranceCiusInvoiceFormat.supportedProcessIds[0],
-    ) as Invoice;
+    const parsed = ublFranceCiusInvoiceCodec.decode(xml, FRANCE_REGULATED_PROCESS_ID) as Invoice;
     expect(parsed.note).toBe(invoice.note);
     expect(parsed.countrySpecific).toEqual(invoice.countrySpecific);
   });
 
   it("converts the French EXTENDED profiles with the CIUS serializers", () => {
-    const ublXml = toXml(ublFranceExtendedInvoiceFormat);
+    const ublXml = toXml(ublFranceExtendedInvoiceCodec);
 
     expect(ublXml).toContain(
       "<cbc:CustomizationID>urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr</cbc:CustomizationID>"
@@ -240,7 +239,7 @@ describe("CII D22B profiles", () => {
     expect(ublXml).toContain("<cbc:ProfileID>S1</cbc:ProfileID>");
     expect(ublXml).toContain("<cbc:Note>#PMT#");
 
-    const ciiXml = toXml(ciiD22bFranceExtendedFormat);
+    const ciiXml = toXml(ciiD22bFranceExtendedCodec);
 
     expect(ciiXml).toContain(
       "<ram:ID>urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr</ram:ID>"
@@ -249,13 +248,10 @@ describe("CII D22B profiles", () => {
     expect(ciiXml).toContain("<ram:SubjectCode>PMT</ram:SubjectCode>");
 
     for (const [format, xml] of [
-      [ublFranceExtendedInvoiceFormat, ublXml],
-      [ciiD22bFranceExtendedFormat, ciiXml],
+      [ublFranceExtendedInvoiceCodec, ublXml],
+      [ciiD22bFranceExtendedCodec, ciiXml],
     ] as const) {
-      const parsed = format.decode(
-        xml,
-        format.supportedProcessIds[0],
-      ) as Invoice;
+      const parsed = format.decode(xml, FRANCE_REGULATED_PROCESS_ID) as Invoice;
       expect(parsed.countrySpecific).toEqual(invoice.countrySpecific);
     }
   });
@@ -263,27 +259,110 @@ describe("CII D22B profiles", () => {
   it("recognises the documents it writes as the French formats they were written in", () => {
     // The Extended BT-24 identifies itself; the CIUS one is plain EN 16931, which only
     // the French process tells apart from a generic EN 16931 document.
-    for (const format of [ublFranceExtendedInvoiceFormat, ciiD22bFranceExtendedFormat]) {
-      expect(detectDocumentFormat(toXml(format))?.key).toBe(format.key);
+    for (const format of [ublFranceExtendedInvoiceCodec, ciiD22bFranceExtendedCodec]) {
+      expect(detectPeppolCodec(toXml(format))?.key).toBe(format.key);
     }
-    for (const format of [ublFranceCiusInvoiceFormat, ciiD22bFranceCiusFormat]) {
+    for (const format of [ublFranceCiusInvoiceCodec, ciiD22bFranceCiusCodec]) {
       expect(
-        detectDocumentFormat(toXml(format), { processId: FRANCE_REGULATED_PROCESS_ID })?.key
+        detectPeppolCodec(toXml(format), { processId: FRANCE_REGULATED_PROCESS_ID })?.key
       ).toBe(format.key);
     }
-    expect(detectDocumentFormat(toXml(ciiD22bFranceCiusFormat))?.key).toBe(ciiD22bEn16931Format.key);
+    expect(detectPeppolCodec(toXml(ciiD22bFranceCiusCodec))?.key).toBe(ciiD16bEn16931Codec.key);
   });
 
   it("supports credit notes for both EXTENDED syntaxes", () => {
     for (const format of [
-      ublFranceExtendedCreditnoteFormat,
-      ciiD22bFranceExtendedFormat,
+      ublFranceExtendedCreditnoteCodec,
+      ciiD22bFranceExtendedCodec,
     ]) {
       expect(
         format.supportedDocumentTypes.some(
           (documentType) => documentType.key === "creditNote",
         ),
       ).toBe(true);
+    }
+  });
+
+  it("keeps a non-regulated French corrective credit note through reception", async () => {
+    const body = toXml(ciiD22bFranceCiusCodec).replace(
+      "<ram:TypeCode>380</ram:TypeCode>", "<ram:TypeCode>502</ram:TypeCode>",
+    );
+    const received = await prepareIncomingDocument({
+      body,
+      company: { name: "Receiver" } as Company,
+      senderId: "0225:303265045",
+      docTypeId: ciiD22bFranceCiusCodec.peppol.docTypeId,
+      processId: FRANCE_NON_REGULATED_PROCESS_ID,
+    });
+    expect(received.type).toBe("creditNote");
+    expect(received.parsedDocument.countrySpecific.businessProcess).toBe("NON_REGULATED");
+  });
+
+  it("reads a business process only from the French process a document travelled over", () => {
+    const { invoiceNumber, ...shared } = invoice;
+    const creditNote: CreditNote = {
+      ...shared,
+      creditNoteNumber: "CN-FR-001",
+      invoiceReferences: [{ id: invoiceNumber, issueDate: invoice.issueDate }],
+    };
+    const cases = [
+      [ublFranceCiusInvoiceCodec, invoice, invoiceDocumentType],
+      [ublFranceCiusCreditnoteCodec, creditNote, creditNoteDocumentType],
+      [ublFranceExtendedInvoiceCodec, invoice, invoiceDocumentType],
+      [ublFranceExtendedCreditnoteCodec, creditNote, creditNoteDocumentType],
+      [ciiD22bFranceCiusCodec, invoice, invoiceDocumentType],
+      [ciiD22bFranceCiusCodec, creditNote, creditNoteDocumentType],
+      [ciiD22bFranceExtendedCodec, invoice, invoiceDocumentType],
+      [ciiD22bFranceExtendedCodec, creditNote, creditNoteDocumentType],
+      [facturXFranceCodec, invoice, invoiceDocumentType],
+      [facturXFranceCodec, creditNote, creditNoteDocumentType],
+    ] as const;
+    for (const [format, document, type] of cases) {
+      for (const businessProcess of ["REGULATED", "NON_REGULATED"] as const) {
+        const label = `${format.key} ${type.key} ${businessProcess}`;
+        const xml = format.encode(
+          { ...document, countrySpecific: { ...document.countrySpecific!, businessProcess } } as any,
+          {
+            processId: getFranceBillingProcessId(businessProcess),
+            senderAddress: "0225:303265045",
+            recipientAddress: "0225:341815675",
+            isDocumentValidationEnforced: true,
+          },
+        );
+        const decode = (processId?: string) => {
+          const validated: any = type.documentSchema.parse(format.decode(xml, processId));
+          expect(validated, label).toMatchObject({ countrySpecific: { billingMode: "S1" } });
+          return validated.countrySpecific;
+        };
+
+        expect(decode(FRANCE_REGULATED_PROCESS_ID), label).toHaveProperty("businessProcess", "REGULATED");
+        expect(decode(FRANCE_NON_REGULATED_PROCESS_ID), label).toHaveProperty(
+          "businessProcess",
+          "NON_REGULATED",
+        );
+        // The same payload outside a French transport cannot tell, so the process is
+        // unknown rather than the regulated default sending uses.
+        expect(decode(), label).not.toHaveProperty("businessProcess");
+        expect(decode("urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"), label).not.toHaveProperty(
+          "businessProcess",
+        );
+      }
+    }
+  });
+
+  it("reads every credit note type code as a credit note, and any other code as an invoice", () => {
+    const xml = toXml(ciiD22bFranceCiusCodec);
+    const withTypeCode = (code: string) =>
+      xml.replace("<ram:TypeCode>380</ram:TypeCode>", `<ram:TypeCode>${code}</ram:TypeCode>`);
+    expect(xml).toContain("<ram:TypeCode>380</ram:TypeCode>");
+
+    for (const code of ["381", "261", "262", "396", "502", "503"]) {
+      const parsed = ciiD22bFranceCiusCodec.decode(withTypeCode(code), FRANCE_REGULATED_PROCESS_ID);
+      expect(ciiD22bFranceCiusCodec.detectDocumentType(withTypeCode(code)).key, code).toBe("creditNote");
+      expect(parsed, code).toHaveProperty("creditNoteNumber", "INV-FR-001");
+    }
+    for (const code of ["380", "384", "389", "386"]) {
+      expect(ciiD22bFranceCiusCodec.detectDocumentType(withTypeCode(code)).key, code).toBe("invoice");
     }
   });
 });

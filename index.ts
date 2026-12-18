@@ -10,6 +10,7 @@ import sendDocumentServer from "./api/send-document";
 import documentDefaultsServer from "./api/document-defaults";
 import previewDocumentServer from "./api/preview-document";
 import generateDocumentServer from "./api/generate-document";
+import parseDocumentServer from "./api/parse-document";
 import receiveDocumentServer from "./api/internal/receive-document";
 import diditWebhookServer from "./api/internal/didit-webhook";
 import mollieVerificationWebhookServer from "./api/internal/mollie-verification-webhook";
@@ -24,6 +25,7 @@ import integrationsServer from "./api/integrations";
 import recipientServer from "./api/recipients";
 import receivingCapabilitiesServer from "./api/receiving-capabilities";
 import playgroundsServer from "./api/playgrounds";
+import playgroundSimulationsServer from "./api/playground-simulations";
 import suppliersServer from "@peppol/api/suppliers";
 import teamsServer from "./api/teams/get-team-extension";
 import teamEntitlementsServer from "./api/teams/get-team-entitlements";
@@ -88,6 +90,12 @@ export function registerOpenApiRoutes(server: Server) {
       info: {
         title: "Recommand Peppol API",
         version: "1.0.0",
+        contact: {
+          email: "support@recommand.eu",
+          name: "Recommand support",
+          url: "https://recommand.eu/en/contact",
+        },
+        termsOfService: "https://recommand.eu/en/legal/terms",
         description: `
 Welcome to the Recommand Peppol API documentation. This API provides a comprehensive set of endpoints for managing and interacting with the Recommand Peppol platform.
 
@@ -254,6 +262,7 @@ for (const prefix of ["/peppol/", "/v1/"]) {
   server.route(prefix, documentDefaultsServer);
   server.route(prefix, previewDocumentServer);
   server.route(prefix, generateDocumentServer);
+  server.route(prefix, parseDocumentServer);
   server.route(prefix, companiesServer);
   server.route(prefix, transmittedDocumentsServer);
   server.route(prefix, overviewServer);
@@ -268,6 +277,7 @@ for (const prefix of ["/peppol/", "/v1/"]) {
   server.route(prefix, webhooksServer);
   server.route(prefix, integrationsServer);
   server.route(prefix, playgroundsServer);
+  server.route(prefix, playgroundSimulationsServer);
 
   server.route(prefix, suppliersServer);
   server.route(prefix, customersServer);

@@ -3,9 +3,9 @@ import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
   getFranceCdarProcessId,
-} from "../utils/type-repository/document-formats/france-process";
-import { franceCdarFormat } from "../utils/type-repository/document-formats/france-cdar";
-import { detectDocumentFormat } from "../utils/type-repository/document-formats";
+} from "@peppol/utils/type-repository/peppol/france-process";
+import { franceCdarCodec } from "@peppol/utils/type-repository/document-codecs/cdar/france";
+import { detectPeppolCodec } from "@peppol/utils/type-repository/peppol";
 import { franceCdarToXML } from "../utils/parsing/france-cdar/to-xml";
 import { parseFranceCdarFromXML } from "../utils/parsing/france-cdar/from-xml";
 import {
@@ -58,23 +58,22 @@ describe("France CDAR JSON sending", () => {
     );
   });
 
-  it("defaults transmission statuses to phase 305", () => {
-    const parsed = sendDocumentSchema.parse({
-      ...request,
-      document: {
+  it("refuses the transmission statuses, which only a platform sets", () => {
+    for (const statusCode of ["200", "201", "202", "203", "213", "221", "501"] as const) {
+      const result = sendFranceCdarSchema.safeParse({
         ...request.document,
         senderRole: "WK",
         issuerRole: "WK",
         issuerLegalId: undefined,
         issuerLegalIdScheme: undefined,
-        statusCode: "200",
-      },
-    });
-
-    expect(parsed.document).toMatchObject({
-      phase: "305",
-      statusCode: "200",
-    });
+        statusCode,
+        reasonCode: undefined,
+      });
+      expect(result.success, statusCode).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.message), statusCode).toContain(
+        `Status ${statusCode} is a transmission status that only a platform sets and cannot be sent`
+      );
+    }
   });
 
   it("maps every status to its documented phase", () => {
@@ -113,31 +112,30 @@ describe("France CDAR JSON sending", () => {
     }
   });
 
-  it("does not cross-check sender and issuer roles against the phase", () => {
-    const processingIssuer = sendFranceCdarSchema.safeParse({
-      ...request.document,
-      issuerRole: "WK",
-    });
-    const transmissionSender = sendFranceCdarSchema.safeParse({
-      ...request.document,
-      senderRole: "BY",
-      issuerRole: "WK",
-      issuerLegalId: undefined,
-      issuerLegalIdScheme: undefined,
-      statusCode: "200",
-    });
-    const transmissionIssuer = sendFranceCdarSchema.safeParse({
-      ...request.document,
-      senderRole: "WK",
-      issuerRole: "BY",
-      issuerLegalId: undefined,
-      issuerLegalIdScheme: undefined,
-      statusCode: "200",
-    });
+  it("checks the sender and issuer roles against the phase (BR-FR-CDV-CL-02/03)", () => {
+    const send = (overrides: object) =>
+      sendFranceCdarSchema.safeParse({ ...request.document, ...overrides });
 
-    expect(processingIssuer.success).toBe(true);
-    expect(transmissionSender.success).toBe(true);
-    expect(transmissionIssuer.success).toBe(true);
+    // At phase 23 a platform may send on a party's behalf, but the status is the party's.
+    expect(send({ senderRole: "WK" }).success).toBe(true);
+    expect(send({ issuerRole: "WK" }).success).toBe(false);
+    expect(send({ senderRole: "DFH" }).success).toBe(false);
+    expect(send({ issuerRole: "DFH" }).success).toBe(false);
+    for (const role of ["BY", "AB", "DL", "SE", "SR", "PE", "PR", "II", "IV"] as const) {
+      expect(send({ senderRole: role, issuerRole: role }).success, role).toBe(true);
+    }
+
+    // A processing status is never sent in the transmission phase.
+    const transmissionPhase = send({
+      phase: "305",
+      senderRole: "WK",
+      issuerRole: "WK",
+      issuerLegalId: undefined,
+      issuerLegalIdScheme: undefined,
+    });
+    expect(transmissionPhase.error?.issues.map((issue) => issue.message)).toContain(
+      "phase must be 23 for status 205"
+    );
   });
 
   it("uses the French Annex business-process and party-role vocabularies", () => {
@@ -147,35 +145,19 @@ describe("France CDAR JSON sending", () => {
     expect(franceCdarRoleCodeSchema.safeParse("DFH").success).toBe(true);
   });
 
-  it("exempts a DFH recipient from the phase-305 and address rules", () => {
+  it("exempts a DFH recipient from the address rule", () => {
     const base = {
       ...request.document,
       id: "CDAR-2026-DFH",
       issueDate: "2026-07-23T14:05:09",
-      phase: "305",
-      statusCode: "200",
+      phase: "23",
       recipientRole: "DFH",
     } as const;
 
-    // BR-FR-CDV-07: issuerLegalId is allowed at phase 305 when addressed to DFH.
-    expect(sendFranceCdarSchema.safeParse(base).success).toBe(true);
-    // BR-FR-CDV-08: a DFH recipient needs no electronic address.
-    expect(base).not.toHaveProperty("recipientElectronicAddress");
-
-    // A CDAR we send to a non-DFH, non-WK recipient still omits issuerLegalId at
-    // phase 305...
-    expect(
-      sendFranceCdarSchema.safeParse({ ...base, recipientRole: "SE" }).success
-    ).toBe(false);
-    // ...and still requires an electronic address.
-    expect(
-      franceCdarSchema.safeParse({
-        ...base,
-        recipientRole: "SE",
-        issuerLegalId: undefined,
-        issuerLegalIdScheme: undefined,
-      }).success
-    ).toBe(false);
+    // BR-FR-CDV-08: a DFH recipient needs no electronic address...
+    expect(franceCdarSchema.safeParse(base).success).toBe(true);
+    // ...where any other recipient still does.
+    expect(franceCdarSchema.safeParse({ ...base, recipientRole: "SE" }).success).toBe(false);
   });
 
   it("reads a received transmission status whose platform identifies itself as issuer", () => {
@@ -608,10 +590,10 @@ describe("France CDAR JSON sending", () => {
       "urn:example:generic:cdar"
     );
 
-    expect(detectDocumentFormat(frenchXml)?.docTypeId).toBe(
-      franceCdarFormat.docTypeId
+    expect(detectPeppolCodec(frenchXml)?.peppol.docTypeId).toBe(
+      franceCdarCodec.peppol.docTypeId
     );
-    expect(detectDocumentFormat(genericXml)).toBeUndefined();
+    expect(detectPeppolCodec(genericXml)).toBeUndefined();
   });
 
   it("selects the Peppol process from the business-process classification", () => {
@@ -641,7 +623,8 @@ describe("France CDAR JSON sending", () => {
     });
 
     expect(() =>
-      franceCdarFormat.encode(document, FRANCE_NON_REGULATED_PROCESS_ID, {
+      franceCdarCodec.encode(document, {
+        processId: FRANCE_NON_REGULATED_PROCESS_ID,
         senderAddress: "0225:303265045",
         recipientAddress: request.recipient,
         isDocumentValidationEnforced: true,
@@ -702,9 +685,12 @@ describe("France CDAR JSON sending", () => {
     ).toBe(true);
   });
 
-  it("requires a reason code for status 501 (BR-FR-CDV-15)", () => {
+  it("requires a reason code for a received status 501 (BR-FR-CDV-15)", () => {
     const status501 = {
       ...request.document,
+      id: "CDAR-2026-501",
+      issueDate: "2026-07-23T14:05:09",
+      phase: "305",
       statusCode: "501",
       senderRole: "WK",
       issuerRole: "WK",
@@ -713,27 +699,16 @@ describe("France CDAR JSON sending", () => {
       invoiceIssueDate: undefined,
       sellerLegalId: undefined,
       sellerLegalIdScheme: undefined,
+      recipientElectronicAddress: parsePeppolAddress(request.recipient).identifier,
+      recipientElectronicAddressScheme: parsePeppolAddress(request.recipient).schemeId,
     } as const;
 
-    expect(sendFranceCdarSchema.safeParse(status501).success).toBe(false);
-    expect(
-      sendFranceCdarSchema.safeParse({
-        ...status501,
-        reasonCode: "IRR_SYNTAX",
-      }).success
-    ).toBe(true);
+    expect(franceCdarSchema.safeParse(status501).success).toBe(false);
 
     const document = franceCdarSchema.parse({
       ...status501,
-      id: "CDAR-2026-501",
-      issueDate: "2026-07-23T14:05:09",
-      phase: "305",
       reasonCode: "IRR_SYNTAX",
       reason: "The submitted file could not be accepted.",
-      recipientElectronicAddress:
-        parsePeppolAddress(request.recipient).identifier,
-      recipientElectronicAddressScheme:
-        parsePeppolAddress(request.recipient).schemeId,
     });
     const xml = franceCdarToXML({ franceCdar: document });
     const parsed = parseFranceCdarFromXML(xml);
@@ -746,44 +721,6 @@ describe("France CDAR JSON sending", () => {
     });
   });
 
-  it("only sends the inadmissibility codes with status 501 (BR-FR-CDV-CL-09)", async () => {
-    const status501 = {
-      ...request.document,
-      statusCode: "501",
-      senderRole: "WK",
-      issuerRole: "WK",
-      issuerLegalId: undefined,
-      issuerLegalIdScheme: undefined,
-      invoiceIssueDate: undefined,
-      sellerLegalId: undefined,
-      sellerLegalIdScheme: undefined,
-    } as const;
-
-    for (const reasonCode of [
-      "IRR_VIDE_F",
-      "IRR_TYPE_F",
-      "IRR_SYNTAX",
-      "IRR_TAILLE_PJ",
-      "IRR_NOM_PJ",
-      "IRR_VID_PJ",
-      "IRR_EXT_DOC",
-      "IRR_TAILLE_F",
-      "IRR_ANTIVIRUS",
-      "IRR_NOM_F",
-    ]) {
-      expect(sendFranceCdarSchema.safeParse({ ...status501, reasonCode }).success).toBe(true);
-    }
-    expect(sendFranceCdarSchema.safeParse({ ...status501, reasonCode: "REJ_SEMAN" }).success).toBe(false);
-
-    const document = franceCdarSchema.parse({
-      ...sendFranceCdarSchema.parse({ ...status501, reasonCode: "IRR_SYNTAX" }),
-      id: "CDAR-2026-501",
-      issueDate: "2026-07-23T14:05:09",
-      recipientElectronicAddress: parsePeppolAddress(request.recipient).identifier,
-      recipientElectronicAddressScheme: parsePeppolAddress(request.recipient).schemeId,
-    });
-    await validateXml(franceCdarToXML({ franceCdar: document }), "CDAR 501 IRR_SYNTAX");
-  });
 
   it("keeps the public-sector refusal codes out of the CDARs it sends", () => {
     for (const reasonCode of [
@@ -1311,7 +1248,7 @@ describe("France CDAR JSON sending", () => {
         "Provide information : Missing information requested without re-issuing invoice",
     });
     expect(
-      detectDocumentFormat(lifecycleStatusRejection, {})?.key
+      detectPeppolCodec(lifecycleStatusRejection, {})?.key
     ).toBe("france-cdar");
     // The rejection a platform sends is a transmission status, so it is not billed.
     expect(getFranceCdarPhaseForStatus("601")).toBe("305");
@@ -1354,35 +1291,17 @@ describe("France CDAR JSON sending", () => {
 
     expect(xml).not.toContain("BusinessProcessSpecifiedDocumentContextParameter");
     expect(parseFranceCdarFromXML(xml)).toEqual(document);
-    expect(franceCdarFormat.resolveProcessId!(document)).toBe(
+    expect(franceCdarCodec.peppol.resolveProcessId!(document)).toBe(
       FRANCE_REGULATED_PROCESS_ID
     );
   });
 
-  it("sends the statuses XP Z12-012 added in June 2026 with their roles", () => {
+  it("sends the processing statuses XP Z12-012 added in June 2026", () => {
     for (const statusCode of ["220", "224", "225", "226", "227", "228"] as const) {
       expect(
         sendFranceCdarSchema.safeParse({ ...request.document, statusCode }).success
       ).toBe(true);
     }
-
-    const routingError = {
-      ...request.document,
-      senderRole: "WK",
-      issuerRole: "WK",
-      issuerLegalId: undefined,
-      issuerLegalIdScheme: undefined,
-      statusCode: "221",
-    } as const;
-    expect(sendFranceCdarSchema.parse(routingError).phase).toBe("305");
-    expect(
-      sendFranceCdarSchema.safeParse({ ...routingError, reasonCode: "ROUTAGE_ERR" })
-        .success
-    ).toBe(true);
-    expect(
-      sendFranceCdarSchema.safeParse({ ...routingError, reasonCode: "DEST_ERR" })
-        .success
-    ).toBe(false);
   });
 
   it("serializes and parses the requested action (MDT-121, MDT-122)", async () => {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { invoiceSchema, sendInvoiceSchema, type Invoice } from "../utils/parsing/invoice/schemas";
 import { creditNoteSchema, type CreditNote } from "../utils/parsing/creditnote/schemas";
-import { peppolUblBis3InvoiceFormat } from "../utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
-import { peppolUblBis3CreditnoteFormat } from "../utils/type-repository/document-formats/peppol-ubl-bis3-creditnote";
-import { peppolUblSelfbillingInvoiceFormat } from "../utils/type-repository/document-formats/peppol-ubl-selfbilling-invoice";
-import { peppolUblSelfbillingCreditnoteFormat } from "../utils/type-repository/document-formats/peppol-ubl-selfbilling-creditnote";
-import { ciiD22bEn16931Format } from "../utils/type-repository/document-formats/cii-d22b-en16931";
-import type { AnyDocumentFormat } from "../utils/type-repository/document-formats/types";
+import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
+import { peppolUblBis3CreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-creditnote";
+import { peppolUblSelfbillingInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-self-billing-invoice";
+import { peppolUblSelfbillingCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-self-billing-creditnote";
+import { ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
+import type { AnyCodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import { validateXmlDocument } from "../data/validation/client";
 
 // The seller's tax registration identifier (BT-32), as Norway (NO-R-002) and
@@ -73,19 +73,19 @@ const creditNote = (overrides: Record<string, unknown> = {}): CreditNote =>
     ...overrides,
   });
 
-const encode = (format: AnyDocumentFormat, document: Invoice | CreditNote) =>
-  format.encode(document as any, format.supportedProcessIds[0], context);
+const encode = (format: AnyCodecWithPeppolBinding, document: Invoice | CreditNote) =>
+  format.encode(document as any, context);
 
-const decode = (format: AnyDocumentFormat, xml: string) =>
-  format.decode(xml, format.supportedProcessIds[0]) as Invoice | CreditNote;
+const decode = (format: AnyCodecWithPeppolBinding, xml: string) =>
+  format.decode(xml) as Invoice | CreditNote;
 
-const cases: { title: string; format: AnyDocumentFormat; document: (overrides?: Record<string, unknown>) => Invoice | CreditNote }[] = [
-  { title: "UBL invoice", format: peppolUblBis3InvoiceFormat, document: invoice },
-  { title: "UBL credit note", format: peppolUblBis3CreditnoteFormat, document: creditNote },
-  { title: "UBL self-billing invoice", format: peppolUblSelfbillingInvoiceFormat, document: invoice },
-  { title: "UBL self-billing credit note", format: peppolUblSelfbillingCreditnoteFormat, document: creditNote },
-  { title: "CII invoice", format: ciiD22bEn16931Format, document: invoice },
-  { title: "CII credit note", format: ciiD22bEn16931Format, document: creditNote },
+const cases: { title: string; format: AnyCodecWithPeppolBinding; document: (overrides?: Record<string, unknown>) => Invoice | CreditNote }[] = [
+  { title: "UBL invoice", format: peppolUblBis3InvoiceCodec, document: invoice },
+  { title: "UBL credit note", format: peppolUblBis3CreditnoteCodec, document: creditNote },
+  { title: "UBL self-billing invoice", format: peppolUblSelfbillingInvoiceCodec, document: invoice },
+  { title: "UBL self-billing credit note", format: peppolUblSelfbillingCreditnoteCodec, document: creditNote },
+  { title: "CII invoice", format: ciiD22bEn16931Codec, document: invoice },
+  { title: "CII credit note", format: ciiD22bEn16931Codec, document: creditNote },
 ];
 
 describe("seller tax registration identifier", () => {
@@ -107,7 +107,7 @@ describe("seller tax registration identifier", () => {
 
   it("is where the Swedish F-tax rule looks for it", async () => {
     const swedish = (taxRegistrationId: string) =>
-      encode(peppolUblBis3InvoiceFormat, invoice({
+      encode(peppolUblBis3InvoiceCodec, invoice({
         seller: { ...swedishSeller, taxRegistrationId },
         paymentMeans: [{ paymentMethod: "credit_transfer", reference: "INV-2026-001", iban: "SE4550000000058398257466" }],
       }));
@@ -122,14 +122,14 @@ describe("seller tax registration identifier", () => {
   });
 
   it("follows the VAT number in the UBL seller party", () => {
-    const xml = encode(peppolUblBis3InvoiceFormat, invoice());
+    const xml = encode(peppolUblBis3InvoiceCodec, invoice());
     expect(xml).toMatch(
       /<cac:PartyTaxScheme>\s*<cbc:CompanyID>NO123456785MVA<\/cbc:CompanyID>\s*<cac:TaxScheme>\s*<cbc:ID>VAT<\/cbc:ID>\s*<\/cac:TaxScheme>\s*<\/cac:PartyTaxScheme>\s*<cac:PartyTaxScheme>\s*<cbc:CompanyID>Foretaksregisteret<\/cbc:CompanyID>\s*<cac:TaxScheme>\s*<cbc:ID>TAX<\/cbc:ID>\s*<\/cac:TaxScheme>\s*<\/cac:PartyTaxScheme>\s*<cac:PartyLegalEntity>/
     );
   });
 
   it("follows the VAT number in the CII seller trade party", () => {
-    const xml = encode(ciiD22bEn16931Format, invoice());
+    const xml = encode(ciiD22bEn16931Codec, invoice());
     expect(xml).toMatch(
       /<ram:SpecifiedTaxRegistration>\s*<ram:ID schemeID="VA">NO123456785MVA<\/ram:ID>\s*<\/ram:SpecifiedTaxRegistration>\s*<ram:SpecifiedTaxRegistration>\s*<ram:ID schemeID="FC">Foretaksregisteret<\/ram:ID>\s*<\/ram:SpecifiedTaxRegistration>\s*<\/ram:SellerTradeParty>/
     );
@@ -137,7 +137,7 @@ describe("seller tax registration identifier", () => {
 
   it("is written without a VAT number", () => {
     const seller = { ...norwegianSeller, vatNumber: null };
-    for (const format of [peppolUblBis3InvoiceFormat, ciiD22bEn16931Format]) {
+    for (const format of [peppolUblBis3InvoiceCodec, ciiD22bEn16931Codec]) {
       const parsed = decode(format, encode(format, invoice({ seller })));
       expect(parsed.seller.vatNumber, format.key).toBeNull();
       expect(parsed.seller.taxRegistrationId, format.key).toBe("Foretaksregisteret");
@@ -147,9 +147,9 @@ describe("seller tax registration identifier", () => {
   it("is left out when not given", () => {
     const seller = { ...norwegianSeller, taxRegistrationId: undefined };
     for (const [format, document] of [
-      [peppolUblBis3InvoiceFormat, invoice({ seller })],
-      [peppolUblBis3CreditnoteFormat, creditNote({ seller })],
-      [ciiD22bEn16931Format, invoice({ seller })],
+      [peppolUblBis3InvoiceCodec, invoice({ seller })],
+      [peppolUblBis3CreditnoteCodec, creditNote({ seller })],
+      [ciiD22bEn16931Codec, invoice({ seller })],
     ] as const) {
       const xml = encode(format, document);
       expect(xml, format.key).not.toContain("Foretaksregisteret");
@@ -173,8 +173,8 @@ describe("seller tax registration identifier", () => {
 
   it("is refused on the buyer when validation is enforced", () => {
     const withBuyerTaxRegistration = invoice({ buyer: { ...buyer, taxRegistrationId: "Foretaksregisteret" } });
-    expect(() => encode(peppolUblBis3InvoiceFormat, withBuyerTaxRegistration)).toThrow("Only the seller");
-    expect(() => encode(ciiD22bEn16931Format, withBuyerTaxRegistration)).toThrow("Only the seller");
+    expect(() => encode(peppolUblBis3InvoiceCodec, withBuyerTaxRegistration)).toThrow("Only the seller");
+    expect(() => encode(ciiD22bEn16931Codec, withBuyerTaxRegistration)).toThrow("Only the seller");
   });
 
   it("is not written on the buyer when validation is not enforced", () => {
@@ -182,8 +182,8 @@ describe("seller tax registration identifier", () => {
       seller: { ...norwegianSeller, taxRegistrationId: undefined },
       buyer: { ...buyer, taxRegistrationId: "Foretaksregisteret" },
     });
-    for (const format of [peppolUblBis3InvoiceFormat, ciiD22bEn16931Format]) {
-      const xml = format.encode(withBuyerTaxRegistration as any, format.supportedProcessIds[0], {
+    for (const format of [peppolUblBis3InvoiceCodec, ciiD22bEn16931Codec]) {
+      const xml = format.encode(withBuyerTaxRegistration as any, {
         ...context,
         isDocumentValidationEnforced: false,
       });
@@ -206,21 +206,21 @@ describe("reading the tax schemes of a received party", () => {
 
   const receivedUbl = (sellerSchemes: string, buyerSchemes = "") => {
     let party = 0;
-    const xml = encode(peppolUblBis3InvoiceFormat, invoice(bare)).replace(
+    const xml = encode(peppolUblBis3InvoiceCodec, invoice(bare)).replace(
       /<cac:PartyLegalEntity>/g,
       (match) => (party++ === 0 ? sellerSchemes : buyerSchemes) + match
     );
-    return decode(peppolUblBis3InvoiceFormat, xml);
+    return decode(peppolUblBis3InvoiceCodec, xml);
   };
 
   const ciiRegistration = (id: string, scheme: string | null) =>
     `<ram:SpecifiedTaxRegistration><ram:ID${scheme === null ? "" : ` schemeID="${scheme}"`}>${id}</ram:ID></ram:SpecifiedTaxRegistration>`;
 
   const receivedCii = (sellerRegistrations: string, buyerRegistrations = "") => {
-    const xml = encode(ciiD22bEn16931Format, invoice(bare))
+    const xml = encode(ciiD22bEn16931Codec, invoice(bare))
       .replace("</ram:SellerTradeParty>", `${sellerRegistrations}</ram:SellerTradeParty>`)
       .replace("</ram:BuyerTradeParty>", `${buyerRegistrations}</ram:BuyerTradeParty>`);
-    return decode(ciiD22bEn16931Format, xml);
+    return decode(ciiD22bEn16931Codec, xml);
   };
 
   it("finds the VAT number in UBL whatever the order of the tax schemes", () => {

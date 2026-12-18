@@ -73,7 +73,7 @@ export async function simulateSendAs4(options: {
     const processIds = capabilities.supportsDocType(docTypeId)
       ? await capabilities.getProcessIds(docTypeId)
       : [];
-    if (!processIds.includes(normalizeProcessId(options.processId))) {
+    if (!processIds?.includes(normalizeProcessId(options.processId))) {
       throw new PlaygroundDocumentNotSupportedError(notSupportedMessage(options));
     }
     return;

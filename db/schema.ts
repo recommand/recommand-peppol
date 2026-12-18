@@ -596,6 +596,26 @@ export const transmittedDocuments = pgTable(
       table.teamId,
       table.createdAt.desc().nullsLast()
     ),
+    // A team's sent or received documents by date: the documents list's Sent and
+    // Received tabs, and their counts. Without it a direction filter reads every
+    // one of the team's documents to find the ones going that way.
+    // A team's documents of one company by date: the list and the overview
+    // filtered to a company.
+    // Like the index above, their migration creates them only where they do not
+    // exist yet, so that a large table can get them concurrently first. Queries
+    // that page through these indexes order by `created_at desc nulls last`, as
+    // they are built: PostgreSQL uses an index for an order only when the nulls
+    // come in the same place, even though created_at is never null.
+    index("peppol_transmitted_documents_team_direction_created_at_idx").on(
+      table.teamId,
+      table.direction,
+      table.createdAt.desc().nullsLast()
+    ),
+    index("peppol_transmitted_documents_team_company_created_at_idx").on(
+      table.teamId,
+      table.companyId,
+      table.createdAt.desc().nullsLast()
+    ),
     // Unique: one transmitted document per access point transaction. Both the
     // sending pipeline and the provider webhooks write this id, and the
     // constraint is what makes a transaction impossible to record twice
@@ -1148,4 +1168,64 @@ export const documentDownloadLinks = pgTable(
   },
   // The hourly purge looks the expired ones up
   (table) => [index("peppol_document_download_links_expires_at_idx").on(table.expiresAt)]
+);
+
+// What a playground team can make the network do to its integration on demand: a
+// document arriving for one of its companies, a document one of them sends whose
+// delivery ends as chosen, or a response to a sent document. Only playground teams
+// that simulate the network have them.
+export const playgroundSimulationTypes = [
+  "incoming_document",
+  "outgoing_document",
+  "invoice_response",
+] as const;
+export const playgroundSimulationTypeEnum = pgEnum(
+  "peppol_playground_simulation_type",
+  playgroundSimulationTypes
+);
+export type PlaygroundSimulationType = (typeof playgroundSimulationTypes)[number];
+
+// One row per simulation a playground team ran, so the Playground page can list what
+// happened. The document is the one the simulation produced (the incoming document,
+// the outgoing document, the response) or acted on (the send that failed); the related
+// document is the one a response answers.
+export const playgroundSimulations = pgTable(
+  "peppol_playground_simulations",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => "sim_" + ulid()),
+    teamId: text("team_id")
+      .references(() => teams.id, { onDelete: "cascade" })
+      .notNull(),
+    companyId: text("company_id")
+      .references(() => companies.id, { onDelete: "cascade" })
+      .notNull(),
+    type: playgroundSimulationTypeEnum("type").notNull(),
+    // What happened, in the simulation's own terms: `received`, an Invoice Response
+    // status code, `delivered`, a delivery failure category, or `armed` for a failure
+    // that waits for the company's next send.
+    outcome: text("outcome").notNull(),
+    documentId: text("document_id").references(() => transmittedDocuments.id, {
+      onDelete: "set null",
+    }),
+    relatedDocumentId: text("related_document_id").references(() => transmittedDocuments.id, {
+      onDelete: "set null",
+    }),
+    // The simulation's inputs, such as the counterparty or the Invoice Response
+    // status, as the page shows them.
+    details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+    // Whether the team's rules ran, and the webhook events the simulation published.
+    runRules: boolean("run_rules").notNull(),
+    webhookEvents: text("webhook_events").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("peppol_playground_simulations_team_idx").on(table.teamId, table.createdAt),
+    index("peppol_playground_simulations_company_idx").on(table.companyId),
+    index("peppol_playground_simulations_document_idx").on(table.documentId),
+    index("peppol_playground_simulations_related_document_idx").on(table.relatedDocumentId),
+  ]
 );

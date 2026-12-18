@@ -12,6 +12,13 @@ import {
   type SentDocumentEmail,
 } from "@peppol/data/email/send-document-emails";
 import { playgroundEmailSender } from "@peppol/data/playground/email";
+import {
+  claimArmedDeliveryFailure,
+  releaseArmedDeliveryFailure,
+  settleArmedDeliveryFailure,
+  type ArmedDeliveryFailure,
+} from "@peppol/data/playground/delivery-failures";
+import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { getPlaygroundMemberAddresses } from "@peppol/data/playground/email-db";
 import {
   PlaygroundDocumentNotSupportedError,
@@ -21,6 +28,7 @@ import {
 import type { DeliveryFailureCategory } from "@peppol/data/deliveries/model";
 import { sendDocumentResponseBody } from "./response";
 import { emailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
+import { accessPointConfirmsDeliveryOnSend } from "@peppol/data/peppol-providers";
 import { recordOutgoingDocument } from "@peppol/data/record-outgoing-document";
 import { isParticipantUnregistered } from "@peppol/data/recipient";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
@@ -54,6 +62,9 @@ export async function sendingPipeline(c: SendingContext) {
       senderAddress,
       useTestNetwork,
       validation,
+      immediateEmail,
+      prepareEmail,
+      emailOptions,
       xmlDocument,
     } = await prepareSend({
       company,
@@ -72,6 +83,9 @@ export async function sendingPipeline(c: SendingContext) {
     // in the send itself is reported the same way as one the access point reports
     // afterwards.
     let peppolFailureCategory: DeliveryFailureCategory | null = null;
+    // A delivery failure a playground simulation armed for this send: the document is
+    // accepted, and the failure is reported once it is recorded.
+    let armedFailure: ArmedDeliveryFailure | null = null;
     if (recipientAddress !== null) {
       if (prepared.peppolRoutingFailure) {
         // The recipient receives nothing this document can be written as, so the
@@ -93,32 +107,45 @@ export async function sendingPipeline(c: SendingContext) {
         peppolFailureCategory = "recipient_not_found";
       } else if (isPlayground && !useTestNetwork) {
         channelAttempted = true;
-        try {
-          await simulateSendAs4({
-            senderId: senderAddress,
-            receiverId: recipientAddress,
-            docTypeId: prepared.docTypeId,
-            processId: prepared.processId,
-            countryC1: company.country,
-            body: prepared.body,
-            contentType: prepared.contentType,
-            playgroundTeamId: team.id,
-          });
+        // A simulation that cannot be read must not stop the send: it goes out as usual.
+        armedFailure = await claimArmedDeliveryFailure({
+          teamId: team.id,
+          companyId: company.id,
+          documentNumber: playgroundDocumentNumber(prepared),
+        }).catch((error) => {
+          console.error("Failed to claim an armed delivery failure:", error);
+          return null;
+        });
+        if (armedFailure) {
           sentPeppol = true;
-        } catch (error) {
-          console.error("Failed to simulate send as4:", error);
-          peppolFailure =
-            error instanceof Error
-              ? error.message
-              : "No additional context available, please contact support@recommand.eu if you could use our help.";
-          peppolFailureCategory =
-            error instanceof PlaygroundRecipientNotFoundError
-              ? "recipient_not_found"
-              : error instanceof PlaygroundDocumentNotSupportedError
-                ? "document_not_supported"
-                : "transport";
-          // Any other failure may come after the simulation delivered the document
-          outcomeUnknown ||= peppolFailureCategory === "transport";
+        } else {
+          try {
+            await simulateSendAs4({
+              senderId: senderAddress,
+              receiverId: recipientAddress,
+              docTypeId: prepared.docTypeId,
+              processId: prepared.processId,
+              countryC1: company.country,
+              body: prepared.body,
+              contentType: prepared.contentType,
+              playgroundTeamId: team.id,
+            });
+            sentPeppol = true;
+          } catch (error) {
+            console.error("Failed to simulate send as4:", error);
+            peppolFailure =
+              error instanceof Error
+                ? error.message
+                : "No additional context available, please contact support@recommand.eu if you could use our help.";
+            peppolFailureCategory =
+              error instanceof PlaygroundRecipientNotFoundError
+                ? "recipient_not_found"
+                : error instanceof PlaygroundDocumentNotSupportedError
+                  ? "document_not_supported"
+                  : "transport";
+            // Any other failure may come after the simulation delivered the document
+            outcomeUnknown ||= peppolFailureCategory === "transport";
+          }
         }
       } else {
         channelAttempted = true;
@@ -145,7 +172,7 @@ export async function sendingPipeline(c: SendingContext) {
         }
       }
 
-      if (!sentPeppol && !input.email) {
+      if (!sentPeppol && !input.email?.to.length) {
         throw new SendingFailure(
           `Failed to send document over Peppol network. ${peppolFailure}`,
           422,
@@ -157,20 +184,28 @@ export async function sendingPipeline(c: SendingContext) {
       }
     }
 
+    const expectsReport = !!as4Response && !accessPointConfirmsDeliveryOnSend(company.accessPointProvider);
+    const pendingHandover = expectsReport && outcomeUnknown &&
+      input.email?.when === "on_peppol_failure" && input.email.to.length > 0 &&
+      !!(as4Response?.apTransactionId || as4Response?.sbdhInstanceIdentifier);
     let emailMessages: SentDocumentEmail[] = [];
     let emailFailures: FailedDocumentEmail[] = [];
     let emailFailure = "";
-    if (input.email && (input.email.when === "always" || !sentPeppol)) {
+    const warnings = new Set(prepared.warnings);
+    if (input.email && !pendingHandover && (input.email.when === "always" || !sentPeppol)) {
       const email = input.email;
+      const { attachmentOverride, hybrid, structured } = immediateEmail ?? await prepareEmail();
+      for (const warning of hybrid?.warnings ?? []) warnings.add(warning);
       const mail: DocumentEmailSender = ({ to, metadata }) =>
         sendDocumentEmail({
           to,
           subject: email.subject,
           htmlBody: email.htmlBody,
           replyTo: email.replyTo,
-          xmlDocument,
+          attachmentOverride,
+          xmlDocument: structured?.xml ?? xmlDocument,
           type: prepared.type as any,
-          parsedDocument: prepared.parsed,
+          parsedDocument: structured?.parsed ?? prepared.parsed,
           isPlayground,
           metadata,
         });
@@ -186,7 +221,7 @@ export async function sendingPipeline(c: SendingContext) {
     }
     const emailRecipients = emailMessages.map((message) => message.address);
 
-    if (!sentPeppol && emailRecipients.length === 0) {
+    if (!sentPeppol && !pendingHandover && emailRecipients.length === 0) {
       throw new SendingFailure(
         `Failed to send document over Peppol network and email. ${peppolFailure} ${emailFailure}`,
         422,
@@ -226,7 +261,7 @@ export async function sendingPipeline(c: SendingContext) {
         emailFailures,
         as4Response,
         peppolFailure:
-          recipientAddress !== null && !sentPeppol
+          recipientAddress !== null && !sentPeppol && !pendingHandover
             ? {
                 category: peppolFailureCategory ?? "other",
                 message: peppolFailure || null,
@@ -236,10 +271,36 @@ export async function sendingPipeline(c: SendingContext) {
         // An email asked for only on failure has not gone out when the transmission
         // was accepted; it is kept with the document in case the access point
         // reports the transmission failed later.
-        emailFallback: emailFallbackRequest(input.email, sentPeppol),
+        emailFallback: emailFallbackRequest(input.email,
+          pendingHandover || (sentPeppol && (expectsReport || armedFailure !== null)),
+          emailOptions, prepared),
+        simulatedOutcomePending: armedFailure !== null,
       },
       originalPayload: prepared.originalPayload,
+    }).catch(async (error) => {
+      // The send never happened, so the failure waits for the next one.
+      if (armedFailure) {
+        await releaseArmedDeliveryFailure(armedFailure).catch((releaseError) =>
+          console.error("Failed to re-arm a delivery failure:", releaseError),
+        );
+      }
+      throw error;
     });
+    if (armedFailure) {
+      // The document is recorded and accepted: a simulation that cannot be reported
+      // leaves its delivery pending instead of failing the request.
+      await settleArmedDeliveryFailure(armedFailure, transmittedDocument.id).catch((error) =>
+        console.error("Failed to report a simulated delivery failure:", error),
+      );
+    }
+
+    if (pendingHandover) {
+      throw new SendingFailure(
+        "Peppol handover could not be confirmed. Check the document before retrying.",
+        422,
+        { outcomeUnknown: true, id: transmittedDocument.id },
+      );
+    }
 
     recordSendDocumentDelivery({
       documentType: prepared.type,
@@ -252,6 +313,7 @@ export async function sendingPipeline(c: SendingContext) {
     return c.json(
       actionSuccess(
         sendDocumentResponseBody({
+          warnings: [...warnings],
           teamId: team.id,
           companyId: company.id,
           documentId: transmittedDocument.id,
@@ -270,6 +332,13 @@ export async function sendingPipeline(c: SendingContext) {
       // already have delivered the document
       if (!outcomeUnknown) {
         markRefused(c);
+      }
+
+      if (outcomeUnknown && error.details.outcomeUnknown !== true) {
+        return c.json({
+          ...actionFailure("Peppol delivery could not be confirmed and email preparation failed. Check delivery before retrying."),
+          outcomeUnknown: true,
+        }, 422);
       }
 
       const failure =
@@ -355,3 +424,14 @@ async function isRecipientUnregistered(options: {
 }
 
 export default sendingPipeline;
+
+/** The number of the document being sent, which a delivery failure can be armed for. */
+function playgroundDocumentNumber(prepared: { type: string; parsed: unknown }): string | null {
+  const documentType = getDocumentType(prepared.type as any);
+  if (!documentType || !prepared.parsed) return null;
+  try {
+    return documentType.extractDocumentNumber(prepared.parsed as any) ?? null;
+  } catch {
+    return null;
+  }
+}

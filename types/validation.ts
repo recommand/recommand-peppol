@@ -28,7 +28,7 @@ export const validationError = z.object({
  * knows the French rules apply. `fr-extended` applies the French Extended rules whatever
  * BT-24 says.
  */
-export type ValidationProfile = "fr-facturx" | "fr-cius" | "fr-extended";
+export type ValidationProfile = "de-zugferd-en16931" | "fr-facturx" | "fr-cius" | "fr-extended";
 
 export const validationResult = z.enum(["valid", "invalid", "not_supported", "error"]);
 

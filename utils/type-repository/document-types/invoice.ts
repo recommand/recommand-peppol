@@ -8,6 +8,7 @@ import { resolveVatTotals } from "@peppol/utils/parsing/invoice/calculations";
 import { getDocumentTypeTitle } from "@peppol/lib/client/document-type-labels";
 import type { DocumentType } from "./types";
 import { normalize } from "./normalize";
+import { emailAmounts } from "./email-amounts";
 import { withGeneratedAttachment } from "./attachments";
 
 export const invoiceDocumentType: DocumentType<
@@ -77,8 +78,8 @@ export const invoiceDocumentType: DocumentType<
       return {
         documentNumber:
           invoiceDocumentType.extractDocumentNumber(document) ?? undefined,
-        amount: document.totals?.payableAmount?.toString(),
-        currency: document.totals ? "-" : undefined,
+        ...emailAmounts(document.totals),
+        currency: document.totals ? document.currency : undefined,
         senderName: senderName ?? undefined,
         senderEmail: normalize(document.seller?.email) ?? undefined,
         receiverName: receiverName ?? undefined,

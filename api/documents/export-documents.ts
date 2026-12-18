@@ -43,12 +43,14 @@ const exportDocumentsRouteDescription = describeRoute({
 
 const exportDocumentsBodySchema = z.object({
     from: z.coerce.date().openapi({
-        description: "Start datetime (inclusive). ISO 8601 format.",
+        description: "Start of the period (inclusive).",
         examples: ["2024-01-01T00:00:00Z"],
+        format: "date-time",
     }),
     to: z.coerce.date().openapi({
-        description: "End datetime (exclusive). ISO 8601 format.",
+        description: "End of the period (exclusive).",
         examples: ["2024-01-31T23:59:59Z"],
+        format: "date-time",
     }),
     outputType: exportOutputTypeSchema.openapi({
         description: "Output format: 'flat' for all XMLs in root, 'nested' for document package structure",

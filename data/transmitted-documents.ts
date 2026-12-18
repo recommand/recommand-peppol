@@ -175,7 +175,7 @@ const numberSortExpression = () => sql<string | null>`lower(${transmittedDocumen
 const counterpartySortExpression = () =>
   sql<string | null>`lower(case when ${transmittedDocuments.direction} = 'outgoing' then ${transmittedDocuments.receiverName} else ${transmittedDocuments.senderName} end)`;
 const amountSortExpression = () =>
-  sql<string | null>`coalesce(${parsedAmount("payableAmount")}, ${parsedAmount("taxInclusiveAmount")})`;
+  sql<string | null>`coalesce(${parsedAmount("taxInclusiveAmount")}, ${parsedAmount("payableAmount")})`;
 const cursorCreatedAtExpression = () =>
   sql<string>`to_char(${transmittedDocuments.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
@@ -183,7 +183,11 @@ function sortOrder(sort: TransmittedDocumentSort): SQL[] {
   const descending = sort.startsWith("-");
   const direction = (expression: SQL | typeof transmittedDocuments.createdAt) =>
     descending ? sql`${expression} desc nulls last` : sql`${expression} asc nulls last`;
-  const tieBreak = [desc(transmittedDocuments.createdAt), desc(transmittedDocuments.id)];
+  // created_at is never null, so where its nulls go changes nothing in the result.
+  // It is spelled out to match the indexes on created_at, built `desc nulls last`:
+  // PostgreSQL only reads an index in order, instead of sorting every match, when
+  // the nulls come in the same place, and plain `desc` puts them first.
+  const tieBreak = [sql`${transmittedDocuments.createdAt} desc nulls last`, desc(transmittedDocuments.id)];
   switch (sort.replace(/^-/, "")) {
     case "number":
       return [direction(numberSortExpression()), ...tieBreak];
@@ -194,7 +198,7 @@ function sortOrder(sort: TransmittedDocumentSort): SQL[] {
     default:
       return descending
         ? tieBreak
-        : [asc(transmittedDocuments.createdAt), asc(transmittedDocuments.id)];
+        : [sql`${transmittedDocuments.createdAt} asc nulls first`, asc(transmittedDocuments.id)];
   }
 }
 
@@ -488,6 +492,46 @@ async function hydrateTransmittedDocuments(
   );
 }
 
+/**
+ * The most documents a capped count counts. Past it a count only says that there
+ * are more: counting every match visits every matching row, which takes seconds for
+ * a team with hundreds of thousands of documents, while a figure like "10,000+"
+ * tells a person as much as the exact one would.
+ */
+export const DOCUMENT_COUNT_CAP = 10_000;
+
+export type CappedDocumentCount = {
+  /** The number of matching documents, or `DOCUMENT_COUNT_CAP` when there are more. */
+  count: number;
+  /** Whether more documents match than `count`. */
+  isCapped: boolean;
+};
+
+async function countMatchingDocumentsUpTo(whereClause: SQL[], cap: number): Promise<CappedDocumentCount> {
+  // The inner query stops at the first cap + 1 matches; selecting a constant
+  // instead of a column lets it read only an index when one covers the filters.
+  const matches = db
+    .select({ match: sql<number>`1`.as("match") })
+    .from(transmittedDocuments)
+    .where(and(...whereClause))
+    .limit(cap + 1)
+    .as("matches");
+  const [{ count: matched }] = await db.select({ count: count() }).from(matches);
+  return matched > cap ? { count: cap, isCapped: true } : { count: matched, isCapped: false };
+}
+
+/** How many of a team's documents match the filters, up to `DOCUMENT_COUNT_CAP`. */
+export async function countTransmittedDocuments(
+  teamId: string,
+  filters: TransmittedDocumentListFilters = {}
+): Promise<CappedDocumentCount> {
+  const whereClause = await buildTransmittedDocumentWhereClause(teamId, filters);
+  if (!whereClause) {
+    return { count: 0, isCapped: false };
+  }
+  return countMatchingDocumentsUpTo(whereClause, DOCUMENT_COUNT_CAP);
+}
+
 export async function getTransmittedDocuments(
   teamId: string,
   options: TransmittedDocumentListFilters & {
@@ -532,28 +576,33 @@ export async function getTransmittedDocumentsFeed(
     cursor?: string;
     excludeAttachments?: boolean;
     sort?: TransmittedDocumentSort;
+    /** Whether the first batch counts the matching documents, up to `DOCUMENT_COUNT_CAP`. Defaults to true. */
+    includeTotal?: boolean;
   } = {}
 ): Promise<{
   documents: TransmittedDocumentWithoutBody[];
   nextCursor: string | null;
   hasMore: boolean;
   total: number | null;
+  isTotalCapped: boolean;
 }> {
-  const { limit = 50, cursor, excludeAttachments = false, sort = "-createdAt", ...filters } = options;
+  const {
+    limit = 50,
+    cursor,
+    excludeAttachments = false,
+    sort = "-createdAt",
+    includeTotal = true,
+    ...filters
+  } = options;
   const decodedCursor = cursor ? decodeDocumentCursor(cursor, sort) : null;
+  const countsTotal = includeTotal && !decodedCursor;
 
   const whereClause = await buildTransmittedDocumentWhereClause(teamId, filters);
   if (!whereClause) {
-    return { documents: [], nextCursor: null, hasMore: false, total: decodedCursor ? null : 0 };
+    return { documents: [], nextCursor: null, hasMore: false, total: countsTotal ? 0 : null, isTotalCapped: false };
   }
 
-  const total = decodedCursor
-    ? null
-    : await db
-        .select({ count: count() })
-        .from(transmittedDocuments)
-        .where(and(...whereClause))
-        .then((rows) => rows[0].count);
+  const totalCount = countsTotal ? await countMatchingDocumentsUpTo(whereClause, DOCUMENT_COUNT_CAP) : null;
 
   const queryWhere = decodedCursor
     ? [...whereClause, cursorWhereCondition(decodedCursor)]
@@ -592,7 +641,8 @@ export async function getTransmittedDocumentsFeed(
     documents,
     nextCursor,
     hasMore,
-    total,
+    total: totalCount?.count ?? null,
+    isTotalCapped: totalCount?.isCapped ?? false,
   };
 }
 

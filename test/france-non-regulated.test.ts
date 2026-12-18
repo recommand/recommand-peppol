@@ -3,7 +3,7 @@ import {
   FRANCE_NON_REGULATED_PROCESS_ID,
   FRANCE_REGULATED_PROCESS_ID,
   getFranceBillingProcessId,
-} from "../utils/type-repository/document-formats/france-process";
+} from "@peppol/utils/type-repository/peppol/france-process";
 import { COUNTRIES } from "../utils/countries";
 import {
   frenchCountrySpecificSchema,
@@ -13,16 +13,23 @@ import {
 } from "../utils/parsing/country-specific/france";
 import { resolveCountrySpecificProcessId } from "../utils/parsing/country-specific/process";
 import {
-  getDocumentFormat,
-  getDocumentFormatByDocTypeId,
-  getDocumentFormatsByDocumentTypeKey,
-  resolveFormatProcessId,
-} from "../utils/type-repository/document-formats";
-import { receivingCapabilities } from "../utils/type-repository/receiving-capabilities";
-import { peppolUblBis3InvoiceFormat } from "../utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
-import { ublFranceCiusInvoiceFormat } from "../utils/type-repository/document-formats/ubl-france-cius-invoice";
-import { facturxFranceFormat } from "../utils/type-repository/document-formats/facturx-france";
-import { isFranceRegulatedSendingSupported } from "../utils/pipelines/sending/france-regulated-guard";
+  getPeppolCodec,
+  getPeppolCodecByDocTypeId,
+  getPeppolCodecsForType,
+  resolvePeppolProcessId,
+  receivingCapabilities,
+} from "@peppol/utils/type-repository/peppol";
+import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
+import { ublFranceCiusInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-cius-invoice";
+import { facturXFranceCodec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-france";
+import { isSendingSupported } from "../utils/pipelines/sending/sending-policy";
+import { prepareJsonDocument } from "@peppol/utils/pipelines/sending/prepare-json-document";
+import { prepareXmlDocument } from "@peppol/utils/pipelines/sending/prepare-xml-document";
+import { sendDocumentSchema } from "@peppol/utils/parsing/send-document";
+import { ublFranceExtendedInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/france-extended-invoice";
+import { invoiceDocumentType } from "@peppol/utils/type-repository/document-types/invoice";
+import { frenchInvoiceDocument } from "@peppol/test/e2e/documents";
+import { company as sendingCompany } from "@peppol/test/utils/sending-pipeline";
 
 const PEPPOL_BILLING_PROCESS_ID =
   "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
@@ -42,10 +49,10 @@ describe("France non-regulated process", () => {
   it("keeps receiving capabilities aligned with registered formats", () => {
     for (const capability of receivingCapabilities) {
       if (capability.formatKey === "peppol-ubl-invoice-response") continue;
-      const format = getDocumentFormat(capability.formatKey);
+      const format = getPeppolCodec(capability.formatKey);
       expect(format, capability.formatKey).toBeDefined();
-      expect(format?.docTypeId).toBe(capability.docTypeId);
-      expect(format?.supportedProcessIds).toContain(capability.processId);
+      expect(format?.peppol.docTypeId).toBe(capability.docTypeId);
+      expect(format?.peppol.supportedProcessIds).toContain(capability.processId);
     }
   });
 
@@ -77,8 +84,8 @@ describe("France non-regulated process", () => {
     );
     expect(new Set(capabilities).size).toBe(capabilities.length);
 
-    expect(getDocumentFormatsByDocumentTypeKey("invoice")[0]).toBe(
-      peppolUblBis3InvoiceFormat,
+    expect(getPeppolCodecsForType("invoice")[0]).toBe(
+      peppolUblBis3InvoiceCodec,
     );
   });
 
@@ -98,11 +105,11 @@ describe("France non-regulated process", () => {
 
   it("uses the same format for regulated and non-regulated capabilities", () => {
     const nonRegulatedCapability = franceNonRegulatedReceivingCapabilities.find(
-      (capability) => capability.formatKey === ublFranceCiusInvoiceFormat.key,
+      (capability) => capability.formatKey === ublFranceCiusInvoiceCodec.key,
     );
     expect(nonRegulatedCapability).toBeDefined();
-    expect(getDocumentFormatByDocTypeId(nonRegulatedCapability!.docTypeId)).toBe(
-      ublFranceCiusInvoiceFormat,
+    expect(getPeppolCodecByDocTypeId(nonRegulatedCapability!.docTypeId)).toBe(
+      ublFranceCiusInvoiceCodec,
     );
   });
 
@@ -154,17 +161,17 @@ describe("France non-regulated process", () => {
   });
 
   it("moves an outgoing document onto the process its country selects", () => {
-    const ublFormat = getDocumentFormatByDocTypeId(
-      ublFranceCiusInvoiceFormat.docTypeId,
+    const ublFormat = getPeppolCodecByDocTypeId(
+      ublFranceCiusInvoiceCodec.peppol.docTypeId,
     );
-    const facturXFormat = getDocumentFormatByDocTypeId(
-      facturxFranceFormat.docTypeId,
+    const facturXFormat = getPeppolCodecByDocTypeId(
+      facturXFranceCodec.peppol.docTypeId,
     );
     if (!ublFormat || !facturXFormat) {
       throw new Error("French invoice format is not registered.");
     }
     const resolveFor = (countrySpecific: unknown) =>
-      resolveFormatProcessId(ublFormat, { countrySpecific });
+      resolvePeppolProcessId(ublFormat, { countrySpecific });
 
     expect(resolveFor(frenchCountrySpecific)).toBe(FRANCE_REGULATED_PROCESS_ID);
     expect(
@@ -172,7 +179,7 @@ describe("France non-regulated process", () => {
     ).toBe(FRANCE_NON_REGULATED_PROCESS_ID);
 
     expect(
-      resolveFormatProcessId(facturXFormat, {
+      resolvePeppolProcessId(facturXFormat, {
         countrySpecific: {
           ...frenchCountrySpecific,
           businessProcess: "NON_REGULATED",
@@ -222,8 +229,8 @@ describe("France non-regulated process", () => {
 });
 
 describe("France sending guard on the non-regulated process", () => {
-  const bis3 = peppolUblBis3InvoiceFormat.docTypeId;
-  const frenchCius = ublFranceCiusInvoiceFormat.docTypeId;
+  const bis3 = peppolUblBis3InvoiceCodec.peppol.docTypeId;
+  const frenchCius = ublFranceCiusInvoiceCodec.peppol.docTypeId;
   const belgianCompany = { country: "BE", accessPointProvider: "recommand-ap1" as const };
   const frenchCompany = { country: "FR", accessPointProvider: "at-shared-ap-fr" as const };
   const frenchCompanyOffAccessPoint = {
@@ -235,7 +242,7 @@ describe("France sending guard on the non-regulated process", () => {
     processId: string,
     company: typeof belgianCompany | typeof frenchCompany,
   ) =>
-    isFranceRegulatedSendingSupported({ docTypeId, processId, company, isPlayground: false });
+    isSendingSupported({ docTypeId, processId, company, isPlayground: false });
 
   it("lets a company outside France send Peppol BIS 3 over the non-regulated process", () => {
     expect(allowed(bis3, FRANCE_NON_REGULATED_PROCESS_ID, belgianCompany)).toBe(true);
@@ -252,5 +259,99 @@ describe("France sending guard on the non-regulated process", () => {
     expect(
       allowed(bis3, FRANCE_NON_REGULATED_PROCESS_ID, frenchCompanyOffAccessPoint),
     ).toBe(false);
+  });
+});
+
+describe("French business process on a prepared document", () => {
+  const frenchCompany = {
+    ...sendingCompany,
+    country: "FR",
+    vatNumber: "FR40303265045",
+    enterpriseNumber: "303265045",
+    enterpriseNumberScheme: "0002",
+    accessPointProvider: "at-shared-ap-fr",
+  };
+
+  it("stores the process a JSON document is sent over", async () => {
+    for (const businessProcess of ["REGULATED", "NON_REGULATED"] as const) {
+      const input = sendDocumentSchema.parse({
+        recipient: "0225:341815675",
+        documentType: "invoice",
+        doctypeId: ublFranceExtendedInvoiceCodec.peppol.docTypeId,
+        document: frenchInvoiceDocument({
+          countrySpecific: { ...frenchCountrySpecific, businessProcess },
+        }),
+      });
+      const prepared = await prepareJsonDocument({
+        input: input as any,
+        company: frenchCompany as any,
+        senderAddress: "0225:303265045",
+        recipientAddress: "0225:341815675",
+        documentId: "doc_fr",
+      });
+      expect(prepared.processId).toBe(getFranceBillingProcessId(businessProcess));
+      expect(prepared.parsed.countrySpecific.businessProcess).toBe(businessProcess);
+    }
+  });
+
+  it("takes the process from the processId when the document leaves it open", async () => {
+    const { businessProcess: _, ...withoutProcess } = frenchCountrySpecific as any;
+    const prepare = async (processId?: string) => {
+      const input = sendDocumentSchema.parse({
+        recipient: "0225:341815675",
+        documentType: "invoice",
+        doctypeId: ublFranceExtendedInvoiceCodec.peppol.docTypeId,
+        processId,
+        document: frenchInvoiceDocument({ countrySpecific: withoutProcess }),
+      });
+      return await prepareJsonDocument({
+        input: input as any,
+        company: frenchCompany as any,
+        senderAddress: "0225:303265045",
+        recipientAddress: "0225:341815675",
+        documentId: "doc_fr",
+      });
+    };
+
+    for (const processId of [FRANCE_NON_REGULATED_PROCESS_ID, FRANCE_REGULATED_PROCESS_ID, undefined]) {
+      const expected = processId ?? FRANCE_REGULATED_PROCESS_ID;
+      const prepared = await prepare(processId);
+      expect(prepared.processId).toBe(expected);
+      expect(prepared.parsed.countrySpecific.businessProcess).toBe(
+        expected === FRANCE_REGULATED_PROCESS_ID ? "REGULATED" : "NON_REGULATED",
+      );
+    }
+  });
+
+  it("stores the process raw XML is sent over, and the regulated default without one", async () => {
+    const xml = ublFranceExtendedInvoiceCodec.encode(
+      invoiceDocumentType.documentSchema.parse(
+        frenchInvoiceDocument({
+          countrySpecific: { ...frenchCountrySpecific, businessProcess: "NON_REGULATED" },
+        }),
+      ),
+      {
+        processId: FRANCE_NON_REGULATED_PROCESS_ID,
+        senderAddress: "0225:303265045",
+        recipientAddress: "0225:341815675",
+        isDocumentValidationEnforced: false,
+      },
+    );
+    const prepare = (processId?: string) =>
+      prepareXmlDocument({
+        documentType: "xml",
+        recipient: "0225:341815675",
+        document: xml,
+        processId,
+      } as any);
+
+    expect(prepare(FRANCE_NON_REGULATED_PROCESS_ID)).toMatchObject({
+      processId: FRANCE_NON_REGULATED_PROCESS_ID,
+      parsed: { countrySpecific: { businessProcess: "NON_REGULATED" } },
+    });
+    expect(prepare()).toMatchObject({
+      processId: FRANCE_REGULATED_PROCESS_ID,
+      parsed: { countrySpecific: { businessProcess: "REGULATED" } },
+    });
   });
 });

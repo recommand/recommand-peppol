@@ -1,10 +1,11 @@
 import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import {
-  detectDocumentFormat,
-  getDocumentFormatByDocTypeId,
-  resolveFormatProcessId,
-} from "@peppol/utils/type-repository/document-formats";
-import { selfDeclaredDocTypeId } from "@peppol/utils/type-repository/document-formats/xml-detection";
+  detectPeppolCodec,
+  getPeppolCodecByDocTypeId,
+  resolvePeppolProcessId,
+} from "@peppol/utils/type-repository/peppol";
+import { withFranceBusinessProcess } from "@peppol/utils/type-repository/peppol/france-process";
+import { selfDeclaredDocTypeId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
 import { assertDocTypeIdMatchesXml } from "./doctype-consistency";
 import { SendingFailure } from "./errors";
 import {
@@ -25,14 +26,13 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
       console.error("Failed to compare the doctypeId with the XML document:", error);
     }
   }
-  const format = input.doctypeId
-    ? getDocumentFormatByDocTypeId(input.doctypeId)
-    : detectDocumentFormat(xml, {
-        processId: input.processId ? normalizeProcessId(input.processId) : undefined,
-      });
+  const requestedProcessId = input.processId ? normalizeProcessId(input.processId) : undefined;
+  const codec = input.doctypeId
+    ? getPeppolCodecByDocTypeId(input.doctypeId)
+    : detectPeppolCodec(xml, { processId: requestedProcessId });
   
   const docTypeId =
-    input.doctypeId ?? format?.docTypeId ?? selfDeclaredDocTypeId(xml);
+    input.doctypeId ?? codec?.peppol.docTypeId ?? selfDeclaredDocTypeId(xml);
   if (!docTypeId) {
     throw new SendingFailure(
       "Document type could not be detected automatically from your XML document. Please provide the doctypeId manually.",
@@ -41,14 +41,18 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
   }
   if (input.processId) assertProcessIdMatchesDocument(xml, input.processId);
 
+  const knownProcessId =
+    requestedProcessId ??
+    (codec && codec.peppol.supportedProcessIds.length > 1
+      ? declaredProcessIdAmong(xml, codec.peppol.supportedProcessIds)
+      : undefined);
+
   let type = "unknown";
   let parsed: any = null;
-  if (format) {
+  if (codec) {
     try {
-      const documentType = format.detectDocumentType(xml);
-      parsed = documentType.documentSchema.parse(
-        format.decode(xml, input.processId ?? ""),
-      );
+      const documentType = codec.detectDocumentType(xml);
+      parsed = documentType.documentSchema.parse(codec.decode(xml, knownProcessId));
       type = documentType.key;
     } catch (error) {
       console.error("Failed to parse outgoing XML document:", error);
@@ -56,14 +60,12 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
   }
 
   let processId = input.processId;
-  if (!processId && format) {
+  if (!processId && codec) {
     processId =
-      (format.supportedProcessIds.length > 1
-        ? declaredProcessIdAmong(xml, format.supportedProcessIds)
-        : undefined) ??
+      knownProcessId ??
       (parsed
-        ? resolveFormatProcessId(format, parsed)
-        : format.supportedProcessIds[0]);
+        ? resolvePeppolProcessId(codec, parsed)
+        : codec.peppol.supportedProcessIds[0]);
   }
   if (!processId) {
     throw new SendingFailure(
@@ -71,6 +73,7 @@ export function prepareXmlDocument(input: SendingInput): PreparedDocument {
       400,
     );
   }
+  if (parsed && !knownProcessId) parsed = withFranceBusinessProcess(parsed, normalizeProcessId(processId));
 
   return {
     type,

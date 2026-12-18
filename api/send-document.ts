@@ -21,6 +21,7 @@ import { sendDocumentSchema } from "@peppol/utils/parsing/send-document";
 import { Server } from "@recommand/lib/api";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
+import { irreversible } from "@peppol/utils/openapi";
 import { z } from "zod";
 import { captureSendDocumentRecording } from "@peppol/data/send-document-recording";
 import { trackSendDocument } from "@peppol/utils/metrics";
@@ -34,6 +35,9 @@ import {
 const server = new Server();
 
 const sendDocumentResponse = z.object({
+  warnings: z.array(z.string()).optional().openapi({
+    description: "Preparation warnings, including replacement of an unusable Factur-X or ZUGFeRD layout.",
+  }),
   sentOverPeppol: z.boolean().openapi({
     description:
       "Whether the document was handed over to the Peppol network. False when the document could not be routed or the sending access point refused it, in which case it was delivered by email instead. Handing over is not arrival: see `deliveryStatus` and `deliveries` for whether the recipient's access point acknowledged it.",
@@ -88,15 +92,23 @@ const sendDocumentFailureResponse = z.object({
       description: "The channel whose failure the category describes.",
       examples: ["peppol"],
     }),
-  }).optional().openapi({
+  }).openapi({ ref: "SendDeliveryFailure" }).optional().openapi({
     description:
       "Why the Peppol delivery failed. Absent when the document was only to be sent by email, or when the send failed for another reason after a channel was tried.",
+  }),
+  id: z.string().optional().openapi({
+    description: "Document ID when Peppol handover was uncertain and the email fallback was saved. Check its delivery status before retrying. Email waits for a confirmed failure.",
   }),
   outcomeUnknown: z.boolean().optional().openapi({
     description:
       "Set on every `422` of a failed send, and absent on the `422` with code `idempotency_conflict`, which is about the `Idempotency-Key` rather than the send. Whether a channel may have delivered the document although the request failed: the connection to the access point was lost or it didn't say how the transmission went, the mail service didn't confirm an email, or the send failed on Recommand's side after a channel was tried. When true, the document may have been delivered, and after a failure on Recommand's side it may have been stored as well: check the company's documents and with the recipient before sending it again.",
     examples: [false],
   }),
+}).openapi({ ref: "SendDocumentFailureResponse" });
+
+const sendDocumentBodySchema = sendDocumentSchema.openapi({
+  description:
+    "The document to send: its type and content and who it goes to, with optional email delivery and PDF generation settings.",
 });
 
 const sendDocumentParamSchema = z.object({
@@ -111,8 +123,9 @@ const sendDocumentSuccess = describeSuccessResponse("Successfully sent document"
 
 const routeDescription = describeRoute({
   operationId: "sendDocument",
+  ...irreversible,
   description:
-    "Send a document to a customer over the Peppol network, by email, or both. The document type identifier and process are resolved against the recipient unless you name both yourself. The document is stored under the company and returned document ID, and it counts towards your subscription usage. When Peppol delivery fails and no email fallback applies, the request fails with a 422.",
+    "Send a document to a customer over the Peppol network, by email, or both. By default the recipient determines the Peppol profile and process. Set documentProfile to require a specific profile, or supply both technical identifiers to skip discovery. Select email.documentProfile or email.format independently for email delivery. The document is stored under the company and returned document ID, and it counts towards your subscription usage. When Peppol delivery fails and no email fallback applies, the request fails with a 422.",
   summary: "Send Document",
   tags: ["Sending"],
   parameters: [idempotencyKeyParameter],
@@ -120,6 +133,7 @@ const routeDescription = describeRoute({
     200: { ...sendDocumentSuccess[200], headers: idempotencyResponseHeaders },
     ...describeIdempotentValidationErrorResponse("Invalid document data provided, or an invalid `Idempotency-Key` (code `invalid_idempotency_key`)"),
     ...describeErrorResponse(401, "Unauthorized"),
+    ...describeErrorResponse(503, "Email attachment generation temporarily unavailable. No document was delivered."),
     ...describeIdempotencyConflictResponse(),
     ...describeIdempotentUnprocessableResponse(
       "Recipient could not be reached and no email fallback was configured or possible, or the send failed after a channel was tried. The body carries `deliveryFailure` with the channel and the failure category, the same category a later `document.delivery_status_changed` event would carry, and `outcomeUnknown`, which says whether the document may have been delivered all the same. Also answered, with code `idempotency_conflict`, when the `Idempotency-Key` was already used for a different request.",
@@ -146,7 +160,7 @@ const sendDocument = server.post(
   describeRoute({ hide: true }),
   captureSendDocumentRecording,
   zodValidator("param", sendDocumentParamSchema),
-  zodValidator("json", sendDocumentSchema),
+  zodValidator("json", sendDocumentBodySchema),
   sendOnce,
   sendingPipeline,
 );
@@ -160,7 +174,7 @@ const sendDocumentMinimal = server.post(
   routeDescription,
   captureSendDocumentRecording,
   zodValidator("param", sendDocumentParamSchema),
-  zodValidator("json", sendDocumentSchema),
+  zodValidator("json", sendDocumentBodySchema),
   sendOnce,
   sendingPipeline,
 );

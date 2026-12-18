@@ -72,6 +72,38 @@ const unreadableInvoice = `<?xml version="1.0" encoding="UTF-8"?>
   <cbc:ID>PASSTHROUGH-1</cbc:ID>
 </Invoice>`;
 
+describe("generic CII transport", () => {
+  it("keeps the document scheme out of the envelope identifier", async () => {
+    const xml = await writtenXml("invoice", invoiceDocument(), DOC_TYPE_ID.ciiInvoice);
+    const result = await send({
+      recipient: BUYER, documentType: "xml", document: xml,
+      doctypeId: "busdox-docid-qns::" + DOC_TYPE_ID.ciiInvoice,
+    });
+    expect(result.status).toBe(200);
+    expect(sendAs4.mock.calls[0][0]).toMatchObject({
+      docTypeId: DOC_TYPE_ID.ciiInvoice, processId: "urn:fdc:peppol.eu:poacc:en16931:any",
+    });
+  });
+
+  it("refuses unregistered Peppol pairings but preserves explicit D22B for email", async () => {
+    const xml = await writtenXml("invoice", invoiceDocument(), DOC_TYPE_ID.ciiInvoice);
+    const legacy = DOC_TYPE_ID.ciiInvoice.replace("D16B", "D22B");
+    for (const doctypeId of [legacy, DOC_TYPE_ID.ciiInvoice]) {
+      const result = await send({
+        recipient: BUYER, documentType: "xml", document: xml, doctypeId,
+        processId: "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
+      });
+      expect(result.status).toBe(400);
+    }
+    const email = await send({
+      recipient: null, documentType: "xml", document: xml,
+      doctypeId: legacy, email: { to: [EMAIL_TO] },
+    });
+    expect(email.status).toBe(200);
+    expect(sendAs4).not.toHaveBeenCalled();
+  });
+});
+
 describe("raw XML without a Peppol recipient", () => {
   it("emails an invoice exactly as given, validated and stored, without a Peppol attempt", async () => {
     const xml = await invoiceXml();

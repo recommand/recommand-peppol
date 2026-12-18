@@ -36,7 +36,7 @@ export const pdfGenerationModeSchema = z
         description:
             "When a download package includes a generated PDF: `never`, `always`, or `when_no_pdf_attachment` to add one only when the document carries no PDF of its own.",
         examples: ["never"],
-        ref: "PdfGenerationMode",
+        ref: "PDFGenerationMode",
     });
 
 export const exportOutputTypeSchema = z.enum(["flat", "nested"]).openapi({
@@ -82,16 +82,18 @@ export const transmittedDocumentFilters = z.object({
         description: "Filter documents by direction (incoming or outgoing)",
     }),
     from: z.coerce.date().optional().openapi({
-        description: "Filter documents created from this timestamp (inclusive). ISO 8601 format.",
+        description: "Filter documents created from this timestamp (inclusive).",
         examples: ["2024-01-01T00:00:00Z"],
+        format: "date-time",
     }),
     search: z.string().optional().openapi({
         description: "Search term to filter documents",
         examples: ["invoice"],
     }),
     to: z.coerce.date().optional().openapi({
-        description: "Filter documents created until this timestamp (exclusive). ISO 8601 format.",
+        description: "Filter documents created until this timestamp (exclusive).",
         examples: ["2024-12-31T23:59:59Z"],
+        format: "date-time",
     }),
     type: transmittedDocumentTypeSchema.optional().openapi({
         description: "Filter documents by type",

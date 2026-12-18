@@ -3,8 +3,8 @@ import { audit } from "@core/lib/audit";
 import {
   checkTeamAccess,
   getTeamHeader,
+  refuseOAuthToken,
   refuseTeamMismatch,
-  requireAuth,
   requireTeamAccess as requireCoreTeamAccess,
   TEAM_HEADER,
   withTeamHeader,
@@ -261,10 +261,37 @@ export const requirePermissionWhen = (permissionId: string, applies: (c: Context
   return createMiddleware<AuthenticatedUserContext>(async (c, next) => (await applies(c)) ? check(c, next) : next());
 };
 
+/** What `requireIntegrationSupportedAuth` sets: an integration token verifies without a user, so `user.id` is `null` for one. */
+export type IntegrationSupportedAuthContext = {
+  Variables: Omit<AuthenticatedUserContext["Variables"], "user"> & {
+    user: Omit<AuthenticatedUserContext["Variables"]["user"], "id"> & { id: string | null };
+  };
+};
+
+// Core's requireAuth needs a user, which an integration token doesn't have, so any verified credential passes here
 export function requireIntegrationSupportedAuth() {
-  return requireAuth({
-    extensions: integrationSupportedAuthExtensions,
-  })
+  return createMiddleware<IntegrationSupportedAuthContext>(async (c, next) => {
+    const session = await verifySession(c, integrationSupportedAuthExtensions);
+    if (!session) {
+      await audit(c, {
+        action: "authorize",
+        objectId: c.req.path,
+        objectType: "core.route",
+        outcome: "denied",
+        reasonCode: "unauthenticated",
+        subsystem: "core.auth",
+      });
+
+      return c.json(actionFailure("Unauthorized"), 401);
+    }
+
+    // Like Core's requireAuth: a route without a team isn't open to OAuth clients, whose grants are per team
+    if (c.get("grant")) {
+      return refuseOAuthToken(c);
+    }
+
+    await next();
+  });
 }
 
 type ResourceTeamLookup = {

@@ -19,6 +19,7 @@ Attachment,Bijlage
 Attachment {0},Bijlage {0}
 Attachments,Bijlagen
 Authentication,Authenticatie
+Automatic,Automatisch
 Automatically send invoices made in Harvest to your customers via Peppol.,Verzend facturen die in Harvest zijn gemaakt automatisch via Peppol naar je klanten.
 Automatically sync documents with your accounting software,Synchroniseer automatisch documenten met je boekhoudsoftware
 Available integrations:,Beschikbare integraties:
@@ -81,6 +82,9 @@ Download package,Pakket downloaden
 Download ZIP,ZIP downloaden
 Edit,Bewerken
 Email,E-mail
+Email attachment format,Formaat van de e-mailbijlage
+Embed the invoice XML in the first attached PDF or a generated layout. Peppol delivery stays unchanged.,Voeg de factuur-XML in de eerste pdf-bijlage of een gegenereerde lay-out in. De Peppol-verzending blijft ongewijzigd.
+EN 16931 CII Invoice + Credit Note D16B,EN 16931 CII-factuur + creditnota D16B
 EN 16931 CII Invoice + Credit Note D22B,EN 16931 CII-factuur + creditnota D22B
 Enable or disable integration capabilities,Integratiefunctionaliteiten inschakelen of uitschakelen
 Enter the name of the person authorised to represent this company.,Voer de naam in van de persoon die is gemachtigd om dit bedrijf te vertegenwoordigen.
@@ -179,6 +183,7 @@ Label added to {0} documents,Label toegevoegd aan {0} documenten
 Label not found,Label niet gevonden
 Labels,Labels
 Last name,Achternaam
+Leave empty for the default message. You can use HTML tags for formatting.,Laat leeg voor het standaardbericht. Je kunt HTML-tags gebruiken voor de opmaak.
 Limited document details,Beperkte documentgegevens
 Loading company details...,Bedrijfsgegevens laden...
 Loading integration details...,Integratiegegevens laden...
@@ -211,6 +216,7 @@ Outgoing,Uitgaand
 PDF attachment,PDF-bijlage
 PDF\, drawn up for {0},PDF\, opgesteld voor {0}
 Pending,In afwachting
+Peppol and ZUGFeRD validated,Peppol en ZUGFeRD gevalideerd
 Playground created successfully,Testomgeving succesvol aangemaakt
 Playground name,Naam van de testomgeving
 Preparing signature...,Handtekening voorbereiden...
@@ -260,7 +266,9 @@ The integration will be notified every day to synchronize documents or perform o
 The integration will be notified every few hours to synchronize documents or perform other tasks.,De integratie krijgt om de paar uur een melding om documenten te synchroniseren of andere taken uit te voeren.
 The integration will be notified every few minutes to synchronize documents or perform other tasks.,De integratie krijgt om de paar minuten een melding om documenten te synchroniseren of andere taken uit te voeren.
 The request was forwarded successfully. You can close this page.,De aanvraag is met succes doorgestuurd. Je kunt deze pagina sluiten.
+The supplied PDF could not be used. The generated layout was used instead.,De aangeleverde pdf was onbruikbaar. We hebben de gegenereerde lay-out gebruikt.
 This attachment type cannot be previewed inline\, but you can download it.,Dit type bijlage kan niet rechtstreeks worden bekeken\, maar je kunt het downloaden.
+This choice applies to email copies and fallback. Peppol delivery stays unchanged.,Deze keuze geldt voor e-mailkopieën en terugval op e-mail. De Peppol-verzending blijft ongewijzigd.
 This document could not be fully parsed. Only technical metadata and raw XML are available.,Dit document kon niet volledig worden geanalyseerd. Alleen technische metadata en ruwe XML zijn beschikbaar.
 This document could not be fully parsed. Only technical metadata is available.,Dit document kon niet volledig worden geanalyseerd. Alleen technische metadata is beschikbaar.
 This document has validation errors that need attention.,Dit document heeft validatiefouten die aandacht nodig hebben.
@@ -911,7 +919,6 @@ Today,Vandaag
 Total,Totaal
 Transport evidence,Transportbewijs
 Trigger rules,Regels activeren
-Try the API with test documents\, without sending anything over the Peppol network.,Probeer de API uit met testdocumenten\, zonder iets via het Peppol-netwerk te verzenden.
 UBL as received from the network,UBL zoals ontvangen van het netwerk
 UBL as sent on the network,UBL zoals verzonden op het netwerk
 URL,URL
@@ -1131,7 +1138,6 @@ Follows the last number you sent. You can change it.,Volgt op het laatste nummer
 Generated PDF,Gegenereerde pdf
 IBAN,IBAN
 Kind of document,Soort document
-Leave empty for the default message. You can use HTML tags for formatting. The document will be attached as XML\, plus any embedded attachments (optionally including a generated PDF).,Laat leeg voor het standaardbericht. Je kunt HTML-tags gebruiken voor de opmaak. Het document wordt als XML bijgevoegd\, samen met eventuele ingesloten bijlagen (optioneel inclusief een gegenereerde pdf).
 Leave empty for the default subject with the document number.,Laat leeg voor het standaardonderwerp met het documentnummer.
 Leave empty to derive it from the document type.,Laat leeg om het af te leiden uit het documenttype.
 Leave empty to detect it from the XML.,Laat leeg om het uit de XML te halen.
@@ -1534,3 +1540,54 @@ Loading the sending company's details…,De gegevens van het verzendende bedrijf
 The sending company's details could not be loaded: they are added when the document is sent.,De gegevens van het verzendende bedrijf konden niet worden geladen: ze worden aangevuld bij het verzenden.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Het volgende nummer en IBAN voor dit bedrijf konden niet worden geladen: vul ze zelf in.
 Failed to load more documents,Meer documenten laden mislukt
+ZUGFeRD PDF and XML validated,ZUGFeRD-pdf en XML gevalideerd
+Peppol profile,Peppol-profiel
+Download format,Downloadformaat
+Visual PDF,Visuele pdf
+Download the replacement?,De vervangende pdf downloaden?
+Could not download the document,Het document kon niet worden gedownload
+Document validated,Document gevalideerd
+the selected profile,het gekozen profiel
+Delivery is uncertain. Check the document before retrying.,De aflevering is onzeker. Controleer het document voordat je opnieuw probeert.
+Amount due,Te betalen
+Download PDFs,PDF's downloaden
+{0} of {1} PDFs could not be downloaded,{0} van {1} PDF's konden niet worden gedownload
+Accepted,Aanvaard
+Access point unreachable,Access point onbereikbaar
+Acknowledged,Ontvangen
+Add a company to this playground first: simulations act for one of its companies.,Voeg eerst een bedrijf toe aan deze playground: simulaties gebeuren voor een van zijn bedrijven.
+Armed,Klaar
+Conditionally accepted,Voorwaardelijk aanvaard
+Credit note · 1 line,Creditnota · 1 regel
+In process,In behandeling
+Incoming document,Inkomend document
+Invoice · 3 lines,Factuur · 3 regels
+No simulations yet. Run one above to see what your integration receives.,Nog geen simulaties. Voer er hierboven een uit om te zien wat je integratie ontvangt.
+Paid,Betaald
+Playground company,Playgroundbedrijf
+Playground data never reaches the Peppol network,Playgroundgegevens bereiken het Peppol-netwerk nooit
+Recent simulations,Recente simulaties
+Run my rules and webhooks,Mijn regels en webhooks uitvoeren
+Run simulation,Simulatie uitvoeren
+Running…,Bezig…
+Sample document,Voorbeelddocument
+Simulate what the network does to your integration\, without the network,Simuleer wat het netwerk met je integratie doet\, zonder het netwerk
+Simulation ran: {0},Simulatie uitgevoerd: {0}
+The simulation failed.,De simulatie is mislukt.
+This playground is connected to the Peppol test network\, where documents and responses come from real test access points. Simulations are only available in a playground that is not connected to the test network.,Deze playground is verbonden met het Peppol-testnetwerk\, waar documenten en antwoorden van echte test-access points komen. Simulaties zijn alleen beschikbaar in een playground die niet met het testnetwerk verbonden is.
+Under query,In vraag gesteld
+for,voor
+no events,geen events
+rules and webhooks skipped,regels en webhooks overgeslagen
+Delivery outcome,Afleveringsresultaat
+Never confirmed,Nooit bevestigd
+Outgoing document,Uitgaand document
+Refused by the access point,Geweigerd door het access point
+The counterparty sends an invoice or credit note to your playground company. It arrives like one from the network and fires document.received.,De tegenpartij stuurt een factuur of creditnota naar je playgroundbedrijf. Die komt binnen zoals een document van het netwerk en activeert document.received.
+Your customer answers your company's last delivered invoice with an Invoice Response in the status you pick.,Je klant beantwoordt de laatst afgeleverde factuur van je bedrijf met een factuurantwoord in de status die je kiest.
+Your playground company sends a document to the counterparty\, and its delivery ends the way you pick. A delivered or failed delivery fires document.delivery_status_changed.,Je playgroundbedrijf stuurt een document naar de tegenpartij\, en de aflevering loopt af zoals je kiest. Een geslaagde of mislukte aflevering activeert document.delivery_status_changed.
+access point unreachable,access point onbereikbaar
+for {0},voor {0}
+never confirmed,nooit bevestigd
+next send,volgende verzending
+refused by the access point,geweigerd door het access point

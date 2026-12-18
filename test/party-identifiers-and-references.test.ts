@@ -1,12 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { invoiceSchema, sendInvoiceSchema, type Invoice } from "../utils/parsing/invoice/schemas";
 import { creditNoteSchema, type CreditNote } from "../utils/parsing/creditnote/schemas";
-import { peppolUblBis3InvoiceFormat } from "../utils/type-repository/document-formats/peppol-ubl-bis3-invoice";
-import { peppolUblBis3CreditnoteFormat } from "../utils/type-repository/document-formats/peppol-ubl-bis3-creditnote";
-import { peppolUblSelfbillingInvoiceFormat } from "../utils/type-repository/document-formats/peppol-ubl-selfbilling-invoice";
-import { peppolUblSelfbillingCreditnoteFormat } from "../utils/type-repository/document-formats/peppol-ubl-selfbilling-creditnote";
-import { ciiD22bEn16931Format } from "../utils/type-repository/document-formats/cii-d22b-en16931";
-import type { AnyDocumentFormat } from "../utils/type-repository/document-formats/types";
+import { peppolUblBis3InvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-invoice";
+import { peppolUblBis3CreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-billing-creditnote";
+import { peppolUblSelfbillingInvoiceCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-self-billing-invoice";
+import { peppolUblSelfbillingCreditnoteCodec } from "@peppol/utils/type-repository/document-codecs/ubl/peppol-bis-self-billing-creditnote";
+import { ciiD22bEn16931Codec } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
+import type { AnyCodecWithPeppolBinding } from "@peppol/utils/type-repository/document-codecs/types";
 import { validateXmlDocument } from "../data/validation/client";
 
 // The seller identifier (BT-29), the buyer identifier (BT-46) and the contract
@@ -65,19 +65,19 @@ const creditNote = (overrides: Record<string, unknown> = {}): CreditNote =>
     ...overrides,
   });
 
-const encode = (format: AnyDocumentFormat, document: Invoice | CreditNote) =>
-  format.encode(document as any, format.supportedProcessIds[0], context);
+const encode = (format: AnyCodecWithPeppolBinding, document: Invoice | CreditNote) =>
+  format.encode(document as any, context);
 
-const decode = (format: AnyDocumentFormat, xml: string) =>
-  format.decode(xml, format.supportedProcessIds[0]) as Invoice | CreditNote;
+const decode = (format: AnyCodecWithPeppolBinding, xml: string) =>
+  format.decode(xml) as Invoice | CreditNote;
 
-const cases: { title: string; format: AnyDocumentFormat; document: () => Invoice | CreditNote }[] = [
-  { title: "UBL invoice", format: peppolUblBis3InvoiceFormat, document: invoice },
-  { title: "UBL credit note", format: peppolUblBis3CreditnoteFormat, document: creditNote },
-  { title: "UBL self-billing invoice", format: peppolUblSelfbillingInvoiceFormat, document: invoice },
-  { title: "UBL self-billing credit note", format: peppolUblSelfbillingCreditnoteFormat, document: creditNote },
-  { title: "CII invoice", format: ciiD22bEn16931Format, document: invoice },
-  { title: "CII credit note", format: ciiD22bEn16931Format, document: creditNote },
+const cases: { title: string; format: AnyCodecWithPeppolBinding; document: () => Invoice | CreditNote }[] = [
+  { title: "UBL invoice", format: peppolUblBis3InvoiceCodec, document: invoice },
+  { title: "UBL credit note", format: peppolUblBis3CreditnoteCodec, document: creditNote },
+  { title: "UBL self-billing invoice", format: peppolUblSelfbillingInvoiceCodec, document: invoice },
+  { title: "UBL self-billing credit note", format: peppolUblSelfbillingCreditnoteCodec, document: creditNote },
+  { title: "CII invoice", format: ciiD22bEn16931Codec, document: invoice },
+  { title: "CII credit note", format: ciiD22bEn16931Codec, document: creditNote },
 ];
 
 describe("party identifiers and the contract reference", () => {
@@ -97,7 +97,7 @@ describe("party identifiers and the contract reference", () => {
   }
 
   it("are placed in the UBL invoice sequence", () => {
-    const xml = encode(peppolUblBis3InvoiceFormat, invoice());
+    const xml = encode(peppolUblBis3InvoiceCodec, invoice());
     expect(xml).toMatch(
       /<\/cbc:BuyerReference>\s*<cac:ContractDocumentReference>\s*<cbc:ID>20SYMV006467658<\/cbc:ID>\s*<\/cac:ContractDocumentReference>\s*<cac:AccountingSupplierParty>/
     );
@@ -110,14 +110,14 @@ describe("party identifiers and the contract reference", () => {
   });
 
   it("are placed in the UBL credit note sequence", () => {
-    const xml = encode(peppolUblBis3CreditnoteFormat, creditNote());
+    const xml = encode(peppolUblBis3CreditnoteCodec, creditNote());
     expect(xml).toMatch(
       /<\/cac:BillingReference>\s*<cac:ContractDocumentReference>\s*<cbc:ID>20SYMV006467658<\/cbc:ID>\s*<\/cac:ContractDocumentReference>\s*<cac:AdditionalDocumentReference>\s*<cbc:ID>ATT-1<\/cbc:ID>/
     );
   });
 
   it("are written to the CII trade parties and header agreement", () => {
-    const xml = encode(ciiD22bEn16931Format, invoice());
+    const xml = encode(ciiD22bEn16931Codec, invoice());
     expect(xml).toMatch(
       /<ram:SellerTradeParty>\s*<ram:ID>50012345<\/ram:ID>\s*<ram:GlobalID schemeID="0088">5790000435975<\/ram:GlobalID>\s*<ram:Name>Seller BV<\/ram:Name>/
     );
@@ -137,9 +137,9 @@ describe("party identifiers and the contract reference", () => {
       contractReference: undefined,
     };
     for (const [format, document] of [
-      [peppolUblBis3InvoiceFormat, invoice(plain)],
-      [peppolUblBis3CreditnoteFormat, creditNote(plain)],
-      [ciiD22bEn16931Format, invoice(plain)],
+      [peppolUblBis3InvoiceCodec, invoice(plain)],
+      [peppolUblBis3CreditnoteCodec, creditNote(plain)],
+      [ciiD22bEn16931Codec, invoice(plain)],
     ] as const) {
       const xml = encode(format, document);
       for (const element of ["PartyIdentification", "ContractDocumentReference", "ContractReferencedDocument", "GlobalID"]) {
@@ -167,7 +167,7 @@ describe("party identifiers and the contract reference", () => {
     const twoBuyerIdentifiers = invoice({
       buyer: { ...parties.buyer, partyIdentifiers: [...buyerIdentifiers, { identifier: "AUTH-1" }] },
     });
-    expect(() => encode(peppolUblBis3InvoiceFormat, twoBuyerIdentifiers)).toThrow("at most one party identifier");
-    expect(() => encode(ciiD22bEn16931Format, twoBuyerIdentifiers)).toThrow("at most one party identifier");
+    expect(() => encode(peppolUblBis3InvoiceCodec, twoBuyerIdentifiers)).toThrow("at most one party identifier");
+    expect(() => encode(ciiD22bEn16931Codec, twoBuyerIdentifiers)).toThrow("at most one party identifier");
   });
 });

@@ -1,4 +1,4 @@
-import { getTransmittedDocuments } from "@peppol/data/transmitted-documents";
+import { DOCUMENT_COUNT_CAP, getTransmittedDocumentsFeed } from "@peppol/data/transmitted-documents";
 import { UNKNOWN_OUTCOME_AFTER_MS } from "@peppol/lib/client/document-status";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 
@@ -12,7 +12,10 @@ export const ATTENTION_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const SAMPLE_SIZE = 3;
 
 export type AttentionSample = {
+  /** How many documents match, up to `DOCUMENT_COUNT_CAP`. */
   total: number;
+  /** Whether more documents match than `total`. */
+  isTotalCapped: boolean;
   /** What the newest documents are about: their number and the other party. */
   first: { number: string | null; counterparty: string | null }[];
 };
@@ -31,17 +34,19 @@ export async function getOverviewAttention(teamId: string, companyIds: string[])
   const now = Date.now();
   const from = new Date(now - ATTENTION_WINDOW_MS);
   const companyId = companyIds.length ? companyIds : undefined;
-  const sample = async (filter: Parameters<typeof getTransmittedDocuments>[1]): Promise<AttentionSample> => {
-    const { documents, total } = await getTransmittedDocuments(teamId, {
+  const sample = async (filter: Parameters<typeof getTransmittedDocumentsFeed>[1]): Promise<AttentionSample> => {
+    // Counted only up to a cap: an exact count of a large team's sends takes long
+    // and says no more than "10,000+".
+    const { documents, total, isTotalCapped } = await getTransmittedDocumentsFeed(teamId, {
       ...filter,
       companyId,
       from,
-      page: 1,
       limit: SAMPLE_SIZE,
       excludeAttachments: true,
     });
     return {
-      total,
+      total: total ?? 0,
+      isTotalCapped,
       first: documents.map((document) => {
         const summary = getDocumentSummary(document);
         return { number: summary.number, counterparty: summary.counterpartyName ?? summary.counterpartyAddress };
