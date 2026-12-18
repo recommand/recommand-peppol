@@ -919,7 +919,6 @@ Today,Heute
 Total,Gesamt
 Transport evidence,Transportnachweis
 Trigger rules,Regeln auslösen
-Try the API with test documents\, without sending anything over the Peppol network.,Testen Sie die API mit Testdokumenten\, ohne etwas über das Peppol-Netzwerk zu senden.
 UBL as received from the network,UBL wie aus dem Netzwerk empfangen
 UBL as sent on the network,UBL wie im Netzwerk gesendet
 URL,URL
@@ -1553,3 +1552,40 @@ Delivery is uncertain. Check the document before retrying.,Die Zustellung ist un
 Amount due,Zahlbetrag
 Download PDFs,PDFs herunterladen
 {0} of {1} PDFs could not be downloaded,{0} von {1} PDFs konnten nicht heruntergeladen werden
+A supplier sends a document to your playground company. It arrives like one from the network and fires document.received.,Ein Lieferant sendet ein Dokument an Ihr Playground-Unternehmen. Es kommt wie ein Dokument aus dem Netzwerk an und löst document.received aus.
+Accepted,Angenommen
+Access point unreachable,Access Point nicht erreichbar
+Acknowledged,Empfangen
+Add a company to this playground first: simulations act for one of its companies.,Fügen Sie diesem Playground zuerst ein Unternehmen hinzu: Simulationen laufen für eines seiner Unternehmen.
+Armed,Bereit
+Conditionally accepted,Bedingt angenommen
+Credit note · 1 line,Gutschrift · 1 Position
+Delivery failure,Zustellfehler
+In process,In Bearbeitung
+Incoming document,Eingehendes Dokument
+Invoice · 3 lines,Rechnung · 3 Positionen
+MLR,MLR
+No simulations yet. Run one above to see what your integration receives.,Noch keine Simulationen. Führen Sie oben eine aus\, um zu sehen\, was Ihre Integration empfängt.
+Outcome never confirmed,Ergebnis nie bestätigt
+Outcome,Ergebnis
+Paid,Bezahlt
+Playground company,Playground-Unternehmen
+Playground data never reaches the Peppol network,Playground-Daten erreichen das Peppol-Netzwerk nie
+Recent simulations,Letzte Simulationen
+Rejected · BR-CO-15,Abgelehnt · BR-CO-15
+Run my rules and webhooks,Meine Regeln und Webhooks ausführen
+Run simulation,Simulation ausführen
+Running…,Läuft…
+Sample document,Beispieldokument
+Simulate what the network does to your integration\, without the network,Simulieren Sie\, was das Netzwerk mit Ihrer Integration macht\, ohne das Netzwerk
+Simulation ran: {0},Simulation ausgeführt: {0}
+The company's next send fails at the receiving access point\, so you can test alerts and retries end to end.,Der nächste Versand des Unternehmens scheitert am empfangenden Access Point\, sodass Sie Benachrichtigungen und Wiederholungen durchgängig testen können.
+The company's next send will fail.,Der nächste Versand des Unternehmens wird scheitern.
+The receiving access point answers the company's last sent document with an MLR: accepted\, or rejected with rule codes.,Der empfangende Access Point beantwortet das zuletzt gesendete Dokument des Unternehmens mit einer MLR: angenommen oder mit Regelcodes abgelehnt.
+The simulation failed.,Die Simulation ist fehlgeschlagen.
+This playground is connected to the Peppol test network\, where documents and responses come from real test access points. Simulations are only available in a playground that is not connected to the test network.,Dieser Playground ist mit dem Peppol-Testnetzwerk verbunden\, wo Dokumente und Antworten von echten Test-Access-Points kommen. Simulationen sind nur in einem Playground verfügbar\, der nicht mit dem Testnetzwerk verbunden ist.
+Under query,In Klärung
+Your customer answers the company's last sent invoice with an Invoice Response in the status you pick.,Ihr Kunde beantwortet die zuletzt gesendete Rechnung des Unternehmens mit einer Rechnungsantwort im von Ihnen gewählten Status.
+for,für
+no events,keine Events
+rules and webhooks skipped,Regeln und Webhooks übersprungen
