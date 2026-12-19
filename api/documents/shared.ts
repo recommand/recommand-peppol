@@ -1,3 +1,4 @@
+import { openEnum } from "@core/lib/api-docs";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { invoiceSchema } from "@peppol/utils/parsing/invoice/schemas";
@@ -46,7 +47,7 @@ export const exportOutputTypeSchema = z.enum(["flat", "nested"]).openapi({
 });
 
 export const frenchReportingStatusResponse = z.object({
-    reportingStatus: zodFrReportingStatuses.openapi({
+    reportingStatus: openEnum(zodFrReportingStatuses).openapi({
         description: "`accepted`: on file, inside its reporting period. `pending_rectificative`: arrived after the period was filed and will be carried by a corrective filing. `filed` / `filed_rectificative`: carried on a filing transmitted to the tax administration; not final until `outcomeCode` is `300`, see `final`. `superseded`: replaced by a correction or cancelled. `rejected`: refused by the tax administration; see `outcomeCode`.",
     }),
     final: z.boolean().openapi({
@@ -112,7 +113,7 @@ export const deliveryFailureCategorySchema = z.enum(deliveryFailureCategories).o
 });
 
 export const deliveryFailureResponse = z.object({
-    category: deliveryFailureCategorySchema.openapi({
+    category: openEnum(deliveryFailureCategorySchema).openapi({
         examples: ["validation"],
     }),
     message: z.string().nullable().openapi({
@@ -129,7 +130,7 @@ export const deliveryResponse = z.object({
         description: "The delivery ID. It identifies this delivery in `document.delivery_status_changed` webhook events.",
         examples: ["dlv_01JQZ8X0M4T7RB6K9V2NDHW3PA"],
     }),
-    channel: deliveryChannelSchema.openapi({
+    channel: openEnum(deliveryChannelSchema).openapi({
         description: "How the document was sent to this address.",
         examples: ["peppol"],
     }),

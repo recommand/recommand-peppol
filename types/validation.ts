@@ -1,3 +1,4 @@
+import { openEnum } from "@core/lib/api-docs";
 import { z } from "zod";
 import "zod-openapi/extend";
 
@@ -33,7 +34,7 @@ export type ValidationProfile = "de-zugferd-en16931" | "fr-facturx" | "fr-cius" 
 export const validationResult = z.enum(["valid", "invalid", "not_supported", "error"]);
 
 export const validationResponse = z.object({
-  result: validationResult.openapi({
+  result: openEnum(validationResult).openapi({
     description: "`valid`: the document passed every rule that applies to it. `invalid`: at least one rule was violated; see `errors`. `not_supported`: no ruleset is available for this document type, so nothing was checked. `error`: the validation service could not be reached or its answer could not be read.",
     examples: ["valid"],
   }),
