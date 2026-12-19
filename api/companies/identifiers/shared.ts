@@ -1,3 +1,4 @@
+import { openEnum } from "@core/lib/api-docs";
 import z from "zod";
 import "zod-openapi/extend";
 
@@ -46,7 +47,7 @@ export const participantMigrationResponse = z.object({
     direction: z.enum(["inbound", "outbound"]).openapi({
         description: "`inbound` moves the identifier from another provider to Recommand, `outbound` moves it away from Recommand.",
     }),
-    status: z.enum(["pending", "inProgress", "completed", "cancelled", "failed"]).openapi({
+    status: openEnum(z.enum(["pending", "inProgress", "completed", "cancelled", "failed"])).openapi({
         description: "`pending`: the key is stored and is used as soon as the company is registered in the SMP, which for teams with strict verification is when the company passes its identity check. `inProgress`: an outbound key was issued and the receiving provider has not claimed the identifier yet. `completed`: the identifier moved. `failed`: the SML refused the key; see `errorMessage`.",
     }),
     migrationKey: z.string().optional().openapi({

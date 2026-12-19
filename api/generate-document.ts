@@ -5,6 +5,7 @@ import { getPeppolCodecByDocTypeId } from "@peppol/utils/type-repository/peppol"
 import {
   describeErrorResponse,
   describeValidationErrorResponse,
+  openEnum,
 } from "@core/lib/api-docs";
 import type {
   AuthenticatedTeamContext,
@@ -115,7 +116,7 @@ type GenerateContext = Context<
 >;
 
 const generateResponse = z.object({
-  format: z.enum(["ubl", "cii", "cdar"]).openapi({ ref: "GeneratedXMLFormat" }),
+  format: openEnum(z.enum(["ubl", "cii", "cdar"]).openapi({ ref: "GeneratedXMLFormat" })),
   documentProfile: z.string().nullable(),
   success: z.literal(true),
   xml: z.string().openapi({
@@ -143,7 +144,7 @@ const generateResponse = z.object({
 const pdfResponse = z.object({
   documentType: z.string(),
   format: z.literal("pdf"),
-  documentProfile: z.enum(["factur-x-en16931", "fr-factur-x-en16931"]).nullable(),
+  documentProfile: openEnum(z.enum(["factur-x-en16931", "fr-factur-x-en16931"])).nullable(),
   success: z.literal(true),
   file: z.object({
     filename: z.string(),
