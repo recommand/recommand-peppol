@@ -1,4 +1,4 @@
-import { describeErrorResponse } from "@core/lib/api-docs";
+import { describeErrorResponse, openEnum } from "@core/lib/api-docs";
 import { validateXmlDocument } from "@peppol/data/validation/client";
 import { validationResponse } from "@peppol/types/validation";
 import {
@@ -34,12 +34,12 @@ const server = new Server();
 
 const result = z.object({
   success: z.literal(true),
-  format: z.enum(["ubl", "cii", "cdar", "pdf"]).openapi({ ref: "ParsedDocumentFormat" }),
+  format: openEnum(z.enum(["ubl", "cii", "cdar", "pdf"]).openapi({ ref: "ParsedDocumentFormat" })),
   validation: validationResponse,
 });
 // Each document type lists the profiles it can be read as.
 const parsedProfile = (type: DocumentType) =>
-  documentTypeProfileSchema("parse", type).nullable().openapi({
+  openEnum(documentTypeProfileSchema("parse", type)).nullable().openapi({
     description:
       "The identified profile, or null for a PDF with generic EN 16931 CII and no confirmed hybrid profile.",
   });
@@ -83,10 +83,12 @@ const parseResponse = z.discriminatedUnion("documentType", [
 
 const parseErrorBody = z
   .object({
-    code: z.enum(documentErrorCodes).openapi({
-      description: "Why the document could not be parsed.",
-      ref: "ParseErrorCode",
-    }),
+    code: openEnum(
+      z.enum(documentErrorCodes).openapi({
+        description: "Why the document could not be parsed.",
+        ref: "ParseErrorCode",
+      }),
+    ),
   })
   .openapi({ ref: "ParseErrorResponse" });
 
