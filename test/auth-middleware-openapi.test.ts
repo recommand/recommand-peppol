@@ -10,6 +10,7 @@ process.env.JWT_SECRET ??= "test_secret";
 mock.module("@recommand/db", () => ({ db: {} }));
 const {
   requireCompanyAccess,
+  requireIntegrationSupportedAuth,
   requireIntegrationSupportedCompanyAccess,
   requireIntegrationSupportedTeamAccess,
   requireInternalToken,
@@ -26,6 +27,7 @@ describe("authentication middlewares", () => {
         .get("/:companyId/company", requireCompanyAccess(), ok)
         .get("/:companyId/integration-company", requireIntegrationSupportedCompanyAccess(), ok)
         .get("/:companyId/send", requireTransactionEntitlement(), ok)
+        .get("/integration", requireIntegrationSupportedAuth(), ok)
         .get("/:teamId/integration-team", requireIntegrationSupportedTeamAccess(), ok)
         .get("/:teamId/team", requireTeamAccess(), ok)
         .get("/internal", requireInternalToken(), ok),
@@ -36,6 +38,7 @@ describe("authentication middlewares", () => {
       "/{companyId}/integration-company",
       "/{teamId}/integration-team",
       "/{teamId}/team",
+      "/integration",
       "/internal",
     ].forEach((path) => {
       expect(paths[path]?.get?.responses?.[401]).toMatchObject({ description: "Unauthorized" });
