@@ -25,6 +25,16 @@ export function franceCdarToXML({
       "@_currencyID": collected.currency,
       "#text": collected.amount,
     },
+    ...(collected.collectionDate
+      ? {
+          "ram:ValueDateTime": {
+            "udt:DateTimeString": {
+              "@_format": "102",
+              "#text": collected.collectionDate.replaceAll("-", ""),
+            },
+          },
+        }
+      : {}),
     "ram:ValuePercent": collected.vatPercent,
   }));
 
