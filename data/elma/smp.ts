@@ -40,6 +40,15 @@ function smpClaimingInSml(error: unknown): string | null {
   return /claimed by SMP ([^\s,"]+)/i.exec(error.body)?.[1] ?? null;
 }
 
+/**
+ * Whether ELMA refused an add because it does not know the organisation number. ELMA
+ * refuses such numbers on its test environment as well, so a made-up number cannot be
+ * registered there.
+ */
+function isUnknownOrganisationNumber(error: unknown): boolean {
+  return error instanceof ElmaApiError && error.status === 400 && /organi[sz]ation number not found/i.test(error.body);
+}
+
 /** Whether ELMA refused an update because the participant is not ours to change. */
 function isNotOurs(error: unknown): boolean {
   return error instanceof ElmaApiError && (error.status === 403 || error.status === 404);
@@ -81,6 +90,11 @@ export async function publishParticipant({
       if (claimedBy) {
         throw new ParticipantClaimedInSmlError(
           `${ELMA_ICD}:${organisationNumber} is still registered on the Peppol network through another SMP (${claimedBy}), so ELMA, the Norwegian receiver register, cannot register it. Have it removed there first; ELMA accepts it about a minute after that.`
+        );
+      }
+      if (isUnknownOrganisationNumber(error)) {
+        throw new UserFacingError(
+          `ELMA, the Norwegian receiver register, does not know organisation number ${organisationNumber}, so it cannot register ${ELMA_ICD}:${organisationNumber} as a receiver. ELMA only registers organisation numbers it knows, on the test network as well.`
         );
       }
       // Another service provider's participant may not be visible to us; ELMA then
