@@ -40,6 +40,82 @@ describe("sendAs4", () => {
     expect(result.outcomeUnknown).toBe(true);
   });
 
+  it("reports the errors the receiving access point answered with as a refusal", async () => {
+    answer(Response.json({
+      overallSuccess: false,
+      sendingResult: "AS4_ERROR_MESSAGE_RECEIVED",
+      as4ResponseError: true,
+      as4ResponseErrors: [{
+        errorCode: "EBMS:0004",
+        severity: "failure",
+        category: "Content",
+        shortDescription: "Other",
+        description: "An undefined error occurred.",
+        errorDetails: "Provided Peppol Document has validation errors:\n[error] [BR-01] in [Invoice/DueDate] The due date may not be in the past.",
+      }],
+    }));
+    const result = await send();
+    expect(result.ok).toBe(false);
+    expect(result.outcomeUnknown).toBeUndefined();
+    expect(result.sendingException).toEqual({
+      message: "The receiving access point refused the document: EBMS:0004 (Other): Provided Peppol Document has validation errors: [error] [BR-01] in [Invoice/DueDate] The due date may not be in the past.",
+      category: "validation",
+    });
+  });
+
+  it("reports a refusal outside the document's content as rejected by the recipient", async () => {
+    answer(Response.json({
+      overallSuccess: false,
+      as4ResponseErrors: [{
+        errorCode: "EBMS:0101",
+        severity: "failure",
+        category: "Processing",
+        shortDescription: "FailedAuthentication",
+        description: "The signature could not be verified.",
+      }],
+    }));
+    const result = await send();
+    expect(result.outcomeUnknown).toBeUndefined();
+    expect(result.sendingException).toEqual({
+      message: "The receiving access point refused the document: EBMS:0101 (FailedAuthentication): The signature could not be verified.",
+      category: "recipient_rejected",
+    });
+  });
+
+  it("leaves a send whose answered errors are only warnings unknown", async () => {
+    answer(Response.json({
+      overallSuccess: false,
+      as4ResponseErrors: [{ errorCode: "EBMS:0301", severity: "warning", shortDescription: "MissingReceipt" }],
+    }));
+    const result = await send();
+    expect(result.outcomeUnknown).toBe(true);
+    expect(result.sendingException).toEqual({
+      message: "The receiving access point answered with: EBMS:0301 (MissingReceipt)",
+    });
+  });
+
+  it("shortens a long list of errors", async () => {
+    answer(Response.json({
+      overallSuccess: false,
+      as4ResponseErrors: [{ errorCode: "EBMS:0004", severity: "failure", errorDetails: "x".repeat(5000) }],
+    }));
+    const message = (await send()).sendingException?.message ?? "";
+    expect(message.length).toBe(2000);
+    expect(message.endsWith("…")).toBe(true);
+  });
+
+  it("reports the access point's result when it gives neither errors nor an exception", async () => {
+    answer(Response.json({ overallSuccess: false, sendingResult: "NO_SIGNAL_MESSAGE_RECEIVED" }));
+    const result = await send();
+    expect(result.sendingException).toEqual({ message: "The access point reported NO_SIGNAL_MESSAGE_RECEIVED." });
+    expect(result.outcomeUnknown).toBe(true);
+  });
+
+  it("reports the status of a request the access point did not answer with a report", async () => {
+    answer(new Response("Unavailable", { status: 503 }));
+    expect((await send()).sendingException).toEqual({ message: "The access point answered HTTP 503." });
+  });
+
   it("reports a request the access point refused as refused", async () => {
     answer(new Response("Bad request", { status: 400 }));
     expect((await send()).outcomeUnknown).toBeUndefined();
@@ -63,6 +139,10 @@ describe("sendAs4", () => {
     fetchMock.mockImplementation((async () => {
       throw new TypeError("fetch failed");
     }) as unknown as typeof fetch);
-    expect((await send()).outcomeUnknown).toBe(true);
+    const result = await send();
+    expect(result.outcomeUnknown).toBe(true);
+    expect(result.sendingException).toEqual({
+      message: "The access point could not be reached, or its answer could not be read.",
+    });
   });
 });
