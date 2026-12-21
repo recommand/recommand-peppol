@@ -38,7 +38,7 @@ export type ManualReview = {
 export type CountryRepresentativeCheck = {
   /** Before the identity check: resolves to the name the identity check should expect, or throws a UserFacingError. */
   beforeIdentity: (company: CheckedCompany, name: RepresentativeName, dependencies: RepresentativeCheckDependencies) => Promise<RepresentativeName>;
-  /** The people to offer on the verification form. */
+  /** The people to offer on the verification form. Throws a CompanyNotInRegisterError when the register does not list the company. */
   listRepresentatives: (company: CheckedCompany, dependencies: RepresentativeCheckDependencies) => Promise<ListedRepresentative[]>;
   /**
    * What the form asks when the register lists nobody: an unknown name, so the
@@ -66,6 +66,17 @@ export type CountryRepresentativeCheck = {
   /** Tells support about a session afterIdentity held. */
   notifySupport?: (review: ManualReview) => Promise<void>;
 };
+
+/**
+ * The register answered that it does not list the company, for example because the
+ * company has not started yet. Waiting a few minutes does not change that answer.
+ */
+export class CompanyNotInRegisterError extends UserFacingError {
+  constructor(message: string) {
+    super(message);
+    this.name = "CompanyNotInRegisterError";
+  }
+}
 
 export function requireEnterpriseNumber(company: CheckedCompany): string {
   if (!company.enterpriseNumber) {

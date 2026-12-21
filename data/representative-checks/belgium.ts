@@ -1,6 +1,7 @@
 import { UserFacingError } from "@peppol/utils/util";
 import { namesMatch } from "@peppol/utils/names-match";
-import { type CheckedCompany, type CountryRepresentativeCheck, type ListedRepresentative, type RepresentativeCheckDependencies, requireEnterpriseNumber } from "./shared";
+import { EnterpriseNotListedError } from "../cbe-public-search/client";
+import { CompanyNotInRegisterError, type CheckedCompany, type CountryRepresentativeCheck, type ListedRepresentative, type RepresentativeCheckDependencies, requireEnterpriseNumber } from "./shared";
 
 // Belgium: the representatives of the company in the Crossroads Bank for Enterprises.
 
@@ -16,9 +17,17 @@ async function namedRepresentatives(
 ): Promise<ListedRepresentative[]> {
   const enterpriseNumber = requireEnterpriseNumber(company);
   const lookupNumber = enterpriseNumber.toUpperCase().startsWith("BE") ? enterpriseNumber.slice(2) : enterpriseNumber;
-  const enterpriseData = await dependencies.getEnterpriseData(lookupNumber, company.country, {
-    maxAgeMs: REPRESENTATIVES_MAX_AGE_MS,
-  });
+  let enterpriseData;
+  try {
+    enterpriseData = await dependencies.getEnterpriseData(lookupNumber, company.country, {
+      maxAgeMs: REPRESENTATIVES_MAX_AGE_MS,
+    });
+  } catch (error) {
+    if (error instanceof EnterpriseNotListedError) {
+      throw new CompanyNotInRegisterError(error.message);
+    }
+    throw error;
+  }
   return enterpriseData.representatives.flatMap((rep) =>
     rep.firstName && rep.lastName ? [{ firstName: rep.firstName, lastName: rep.lastName, function: rep.function ?? "" }] : []
   );

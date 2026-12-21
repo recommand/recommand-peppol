@@ -71,7 +71,12 @@ describe("the representative of a Dutch company before the identity check", () =
 
   it("offers no list and asks for the typed name", async () => {
     const { deps, lookups } = dependencies();
-    expect(await listRepresentatives(company, deps)).toEqual({ representatives: [], nameWithoutList: "typed", registerUnavailable: false });
+    expect(await listRepresentatives(company, deps)).toEqual({
+      representatives: [],
+      nameWithoutList: "typed",
+      registerUnavailable: false,
+      companyNotInRegister: false,
+    });
     expect(lookups).toEqual([]);
   });
 

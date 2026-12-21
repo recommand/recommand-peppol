@@ -161,6 +161,7 @@ describe("the representative of a Norwegian company", () => {
       expect(await listRepresentatives(company, deps)).toEqual({
         nameWithoutList: "typed",
         registerUnavailable: false,
+        companyNotInRegister: false,
         representatives: [
           { firstName: "Ingrid", lastName: "Berg", function: "Daglig leder" },
           { firstName: "Kari", lastName: "Nordmann", function: "Styrets leder" },
@@ -172,7 +173,12 @@ describe("the representative of a Norwegian company", () => {
 
     it("lets the representative type their name when the register lists nobody or cannot be reached", async () => {
       const { deps } = dependencies(new BronnoysundUnavailableError("down"));
-      expect(await listRepresentatives(company, deps)).toEqual({ representatives: [], nameWithoutList: "typed", registerUnavailable: false });
+      expect(await listRepresentatives(company, deps)).toEqual({
+        representatives: [],
+        nameWithoutList: "typed",
+        registerUnavailable: false,
+        companyNotInRegister: false,
+      });
     });
   });
 
@@ -256,6 +262,7 @@ describe("the representative check per country", () => {
       representatives: [{ firstName: "Jan", lastName: "Peeters", function: "" }],
       nameWithoutList: "unknown",
       registerUnavailable: false,
+      companyNotInRegister: false,
     });
   });
 
