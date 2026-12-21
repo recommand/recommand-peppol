@@ -106,7 +106,7 @@ function Simulations({ teamId }: { teamId: string }) {
   });
 
   const loadSimulations = useCallback(async () => {
-    const response = await simulationsClient[":teamId"].playground.simulations.$get({ param: { teamId } });
+    const response = await simulationsClient[":teamId"].playground.simulations.$get({ param: { teamId }, query: {} });
     const json = await response.json();
     if (json.success) setSimulations(json.simulations);
   }, [teamId]);

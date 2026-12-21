@@ -21,7 +21,7 @@ import type { EventEnvelope } from "@core/lib/rules/types";
 import { captureEvents } from "./event-capture";
 import { db } from "@recommand/db";
 import { alias } from "drizzle-orm/pg-core";
-import { and, desc, eq, exists, inArray, isNotNull, notInArray } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import { getInvoiceResponseStatusCodeByKey, type InvoiceResponseStatusKey } from "@peppol/utils/invoice-responses";
 import {
   buildInvoiceResponse,
@@ -127,16 +127,43 @@ function selectSimulations() {
     .leftJoin(relatedDocuments, eq(relatedDocuments.id, playgroundSimulations.relatedDocumentId));
 }
 
-/** A team's most recent simulations, newest first. */
-export async function listSimulations(teamId: string, limit = 20) {
-  await assertCanSimulate(teamId);
-  return await selectSimulations()
-    .where(eq(playgroundSimulations.teamId, teamId))
-    .orderBy(desc(playgroundSimulations.createdAt))
-    .limit(limit);
-}
+export type PlaygroundSimulation = Awaited<ReturnType<typeof selectSimulations>>[number];
 
-export type PlaygroundSimulation = Awaited<ReturnType<typeof listSimulations>>[number];
+/** How many simulations a page of the list holds when the caller does not say. */
+export const DEFAULT_SIMULATIONS_PAGE_SIZE = 25;
+
+/**
+ * A page of a team's simulations, newest first. `cursor` is the id of the last
+ * simulation of the previous page; `nextCursor` is the one to pass for the page
+ * after this one, or null when this is the last page.
+ */
+export async function listSimulations(
+  teamId: string,
+  options: { limit?: number; cursor?: string | null } = {},
+): Promise<{ simulations: PlaygroundSimulation[]; nextCursor: string | null }> {
+  await assertCanSimulate(teamId);
+  const limit = options.limit ?? DEFAULT_SIMULATIONS_PAGE_SIZE;
+  const conditions = [eq(playgroundSimulations.teamId, teamId)];
+  if (options.cursor) {
+    // Compared in the database, so the timestamp keeps its microseconds. A cursor that
+    // is not one of the team's simulations matches no row, which ends the list.
+    conditions.push(
+      sql`(${playgroundSimulations.createdAt}, ${playgroundSimulations.id}) < (
+        select cursor_row.created_at, cursor_row.id
+        from peppol_playground_simulations as cursor_row
+        where cursor_row.id = ${options.cursor} and cursor_row.team_id = ${teamId}
+      )`,
+    );
+  }
+  // One more than the page holds tells whether another page follows.
+  const rows = await selectSimulations()
+    .where(and(...conditions))
+    .orderBy(desc(playgroundSimulations.createdAt), desc(playgroundSimulations.id))
+    .limit(limit + 1);
+  const simulations = rows.slice(0, limit);
+  const nextCursor = rows.length > limit ? simulations[simulations.length - 1]!.id : null;
+  return { simulations, nextCursor };
+}
 
 async function getSimulation(teamId: string, id: string): Promise<PlaygroundSimulation> {
   const [simulation] = await selectSimulations().where(

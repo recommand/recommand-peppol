@@ -8,6 +8,7 @@ import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-do
 import { SIMULATED_DELIVERY_FAILURES, SIMULATED_DELIVERY_OUTCOMES } from "@peppol/data/playground/delivery-failures";
 import {
   armDeliveryFailure,
+  DEFAULT_SIMULATIONS_PAGE_SIZE,
   listSimulations,
   simulateIncomingDocument,
   simulateInvoiceResponse,
@@ -32,6 +33,15 @@ const server = new Server();
 
 const teamParam = z.object({ teamId: z.string() });
 
+const listSimulationsQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(DEFAULT_SIMULATIONS_PAGE_SIZE).openapi({
+    description: "How many simulations to return.",
+  }),
+  cursor: z.string().optional().openapi({
+    description: "The `nextCursor` of the previous page. Leave it out for the most recent simulations.",
+  }),
+});
+
 const MAX_XML_LENGTH = 5_000_000;
 
 const notAvailable = describeErrorResponse(
@@ -47,27 +57,37 @@ const _listSimulations = server.get(
     hide: true,
     operationId: "listPlaygroundSimulations",
     summary: "List Playground Simulations",
-    description: "The playground team's most recent simulations, newest first.",
+    description: "The playground team's simulations, newest first, a page at a time.",
     tags: ["Playgrounds"],
     responses: {
       ...describeSuccessResponse(
         "Successfully listed the simulations",
-        z.object({ simulations: z.array(simulationResponse) })
+        z.object({
+          simulations: z.array(simulationResponse),
+          nextCursor: z.string().nullable().openapi({
+            description: "The cursor for the next page, or null when there are no older simulations.",
+          }),
+        })
       ),
       ...describeErrorResponse(401, "Unauthorized"),
       ...notAvailable,
     },
   }),
   zodValidator("param", teamParam),
+  zodValidator("query", listSimulationsQuery),
   async (c) => {
     try {
-      const simulations = await listSimulations(c.var.team.id);
-      return c.json(actionSuccess({ simulations: simulations.map(serializeSimulation) }));
+      const { limit, cursor } = c.req.valid("query");
+      const page = await listSimulations(c.var.team.id, { limit, cursor });
+      return c.json(
+        actionSuccess({ simulations: page.simulations.map(serializeSimulation), nextCursor: page.nextCursor }),
+      );
     } catch (error) {
       return simulationFailure(c, error);
     }
   }
 );
+
 const simulationParam = z.object({ teamId: z.string(), simulationId: z.string() });
 
 const simulationRuleDelivery = z.object({
