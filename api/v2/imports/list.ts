@@ -106,9 +106,9 @@ server.get(
 /** The team to list, after checking that the caller may read the imports of it and of each company. */
 async function authorizeScope(c: Context, teamId: string | undefined, companyIds: string[]): Promise<string> {
   if (companyIds.length === 0) {
-    const scope = teamId ?? credentialTeamId(c);
+    const scope = teamId ?? (await credentialTeamId(c));
     if (!scope) {
-      throw new ApiProblem(400, "invalid_request", "Give teamId or companyId: a user session is not bound to one team.");
+      throw new ApiProblem(400, "invalid_request", "Give teamId or companyId: this credential is not bound to one team.");
     }
     await authorizeTeam(c, scope, PEPPOL_PERMISSIONS.IMPORTS_READ);
     return scope;

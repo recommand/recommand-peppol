@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { isMember } from "@core/data/teams";
-import { hasPrincipalPermission, type ActorPrincipal } from "@core/data/principal-permissions";
+import { hasPrincipalPermission } from "@core/data/principal-permissions";
+import { checkTeamAccess, listReachableTeamIds } from "@core/lib/auth-middleware";
+import { getActorPrincipal } from "@core/lib/permissions/permission-middleware";
 import { verifySession } from "@core/lib/session";
 import { getCompanyById, type Company } from "@peppol/data/companies";
 import { getExtendedTeam, type ExtendedTeam } from "@peppol/data/teams";
@@ -127,19 +128,6 @@ export function v2Validator<T extends z.ZodTypeAny, Target extends keyof Validat
   });
 }
 
-function actorOf(c: Context): ActorPrincipal | null {
-  const installation = c.get("installation" as never) as { id: string } | null | undefined;
-  if (installation?.id) {
-    return { type: "installation", installationId: installation.id };
-  }
-  const user = c.get("user" as never) as { id: string } | null | undefined;
-  const apiKey = c.get("apiKey" as never) as { id: string } | null | undefined;
-  if (apiKey?.id && user?.id) {
-    return { type: "api_key", apiKeyId: apiKey.id, ownerUserId: user.id };
-  }
-  return user?.id ? { type: "user", userId: user.id } : null;
-}
-
 const notFound = (what: string) => new ApiProblem(404, "not_found", `The ${what} does not exist or is not accessible.`);
 
 /**
@@ -170,14 +158,8 @@ export async function authorizeTeam(
   permissionId: string,
   what = "team",
 ): Promise<ExtendedTeam> {
-  const user = c.get("user" as never) as { id: string; isAdmin: boolean } | null | undefined;
-  const boundTeamId = credentialTeamId(c);
-  const visible = user?.isAdmin
-    ? true
-    : boundTeamId
-      ? boundTeamId === teamId
-      : !!user?.id && (await isMember(user.id, teamId));
-  if (!visible) {
+  const access = await checkTeamAccess(c, teamId);
+  if (!access.allowed) {
     throw notFound(what);
   }
   const team = await getExtendedTeam(teamId);
@@ -185,16 +167,20 @@ export async function authorizeTeam(
     throw notFound(what);
   }
   c.set("team" as never, team as never);
-  const actor = actorOf(c);
+  const actor = getActorPrincipal(c as never);
   if (!actor || !(await hasPrincipalPermission(actor, team.id, permissionId))) {
     throw new ApiProblem(403, "forbidden", `This operation needs the ${permissionId} permission.`);
   }
   return team;
 }
 
-/** The team a credential is bound to, such as the team of an API key; null for a user session. */
-export function credentialTeamId(c: Context): string | null {
-  return (c.get("teamId" as never) as string | null | undefined) ?? null;
+/**
+ * The one team a credential reaches: the team of an API key, or of an OAuth grant for a
+ * single team. Null for a user session and for a grant that covers several teams.
+ */
+export async function credentialTeamId(c: Context): Promise<string | null> {
+  const teamIds = await listReachableTeamIds(c);
+  return teamIds.length === 1 ? teamIds[0] : null;
 }
 
 /** Only a team that may exchange documents may create intake. */
@@ -202,6 +188,14 @@ export async function requireTransactions(team: ExtendedTeam) {
   const entitlement = await checkPeppolEntitlement(team, PEPPOL_ENTITLEMENTS.TRANSACTIONS);
   if (!entitlement.allowed) {
     throw new ApiProblem(403, "forbidden", entitlement.message ?? "This team cannot exchange documents.");
+  }
+}
+
+/** Only a team that may read its stored documents may read the files they came from. */
+export async function requireDocumentAccess(team: ExtendedTeam) {
+  const entitlement = await checkPeppolEntitlement(team, PEPPOL_ENTITLEMENTS.DOCUMENT_ACCESS);
+  if (!entitlement.allowed) {
+    throw new ApiProblem(403, "forbidden", entitlement.message ?? "This team cannot access its documents.");
   }
 }
 

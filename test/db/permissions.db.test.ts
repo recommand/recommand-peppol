@@ -238,20 +238,30 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
       });
       const body = await response.json().catch(() => null);
 
-      return body?.code === "insufficient_permission" ? null : route.replace(/ \/(peppol|v1)\//, " /");
+      // The v2 routes answer with a problem, whose code is `forbidden`
+      return ["forbidden", "insufficient_permission"].includes(body?.code) ? null : route.replace(/ \/(peppol|v1)\//, " /");
     }));
     // Routes without team data: they serve no team, or only what the team may use
     expect([...new Set(open.filter((route) => route !== null))].toSorted()).toEqual([
+      // The v2 routes that name an import or a file take its team from it, so an unknown one is not found
+      "DELETE /v2/imports/:id",
       "GET /:teamId/entitlements",
       "GET /:teamId/playground",
       "GET /:teamId/team-extension",
       "GET /companies/verification/:companyVerificationLogId/context",
       "GET /companies/verification/:companyVerificationLogId/status",
+      "GET /intakeDocumentTypes",
       // The signed token in its path is the credential, for the one document and team it names
       "GET /mcp/downloads/:token",
       "GET /playgrounds/current",
       "GET /receivingCapabilities",
+      "GET /v2/files/:id",
+      "GET /v2/files/:id/content",
+      "GET /v2/imports/:id",
+      "GET /v2/imports/:id/results",
       "GET /vat-lookup",
+      // Refuses the empty body first
+      "PATCH /v2/companies/:companyId/email/inbound-addresses/:addressId",
       "POST /:teamId/verify",
       "POST /companies/verification/:companyVerificationLogId/continue",
       "POST /companies/verification/:companyVerificationLogId/forward",
@@ -264,10 +274,13 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
       "POST /internal/didit",
       "POST /internal/mollie-verification",
       "POST /internal/postmark",
+      "POST /internal/postmark-inbound",
       "POST /internal/receiveDocument",
       "POST /playgrounds",
       "POST /search-peppol-directory",
       "POST /searchPeppolDirectory",
+      // Reads the company from the form, which this body lacks
+      "POST /v2/imports",
       "POST /verify",
       "POST /verify-document-support",
       "POST /verifyDocumentSupport",
