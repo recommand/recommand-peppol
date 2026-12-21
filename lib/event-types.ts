@@ -279,6 +279,12 @@ const companyIdField: ConditionField = {
 };
 
 export function registerPeppolEventTypes() {
+  if (registered) {
+    return;
+  }
+
+  registered = true;
+
   registerEventType({
     type: "peppol.company.created.v1",
     aggregateType: "peppol.company",
@@ -321,12 +327,6 @@ export function registerPeppolEventTypes() {
       group: "Companies",
     },
   });
-
-  if (registered) {
-    return;
-  }
-
-  registered = true;
 
   registerEventType({
     type: "peppol.document.received.v1",
