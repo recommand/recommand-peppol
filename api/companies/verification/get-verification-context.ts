@@ -99,6 +99,9 @@ async function _getVerificationContextImplementation(c: GetVerificationContextCo
             // The register could not be read and the representative would be refused
             // for it; the form asks to try again later.
             isRegisterUnavailable: listed?.registerUnavailable ?? false,
+            // The register answered that it does not list the company, for example
+            // because it has not started yet; trying again later today does not help.
+            isCompanyNotInRegister: listed?.companyNotInRegister ?? false,
             isPlayground: teamIsPlayground,
             isPaymentRequired,
             paymentStatus: isPaymentRequired ? payment?.status ?? null : null,

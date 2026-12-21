@@ -6,8 +6,29 @@ import { and, desc, eq } from "drizzle-orm";
 import type { Representative, EnterpriseData, CompanyAddress, CompanyType } from "./types";
 import { hasCompleteCbeAddress, parseCbeAddress, pickFirstEstablishmentAddress } from "./parse-address";
 import { callKboSoap, getKboCredentials } from "./soap";
+import { UserFacingError } from "@peppol/utils/util";
 
 export type { Representative };
+
+/**
+ * The CBE answered, but lists no active enterprise with the number. It answers the
+ * same for a number that does not exist and for an enterprise that has not started
+ * yet: a new enterprise is listed from its start date.
+ */
+export class EnterpriseNotListedError extends UserFacingError {
+  constructor(enterpriseNumber: string) {
+    super(
+      `The Crossroads Bank for Enterprises (CBE) does not list enterprise number ${formatEnterpriseNumber(enterpriseNumber)} as active. A new enterprise is listed from its start date. If it has already started, check that the enterprise number is correct.`
+    );
+    this.name = "EnterpriseNotListedError";
+  }
+}
+
+function formatEnterpriseNumber(enterpriseNumber: string): string {
+  return /^\d{10}$/.test(enterpriseNumber)
+    ? `${enterpriseNumber.slice(0, 4)}.${enterpriseNumber.slice(4, 7)}.${enterpriseNumber.slice(7)}`
+    : enterpriseNumber;
+}
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -75,7 +96,8 @@ function isYoungerThan(updatedAt: Date, maxAgeMs: number): boolean {
  *
  * A caller that asks for a fresher copy than 30 days still gets the cached copy
  * when the CBE cannot be reached and that copy is younger than 30 days: the copy
- * every other caller would be served is better than no answer.
+ * every other caller would be served is better than no answer. A CBE that answers
+ * that it does not list the enterprise is an answer, and is not replaced by a copy.
  */
 export async function getEnterpriseData(
   enterpriseNumber: string,
@@ -117,7 +139,7 @@ export async function getEnterpriseData(
   try {
     return await readEnterpriseFromCbe(enterpriseNumber);
   } catch (error) {
-    if (!fallback) {
+    if (!fallback || error instanceof EnterpriseNotListedError) {
       throw error;
     }
     console.error(`Could not read enterprise ${enterpriseNumber} from the CBE, using the cached copy:`, error);
@@ -156,6 +178,14 @@ async function readEnterpriseFromCbe(enterpriseNumber: string): Promise<Enterpri
   // Alert when fewer than 200 are left, on every fifth request and below 20 on each.
   if (accountBalance < 200 && (accountBalance % 5 === 0 || accountBalance < 20)) {
     sendSystemAlert("CBE daily request quota is nearly used up", `Requests left today: ${accountBalance}`, "warning");
+  }
+
+  // The reply is empty for an enterprise the CBE does not list.
+  if (!enterprise) {
+    if (responseData === undefined) {
+      throw new Error(`The CBE answered without a ReadEnterpriseReply for enterprise ${enterpriseNumber}`);
+    }
+    throw new EnterpriseNotListedError(enterpriseNumber);
   }
 
   const representatives: Representative[] = [];

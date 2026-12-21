@@ -62,6 +62,18 @@ function cbeListsManager(givenName: string, surname: string) {
   }) as unknown as typeof fetch;
 }
 
+// The CBE answers this way for a number it does not list, whether the enterprise
+// has not started yet or the number does not exist.
+function cbeListsNothing() {
+  globalThis.fetch = (async () => {
+    cbeRequests++;
+    return new Response(`<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Header><ReplyContext><AccountBalance>1000</AccountBalance></ReplyContext></soap:Header>
+  <soap:Body><ReadEnterpriseReply xmlns:ns2="http://economie.fgov.be/kbopub/webservices/v1/datamodel" xmlns="http://economie.fgov.be/kbopub/webservices/v1/messages"/></soap:Body>
+</soap:Envelope>`);
+  }) as unknown as typeof fetch;
+}
+
 function cacheHolds(representatives: { firstName: string; lastName: string }[], ageMs: number) {
   const updatedAt = new Date(Date.now() - ageMs);
   cachedRow = {
@@ -130,6 +142,19 @@ describe("reading an enterprise through the CBE cache", () => {
     expect(data.representatives.map((rep) => rep.lastName)).toEqual(["Peeters"]);
   });
 
+  it("says the CBE does not list an enterprise it answers for without one", async () => {
+    cbeListsNothing();
+    const error = await getEnterpriseData("0123456749", "BE").catch((caught) => caught);
+    expect(error?.name).toBe("EnterpriseNotListedError");
+    expect(error?.message).toContain("does not list enterprise number 0123.456.749 as active");
+  });
+
+  it("does not fall back to a copy when the CBE answers that it does not list the enterprise", async () => {
+    cacheHolds([{ firstName: "Jan", lastName: "Peeters" }], 2 * DAY_MS);
+    cbeListsNothing();
+    await expect(getEnterpriseData("0123456749", "BE", { maxAgeMs: 60 * 60 * 1000 })).rejects.toThrow("does not list");
+  });
+
   it("does not fall back to a copy older than 30 days", async () => {
     cacheHolds([{ firstName: "Jan", lastName: "Peeters" }], 31 * DAY_MS);
     cbeIsDown();
@@ -146,6 +171,7 @@ describe("the Belgian representative check while the CBE cannot be reached", () 
       representatives: [{ firstName: "Jan", lastName: "Peeters", function: "Bestuurder" }],
       nameWithoutList: "unknown",
       registerUnavailable: false,
+      companyNotInRegister: false,
     });
     expect(await checkRepresentative(belgian, name("Jan", "Peeters"))).toEqual(name("Jan", "Peeters"));
     await expect(checkRepresentative(belgian, name("Els", "Maes"))).rejects.toThrow("in the CBE registry");
@@ -153,7 +179,12 @@ describe("the Belgian representative check while the CBE cannot be reached", () 
 
   it("tells the form the register is unavailable instead of listing nobody when there is no copy to fall back to", async () => {
     cbeIsDown();
-    expect(await listRepresentatives(belgian)).toEqual({ representatives: [], nameWithoutList: "unknown", registerUnavailable: true });
+    expect(await listRepresentatives(belgian)).toEqual({
+      representatives: [],
+      nameWithoutList: "unknown",
+      registerUnavailable: true,
+      companyNotInRegister: false,
+    });
   });
 
   it("does not blame the register for a company without an enterprise number", async () => {
@@ -162,6 +193,7 @@ describe("the Belgian representative check while the CBE cannot be reached", () 
       representatives: [],
       nameWithoutList: "unknown",
       registerUnavailable: false,
+      companyNotInRegister: false,
     });
   });
 
@@ -170,5 +202,24 @@ describe("the Belgian representative check while the CBE cannot be reached", () 
     const error = await checkRepresentative(belgian, name("Jan", "Peeters")).catch((caught) => caught);
     expect(error?.name).toBe("UserFacingError");
     expect(error?.message).toContain("try again later");
+  });
+});
+
+describe("the Belgian representative check for an enterprise the CBE does not list", () => {
+  it("tells the form the register does not list the company, not that it is unavailable", async () => {
+    cbeListsNothing();
+    expect(await listRepresentatives(belgian)).toEqual({
+      representatives: [],
+      nameWithoutList: "unknown",
+      registerUnavailable: false,
+      companyNotInRegister: true,
+    });
+  });
+
+  it("refuses the representative with the reason instead of asking to try again", async () => {
+    cbeListsNothing();
+    const error = await checkRepresentative(belgian, name("Jan", "Peeters")).catch((caught) => caught);
+    expect(error?.name).toBe("CompanyNotInRegisterError");
+    expect(error?.message).toContain("A new enterprise is listed from its start date");
   });
 });

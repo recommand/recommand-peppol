@@ -5,6 +5,7 @@ import { belgianRepresentativeCheck } from "./belgium";
 import { dutchRepresentativeCheck } from "./netherlands";
 import { norwegianRepresentativeCheck } from "./norway";
 import { UserFacingError } from "@peppol/utils/util";
+import { CompanyNotInRegisterError } from "./shared";
 import type {
   CheckedCompany,
   CheckedSession,
@@ -66,17 +67,25 @@ export async function checkRepresentative(
  * has no register to list them from and the representative types their name. A
  * register that cannot be reached lists nobody; `registerUnavailable` says so when
  * the check before the identity check would refuse the representative for it.
+ * `companyNotInRegister` says the register answered that it does not list the
+ * company, which trying again a few minutes later does not change.
  */
 export async function listRepresentatives(
   company: CheckedCompany,
   dependencies: RepresentativeCheckDependencies = defaultDependencies
-): Promise<{ representatives: ListedRepresentative[]; nameWithoutList: "unknown" | "typed"; registerUnavailable: boolean } | null> {
+): Promise<{
+  representatives: ListedRepresentative[];
+  nameWithoutList: "unknown" | "typed";
+  registerUnavailable: boolean;
+  companyNotInRegister: boolean;
+} | null> {
   const check = representativeChecks[company.country];
   if (!check) {
     return null;
   }
   let representatives: ListedRepresentative[] = [];
   let registerUnavailable = false;
+  let companyNotInRegister = false;
   try {
     representatives = await check.listRepresentatives(company, dependencies);
   } catch (error) {
@@ -84,8 +93,9 @@ export async function listRepresentatives(
     // A company without an enterprise number is not the register's failure; the
     // context route asks for the company details instead.
     registerUnavailable = check.refusesWithoutRegister && !(error instanceof UserFacingError);
+    companyNotInRegister = error instanceof CompanyNotInRegisterError;
   }
-  return { representatives, nameWithoutList: check.nameWithoutList, registerUnavailable };
+  return { representatives, nameWithoutList: check.nameWithoutList, registerUnavailable, companyNotInRegister };
 }
 
 /**

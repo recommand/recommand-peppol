@@ -65,6 +65,7 @@ type VerificationContext = {
     representatives: Representative[];
     nameWithoutRepresentatives: "unknown" | "typed";
     isRegisterUnavailable: boolean;
+    isCompanyNotInRegister: boolean;
     isPlayground: boolean;
     isPaymentRequired: boolean;
     paymentStatus: string | null;
@@ -117,13 +118,16 @@ export default function Page() {
 
     // The register could not be read and the representative would be refused for it.
     const registerUnavailable = context?.isRegisterUnavailable === true;
+    // The register answered that it does not list the company, so nobody can be checked.
+    const companyNotInRegister = context?.isCompanyNotInRegister === true;
+    const registerBlocks = registerUnavailable || companyNotInRegister;
     const showRepresentativeSelection = context?.isRepresentativeSelectionRequired && context.representatives.length > 0;
     // A listed representative picks their name. When the register lists nobody, the
     // identity check runs on an unknown name and is reviewed, or the representative
     // types their name, depending on the country.
-    const noRepresentativesFound = !registerUnavailable && context?.isRepresentativeSelectionRequired && context.representatives.length === 0
+    const noRepresentativesFound = !registerBlocks && context?.isRepresentativeSelectionRequired && context.representatives.length === 0
         && context.nameWithoutRepresentatives === "unknown";
-    const showNameInputs = !registerUnavailable && !showRepresentativeSelection && !noRepresentativesFound;
+    const showNameInputs = !registerBlocks && !showRepresentativeSelection && !noRepresentativesFound;
 
     const selectedRepresentative = useMemo(() => {
         if (!showRepresentativeSelection || selectedRepresentativeIndex === null) return null;
@@ -142,7 +146,7 @@ export default function Page() {
             : (selectedRepresentative?.lastName ?? "");
 
     const isFormComplete =
-        !registerUnavailable &&
+        !registerBlocks &&
         effectiveFirstName.trim() !== "" &&
         effectiveLastName.trim() !== "" &&
         acceptTerms &&
@@ -490,7 +494,13 @@ export default function Page() {
 
                             <div className="flex flex-col gap-3">
                                 <SectionLabel>{t`Representative details`}</SectionLabel>
-                                {registerUnavailable ? (
+                                {companyNotInRegister ? (
+                                    <StatusMessage
+                                        tone="warning"
+                                        icon={AlertCircle}
+                                        description={t`The company register does not list enterprise number ${context.company.enterpriseNumber} as an active company, so we cannot check who represents it. A new company is listed from its start date: open this page again once it has started. If it has already started, check that the enterprise number is correct.`}
+                                    />
+                                ) : registerUnavailable ? (
                                     <div className="flex flex-col items-start gap-3">
                                         <StatusMessage
                                             tone="warning"
