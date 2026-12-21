@@ -23,7 +23,6 @@ const client = rc<Companies>("peppol");
 export type VatLookupDetails = Pick<CompanyFormData, "name" | "address" | "postalCode" | "city">;
 
 type Step1Props = {
-    teamId: string;
     data: Partial<CompanyFormData>;
     /**
      * The VAT number the company details were last looked up for. The lookup runs
@@ -41,7 +40,7 @@ type Step1Props = {
     createError?: string | null;
 };
 
-export function Step1Vat({ teamId, data, lookedUpVatNumber, onNext, onDraftChange, onCancel, offerSetUpLater, createError }: Step1Props) {
+export function Step1Vat({ data, lookedUpVatNumber, onNext, onDraftChange, onCancel, offerSetUpLater, createError }: Step1Props) {
     const { t } = useTranslation();
     const [identityData, setIdentityData] = useState<Partial<CompanyIdentityFieldsValue>>({
         ...(data.country ? getCompanyCountryDefaults(data.country) : {}),
@@ -105,8 +104,7 @@ export function Step1Vat({ teamId, data, lookedUpVatNumber, onNext, onDraftChang
         const vatChanged = cleanVatNumber(vatNumber) !== cleanVatNumber(lookedUpVatNumber);
         if (country === "BE" && vatNumber.length >= 4 && vatChanged) {
             try {
-                const response = await client[":teamId"]["vat-lookup"].$get({
-                    param: { teamId },
+                const response = await client["vat-lookup"].$get({
                     query: { country, vatNumber },
                 });
                 const json = await response.json();

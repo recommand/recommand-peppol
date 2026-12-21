@@ -8,7 +8,7 @@
   "scripts": {
     "db:generate": "drizzle-kit generate",
     "test": "bun test ./test/*.test.ts",
-    "test:unit": "SKIP_E2E=1 bun test ./test/*.test.ts && SKIP_E2E=1 bun test ./test/arratech/onboarding.test.ts && for f in ./test/persistence/*.test.ts; do SKIP_E2E=1 bun test $f || exit 1; done && bun run test:db",
+    "test:unit": "SKIP_E2E=1 bun test ./test/*.test.ts && SKIP_E2E=1 bun test ./test/arratech/onboarding.test.ts && for f in ./test/persistence/*.test.ts ./test/webhooks/*.test.ts; do SKIP_E2E=1 bun test $f || exit 1; done && bun run test:db",
     "test:db": "for f in ./test/db/*.db.test.ts; do SKIP_E2E=1 bun test $f || exit 1; done",
     "test:e2e": "bun test --timeout 120000 ./test/e2e/",
     "test:regression": "bun test --timeout 120000 --only-failures --max-concurrency 20 ./test/regression/",
@@ -46,8 +46,10 @@
     "next-themes": "^0.4.6",
     "postmark": "^4.0.7",
     "react-router-dom": "^7.18.4",
+    "saxes": "^6.0.0",
     "shiki": "^3.23.0",
     "ulid": "^2.4.0",
+    "unpdf": "^2.2.3",
     "zod": "^3.25.76",
     "zod-openapi": "^4.2.4"
   }

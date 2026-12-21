@@ -18,7 +18,7 @@ const server = new Server();
 /** A document type a participant is registered to receive, with endpoint details when they were requested. */
 const supportedDocumentTypeResponse = z
     .object({
-        certificateExpiry: z.string().nullable().optional().openapi({ description: "Certificate expiry date (ISO 8601)." }),
+        certificateExpiry: z.string().datetime().nullable().optional().openapi({ description: "When the access point's certificate expires." }),
         docTypeId: z.string().openapi({ description: "Full Peppol document type identifier." }),
         name: z.string().openapi({ description: "Human-readable document type name." }),
         serviceEndpoint: z.string().nullable().optional().openapi({ description: "The endpoint URL." }),
@@ -51,6 +51,8 @@ const verifyRecipientJsonBodySchema = z.object({
     peppolAddress: z.string().openapi({ description: "The Peppol address of the recipient to verify." }),
     includeEndpointDetails: z.boolean().optional().openapi({ description: "If true, fetches endpoint details for all supported document types." }),
     includeBusinessCard: z.boolean().optional().openapi({ description: "If true, fetches the business card from the SMP for company name and country." }),
+}).openapi({
+    description: "The Peppol address to look up, and which details of its registration to include.",
 });
 
 type VerifyRecipientContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { json: z.input<typeof verifyRecipientJsonBodySchema> }, out: { json: z.infer<typeof verifyRecipientJsonBodySchema> } }>;

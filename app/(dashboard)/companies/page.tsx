@@ -107,6 +107,7 @@ export default function Page() {
     defaultLimit: 10,
     defaultColumnVisibility: { country: false },
     urlFilters: ["country"],
+    rememberParams: ["view"],
   });
   const [searchParams] = useSearchParams();
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";

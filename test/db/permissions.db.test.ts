@@ -247,11 +247,11 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
       "GET /:teamId/team-extension",
       "GET /companies/verification/:companyVerificationLogId/context",
       "GET /companies/verification/:companyVerificationLogId/status",
-      "GET /integrations/jwks",
       // The signed token in its path is the credential, for the one document and team it names
       "GET /mcp/downloads/:token",
       "GET /playgrounds/current",
       "GET /receivingCapabilities",
+      "GET /vat-lookup",
       "POST /:teamId/verify",
       "POST /companies/verification/:companyVerificationLogId/continue",
       "POST /companies/verification/:companyVerificationLogId/forward",

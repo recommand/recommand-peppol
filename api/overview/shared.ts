@@ -1,6 +1,7 @@
 import { z } from "zod";
 import "zod-openapi/extend";
 import { isValidTimeZone, MAX_STATS_PERIOD_DAYS } from "@peppol/data/document-stats";
+import { DOCUMENT_COUNT_CAP } from "@peppol/data/transmitted-documents";
 import { webhookHealthResponse } from "@core/api/rules/get-webhook-health";
 import { verificationRequirementsSchema } from "@peppol/api/companies/verification/shared";
 
@@ -70,7 +71,7 @@ const deliveryStatusCountsResponse = z
 
 const documentStatsDayResponse = z
   .object({
-    date: z.string().openapi({ description: "Calendar day in the requested time zone, as YYYY-MM-DD.", examples: ["2026-10-01"] }),
+    date: z.string().date().openapi({ description: "Calendar day in the requested time zone.", examples: ["2026-10-01"] }),
     sent: z.number().int().openapi({ description: "Documents sent that day." }),
     received: z.number().int().openapi({ description: "Documents received that day." }),
     failed: z.number().int().openapi({ description: "Documents sent that day with at least one failed delivery." }),
@@ -132,7 +133,7 @@ export const overviewOnboardingResponse = z
           verification: z
             .object({
               status: z.enum(["opened", "idVerificationRequested", "inReview", "verified", "rejected", "error"]),
-              startedAt: z.string().openapi({ description: "When the session started, as an ISO 8601 timestamp." }),
+              startedAt: z.string().datetime().openapi({ description: "When the session started." }),
             })
             .nullable()
             .openapi({ ref: "OnboardingCompanyVerification", description: "The company's current verification session, or null when none was started." }),
@@ -148,7 +149,8 @@ export const getOverviewAttentionQuerySchema = z.object({
 
 const attentionSampleResponse = z
   .object({
-    total: z.number().int().openapi({ description: "How many documents match." }),
+    total: z.number().int().openapi({ description: `How many documents match, up to ${DOCUMENT_COUNT_CAP}.` }),
+    isTotalCapped: z.boolean().openapi({ description: `Whether more than ${DOCUMENT_COUNT_CAP} documents match, so that total is a lower bound.` }),
     first: z
       .array(
         z

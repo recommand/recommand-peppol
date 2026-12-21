@@ -14,7 +14,7 @@ import { Link } from "react-router-dom";
 const client = rc<TransmittedDocuments>("peppol");
 
 type RecentDocument = Extract<
-  Awaited<ReturnType<Awaited<ReturnType<(typeof client)[":teamId"]["documents"]["$get"]>>["json"]>>,
+  Awaited<ReturnType<Awaited<ReturnType<(typeof client)[":teamId"]["documents"]["feed"]["$get"]>>["json"]>>,
   { success: true }
 >["documents"][number];
 
@@ -43,13 +43,15 @@ export function RecentDocuments({
     setIsLoading(true);
     (async () => {
       try {
-        const response = await client[":teamId"]["documents"].$get({
+        // The feed, because it can leave out the total, which nothing here shows
+        // and which takes long to count for a team with many documents.
+        const response = await client[":teamId"]["documents"]["feed"].$get({
           param: { teamId },
           query: {
             companyId: companyIds,
-            page: 1,
             limit: RECENT_DOCUMENTS_LIMIT,
             excludeAttachments: "true",
+            includeTotal: "false",
           },
         });
         const json = await response.json();

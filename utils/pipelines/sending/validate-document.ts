@@ -3,7 +3,7 @@ import {
   validateXmlDocument,
 } from "@peppol/data/validation/client";
 import type { ValidationResponse } from "@peppol/types/validation";
-import { getValidationProfile } from "@peppol/utils/type-repository/document-formats";
+import { getValidationProfile } from "@peppol/utils/type-repository/peppol";
 import { SendingFailure } from "./errors";
 
 export async function validateDocument(

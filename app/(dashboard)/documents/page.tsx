@@ -13,7 +13,7 @@ import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { useActiveTeam } from "@core/hooks/user";
-import { Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown, Copy, Trash2, X } from "lucide-react";
+import { Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown, Copy, Trash2, X, FileDown } from "lucide-react";
 import { useIsPlayground } from "@peppol/lib/client/playgrounds";
 import { stringifyActionFailure } from "@recommand/lib/utils";
 import type { TransmittedDocumentWithoutBody } from "@peppol/data/transmitted-documents";
@@ -213,17 +213,19 @@ export default function Page() {
       labelId: false,
       validation: false,
       amountExcludingVat: false,
+      amountDue: false,
       readAt: false,
       direction: false,
     },
     urlFilters: URL_FILTERS,
+    rememberParams: ["view"],
   });
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigationType = useNavigationType();
   const activeTeam = useActiveTeam();
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";
-  const [counts, setCounts] = useState<Partial<Record<View, number>>>({});
+  const [counts, setCounts] = useState<Partial<Record<View, { count: number; isCapped: boolean }>>>({});
 
   const sort = useMemo(() => {
     const [first] = sortingState;
@@ -342,6 +344,7 @@ export default function Page() {
   const isShiftClickRef = useRef(false);
   const [isBulkMarkingAsRead, setIsBulkMarkingAsRead] = useState(false);
   const [isBulkExporting, setIsBulkExporting] = useState(false);
+  const [isBulkDownloadingPdfs, setIsBulkDownloadingPdfs] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [isBulkDeleteDialogOpen, setIsBulkDeleteDialogOpen] = useState(false);
   const [bulkAssigningLabelId, setBulkAssigningLabelId] = useState<string | null>(null);
@@ -496,7 +499,9 @@ export default function Page() {
         setDocuments(mergeDocumentPages([], deserializeDocuments(json.documents)));
         nextCursorRef.current = json.nextCursor;
         setHasMore(json.hasMore);
-        setTotalDocuments(json.total);
+        // Past the cap the total is only a lower bound, so the list shows how
+        // many it loaded instead of "50 of 10,000"; the tab says "10,000+".
+        setTotalDocuments(json.isTotalCapped ? null : json.total);
       }
     } catch (error) {
       if (controller.signal.aborted || generation !== feedGenerationRef.current) return;
@@ -581,17 +586,19 @@ export default function Page() {
     try {
       const results = await Promise.all(
         VIEWS.map(async (countedView) => {
-          const response = await client[":teamId"]["documents"].$get({
+          const { excludeAttachments: _, ...countQuery } = baseQuery;
+          const response = await client[":teamId"]["documents"]["count"].$get({
             param: { teamId: activeTeam.id },
             query: {
-              ...baseQuery,
+              ...countQuery,
               ...filterQuery(countedView),
-              page: 1,
-              limit: 1,
             },
           });
           const json = await response.json();
-          return [countedView, json.success ? json.pagination.total : undefined] as const;
+          return [
+            countedView,
+            json.success ? { count: json.count, isCapped: json.isCapped } : undefined,
+          ] as const;
         })
       );
       setCounts(Object.fromEntries(results));
@@ -1248,6 +1255,38 @@ export default function Page() {
     }
   }, [activeTeam?.id, documents, labels, selectedDocumentIds, refreshCounts, t]);
 
+  // One download per document rather than a zip of them all, so each PDF lands as it is. The first
+  // browser download that a click didn't start directly may ask whether the site can download several files.
+  const handleBulkDownloadPdfs = useCallback(async () => {
+    if (!activeTeam?.id || selectedDocumentIds.length === 0) return;
+
+    setIsBulkDownloadingPdfs(true);
+    const errors: string[] = [];
+
+    try {
+      // One after the other, so a large selection doesn't render many PDFs at once
+      for (const documentId of selectedDocumentIds) {
+        try {
+          const response = await client[":teamId"]["documents"][":documentId"]["downloadPdf"].$get({
+            param: { teamId: activeTeam.id, documentId },
+          });
+          await downloadResponseBlob(response, `${documentId}.pdf`);
+        } catch (error) {
+          errors.push(error instanceof Error ? error.message : t`Failed to download PDF`);
+        }
+      }
+    } finally {
+      setIsBulkDownloadingPdfs(false);
+    }
+
+    if (errors.length === 0) return;
+    if (selectedDocumentIds.length === 1) {
+      toast.error(errors[0]);
+    } else {
+      toast.error(t`${errors.length} of ${selectedDocumentIds.length} PDFs could not be downloaded`);
+    }
+  }, [activeTeam?.id, selectedDocumentIds, downloadResponseBlob, t]);
+
   const handleBulkExport = useCallback(async (outputType: "flat" | "nested") => {
     if (!activeTeam?.id || selectedDocumentIds.length === 0) return;
 
@@ -1518,6 +1557,19 @@ export default function Page() {
       },
     },
     {
+      id: "amountDue",
+      header: () => <div className="text-right">{t`Amount due`}</div>,
+      meta: { label: t`Amount due` },
+      cell: ({ row }) => {
+        const summary = getDocumentSummary(row.original);
+        return (
+          <div className="text-right whitespace-nowrap text-muted-foreground">
+            {summary.amountDue !== null ? formatAmount(summary.amountDue, summary.currency, language) : "—"}
+          </div>
+        );
+      },
+    },
+    {
       id: "readAt",
       header: () => <div className="text-right">{t`Read at`}</div>,
       meta: { label: t`Read at` },
@@ -1721,7 +1773,7 @@ export default function Page() {
   };
 
   const companyCount = companies.length;
-  const isBulkBusy = isBulkMarkingAsRead || isBulkExporting || isBulkDeleting || bulkAssigningLabelId !== null;
+  const isBulkBusy = isBulkMarkingAsRead || isBulkExporting || isBulkDownloadingPdfs || isBulkDeleting || bulkAssigningLabelId !== null;
 
   return (
     <PageTemplate
@@ -1800,10 +1852,11 @@ export default function Page() {
                   <span
                     className={cn(
                       "text-xs tabular-nums text-muted-foreground",
-                      tab === "failed" && count > 0 && "text-warning-foreground"
+                      tab === "failed" && count.count > 0 && "text-warning-foreground"
                     )}
                   >
-                    {formatNumber(count, language)}
+                    {formatNumber(count.count, language)}
+                    {count.isCapped && "+"}
                   </span>
                 )}
               </TabsTrigger>
@@ -1925,6 +1978,10 @@ export default function Page() {
                     )}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
+                <DropdownMenuItem onClick={handleBulkDownloadPdfs} disabled={isBulkBusy}>
+                  <FileDown />
+                  {selectedDocumentIds.length === 1 ? t`Download PDF` : t`Download PDFs`}
+                </DropdownMenuItem>
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger disabled={isBulkBusy}>
                     <Download />

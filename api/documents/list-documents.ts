@@ -6,6 +6,8 @@ import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { describeRoute } from "hono-openapi";
 import {
+  countTransmittedDocuments,
+  DOCUMENT_COUNT_CAP,
   getTransmittedDocuments,
   getTransmittedDocumentsFeed,
   InvalidDocumentCursorError,
@@ -129,6 +131,36 @@ const getDocumentsFeedQuerySchema = sharedDocumentListQueryFields.extend({
   sort: transmittedDocumentSortSchema.optional(),
   outcome: transmittedDocumentOutcomeSchema.optional(),
   validation: transmittedDocumentValidationFilterSchema.optional(),
+  includeTotal: booleanQuerySchema.optional().default(true).openapi({
+    description: `Whether the first batch counts the matching documents, up to ${DOCUMENT_COUNT_CAP}. Leave it out of a request that shows no total, because counting a large team's documents takes time.`,
+  }),
+});
+
+const getDocumentsCountQuerySchema = sharedDocumentListQueryFields
+  .omit({ excludeAttachments: true })
+  .extend({
+    outcome: transmittedDocumentOutcomeSchema.optional(),
+    validation: transmittedDocumentValidationFilterSchema.optional(),
+  });
+
+const documentCountResponse = z.object({
+  count: z.number().int().openapi({
+    description: `The number of matching documents, or ${DOCUMENT_COUNT_CAP} when more match.`,
+  }),
+  isCapped: z.boolean().openapi({ description: `Whether more than ${DOCUMENT_COUNT_CAP} documents match.` }),
+});
+
+const getDocumentsCountRouteDescription = describeRoute({
+  hide: true,
+  operationId: "countDocuments",
+  summary: "Count Documents",
+  description: `Count the documents that match the list filters, up to ${DOCUMENT_COUNT_CAP}: past that it only says that more match.`,
+  tags: ["Documents"],
+  responses: {
+    ...describeSuccessResponse("Successfully counted transmitted documents", documentCountResponse),
+    ...describeErrorResponse(401, "Unauthorized"),
+    ...describeErrorResponse(500, "Failed to count transmitted documents"),
+  },
 });
 
 const getDocumentsFeedRouteDescription = describeRoute({
@@ -144,7 +176,10 @@ const getDocumentsFeedRouteDescription = describeRoute({
         documents: z.array(transmittedDocumentSummaryResponse).openapi({ description: "The documents in this batch." }),
         nextCursor: z.string().nullable().openapi({ description: "Cursor for the next batch, or null when no more documents remain." }),
         hasMore: z.boolean().openapi({ description: "Whether more documents exist after this batch." }),
-        total: z.number().int().nullable().openapi({ description: "Total matching documents, returned on the initial request without a cursor." }),
+        total: z.number().int().nullable().openapi({
+          description: `Total matching documents up to ${DOCUMENT_COUNT_CAP}, returned on the initial request without a cursor unless includeTotal is false.`,
+        }),
+        isTotalCapped: z.boolean().openapi({ description: `Whether more than ${DOCUMENT_COUNT_CAP} documents match, so that total is a lower bound.` }),
       })
     ),
     ...describeErrorResponse(400, "Invalid cursor"),
@@ -177,6 +212,28 @@ const _transmittedDocumentsFeed = server.get(
       _getTransmittedDocumentsFeedImplementation(c, c.req.valid("query")),
 );
 
+const _transmittedDocumentsCount = server.get(
+    "/:teamId/documents/count",
+    requireIntegrationSupportedTeamAccess(),
+    requireDocumentAccess(),
+    requirePermission("exchange.documents.read"),
+    getDocumentsCountRouteDescription,
+    zodValidator("query", getDocumentsCountQuerySchema),
+    async (c: ListContext<typeof getDocumentsCountQuerySchema>) => {
+      try {
+        const { companyId, labelId, ...filters } = c.req.valid("query");
+        const { count, isCapped } = await countTransmittedDocuments(c.var.team.id, {
+          ...filters,
+          companyId: toList(companyId),
+          labelId: toList(labelId),
+        });
+        return c.json(actionSuccess({ count, isCapped }));
+      } catch {
+        return c.json(actionFailure("Failed to count transmitted documents"), 500);
+      }
+    },
+);
+
 const _transmittedDocuments = server.get(
     "/:teamId/documents",
     requireIntegrationSupportedTeamAccess(),
@@ -187,6 +244,10 @@ const _transmittedDocuments = server.get(
     (c: ListContext<typeof getConsoleDocumentsQuerySchema>) =>
       _getTransmittedDocumentsImplementation(c, c.req.valid("query")),
 );
+
+function toList(value: string | string[] | undefined): string[] | undefined {
+  return Array.isArray(value) ? value : value ? [value] : undefined;
+}
 
 async function _getTransmittedDocumentsFeedImplementation(
   c: Context,
@@ -211,9 +272,10 @@ async function _getTransmittedDocumentsFeedImplementation(
       sort,
       outcome,
       validation,
+      includeTotal,
     } = query;
 
-    const { documents, nextCursor, hasMore, total } = await getTransmittedDocumentsFeed(
+    const { documents, nextCursor, hasMore, total, isTotalCapped } = await getTransmittedDocumentsFeed(
       (c as ListContext<typeof getDocumentsFeedQuerySchema>).var.team.id,
       {
         limit,
@@ -241,6 +303,7 @@ async function _getTransmittedDocumentsFeedImplementation(
         validation,
         excludeAttachments,
         sort,
+        includeTotal,
       }
     );
 
@@ -250,6 +313,7 @@ async function _getTransmittedDocumentsFeedImplementation(
         nextCursor,
         hasMore,
         total,
+        isTotalCapped,
       })
     );
   } catch (error) {
@@ -326,6 +390,7 @@ async function _getTransmittedDocumentsImplementation(
 export type ListTransmittedDocuments =
   | typeof _transmittedDocuments
   | typeof _transmittedDocumentsFeed
+  | typeof _transmittedDocumentsCount
   | typeof _transmittedDocumentsMinimal;
 
 export default server;

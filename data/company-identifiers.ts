@@ -4,9 +4,9 @@ import { derivedDefaultIdentifiers, hasOptionalPrefix, isSiren, normalizeIdentif
 import { LEITWEG_ID_SCHEME } from "@peppol/utils/parsing/buyer-reference";
 import { sameParticipant, type PeppolParticipant } from "@peppol/utils/parsing/peppol-address";
 import { UserFacingError } from "@peppol/utils/util";
-import { shouldRegisterWithSmp } from "@peppol/utils/playground";
+import { shouldInteractWithPeppolNetwork, shouldRegisterWithSmp } from "@peppol/utils/playground";
 import { db } from "@recommand/db";
-import { eq, and, asc, ne, or, isNull, like, inArray } from "drizzle-orm";
+import { eq, and, asc, ne, or, isNull, like, inArray, sql } from "drizzle-orm";
 import { unregisterCompanyIdentifier, upsertCompanyRegistration } from "./smp-providers";
 import { getTeamExtensionAndCompanyByCompanyId } from "./teams";
 import type { Company } from "./companies";
@@ -34,8 +34,8 @@ export const cleanIdentifier = (identifier: string): string => {
   return cleanIdentifier;
 }
 
-export async function getCompanyIdentifiers(companyId: string): Promise<CompanyIdentifier[]> {
-  return await db
+export async function getCompanyIdentifiers(companyId: string, reader: Pick<typeof db, "select"> = db): Promise<CompanyIdentifier[]> {
+  return await reader
     .select()
     .from(companyIdentifiers)
     .where(eq(companyIdentifiers.companyId, companyId))
@@ -662,4 +662,38 @@ export async function isIdentifierPublishedByAnotherCompany({
     console.warn(`Left ${identifier.scheme}:${identifier.identifier} on the SMP for company ${identifier.companyId}: another published company holds it`);
   }
   return published;
+}
+
+/**
+ * A participant can exist before a receiver is verified. For deletion, check
+ * every holder of the same kind on this network, including pending receivers
+ * and senders using a shared external participant.
+ */
+export async function anotherFrenchCompanyUsesParticipant(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  identifier: CompanyIdentifier,
+  useTestNetwork: boolean,
+  kind: "receiver" | "sender",
+): Promise<boolean> {
+  // Serialize deletion on each address. getCompanyIdentifiers sorts by scheme
+  // and value so two companies with several shared addresses lock in order.
+  const key = `arratech-participant:${useTestNetwork}:${identifier.scheme}:${identifier.identifier}`;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  const holders = await tx
+    .select({ isPlayground: teamExtensions.isPlayground, useTestNetwork: teamExtensions.useTestNetwork })
+    .from(companyIdentifiers)
+    .innerJoin(companies, eq(companies.id, companyIdentifiers.companyId))
+    .leftJoin(teamExtensions, eq(companies.teamId, teamExtensions.id))
+    .where(and(
+      ne(companies.id, identifier.companyId),
+      kind === "receiver"
+        ? eq(companies.smpProvider, "at-shared-smp-fr")
+        : eq(companies.accessPointProvider, "at-shared-ap-fr"),
+      eq(companies.isSmpRecipient, kind === "receiver"),
+      eq(companyIdentifiers.scheme, identifier.scheme),
+      eq(companyIdentifiers.identifier, identifier.identifier),
+    ));
+  return holders.some(holder =>
+    (holder.useTestNetwork ?? false) === useTestNetwork && shouldInteractWithPeppolNetwork(holder)
+  );
 }

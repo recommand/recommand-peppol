@@ -12,6 +12,7 @@ Attachment,Pièce jointe
 Attachment {0},Pièce jointe {0}
 Attachments,Pièces jointes
 Authentication,Authentification
+Automatic,Automatique
 Automatically sync documents with your accounting software,Synchroniser automatiquement les documents avec votre logiciel comptable
 Available integrations:,Intégrations disponibles :
 Awaiting verification result,En attente du résultat de la vérification
@@ -68,6 +69,8 @@ Download attachment,Télécharger la pièce jointe
 Download package,Télécharger le paquet
 Edit,Modifier
 Email,E-mail
+Email attachment format,Format de la pièce jointe
+Embed the invoice XML in the first attached PDF or a generated layout. Peppol delivery stays unchanged.,Intégrez le XML de la facture au premier PDF joint ou à un PDF généré. L’envoi via Peppol reste inchangé.
 Enable or disable integration capabilities,Activer ou désactiver les fonctionnalités de l'intégration
 Enter the name of the person authorised to represent this company.,Saisissez le nom de la personne autorisée à représenter cette entreprise.
 Envelope ID,ID enveloppe
@@ -134,6 +137,7 @@ Label added to {0} documents,Libellé ajouté à {0} documents
 Label not found,Libellé introuvable
 Labels,Libellés
 Last name,Nom
+Leave empty for the default message. You can use HTML tags for formatting.,Laissez ce champ vide pour utiliser le message par défaut. Vous pouvez utiliser des balises HTML pour la mise en forme.
 Limited document details,Détails limités du document
 Loading company details...,Chargement des informations de l'entreprise...
 Loading integration details...,Chargement des détails de l'intégration...
@@ -164,6 +168,7 @@ Outgoing,Sortant
 PDF attachment,Pièce jointe PDF
 PDF\, drawn up for {0},PDF\, établi pour {0}
 Pending,En attente
+Peppol and ZUGFeRD validated,Peppol et ZUGFeRD validés
 Playground created successfully,Environnement de test créé avec succès
 Playground name,Nom de l'environnement de test
 Preparing signature...,Préparation de la signature...
@@ -203,7 +208,9 @@ Suppliers,Fournisseurs
 Task,Tâche
 The identity verification for {0} was not successful.,La vérification d'identité de {0} n'a pas abouti.
 The request was forwarded successfully. You can close this page.,La demande a été transférée avec succès. Vous pouvez fermer cette page.
+The supplied PDF could not be used. The generated layout was used instead.,Le PDF fourni est inutilisable. La mise en page générée a été utilisée.
 This attachment type cannot be previewed inline\, but you can download it.,Ce type de pièce jointe ne peut pas être prévisualisé ici\, mais vous pouvez le télécharger.
+This choice applies to email copies and fallback. Peppol delivery stays unchanged.,Ce choix concerne les copies par e-mail et l’envoi par e-mail en cas d’échec. L’envoi via Peppol reste inchangé.
 This document could not be fully parsed. Only technical metadata and raw XML are available.,Ce document n'a pas pu être entièrement analysé. Seuls les métadonnées techniques et le XML brut sont disponibles.
 This document could not be fully parsed. Only technical metadata is available.,Ce document n'a pas pu être entièrement analysé. Seules les métadonnées techniques sont disponibles.
 This document has validation errors that need attention.,Ce document contient des erreurs de validation qui nécessitent votre attention.
@@ -442,6 +449,7 @@ VAT exempt for EEA intra-community supply,Exonération de TVA pour livraison int
 Canary Islands general indirect tax,Impôt général indirect des îles Canaries
 Tax for production\, services and importation in Ceuta and Melilla,Taxe sur la production\, les services et les importations à Ceuta et Melilla
 Transferred (VAT)\, In Italy,TVA transférée en Italie
+EN 16931 CII Invoice + Credit Note D16B,Facture + Avoir EN 16931 CII D16B
 EN 16931 CII Invoice + Credit Note D22B,Facture + Avoir EN 16931 CII D22B
 France CII Invoice + Credit Note CIUS,Facture + Avoir CII France CIUS
 France CII Invoice + Credit Note CIUS (Non-Regulated),Facture + Avoir CII France CIUS (non réglementé)
@@ -911,7 +919,6 @@ Today,Aujourd'hui
 Total,Total
 Transport evidence,Preuve de transport
 Trigger rules,Déclencher des règles
-Try the API with test documents\, without sending anything over the Peppol network.,Testez l'API avec des documents de test\, sans rien envoyer sur le réseau Peppol.
 UBL as received from the network,UBL tel que reçu du réseau
 UBL as sent on the network,UBL tel qu'envoyé sur le réseau
 URL,URL
@@ -1131,7 +1138,6 @@ Follows the last number you sent. You can change it.,Suit le dernier numéro que
 Generated PDF,PDF généré
 IBAN,IBAN
 Kind of document,Type de document
-Leave empty for the default message. You can use HTML tags for formatting. The document will be attached as XML\, plus any embedded attachments (optionally including a generated PDF).,Laissez vide pour le message par défaut. Vous pouvez utiliser des balises HTML pour la mise en forme. Le document sera joint au format XML\, avec les éventuelles pièces jointes intégrées (dont un PDF généré facultatif).
 Leave empty for the default subject with the document number.,Laissez vide pour l'objet par défaut avec le numéro du document.
 Leave empty to derive it from the document type.,Laissez vide pour le déduire du type de document.
 Leave empty to detect it from the XML.,Laissez vide pour le détecter à partir du XML.
@@ -1534,3 +1540,96 @@ Loading the sending company's details…,Chargement des données de l'entreprise
 The sending company's details could not be loaded: they are added when the document is sent.,Les données de l'entreprise émettrice n'ont pas pu être chargées : elles seront ajoutées à l'envoi.
 The next number and IBAN for this company could not be loaded: fill them in yourself.,Le numéro suivant et l'IBAN de cette entreprise n'ont pas pu être chargés : saisissez-les vous-même.
 Failed to load more documents,Échec du chargement de documents supplémentaires
+ZUGFeRD PDF and XML validated,PDF et XML ZUGFeRD validés
+Peppol profile,Profil Peppol
+Download format,Format de téléchargement
+Visual PDF,PDF visuel
+Download the replacement?,Télécharger le PDF de remplacement ?
+Could not download the document,Impossible de télécharger le document
+Document validated,Document validé
+the selected profile,le profil sélectionné
+Delivery is uncertain. Check the document before retrying.,La livraison est incertaine. Vérifiez le document avant de réessayer.
+Amount due,Reste à payer
+Download PDFs,Télécharger les PDF
+{0} of {1} PDFs could not be downloaded,{0} PDF sur {1} n'ont pas pu être téléchargés
+Accepted,Accepté
+Access point unreachable,Access point injoignable
+Acknowledged,Reçu
+Add a company to this playground first: simulations act for one of its companies.,Ajoutez d'abord une entreprise à ce playground : les simulations agissent pour l'une de ses entreprises.
+Armed,Prêt
+Conditionally accepted,Accepté sous conditions
+Credit note · 1 line,Note de crédit · 1 ligne
+In process,En cours de traitement
+Incoming document,Document entrant
+Invoice · 3 lines,Facture · 3 lignes
+Paid,Payé
+Recent simulations,Simulations récentes
+Run my rules and webhooks,Exécuter mes règles et webhooks
+Run simulation,Lancer la simulation
+Running…,En cours…
+Sample document,Document d'exemple
+Simulation ran: {0},Simulation lancée : {0}
+The simulation failed.,La simulation a échoué.
+This playground is connected to the Peppol test network\, where documents and responses come from real test access points. Simulations are only available in a playground that is not connected to the test network.,Ce playground est connecté au réseau de test Peppol\, où les documents et réponses proviennent de vrais points d'accès de test. Les simulations ne sont disponibles que dans un playground qui n'est pas connecté au réseau de test.
+Under query,En question
+for,pour
+Delivery outcome,Résultat de la livraison
+Never confirmed,Jamais confirmé
+Outgoing document,Document sortant
+Refused by the access point,Refusé par l'Access point
+next send,prochain envoi
+A supplier sends your company an invoice or credit note.,Un fournisseur envoie une facture ou une note de crédit à votre entreprise.
+Delivered to the receiving access point,Livré à l'Access point destinataire
+Document accepted and sent to the counterparty,Document accepté et envoyé à la contrepartie
+Document over Peppol,Document via Peppol
+Document received from the counterparty,Document reçu de la contrepartie
+Invoice Response received from the customer,Réponse à une facture reçue du client
+Invoice or credit note,Facture ou note de crédit
+New simulation,Nouvelle simulation
+No confirmation arrives in this simulation\, so the delivery stays pending.,Aucune confirmation n'arrive dans cette simulation : la livraison reste en attente.
+No delivery confirmation arrives\, so the delivery stays pending.,Aucune confirmation de livraison n'arrive : la livraison reste en attente.
+No scenarios found.,Aucun scénario trouvé.
+No simulations yet. Run one to see what your integration receives.,Aucune simulation pour l'instant. Lancez-en une pour voir ce que reçoit votre intégration.
+Open answered invoice,Ouvrir la facture concernée
+Responses,Réponses
+Rules and webhooks skipped,Règles et webhooks ignorés
+Scenario,Scénario
+Search scenarios,Rechercher un scénario
+Simulate what the Peppol network does\, and watch how your integration responds.,Simulez ce que fait le réseau Peppol et observez la réaction de votre intégration.
+Started,Lancée
+Status {0}\, stored with the invoice it answers.,Statut {0}\, enregistré avec la facture concernée.
+Status {0},Statut {0}
+Stored as a sent document. It never leaves the playground.,Enregistré comme document envoyé. Il ne quitte jamais le playground.
+Stored as an incoming document of {0}.,Enregistré comme document entrant de {0}.
+That send is accepted\, and its delivery then fails.,Cet envoi est accepté\, puis sa livraison échoue.
+The receiving access point cannot be reached\, so the delivery fails.,L'Access point destinataire est injoignable : la livraison échoue.
+The receiving access point confirms the delivery.,L'Access point destinataire confirme la livraison.
+The receiving access point could not be reached.,L'Access point destinataire était injoignable.
+The receiving access point refused the document.,L'Access point destinataire a refusé le document.
+The receiving access point refuses the document\, so the delivery fails.,L'Access point destinataire refuse le document : la livraison échoue.
+Waiting for a delivery confirmation,En attente d'une confirmation de livraison
+Waiting for the send of {0},En attente de l'envoi de {0}
+Waiting for your next send,En attente de votre prochain envoi
+You send a document and pick how its delivery ends.,Vous envoyez un document et choisissez l'issue de sa livraison.
+Your customer answers the last invoice your company sent.,Votre client répond à la dernière facture envoyée par votre entreprise.
+from,de
+to,à
+Could not load more simulations.,Impossible de charger plus de simulations.
+Loading more...,Chargement...
+The simulations could not be loaded.,Les simulations n'ont pas pu être chargées.
+1 email,1 e-mail
+1 rule ran,1 règle exécutée
+1 webhook,1 webhook
+Event payload,Payload de l'événement
+No rule ran,Aucune règle exécutée
+None of your rules reacts to these events\, so nothing was sent. Add a rule with a webhook to receive them.,Aucune de vos règles ne réagit à ces événements : rien n'a donc été envoyé. Ajoutez une règle avec un webhook pour les recevoir.
+Webhook body,Corps du webhook
+What the simulation set off could not be loaded.,Ce que la simulation a déclenché n'a pas pu être chargé.
+all delivered,tout livré
+{0} emails,{0} e-mails
+{0} failing,{0} en échec
+{0} pending,{0} en attente
+{0} rules ran,{0} règles exécutées
+{0} webhooks,{0} webhooks
+View details,Voir les détails
+delivered,livré

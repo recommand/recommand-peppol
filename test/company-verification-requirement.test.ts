@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { resolveDefaultPeppolProviders } from "../data/peppol-providers";
-import { isVerificationEnforced, requiresCompanyVerification, shouldRegisterWithSmp } from "../utils/playground";
+import { isVerificationEnforced, requiresCompanyVerification, shouldRegisterWithSmp, shouldUnregisterOnDelete } from "../utils/playground";
 
 // The team's verification level decides whether a company has to be verified, except
 // on the French production network, where the platform only takes a participant
@@ -80,5 +80,30 @@ describe("the requirement as screens see it", () => {
         }
       }
     }
+  });
+});
+
+describe("removing a company's SMP registration when it is deleted", () => {
+  const french = { isSmpRecipient: true, isVerified: false, verificationRequirements: "strict", smpProvider: "at-shared-smp-fr" as const };
+
+  it("happens for an unverified company on the French platform, which holds a participant for its KYC", () => {
+    expect(shouldRegisterWithSmp(french)).toBe(false);
+    expect(shouldUnregisterOnDelete(french)).toBe(true);
+  });
+
+  it("happens for a send-only company on the French platform, which is never published", () => {
+    expect(shouldUnregisterOnDelete({ ...french, isSmpRecipient: false, isVerified: true })).toBe(true);
+  });
+
+  it("happens on the French test network, but not in a playground that simulates the network", () => {
+    expect(shouldUnregisterOnDelete({ ...french, isPlayground: true, useTestNetwork: true })).toBe(true);
+    expect(shouldUnregisterOnDelete({ ...french, isPlayground: true, useTestNetwork: false })).toBe(false);
+  });
+
+  it("follows publication on our own SMP, which registers a company only once it may be published", () => {
+    const own = { ...french, smpProvider: "recommand-smp1" as const };
+    expect(shouldUnregisterOnDelete(own)).toBe(false);
+    expect(shouldUnregisterOnDelete({ ...own, isVerified: true })).toBe(true);
+    expect(shouldUnregisterOnDelete({ ...own, isVerified: true, isSmpRecipient: false })).toBe(false);
   });
 });

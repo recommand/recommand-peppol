@@ -19,6 +19,9 @@ export type ArratechParticipantSummary = {
   participantIdentifier: string;
   status?: string;
   participantClass?: string;
+  environment?: string;
+  smpRef?: string;
+  apRef?: string;
 };
 
 /**
@@ -29,18 +32,32 @@ export async function findOrganisationParticipant(
   request: Request,
   orgId: string,
   participantIdentifier: string,
+  scope?: { environment: string; smpRef: string; apRef: string },
 ): Promise<ArratechParticipantSummary | null> {
   let lastEvaluatedKey: string | undefined;
   const matches: ArratechParticipantSummary[] = [];
   do {
     const params = new URLSearchParams({ limit: '100' });
+    if (scope) {
+      for (const [field, value] of Object.entries(scope)) params.append('filter', `${field}:eq:${value}`);
+    }
     if (lastEvaluatedKey) params.set('lastEvaluatedKey', lastEvaluatedKey);
     const page = await readKycResponse<{
       items: ArratechParticipantSummary[];
       pagination?: { hasMore?: boolean; lastEvaluatedKey?: string };
     }>(await request(`/orgs/${orgId}/participants?${params}`, { method: 'GET' }));
-    matches.push(...page.items.filter((item) => item.participantIdentifier === participantIdentifier));
-    lastEvaluatedKey = page.pagination?.hasMore ? page.pagination.lastEvaluatedKey : undefined;
+    matches.push(...page.items.filter((item) =>
+      item.participantIdentifier === participantIdentifier && (!scope || (
+        (!item.environment || item.environment === scope.environment) &&
+        (!item.smpRef || item.smpRef === scope.smpRef) &&
+        (!item.apRef || item.apRef === scope.apRef)
+      ))
+    ));
+    const next = page.pagination?.hasMore ? page.pagination.lastEvaluatedKey : undefined;
+    if (page.pagination?.hasMore && (!next || next === lastEvaluatedKey)) {
+      throw new KycOnboardingError('Incomplete participant listing.');
+    }
+    lastEvaluatedKey = next;
   } while (lastEvaluatedKey);
   if (matches.length > 1) {
     throw new KycOnboardingError(`Arratech holds several participants for ${participantIdentifier}.`);

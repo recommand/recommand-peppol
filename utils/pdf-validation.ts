@@ -20,8 +20,12 @@ function indexOfSequence(haystack: Uint8Array, needle: Uint8Array, from: number,
   return -1;
 }
 
+export function hasPdfHeader(bytes: Uint8Array): boolean {
+  return indexOfSequence(bytes, PDF_HEADER, 0, HEADER_SEARCH_WINDOW) !== -1;
+}
+
 export function isPdfDocument(bytes: Uint8Array): boolean {
-  if (indexOfSequence(bytes, PDF_HEADER, 0, HEADER_SEARCH_WINDOW) === -1) {
+  if (!hasPdfHeader(bytes)) {
     return false;
   }
   return indexOfSequence(bytes, PDF_EOF_MARKER, bytes.length - EOF_SEARCH_WINDOW, bytes.length) !== -1;

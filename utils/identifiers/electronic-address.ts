@@ -36,6 +36,7 @@ export function partyElectronicAddress(party: AddressableParty): string | null {
 function enterpriseNumberIdentifier(scheme: string, enterpriseNumber: string): string {
   const cleaned = cleanEnterpriseNumber(enterpriseNumber)!;
   const written = enterpriseNumber.trim().toUpperCase();
+  if (scheme === "0225" && isValidIdentifier(scheme, written)) return written;
   if (written !== cleaned && isValidIdentifier(scheme, written) && !isValidIdentifier(scheme, cleaned)) {
     return written;
   }

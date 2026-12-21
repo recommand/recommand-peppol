@@ -63,6 +63,11 @@ export type OutgoingDocumentDelivery =
        * email was asked for, or when it went out in the send itself.
        */
       emailFallback?: EmailFallbackRequest | null;
+      /**
+       * A playground send whose outcome a simulation decides afterwards. Its Peppol
+       * delivery is recorded `pending`, as for an access point that reports later.
+       */
+      simulatedOutcomePending?: boolean;
     }
   | {
       kind: "reporting";
@@ -101,6 +106,7 @@ export function deliveryFacts(delivery: OutgoingDocumentDelivery) {
     isReporting,
     emailRecipients,
     sentOverPeppol: isReporting ? false : delivery.sentPeppol,
+    pendingHandover: !isReporting && !delivery.sentPeppol && !!delivery.emailFallback,
     sentOverEmail: emailRecipients.length > 0,
     externalReferenceId: isReporting ? delivery.externalReferenceId : null,
     peppolMessageId: as4Response?.peppolMessageId ?? null,
@@ -112,6 +118,7 @@ export function deliveryFacts(delivery: OutgoingDocumentDelivery) {
     emailFallback: isReporting ? null : delivery.emailFallback ?? null,
     emailMessages: isReporting ? [] : delivery.emailMessages ?? [],
     emailFailures: isReporting ? [] : delivery.emailFailures ?? [],
+    simulatedOutcomePending: isReporting ? false : delivery.simulatedOutcomePending ?? false,
   };
 }
 
@@ -290,8 +297,12 @@ export function buildOutgoingDocumentDeliveries(options: {
     // simulated one has neither a transaction nor a provider.
     const transmitted = options.delivery.kind === "peppol" && options.delivery.as4Response !== null;
     let status: DeliveryStatus;
-    if (!facts.sentOverPeppol) {
+    if (facts.pendingHandover) {
+      status = "pending";
+    } else if (!facts.sentOverPeppol) {
       status = "failed";
+    } else if (facts.simulatedOutcomePending) {
+      status = "pending";
     } else if (transmitted && !accessPointConfirmsDeliveryOnSend(company.accessPointProvider)) {
       status = "pending";
     } else {

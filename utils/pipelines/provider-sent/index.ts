@@ -1,7 +1,7 @@
 import { findCompanyByPeppolId } from "@peppol/data/companies";
 import { recordOutgoingDocument } from "@peppol/data/record-outgoing-document";
 import { validateXmlDocument } from "@peppol/data/validation/client";
-import { getValidationProfile } from "@peppol/utils/type-repository/document-formats";
+import { getValidationProfile } from "@peppol/utils/type-repository/peppol";
 import { ulid } from "ulid";
 import { prepareIncomingDocument } from "../receiving/prepare-document";
 import {

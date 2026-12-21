@@ -1,6 +1,6 @@
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 
-/** The currency billing documents carry; the email details only hold a placeholder for it. */
+/** The currency a document carries, read from the parsed document itself. */
 const currencyOf = (parsed: unknown) =>
   parsed && typeof parsed === "object" && "currency" in parsed && typeof parsed.currency === "string" ? parsed.currency : null;
 

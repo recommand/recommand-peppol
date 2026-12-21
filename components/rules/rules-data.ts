@@ -69,7 +69,7 @@ export function useRuleContext() {
     }
 
     async function load(teamId: string) {
-      const eventTypesRequest = requestJson(`/${teamId}/event-types`)
+      const eventTypesRequest = requestJson("/event-types")
         .then((json) => {
           if (!json.success) throw new Error(stringifyActionFailure(json.errors));
           if (!cancelled) setRawEventTypes(json.eventTypes as EventTypeDto[]);

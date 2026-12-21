@@ -18,7 +18,11 @@ export function isSiret(digits: string): boolean {
 export function validateFrenchElectronicAddress(identifier: string): void {
   const value = identifier.replace(/\s/g, "").toUpperCase();
 
-  if (!/^\d{9}(\d{5})?(_[A-Z0-9-]+)*$/.test(value)) {
+  if (value.length > 130) {
+    throw new UserFacingError("French electronic address must not exceed 130 characters");
+  }
+
+  if (!/^\d{9}(\d{5})?(_[A-Z0-9.-]+)*$/.test(value)) {
     throw new UserFacingError(
       "French electronic address must be a 9 digit SIREN or a 14 digit SIRET, optionally followed by routing suffixes separated by underscores (got '" +
         identifier +

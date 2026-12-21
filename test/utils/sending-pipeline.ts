@@ -20,6 +20,7 @@ const metrics = await import("../../utils/metrics");
 const validation = await import("../../utils/pipelines/sending/validate-document");
 const recording = await import("../../data/record-outgoing-document");
 const accessPoints = await import("../../data/access-point-providers");
+const deliveryFailures = await import("../../data/playground/delivery-failures");
 
 export const SENDER = { scheme: "0208", identifier: "1234567894" };
 
@@ -60,7 +61,7 @@ export const send = (input: unknown, team?: Team) =>
  * says otherwise.
  */
 export function useSendingPipeline(options: { transmission: () => unknown }) {
-  const sentEmails: { to: string; xmlDocument: string | null }[] = [];
+  const sentEmails: { to: string; xmlDocument: string | null; attachmentOverride?: Parameters<typeof email.sendDocumentEmail>[0]["attachmentOverride"] }[] = [];
   const recorded: any[] = [];
   const sendAs4 = mock();
   const validateDocument = mock();
@@ -83,7 +84,7 @@ export function useSendingPipeline(options: { transmission: () => unknown }) {
     stub(companyIdentifiers, "getSendingCompanyIdentifier").mockResolvedValue(SENDER as any);
     stub(validation, "validateDocument").mockImplementation((...args: any[]) => validateDocument(...args));
     stub(email, "sendDocumentEmail").mockImplementation(async (options: any) => {
-      sentEmails.push({ to: options.to, xmlDocument: options.xmlDocument });
+      sentEmails.push({ to: options.to, xmlDocument: options.xmlDocument, ...(options.attachmentOverride && { attachmentOverride: options.attachmentOverride }) });
       return { messageId: `msg-${sentEmails.length}` };
     });
     stub(accessPoints, "getAccessPointProvider").mockReturnValue({ sendAs4: (options: unknown) => sendAs4(options) } as any);
@@ -92,6 +93,8 @@ export function useSendingPipeline(options: { transmission: () => unknown }) {
       return { id: options.id, deliveries: [] } as any;
     });
     stub(metrics, "recordSendDocumentDelivery").mockImplementation(() => {});
+    // No playground delivery failure is armed unless a test arms one.
+    stub(deliveryFailures, "claimArmedDeliveryFailure").mockResolvedValue(null);
   });
 
   afterEach(() => {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
+import JSZip from "jszip";
 import type { PdfMatch } from "@peppol/utils/document-files";
-import { invoicePdfAttachment } from "@peppol/utils/document-files";
+import { documentDownloadName, documentPdfDownload, invoicePdfAttachment } from "@peppol/utils/document-files";
 
 // Which attached PDF the `pdf` download serves as the invoice or credit note, and how it was picked
 
-const pdf = (filename: string, more: { description?: string; id?: string } = {}) => ({
+const pdf = (filename: string, more: { description?: string; embeddedDocument?: string; id?: string } = {}) => ({
   embeddedDocument: "JVBERi0=",
   filename,
   id: filename,
@@ -96,5 +97,102 @@ describe("the attached PDF served as the invoice", () => {
     ],
   ])("picks %s", (_, invoiceNumber, attachments, picked) => {
     expect(pickedFrom(invoiceNumber as string, attachments as object[])).toEqual(picked as [number, PdfMatch] | null);
+  });
+});
+
+// What the documents list's "Download PDF" hands over for one document
+
+const storedDocument = (attachments: object[], type = "invoice") =>
+  ({ attachmentsLocation: "db", direction: "incoming", id: "doc_1", parsed: { attachments, invoiceNumber: "INV-1" }, s3KeyPrefix: null, type }) as never;
+
+const text = (body: string | Uint8Array) => Buffer.from(body).toString();
+
+describe("a document's PDF download", () => {
+  it("is the attached PDF, when the sender attached one", async () => {
+    const file = await documentPdfDownload(
+      storedDocument([{ embeddedDocument: "aGk=", filename: "INV-1.txt", mimeCode: "text/plain" }, pdf("scan.pdf")])
+    );
+
+    expect(file).toMatchObject({ contentType: "application/pdf", filename: "INV-1-doc_1.pdf" });
+    expect(text(file!.body)).toBe("%PDF-");
+  });
+
+  it("is a zip of every attached PDF and nothing else, when the sender attached several", async () => {
+    const file = await documentPdfDownload(
+      storedDocument([
+        pdf("INV-1.pdf", { embeddedDocument: Buffer.from("%PDF-invoice").toString("base64") }),
+        { embeddedDocument: "aGk=", filename: "notes.txt", mimeCode: "text/plain" },
+        pdf("timesheet.pdf", { embeddedDocument: Buffer.from("%PDF-timesheet").toString("base64") }),
+        pdf("timesheet.pdf", { embeddedDocument: Buffer.from("%PDF-another").toString("base64") }),
+      ])
+    );
+
+    expect(file).toMatchObject({ contentType: "application/zip", filename: "INV-1-doc_1.zip" });
+    const zip = await JSZip.loadAsync(file!.body);
+    const files = Object.keys(zip.files).sort();
+    expect(files).toEqual(["INV-1.pdf", "timesheet-2.pdf", "timesheet.pdf"]);
+    expect(await zip.file("INV-1.pdf")!.async("string")).toBe("%PDF-invoice");
+    expect(await zip.file("timesheet-2.pdf")!.async("string")).toBe("%PDF-another");
+  });
+
+  it("is nothing, when no PDF is attached and the document can't be rendered", async () => {
+    expect(await documentPdfDownload(storedDocument([pdf("linked.pdf", { embeddedDocument: undefined })], "unknown"))).toBeNull();
+  });
+
+  it("stops before reading anything, when its request has gone", async () => {
+    const controller = new AbortController();
+    controller.abort(new Error("gone"));
+
+    await expect(documentPdfDownload(storedDocument([pdf("scan.pdf")]), { signal: controller.signal })).rejects.toThrow("gone");
+  });
+});
+
+const named = (parsed: object | null, direction = "incoming", type = "invoice") =>
+  documentDownloadName({ direction, id: "doc_1", parsed, type } as never);
+
+describe("the name of a document's download", () => {
+  it.each([
+    ["the number, then the ID", "INV-2026-57437", "INV-2026-57437-doc_1"],
+    ["spaces and slashes as one underscore", "2026 / 001", "2026_001-doc_1"],
+    ["letters without their accents", "Facture n°12 – été", "Facture_n_12_ete-doc_1"],
+    ["no characters a header or a file system could trip on", 'a"b\\c:d*e\u0007f', "a_b_c_d_e_f-doc_1"],
+    ["a hyphen without the spaces around it", "2026 - 001 -- A", "2026-001-A-doc_1"],
+    ["no leading or trailing punctuation", "..INV-1..", "INV-1-doc_1"],
+    ["the ID alone, when nothing of the number is left", "///", "doc_1"],
+    ["the ID alone, without a number", null, "doc_1"],
+  ])("has %s", (_, invoiceNumber, name) => {
+    expect(named({ invoiceNumber })).toBe(name as string);
+  });
+
+  it("keeps a long number short", () => {
+    expect(named({ invoiceNumber: "1".repeat(300) })).toBe(`${"1".repeat(100)}-doc_1`);
+  });
+
+  it("starts with the sender of a received document", () => {
+    expect(named({ buyer: { name: "Our Company" }, invoiceNumber: "RI26029216", seller: { name: "Groan" } })).toBe("Groan-RI26029216-doc_1");
+  });
+
+  it("starts with the receiver of a sent document", () => {
+    expect(named({ buyer: { name: "Belfius Bank NV" }, invoiceNumber: "VF-2026-00034", seller: { name: "Our Company" } }, "outgoing")).toBe(
+      "Belfius_Bank_NV-VF-2026-00034-doc_1"
+    );
+  });
+
+  it("starts with the buyer, who sends a received self-billing invoice", () => {
+    expect(named({ buyer: { name: "Café Groot" }, invoiceNumber: "SB-1", seller: { name: "Our Company" } }, "incoming", "selfBillingInvoice")).toBe(
+      "Cafe_Groot-SB-1-doc_1"
+    );
+  });
+
+  it("keeps a long party name short", () => {
+    expect(named({ invoiceNumber: "INV-1", seller: { name: "A".repeat(200) } })).toBe(`${"A".repeat(60)}-INV-1-doc_1`);
+  });
+
+  it("is the party and the ID, without a number", () => {
+    expect(named({ seller: { name: "Groan" } })).toBe("Groan-doc_1");
+  });
+
+  it("is the ID alone, for a document that couldn't be parsed", () => {
+    expect(named(null)).toBe("doc_1");
   });
 });
