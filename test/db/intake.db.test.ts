@@ -511,7 +511,7 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       );
       expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain('Sheet \\"Invoice\\":');
       expect(decision.calls[0].state).toEqual([
-        { type: "json", value: expect.objectContaining({ filename: "invoice.xlsx", text: expect.stringContaining(`1,"INVOICE ${invoice.number}"`) }) },
+        { type: "json", value: expect.objectContaining({ filename: "invoice.xlsx", text: expect.stringContaining(`A1="INVOICE ${invoice.number}"`) }) },
       ]);
     });
 
@@ -604,7 +604,7 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       expect(await rows(`SELECT filename FROM peppol_files ORDER BY id`)).toEqual([{ filename: "E - Bistro (mail).eml" }, { filename: "VR-Order.xlsx" }]);
       const state = decision.calls[0].state[0] as unknown as { value: { email: string; text: string } };
       expect(state.value.email).toContain("Voici notre commande pour la semaine prochaine.");
-      expect(state.value.text).toContain('2,"A-1001","Example product 40x 140g","1"');
+      expect(state.value.text).toContain('A2="A-1001" B2="Example product 40x 140g" C2="1"');
       expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain("Voici notre commande");
     });
 

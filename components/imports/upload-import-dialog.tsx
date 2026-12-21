@@ -112,7 +112,11 @@ export function UploadImportDialog({ companies, defaultCompanyId, onUploaded }: 
         </Field>
         <Field>
           <FieldLabel htmlFor="import-direction">{t`Direction`}</FieldLabel>
-          <Select value={direction} onValueChange={(next) => setDirection(next ?? "incoming")} items={directionLabels}>
+          <Select
+            value={direction}
+            onValueChange={(next) => setDirection(next === "outgoing" ? "outgoing" : "incoming")}
+            items={directionLabels}
+          >
             <SelectTrigger id="import-direction" className="w-full">
               <SelectValue />
             </SelectTrigger>
