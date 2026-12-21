@@ -38,12 +38,17 @@ export type DownloadLink = {
 };
 
 /** The columns that record who made a link, with the API key or OAuth grant they used. */
-const creatorOf = (principal: ActorPrincipal) =>
-  principal.type === "oauth_grant"
+const creatorOf = (principal: ActorPrincipal) => {
+  if (principal.type === "installation" || principal.type === "service") {
+    throw new Error("Only a user, or a credential of one, can create a download link");
+  }
+
+  return principal.type === "oauth_grant"
     ? { createdByUserId: principal.userId, grantId: principal.grantId }
     : principal.type === "api_key"
       ? { apiKeyId: principal.apiKeyId, createdByUserId: principal.ownerUserId }
       : { createdByUserId: principal.userId };
+};
 
 /**
  * Creates a link that downloads one document of the team in one format until it expires, without any other

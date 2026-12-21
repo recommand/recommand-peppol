@@ -16,12 +16,17 @@ export type PreparedSend = typeof preparedSends.$inferSelect;
 export type SendOutcome = IdempotencyKeyRecord & { stale: boolean };
 
 /** The columns that record who prepared a document, with the API key or OAuth grant they used. */
-const creatorOf = (principal: ActorPrincipal) =>
-  principal.type === "oauth_grant"
+const creatorOf = (principal: ActorPrincipal) => {
+  if (principal.type === "installation" || principal.type === "service") {
+    throw new Error("Only a user, or a credential of one, can prepare a document to send");
+  }
+
+  return principal.type === "oauth_grant"
     ? { apiKeyId: null, createdByUserId: principal.userId, grantId: principal.grantId }
     : principal.type === "api_key"
       ? { apiKeyId: principal.apiKeyId, createdByUserId: principal.ownerUserId, grantId: null }
       : { apiKeyId: null, createdByUserId: principal.userId, grantId: null };
+};
 
 /** Stores a document prepared to send, for the credential that prepared it to send. */
 export const createPreparedSend = async ({
