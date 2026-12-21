@@ -1218,6 +1218,9 @@ export const playgroundSimulations = pgTable(
     // Whether the team's rules ran, and the webhook events the simulation published.
     runRules: boolean("run_rules").notNull(),
     webhookEvents: text("webhook_events").array().notNull().default(sql`'{}'::text[]`),
+    // The events the simulation published, as rules receive them, so the page can show
+    // each event and its webhook body, and find what the team's rules did with it.
+    events: jsonb("events").$type<unknown[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

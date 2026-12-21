@@ -1,0 +1,1 @@
+ALTER TABLE "peppol_playground_simulations" ADD COLUMN "events" jsonb DEFAULT '[]'::jsonb NOT NULL;

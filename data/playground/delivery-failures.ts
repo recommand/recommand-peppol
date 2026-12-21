@@ -1,6 +1,7 @@
 import { applySimulatedDeliveryOutcome, type DeliveryFailure } from "@peppol/data/deliveries";
 import { playgroundSimulations } from "@peppol/db/schema";
 import { db } from "@recommand/db";
+import { captureEvents } from "./event-capture";
 import { sql } from "drizzle-orm";
 
 /**
@@ -89,10 +90,12 @@ export async function settleArmedDeliveryFailure(armed: ArmedDeliveryFailure, do
     set document_id = ${documentId}
     where id = ${armed.simulationId}
   `);
-  if (await reportSimulatedDeliveryOutcome(documentId, armed.failure)) {
+  const { result: reported, events } = await captureEvents(() => reportSimulatedDeliveryOutcome(documentId, armed.failure));
+  if (reported) {
     await db.execute(sql`
       update ${playgroundSimulations}
-      set webhook_events = array['document.delivery_status_changed']
+      set webhook_events = array['document.delivery_status_changed'],
+          events = events || ${JSON.stringify(events)}::jsonb
       where id = ${armed.simulationId}
     `);
   }

@@ -17,6 +17,8 @@ import { normalizeProcessId } from "@peppol/utils/parsing/process-id";
 import { detectPeppolCodec, resolvePeppolProcessId } from "@peppol/utils/type-repository/peppol";
 import { selfDeclaredDocTypeId } from "@peppol/utils/type-repository/document-codecs/xml-detection";
 import { UserFacingError } from "@peppol/utils/util";
+import type { EventEnvelope } from "@core/lib/rules/types";
+import { captureEvents } from "./event-capture";
 import { db } from "@recommand/db";
 import { alias } from "drizzle-orm/pg-core";
 import { and, desc, eq, exists, inArray, isNotNull, notInArray } from "drizzle-orm";
@@ -76,6 +78,8 @@ export type SimulationRecord = {
   details?: Record<string, unknown>;
   runRules: boolean;
   webhookEvents: string[];
+  /** The rule events the simulation published. */
+  events?: EventEnvelope[];
 };
 
 export async function recordSimulation(record: SimulationRecord) {
@@ -91,6 +95,7 @@ export async function recordSimulation(record: SimulationRecord) {
       details: record.details ?? {},
       runRules: record.runRules,
       webhookEvents: record.webhookEvents,
+      events: record.events ?? [],
     })
     .returning()
     .then((rows) => rows[0]);
@@ -218,18 +223,20 @@ export async function simulateIncomingDocument(input: SimulateIncomingDocumentIn
     return { xml, docTypeId, processId: normalizeProcessId(processId), sample: null };
   })();
 
-  const received = await receivingPipeline({
-    senderId: input.senderId,
-    receiverId,
-    docTypeId,
-    processId,
-    countryC1: company.country,
-    body: xml,
-    contentType: "application/xml",
-    skipBilling: true,
-    playgroundTeamId: input.teamId,
-    announce: input.runRules,
-  });
+  const { result: received, events } = await captureEvents(() =>
+    receivingPipeline({
+      senderId: input.senderId,
+      receiverId,
+      docTypeId,
+      processId,
+      countryC1: company.country,
+      body: xml,
+      contentType: "application/xml",
+      skipBilling: true,
+      playgroundTeamId: input.teamId,
+      announce: input.runRules,
+    }),
+  );
 
   const simulation = await recordSimulation({
     teamId: input.teamId,
@@ -239,7 +246,8 @@ export async function simulateIncomingDocument(input: SimulateIncomingDocumentIn
     documentId: received.transmittedDocumentId,
     details: { senderId: input.senderId, receiverId, sample },
     runRules: input.runRules,
-    webhookEvents: webhookEventNames(received.publishedEventTypes),
+    webhookEvents: webhookEventNames(events.map((event) => event.type)),
+    events,
   });
   return await getSimulation(input.teamId, simulation.id);
 }
@@ -253,9 +261,6 @@ export type SimulateOutgoingDocumentInput = {
   outcome: SimulatedDeliveryOutcome;
   runRules: boolean;
 };
-
-/** The delivery status change a simulated access point report announces. */
-const DELIVERY_STATUS_EVENT = "peppol.document.delivery_status.v1";
 
 /**
  * One of the team's companies sends a sample document to the counterparty, and its
@@ -294,7 +299,7 @@ export async function simulateOutgoingDocument(input: SimulateOutgoingDocumentIn
 
   const reported = input.runRules && input.outcome !== "unknown_outcome";
   const failedOnRecord = !reported && input.outcome !== "delivered" && input.outcome !== "unknown_outcome";
-  const document = await recordOutgoingDocument({
+  const { result: document, events: recordedEvents } = await captureEvents(() => recordOutgoingDocument({
     c: null,
     id: `doc_${ulid()}`,
     teamId: input.teamId,
@@ -320,9 +325,12 @@ export async function simulateOutgoingDocument(input: SimulateOutgoingDocumentIn
       peppolFailure: failedOnRecord ? simulatedDeliveryFailure(input.outcome as "transport" | "recipient_rejected") : null,
       simulatedOutcomePending: reported || input.outcome === "unknown_outcome",
     },
-  });
+  }));
 
-  const applied = reported && (await reportSimulatedDeliveryOutcome(document.id, input.outcome));
+  const { events: reportedEvents } = await captureEvents(
+    async () => reported && (await reportSimulatedDeliveryOutcome(document.id, input.outcome)),
+  );
+  const events = [...recordedEvents, ...reportedEvents];
   const simulation = await recordSimulation({
     teamId: input.teamId,
     companyId: company.id,
@@ -335,7 +343,8 @@ export async function simulateOutgoingDocument(input: SimulateOutgoingDocumentIn
       summary: `${input.recipientId} · ${input.outcome}`,
     },
     runRules: input.runRules,
-    webhookEvents: applied ? webhookEventNames([DELIVERY_STATUS_EVENT]) : [],
+    webhookEvents: webhookEventNames(events.map((event) => event.type)),
+    events,
   });
   return await getSimulation(input.teamId, simulation.id);
 }
@@ -481,7 +490,9 @@ export async function simulateInvoiceResponse(input: SimulateInvoiceResponseInpu
     }
     throw error;
   }
-  const received = await receiveResponse(input.teamId, sent, built, input.runRules);
+  const { result: received, events } = await captureEvents(() =>
+    receiveResponse(input.teamId, sent, built, input.runRules),
+  );
 
   const simulation = await recordSimulation({
     teamId: input.teamId,
@@ -496,7 +507,8 @@ export async function simulateInvoiceResponse(input: SimulateInvoiceResponseInpu
       summary: `status ${getInvoiceResponseStatusCodeByKey(input.status)}`,
     },
     runRules: input.runRules,
-    webhookEvents: webhookEventNames(received.publishedEventTypes),
+    webhookEvents: webhookEventNames(events.map((event) => event.type)),
+    events,
   });
   return await getSimulation(input.teamId, simulation.id);
 }
