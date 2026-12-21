@@ -18,3 +18,12 @@ type RequestBody<Route extends { $post: (...args: any[]) => any }> = InferReques
 export type SampleDocument = NonNullable<RequestBody<SimulationRoutes["incoming-document"]>["sample"]>;
 export type SimulatedInvoiceResponseStatus = RequestBody<SimulationRoutes["invoice-response"]>["status"];
 export type SimulatedDeliveryOutcome = NonNullable<RequestBody<SimulationRoutes["outgoing-document"]>["outcome"]>;
+
+type ActivitySuccess = Extract<
+  InferResponseType<(typeof simulationsClient)[":teamId"]["playground"]["simulations"][":simulationId"]["activity"]["$get"]>,
+  { success: true }
+>;
+
+export type SimulationActivity = Omit<ActivitySuccess, "success">;
+export type SimulationEvent = SimulationActivity["events"][number];
+export type SimulationRuleDelivery = SimulationEvent["deliveries"][number];

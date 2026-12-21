@@ -21,6 +21,7 @@ import {
   keysOf,
 } from "@peppol/utils/invoice-responses";
 import { SAMPLE_DOCUMENT_KEYS } from "@peppol/data/playground/sample-documents";
+import { getSimulationActivity } from "@peppol/data/playground/simulation-activity";
 import {
   requireIntegrationSupportedTeamAccess,
   requirePermission,
@@ -62,6 +63,77 @@ const _listSimulations = server.get(
     try {
       const simulations = await listSimulations(c.var.team.id);
       return c.json(actionSuccess({ simulations: simulations.map(serializeSimulation) }));
+    } catch (error) {
+      return simulationFailure(c, error);
+    }
+  }
+);
+const simulationParam = z.object({ teamId: z.string(), simulationId: z.string() });
+
+const simulationRuleDelivery = z.object({
+  id: z.string(),
+  ruleId: z.string(),
+  ruleName: z.string(),
+  actionType: z.enum(["webhook", "email"]),
+  target: z.string().nullable().openapi({ description: "A webhook's host and path, or an email's recipients." }),
+  status: z.enum(["pending", "in_flight", "succeeded", "failed", "giving_up"]),
+  attempts: z.number(),
+  lastResponseStatus: z.number().nullable(),
+  lastError: z.string().nullable(),
+  processedAt: z.string().nullable(),
+});
+
+const simulationEvent = z.object({
+  eventId: z.string(),
+  type: z.string().openapi({ description: "The event as rules know it, such as `peppol.document.received.v1`." }),
+  webhookEventType: z.string().nullable().openapi({
+    description: "The webhook event name, such as `document.received`, or null for an event webhooks do not carry.",
+  }),
+  createdAt: z.string(),
+  body: z.record(z.unknown()).openapi({
+    description: "The JSON body a webhook of the event receives, whether or not a rule sent one.",
+  }),
+  deliveries: z.array(simulationRuleDelivery).openapi({ description: "What the team's rules did with the event." }),
+});
+
+const _getSimulationActivity = server.get(
+  "/:teamId/playground/simulations/:simulationId/activity",
+  requireIntegrationSupportedTeamAccess(),
+  requirePermission("exchange.documents.read"),
+  requirePermission("core.rules.read"),
+  describeRoute({
+    hide: true,
+    operationId: "getPlaygroundSimulationActivity",
+    summary: "Get a Playground Simulation's Activity",
+    description:
+      "What the simulation set off: each event it published, with the body a webhook of it receives, and what the team's rules did with it (the webhooks and emails it was sent as, and how each went).",
+    tags: ["Playgrounds"],
+    responses: {
+      ...describeSuccessResponse(
+        "The simulation's activity",
+        z.object({ runRules: z.boolean(), events: z.array(simulationEvent) }),
+      ),
+      ...describeErrorResponse(400, "The simulation is not one of the team's"),
+      ...describeErrorResponse(401, "Unauthorized"),
+      ...notAvailable,
+    },
+  }),
+  zodValidator("param", simulationParam),
+  async (c) => {
+    try {
+      const activity = await getSimulationActivity(c.var.team.id, c.req.valid("param").simulationId);
+      return c.json(
+        actionSuccess({
+          runRules: activity.runRules,
+          events: activity.events.map((event) => ({
+            ...event,
+            deliveries: event.deliveries.map((delivery) => ({
+              ...delivery,
+              processedAt: delivery.processedAt?.toISOString() ?? null,
+            })),
+          })),
+        }),
+      );
     } catch (error) {
       return simulationFailure(c, error);
     }
@@ -290,6 +362,7 @@ const _armDeliveryFailure = server.post(
 
 export type PlaygroundSimulations =
   | typeof _armDeliveryFailure
+  | typeof _getSimulationActivity
   | typeof _listSimulations
   | typeof _simulateIncomingDocument
   | typeof _simulateOutgoingDocument
