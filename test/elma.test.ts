@@ -10,6 +10,7 @@ import { getReceivingCapability } from "@peppol/utils/type-repository/peppol";
 mock.module("@recommand/db", () => ({ db: {} }));
 const { contactFor, publishParticipant } = await import("@peppol/data/elma/smp");
 const { ParticipantClaimedInSmlError } = await import("@peppol/data/smp-providers/errors");
+const { UserFacingError } = await import("@peppol/utils/util");
 
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "elma", name), "utf8"));
 
@@ -174,6 +175,16 @@ describe("publishing a participant in ELMA", () => {
     expect(error).toBeInstanceOf(ParticipantClaimedInSmlError);
     expect(error.message).toContain("smp.other.example");
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([`GET ${PARTICIPANT}`, "POST /api/participants"]);
+  });
+
+  it("says so when ELMA does not know the organisation number", async () => {
+    const { client } = fakeElma({
+      "POST /api/participants": () =>
+        json({ status: 400, error: "Bad Request", message: "Organization number not found", path: "/rest/api/participants" }, 400),
+    });
+    const error = await publish(client).catch((caught) => caught);
+    expect(error).toBeInstanceOf(UserFacingError);
+    expect(error.message).toContain("does not know organisation number 923609016");
   });
 
   it("updates our own participant with the processes and contact UpdateParticipantFormDTO requires", async () => {
