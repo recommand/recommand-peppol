@@ -27,13 +27,12 @@ export function buildDocumentTimeline(
   const events: TimelineEvent[] = [];
 
   if (document.direction === "incoming") {
-    events.push({
-      key: "received",
-      label: t`Received over Peppol`,
-      detail: document.senderId,
-      at: createdAt,
-      pixel: done,
-    });
+    // An incoming document that did not come over Peppol was imported from a file or an email.
+    events.push(
+      document.sentOverPeppol
+        ? { key: "received", label: t`Received over Peppol`, detail: document.senderId, at: createdAt, pixel: done }
+        : { key: "received", label: t`Imported`, at: createdAt, pixel: done },
+    );
     if (document.validation && document.validation.result !== "not_supported") {
       events.push(validationEvent(document.validation, createdAt, t));
     }

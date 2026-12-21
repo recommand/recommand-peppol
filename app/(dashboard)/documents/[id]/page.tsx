@@ -409,7 +409,11 @@ export default function DocumentDetailPage() {
   if (hasXml) {
     evidence.push({
       file: "document.xml",
-      description: outgoing ? t`UBL as sent on the network` : t`UBL as received from the network`,
+      description: !doc.sentOverPeppol
+        ? t`XML of the document`
+        : outgoing
+          ? t`UBL as sent on the network`
+          : t`UBL as received from the network`,
       download: () => downloadBlob(new Blob([doc.xml ?? ""], { type: "application/xml" }), "document.xml"),
     });
   }
