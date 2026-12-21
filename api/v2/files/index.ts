@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { describeRoute } from "hono-openapi";
 import { getFile, type ImportFile, readImportFile } from "@peppol/data/imports/files";
 import { getImport } from "@peppol/data/imports/imports";
+import type { ExtendedTeam } from "@peppol/data/teams";
 import { PEPPOL_PERMISSIONS } from "@peppol/lib/permission-ids";
 import { fileSchema } from "@peppol/api/v2/schemas";
 import {
@@ -12,6 +13,7 @@ import {
   handle,
   jsonResponse,
   problemResponses,
+  requireDocumentAccess,
   v2Access,
 } from "@peppol/api/v2/shared";
 import { toFile } from "@peppol/api/v2/imports/shared";
@@ -33,12 +35,12 @@ function contentDisposition(filename: string) {
 
 const notFound = () => new ApiProblem(404, "not_found", "The file does not exist or is not accessible.");
 
-async function loadFile(c: Context): Promise<ImportFile> {
+async function loadFile(c: Context): Promise<{ file: ImportFile; team: ExtendedTeam }> {
   const file = await getFile(c.req.param("id")!);
   if (!file) {
     throw notFound();
   }
-  await authorizeCompany(c, file.companyId, PEPPOL_PERMISSIONS.IMPORTS_READ, "file");
+  const { team } = await authorizeCompany(c, file.companyId, PEPPOL_PERMISSIONS.IMPORTS_READ, "file");
   const importRow = file.importId ? await getImport(file.importId) : null;
   if (!importRow) {
     throw notFound();
@@ -46,7 +48,7 @@ async function loadFile(c: Context): Promise<ImportFile> {
   if (importRow.deletedAt) {
     throw deletedProblem("file", importRow);
   }
-  return file;
+  return { file, team };
 }
 
 server.get(
@@ -62,7 +64,7 @@ server.get(
       ...problemResponses(401, 403, 404, 410),
     },
   }),
-  handle(async (c) => c.json(toFile(await loadFile(c)))),
+  handle(async (c) => c.json(toFile((await loadFile(c)).file))),
 );
 
 server.get(
@@ -82,7 +84,8 @@ server.get(
     },
   }),
   handle(async (c) => {
-    const file = await loadFile(c);
+    const { file, team } = await loadFile(c);
+    await requireDocumentAccess(team);
     const etag = `"sha256-${file.sha256}"`;
     if (c.req.header("If-None-Match") === etag) {
       return c.body(null, 304, { ETag: etag });

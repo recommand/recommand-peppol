@@ -118,7 +118,9 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
         storage.delete(key);
       },
     }));
+    const realValidation = await import("@peppol/data/validation/client");
     mock.module("@peppol/data/validation/client", () => ({
+      ...realValidation,
       validateXmlDocument: async () => ({ result: "valid", errors: [] }),
     }));
     const realNotifications = await import("@peppol/data/send-document-notifications");
@@ -139,10 +141,11 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       verifySession: async (c: { set: (key: string, value: unknown) => void }) => {
         c.set("user", { id: USER_ID, isAdmin: false });
         c.set("teamId", principal === "api_key" ? TEAM_ID : null);
-        c.set("apiKey", principal === "api_key" ? { id: API_KEY_ID } : null);
+        c.set("apiKey", principal === "api_key" ? { id: API_KEY_ID, teamId: TEAM_ID } : null);
+        c.set("grant", null);
         c.set("installation", null);
         c.set("service", null);
-        return { userId: USER_ID, isAdmin: false, apiKey: principal === "api_key" ? { id: API_KEY_ID } : null };
+        return { userId: USER_ID, isAdmin: false, apiKey: principal === "api_key" ? { id: API_KEY_ID, teamId: TEAM_ID } : null };
       },
     }));
 
@@ -753,6 +756,22 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       await pool.query(`DELETE FROM user_permissions WHERE permission_id = 'peppol.imports.read'`);
       expect((await app.request(`/api/v2/files/${accepted.files[0].id}`)).status).toBe(403);
       expect((await app.request(`/api/v2/files/${accepted.files[0].id}/content`)).status).toBe(403);
+    });
+
+    it("keeps the content of files from a team without access to its documents", async () => {
+      const accepted = await (await upload(invoice.xml, "invoice.xml")).json();
+      const path = `/api/v2/files/${accepted.files[0].id}`;
+      const entitlements = await import("@peppol/lib/entitlements");
+      entitlements.registerEntitlementResolver(async (_teamId, entitlementId) =>
+        entitlementId === "peppol.document-access" ? { allowed: false, message: "Suspended" } : { allowed: true },
+      );
+      try {
+        expect((await app.request(`${path}/content`)).status).toBe(403);
+        expect((await app.request(path)).status).toBe(200);
+      } finally {
+        entitlements.clearEntitlementResolver();
+      }
+      expect((await app.request(`${path}/content`)).status).toBe(200);
     });
 
     it("downloads a file whose name has characters outside Latin-1", async () => {
