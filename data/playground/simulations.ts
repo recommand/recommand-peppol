@@ -325,6 +325,7 @@ export async function simulateOutgoingDocument(input: SimulateOutgoingDocumentIn
       peppolFailure: failedOnRecord ? simulatedDeliveryFailure(input.outcome as "transport" | "recipient_rejected") : null,
       simulatedOutcomePending: reported || input.outcome === "unknown_outcome",
     },
+    announce: input.runRules,
   }));
 
   const { events: reportedEvents } = await captureEvents(
