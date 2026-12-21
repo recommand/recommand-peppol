@@ -14,7 +14,7 @@ import {
   SAMPLE_TYPES,
   sampleDocument,
   UNKNOWN_XML,
-} from "./intake/fixtures";
+} from "../intake/fixtures";
 
 // The stages of document intake against fakes: no database, no storage and no model
 // calls. The database tests cover how the worker runs them.

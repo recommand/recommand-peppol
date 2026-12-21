@@ -70,7 +70,7 @@ describe("incoming document emails", () => {
 
 describe("rule emails", () => {
   const event = {
-    id: "ev_1", type: "peppol.document.label.assigned.v1", teamId: "team_receiver", aggregateType: "peppol.document",
+    id: "ev_1", type: "peppol.document.label.assigned.v1", teamId: "team_receiver", streamId: "co_1", envelopeVersion: 1, aggregateType: "peppol.document",
     aggregateId: "doc_1", correlationId: null, idempotencyKey: "ev_1", payload: {}, createdAt: new Date().toISOString(),
   };
 

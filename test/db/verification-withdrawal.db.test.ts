@@ -31,7 +31,9 @@ describe.skipIf(!testDatabaseUrl)("public verification routes for a withdrawn se
     pool = await connectTestDatabase();
     mock.module("@recommand/db", () => ({ db: drizzle(pool) }));
     // The context route looks up the company's representatives for Belgian companies.
+    const realCbeClient = await import("@peppol/data/cbe-public-search/client");
     mock.module("@peppol/data/cbe-public-search/client", () => ({
+      ...realCbeClient,
       getEnterpriseData: async () => ({ representatives: [{ firstName: "Jane", lastName: "Doe", function: "Director" }] }),
     }));
     process.env.BASE_URL = "https://app.example";

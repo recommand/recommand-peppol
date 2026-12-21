@@ -41,6 +41,7 @@ describe.skipIf(!testDatabaseUrl)("deleting a company against PostgreSQL", () =>
   beforeAll(async () => {
     pool = await connectTestDatabase();
     mock.module("@recommand/db", () => ({ db: drizzle(pool) }));
+    (await import("../../lib/event-types")).registerPeppolEventTypes();
     mock.module("@peppol/utils/system-notifications/telegram", () => ({ sendSystemAlert: () => {} }));
     const client = await import("../../data/at/client");
     mock.module("@peppol/data/at/client", () => ({
