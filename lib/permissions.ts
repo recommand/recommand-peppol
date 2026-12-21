@@ -30,9 +30,9 @@ import { PEPPOL_PERMISSIONS } from "@peppol/lib/permission-ids";
   { delegation: "never" as const, description: "Move a Peppol identifier from another access point with its migration key", id: "exchange.identifiers.migrate", name: "Migrate identifiers", resource: "Identifiers" },
   { delegation: "all" as const, description: "See a company's Peppol identifiers and their migrations", id: "exchange.identifiers.read", name: "Read identifiers", resource: "Identifiers" },
   { delegation: "all" as const, description: "Add and change a company's Peppol identifiers", id: "exchange.identifiers.write", name: "Manage identifiers", resource: "Identifiers" },
-  // An address keeps accepting documents for the company after the app is disconnected
-  { delegation: "opt_in" as const, description: "Create, enable, disable and delete the email addresses that receive documents for the team's companies", id: PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_MANAGE, name: "Manage inbound email addresses", resource: "Inbound email addresses" },
   { delegation: "all" as const, description: "See the email addresses that receive documents for the team's companies", id: PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_READ, name: "Read inbound email addresses", resource: "Inbound email addresses" },
+  // An address keeps accepting documents for the company after the app is disconnected
+  { delegation: "opt_in" as const, description: "Create, enable, disable and delete the email addresses that receive documents for the team's companies", id: PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_WRITE, name: "Manage inbound email addresses", resource: "Inbound email addresses" },
   { delegation: "all" as const, description: "Delete integrations, which stops them syncing", id: "exchange.integrations.delete", name: "Delete integrations", resource: "Integrations" },
   // An integration holds the credentials of the team's accounting or ERP system, which keep working after the app
   // is disconnected

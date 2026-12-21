@@ -21,10 +21,10 @@ import { COMPANY_ID, TEAM_ID, connectTestDatabase, seedTeamAndCompany, testDatab
 
 const USER_ID = "usr_intake";
 const PERMISSIONS = [
-  "peppol.imports.read",
-  "peppol.imports.write",
-  "peppol.inbound_addresses.read",
-  "peppol.inbound_addresses.manage",
+  "exchange.imports.read",
+  "exchange.imports.write",
+  "exchange.inbound_addresses.read",
+  "exchange.inbound_addresses.write",
 ];
 const API_KEY_ID = "key_intake";
 // Who the fake session authenticates: the team member, or an API key of that member.
@@ -304,28 +304,28 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       principal = "api_key";
       expect((await upload(invoice.xml, "invoice.xml")).status).toBe(403);
       await pool.query(
-        `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('api_key', $1, $2, 'peppol.imports.write')`,
+        `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('api_key', $1, $2, 'exchange.imports.write')`,
         [API_KEY_ID, TEAM_ID],
       );
       const accepted = await (await upload(invoice.xml, "invoice.xml")).json();
       expect(accepted.status).toBe("queued");
       expect((await app.request(`/api/v2/imports/${accepted.id}`)).status).toBe(403);
       await pool.query(
-        `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('api_key', $1, $2, 'peppol.imports.read')`,
+        `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('api_key', $1, $2, 'exchange.imports.read')`,
         [API_KEY_ID, TEAM_ID],
       );
       expect((await app.request(`/api/v2/imports/${accepted.id}`)).status).toBe(200);
       // A key is bound to its team: a company of another team is not found.
       expect((await upload(invoice.xml, "invoice.xml", { companyId: "cmp_other" })).status).toBe(404);
       // A key has no more than its owner: without the member's permission, the grant does not count.
-      await pool.query(`DELETE FROM user_permissions WHERE permission_id = 'peppol.imports.read'`);
+      await pool.query(`DELETE FROM user_permissions WHERE permission_id = 'exchange.imports.read'`);
       expect((await app.request(`/api/v2/imports/${accepted.id}`)).status).toBe(403);
     });
 
     it("checks access, permission and the file before accepting", async () => {
-      await pool.query(`DELETE FROM user_permissions WHERE permission_id = 'peppol.imports.write'`);
+      await pool.query(`DELETE FROM user_permissions WHERE permission_id = 'exchange.imports.write'`);
       expect((await upload(invoice.xml, "invoice.xml")).status).toBe(403);
-      await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ($1, $2, 'peppol.imports.write')`, [USER_ID, TEAM_ID]);
+      await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ($1, $2, 'exchange.imports.write')`, [USER_ID, TEAM_ID]);
       expect((await upload(invoice.xml, "invoice.xml", { companyId: "cmp_other" })).status).toBe(404);
       expect((await upload(invoice.xml, "invoice.xml", { companyId: "cmp_missing" })).status).toBe(404);
       expect((await upload("plain text", "notes.txt")).status).toBe(415);
@@ -694,7 +694,7 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       principal = "api_key";
       expect((await app.request("/api/v2/imports")).status).toBe(403);
       await pool.query(
-        `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('api_key', $1, $2, 'peppol.imports.read')`,
+        `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id) VALUES ('api_key', $1, $2, 'exchange.imports.read')`,
         [API_KEY_ID, TEAM_ID],
       );
       expect(await ids("")).toEqual([second.id, first.id]);
@@ -753,7 +753,7 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       expect((await app.request(`/api/v2/files/file_missing`)).status).toBe(404);
 
       const accepted = await (await upload(invoice.xml, "invoice.xml")).json();
-      await pool.query(`DELETE FROM user_permissions WHERE permission_id = 'peppol.imports.read'`);
+      await pool.query(`DELETE FROM user_permissions WHERE permission_id = 'exchange.imports.read'`);
       expect((await app.request(`/api/v2/files/${accepted.files[0].id}`)).status).toBe(403);
       expect((await app.request(`/api/v2/files/${accepted.files[0].id}/content`)).status).toBe(403);
     });
@@ -835,9 +835,9 @@ describe.skipIf(!testDatabaseUrl)("document intake against PostgreSQL", () => {
       expect(await replay.json()).toEqual(address);
       expect((await (await app.request(`/api/v2/companies/${COMPANY_ID}/email/inbound-addresses`)).json()).data).toHaveLength(1);
 
-      await pool.query(`DELETE FROM user_permissions WHERE permission_id = 'peppol.inbound_addresses.manage'`);
+      await pool.query(`DELETE FROM user_permissions WHERE permission_id = 'exchange.inbound_addresses.write'`);
       expect((await app.request(path, { method: "DELETE" })).status).toBe(403);
-      await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ($1, $2, 'peppol.inbound_addresses.manage')`, [USER_ID, TEAM_ID]);
+      await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ($1, $2, 'exchange.inbound_addresses.write')`, [USER_ID, TEAM_ID]);
       expect((await app.request(path, { method: "DELETE", headers: { "If-Match": `"1"` } })).status).toBe(412);
       expect((await app.request(path, { method: "DELETE" })).status).toBe(204);
       expect((await app.request(path, { method: "DELETE" })).status).toBe(204);

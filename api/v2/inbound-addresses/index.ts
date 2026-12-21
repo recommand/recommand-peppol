@@ -155,7 +155,7 @@ server.post(
   handle(async (c) => {
     const key = idempotencyKey(c);
     const companyId = c.req.param("companyId")!;
-    const { team } = await authorizeCompany(c, companyId, PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_MANAGE);
+    const { team } = await authorizeCompany(c, companyId, PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_WRITE);
     const body = c.req.valid("json" as never) as z.infer<typeof createSchema>;
     const acceptedTypes = normalizeTypes(body.acceptedTypes);
     const hash = requestHash({ companyId, enabled: body.enabled, acceptedTypes });
@@ -224,7 +224,7 @@ server.patch(
   }),
   v2Validator("json", updateSchema),
   handle(async (c) => {
-    const row = await loadInboundAddress(c, PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_MANAGE);
+    const row = await loadInboundAddress(c, PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_WRITE);
     checkIfMatch(c, row.revision);
     const body = c.req.valid("json" as never) as z.infer<typeof updateSchema>;
     const updated = await updateInboundAddress(
@@ -258,7 +258,7 @@ server.delete(
     },
   }),
   handle(async (c) => {
-    const row = await loadInboundAddress(c, PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_MANAGE, { allowDeleted: true });
+    const row = await loadInboundAddress(c, PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_WRITE, { allowDeleted: true });
     if (row.deletedAt) {
       return c.body(null, 204);
     }

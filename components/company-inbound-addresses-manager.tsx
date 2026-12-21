@@ -23,7 +23,7 @@ import { PEPPOL_PERMISSIONS } from "@peppol/lib/permission-ids";
 export function CompanyInboundAddressesManager({ companyId }: { companyId: string }) {
   const { t } = useTranslation();
   const canRead = useHasPermission(PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_READ);
-  const canManage = useHasPermission(PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_MANAGE);
+  const canManage = useHasPermission(PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_WRITE);
   const [addresses, setAddresses] = useState<InboundAddress[] | null>(null);
   const documentTypes = useIntakeDocumentTypes();
   const basePath = `/companies/${companyId}/email/inbound-addresses`;

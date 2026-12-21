@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Hono } from "hono";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import type { Pool } from "pg";
+import { PEPPOL_PERMISSIONS } from "../../lib/permission-ids";
 import { COMPANY_ID, TEAM_ID, connectTestDatabase, seedTeamAndCompany, testDatabaseUrl } from "./harness";
 
 // What a Peppol route requires of a credential: an API key needs the route's
@@ -38,6 +39,16 @@ const seedKey = async (id: string, permissionIds: string[]) => {
      SELECT 'api_key', $1, $2, unnest($3::text[])`,
     [id, TEAM_ID, permissionIds]
   );
+};
+
+/** The permissions the migration grants: those of the routes that existed, so not the ones of document intake. */
+const migratedPermissions = async () => {
+  const { getRegisteredPermissionsByScope } = await import("@core/lib/permissions");
+  const intake: string[] = Object.values(PEPPOL_PERMISSIONS);
+  return getRegisteredPermissionsByScope("team")
+    .map((permission) => permission.id)
+    .filter((id) => id.startsWith("exchange.") && !intake.includes(id))
+    .toSorted();
 };
 
 describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreSQL", () => {
@@ -157,11 +168,7 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
 
     const members = await pool.query(`SELECT permission_id FROM user_permissions WHERE user_id = 'usr_owner'`);
     const keys = await pool.query(`SELECT permission_id FROM principal_permissions WHERE principal_id = 'key_existing'`);
-    const { getRegisteredPermissionsByScope } = await import("@core/lib/permissions");
-    const exchangePermissions = getRegisteredPermissionsByScope("team")
-      .map((permission) => permission.id)
-      .filter((id) => id.startsWith("exchange."))
-      .toSorted();
+    const exchangePermissions = await migratedPermissions();
     expect(exchangePermissions).toHaveLength(38);
     expect(members.rows.map((row) => row.permission_id).toSorted()).toEqual(exchangePermissions);
     expect(keys.rows.map((row) => row.permission_id).toSorted()).toEqual(exchangePermissions);
@@ -180,10 +187,7 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
     await pool.query(migration);
 
     const keys = await pool.query(`SELECT permission_id FROM principal_permissions WHERE principal_id = 'key_admin'`);
-    const { getRegisteredPermissionsByScope } = await import("@core/lib/permissions");
-    expect(keys.rows.map((row) => row.permission_id).toSorted()).toEqual(
-      getRegisteredPermissionsByScope("team").map((permission) => permission.id).filter((id) => id.startsWith("exchange.")).toSorted()
-    );
+    expect(keys.rows.map((row) => row.permission_id).toSorted()).toEqual(await migratedPermissions());
   });
 
   it("leaves out expired keys and keys with exchange permissions already, whatever core ones they have", async () => {
@@ -212,11 +216,7 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
       `SELECT principal_id, array_agg(permission_id ORDER BY permission_id COLLATE "C") AS permission_ids
        FROM principal_permissions GROUP BY principal_id ORDER BY principal_id`
     );
-    const { getRegisteredPermissionsByScope } = await import("@core/lib/permissions");
-    const exchangePermissions = getRegisteredPermissionsByScope("team")
-      .map((permission) => permission.id)
-      .filter((id) => id.startsWith("exchange."))
-      .toSorted();
+    const exchangePermissions = await migratedPermissions();
     expect(rows).toEqual([
       // The owner's rows don't hide what an admin's key gets
       { permission_ids: exchangePermissions, principal_id: "key_admin" },
