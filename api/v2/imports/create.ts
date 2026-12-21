@@ -1,10 +1,9 @@
 import { Server } from "@recommand/lib/api";
 import { isS3Enabled } from "@core/lib/s3";
-import { describeRoute } from "hono-openapi";
+import { describeRoute, resolver } from "hono-openapi";
 import { ulid } from "ulid";
 import { z } from "zod";
 import "zod-openapi/extend";
-import { createSchema } from "zod-openapi";
 import { getImportFiles, sha256Hex } from "@peppol/data/imports/files";
 import { acceptImport, findImportByIdempotencyKey, type Import } from "@peppol/data/imports/imports";
 import { kickImportWorker } from "@peppol/data/imports/worker";
@@ -57,17 +56,14 @@ const importRequestSchema = z
       description: "Labels of the team to assign to every document of the import.",
     }),
   })
-  .strict();
+  .strict()
+  .openapi({ ref: "ImportRequest", description: "What to import and how, as JSON." });
 
-// The multipart body, written out in the document: the request part and the file part.
-// Its type and direction refer to components the responses already publish.
-const uploadBodySchema = createSchema(
-  z.object({
-    request: importRequestSchema.openapi({ description: "The import request, as JSON." }),
-    file: z.string().openapi({ format: "binary", description: "The PDF or XML file, at most 25 MB." }),
-  }),
-  { schemaType: "input" },
-).schema;
+// The multipart body for the document: the request part and the file part.
+const uploadBodySchema = z.object({
+  request: importRequestSchema,
+  file: z.string().openapi({ format: "binary", description: "The PDF or XML file, at most 25 MB." }),
+});
 
 /** Answer a repeated command with the response that accepted it. A deleted import stays deleted. */
 async function replay(c: Context, existing: Import, hash: string) {
@@ -150,7 +146,7 @@ server.post(
       required: true,
       content: {
         "multipart/form-data": {
-          schema: uploadBodySchema as Record<string, unknown>,
+          schema: resolver(uploadBodySchema),
           encoding: { request: { contentType: "application/json" } },
         },
       },

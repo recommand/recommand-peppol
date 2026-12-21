@@ -105,7 +105,7 @@ export const shipmentSchema = z
     }),
     actualDespatchDate: z.string().date().nullish().openapi({
       examples: ["2026-03-22"],
-      description: "The date the shipment left, as YYYY-MM-DD.",
+      description: "The date the shipment left.",
     }),
   })
   .openapi({ ref: "Shipment", description: "How the goods travel." });
@@ -186,7 +186,7 @@ const _despatchAdviceSchema = z.object({
   }),
   issueDate: z.string().date().openapi({
     examples: ["2026-03-22"],
-    description: "The date the despatch advice was issued, as YYYY-MM-DD.",
+    description: "The date the despatch advice was issued.",
   }),
   note: z.string().nullish().openapi({
     examples: ["Delivered to the loading dock"],

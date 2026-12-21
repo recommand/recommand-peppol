@@ -202,7 +202,7 @@ const _orderSchema = z.object({
   }),
   issueDate: z.string().date().openapi({
     examples: ["2026-03-20"],
-    description: "The date the order was issued, as YYYY-MM-DD.",
+    description: "The date the order was issued.",
   }),
   orderType: orderTypeSchema.nullish(),
   note: z.string().nullish().openapi({
@@ -217,7 +217,7 @@ const _orderSchema = z.object({
   validityEndDate: z.string().date().nullish().openapi({
     examples: ["2026-04-20"],
     description:
-      "The last date the seller can accept the order, as YYYY-MM-DD. Peppol recommends giving one.",
+      "The last date the seller can accept the order. Peppol recommends giving one.",
   }),
   quotationReference: z.string().nullish().openapi({
     examples: ["QT-2026-017"],

@@ -89,6 +89,9 @@ exports[`the MCP tools stay as models know them 1`] = `
             "frenchB2CPaymentReport",
             "frenchB2BiInvoiceReport",
             "frenchB2BiPaymentReport",
+            "order",
+            "orderResponse",
+            "despatchAdvice",
             "unknown",
           ],
           "type": "string",
@@ -432,6 +435,9 @@ exports[`the MCP tools stay as models know them 1`] = `
             "messageLevelResponse",
             "invoiceResponse",
             "frenchInvoicingCdar",
+            "order",
+            "orderResponse",
+            "despatchAdvice",
             "xml",
           ],
           "examples": [
@@ -463,7 +469,7 @@ exports[`the MCP tools stay as models know them 1`] = `
     "inputSchema": {
       "$defs": {
         "PDFGeneration": {
-          "description": "Optionally generate a PDF of the document and include it as an embedded attachment (also included in email attachments when email sending is enabled). Not supported for message level responses, French Invoicing CDAR messages, or raw XML documents.",
+          "description": "Optionally generate a PDF of the document and include it as an embedded attachment (also included in email attachments when email sending is enabled). Not supported for message level responses, French Invoicing CDAR messages, order responses, or raw XML documents.",
           "properties": {
             "enabled": {
               "default": false,
@@ -515,6 +521,9 @@ exports[`the MCP tools stay as models know them 1`] = `
             "messageLevelResponse",
             "invoiceResponse",
             "frenchInvoicingCdar",
+            "order",
+            "orderResponse",
+            "despatchAdvice",
             "xml",
           ],
           "examples": [

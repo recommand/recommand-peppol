@@ -120,7 +120,7 @@ const _orderResponseSchema = z.object({
   }),
   issueDate: z.string().date().openapi({
     examples: ["2026-03-21"],
-    description: "The date the response was issued, as YYYY-MM-DD.",
+    description: "The date the response was issued.",
   }),
   response: orderResponseValueSchema,
   note: z.string().nullish().openapi({
