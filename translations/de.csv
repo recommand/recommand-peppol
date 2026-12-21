@@ -1558,7 +1558,6 @@ Open verification,Verifizierung öffnen
 The company register does not list enterprise number {0} as an active company\, so we cannot check who represents it. A new company is listed from its start date: open this page again once it has started. If it has already started\, check that the enterprise number is correct.,Das Unternehmensregister führt die Unternehmensnummer {0} nicht als aktives Unternehmen\, daher können wir nicht prüfen\, wer es vertritt. Ein neues Unternehmen wird ab seinem Startdatum geführt: Öffnen Sie diese Seite erneut\, sobald es gestartet ist. Ist es bereits gestartet\, prüfen Sie bitte\, ob die Unternehmensnummer korrekt ist.
 Accept at least one document type,Akzeptieren Sie mindestens einen Dokumenttyp
 All supported types,Alle unterstützten Typen
-Choose a company and a file,Wählen Sie ein Unternehmen und eine Datei
 Completed,Abgeschlossen
 Delete import,Import löschen
 Delete inbound email address,Eingangs-E-Mail-Adresse löschen
@@ -1584,8 +1583,7 @@ Inbound email addresses,Eingangs-E-Mail-Adressen
 Load more,Mehr laden
 No business document was found in the files.,In den Dateien wurde kein Geschäftsdokument gefunden.
 No imports yet,Noch keine Importe
-No inbound email addresses,Keine Eingangs-E-Mail-Adressen
-Add an address to receive documents by email,Fügen Sie eine Adresse hinzu\, um Dokumente per E-Mail zu empfangen
+No inbound email addresses yet.,Noch keine Eingangs-E-Mail-Adressen.
 No results yet.,Noch keine Ergebnisse.
 None of the files can be read,Keine der Dateien kann gelesen werden
 One PDF or XML file of at most 25 MB.,Eine PDF- oder XML-Datei mit höchstens 25 MB.
@@ -1606,7 +1604,6 @@ The document is not of the expected type,Das Dokument hat nicht den erwarteten T
 The file cannot be read,Die Datei kann nicht gelesen werden
 The file is too large,Die Datei ist zu groß
 The file could not be downloaded: {0},Die Datei konnte nicht heruntergeladen werden: {0}
-The file could not be uploaded: {0},Die Datei konnte nicht hochgeladen werden: {0}
 The file was uploaded and is being processed,Die Datei wurde hochgeladen und wird verarbeitet
 The files are being processed. Results appear here as they are ready.,Die Dateien werden verarbeitet. Die Ergebnisse erscheinen hier\, sobald sie bereit sind.
 The import and its results are removed. The documents it produced stay.,Der Import und seine Ergebnisse werden entfernt. Die daraus erstellten Dokumente bleiben erhalten.
@@ -1646,3 +1643,8 @@ Inbound email,Eingehende E-Mail
 Order,Bestellung
 Order Response,Auftragsbestätigung
 Despatch Advice,Lieferschein
+is more than,ist größer als
+is at least,ist mindestens
+is less than,ist kleiner als
+is at most,ist höchstens
+includes,enthält den Text

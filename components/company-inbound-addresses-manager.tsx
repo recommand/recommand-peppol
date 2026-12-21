@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Inbox, Plus, Settings2, Trash2 } from "lucide-react";
+import { Copy, Settings2, Trash2 } from "lucide-react";
 import { AsyncButton } from "@core/components/async-button";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
+import { Section } from "@core/components/section";
 import { Button } from "@core/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
 import { Checkbox } from "@core/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@core/components/ui/popover";
 import { toast } from "@core/components/ui/sonner";
 import { Switch } from "@core/components/ui/switch";
 import { useHasPermission } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
+import { InlineList, InlineListItem } from "@peppol/components/companies/inline-list";
 import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
 import { type InboundAddress, jsonRequest, type Page, v2Request } from "@peppol/lib/client/intake";
 import { type IntakeDocumentType, useIntakeDocumentTypes } from "@peppol/lib/client/use-intake-document-types";
@@ -43,21 +44,6 @@ export function CompanyInboundAddressesManager({ companyId }: { companyId: strin
 
   if (!canRead) {
     return null;
-  }
-
-  if (addresses === null) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t`Inbound email addresses`}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center h-32">
-            <div className="text-center text-muted-foreground">{t`Loading...`}</div>
-          </div>
-        </CardContent>
-      </Card>
-    );
   }
 
   const run = async (action: () => Promise<unknown>, success: string) => {
@@ -98,111 +84,120 @@ export function CompanyInboundAddressesManager({ companyId }: { companyId: strin
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <CardTitle>{t`Inbound email addresses`}</CardTitle>
-            <CardDescription className="text-balance">
-              {t`Forward invoices, credit notes, orders and delivery notes to one of these addresses. The PDF and XML attachments are processed into incoming documents of this company.`}
-            </CardDescription>
-          </div>
-          {canManage && (
-            <AsyncButton size="sm" onClick={create}>
-              <Plus className="h-4 w-4" />
-              {t`Add Address`}
-            </AsyncButton>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {addresses.length === 0 && (
-          <div className="text-center py-8 text-muted-foreground">
-            <Inbox className="h-8 w-8 mx-auto mb-2 opacity-50" />
-            <p>{t`No inbound email addresses`}</p>
-            {canManage && <p className="text-sm">{t`Add an address to receive documents by email`}</p>}
-          </div>
-        )}
-        {addresses.map((address) => (
-          <div key={address.id} className="flex items-center justify-between p-3 border rounded-lg gap-4">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1">
-                <span className="font-medium truncate">{address.address}</span>
-                <Button variant="ghost" size="icon-sm" title={t`Copy`} onClick={() => copy(address.address)}>
-                  <Copy className="h-4 w-4" />
-                </Button>
-              </div>
-              <div className="text-xs text-muted-foreground flex flex-wrap gap-2 mt-1">
-                {!address.enabled && (
-                  <>
-                    <span>{t`Disabled`}</span>
-                    <span>•</span>
-                  </>
-                )}
-                <span>
-                  {address.acceptedTypes
-                    ? address.acceptedTypes.map((type) => getDocumentTypeLabel(t, type)).join(", ")
-                    : t`All supported types`}
+    <Section
+      title={t`Inbound email addresses`}
+      description={t`Forward invoices, credit notes, orders and delivery notes to one of these addresses. The PDF and XML attachments are processed into incoming documents of this company.`}
+      action={
+        canManage && (
+          <AsyncButton variant="outline" size="sm" onClick={create} disabled={addresses === null}>
+            {t`Add email address`}
+          </AsyncButton>
+        )
+      }
+    >
+      {addresses === null ? (
+        <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
+      ) : addresses.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t`No inbound email addresses yet.`}</p>
+      ) : (
+        <InlineList>
+          {addresses.map((address) => (
+            <InlineListItem key={address.id}>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div className="flex min-w-0 items-center gap-1">
+                  <span className="truncate text-sm" title={address.address}>
+                    {address.address}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => copy(address.address)}
+                    aria-label={t`Copy`}
+                    title={t`Copy`}
+                  >
+                    <Copy />
+                  </Button>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {[
+                    address.enabled ? null : t`Disabled`,
+                    address.acceptedTypes
+                      ? address.acceptedTypes.map((type) => getDocumentTypeLabel(t, type)).join(", ")
+                      : t`All supported types`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               </div>
-            </div>
-            {canManage && (
-              <div className="flex items-center gap-2 shrink-0">
-                <Switch
-                  checked={address.enabled}
-                  onCheckedChange={(enabled) => update(address, { enabled })}
-                  title={address.enabled ? t`Disable` : t`Enable`}
-                />
-                <Popover>
-                  <PopoverTrigger render={<Button variant="outline" size="sm" title={t`Accepted document types`} />}>
-                    <Settings2 className="h-4 w-4" />
-                  </PopoverTrigger>
-                  <PopoverContent className="w-72 space-y-2">
-                    <p className="text-sm font-medium">{t`Accepted document types`}</p>
-                    <label
-                      htmlFor={`accepted-${address.id}-all`}
-                      className="flex items-center gap-2 text-sm cursor-pointer"
+              {canManage && (
+                <div className="flex shrink-0 items-center gap-1">
+                  <Switch
+                    className="mr-2"
+                    checked={address.enabled}
+                    onCheckedChange={(enabled) => update(address, { enabled })}
+                    aria-label={address.enabled ? t`Disable` : t`Enable`}
+                    title={address.enabled ? t`Disable` : t`Enable`}
+                  />
+                  <Popover>
+                    <PopoverTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t`Accepted document types`}
+                          title={t`Accepted document types`}
+                        />
+                      }
                     >
-                      <Checkbox
-                        id={`accepted-${address.id}-all`}
-                        checked={address.acceptedTypes === null}
-                        disabled={documentTypes.length === 0}
-                        onCheckedChange={(checked) => toggleAll(address, checked === true)}
+                      <Settings2 />
+                    </PopoverTrigger>
+                    <PopoverContent className="w-72 space-y-2">
+                      <p className="text-sm font-medium">{t`Accepted document types`}</p>
+                      <label
+                        htmlFor={`accepted-${address.id}-all`}
+                        className="flex items-center gap-2 text-sm cursor-pointer"
+                      >
+                        <Checkbox
+                          id={`accepted-${address.id}-all`}
+                          checked={address.acceptedTypes === null}
+                          disabled={documentTypes.length === 0}
+                          onCheckedChange={(checked) => toggleAll(address, checked === true)}
+                        />
+                        {t`All supported types`}
+                      </label>
+                      <AcceptedTypeOptions
+                        address={address}
+                        types={documentTypes.filter((type) => type.aiIntake)}
+                        onToggle={toggleType}
                       />
-                      {t`All supported types`}
-                    </label>
-                    <AcceptedTypeOptions
-                      address={address}
-                      types={documentTypes.filter((type) => type.aiIntake)}
-                      onToggle={toggleType}
-                    />
-                    {documentTypes.some((type) => !type.aiIntake) && (
-                      <p className="text-xs text-muted-foreground pt-1">{t`XML only`}</p>
-                    )}
-                    <AcceptedTypeOptions
-                      address={address}
-                      types={documentTypes.filter((type) => !type.aiIntake)}
-                      onToggle={toggleType}
-                    />
-                  </PopoverContent>
-                </Popover>
-                <ConfirmDialog
-                  title={t`Delete inbound email address`}
-                  description={t`Email sent to this address is refused from now on. The address cannot be used again. Documents already received stay.`}
-                  confirmButtonText={t`Delete`}
-                  onConfirm={() => remove(address)}
-                  trigger={
-                    <Button variant="destructive" size="sm" title={t`Delete`}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  }
-                />
-              </div>
-            )}
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+                      {documentTypes.some((type) => !type.aiIntake) && (
+                        <p className="text-xs text-muted-foreground pt-1">{t`XML only`}</p>
+                      )}
+                      <AcceptedTypeOptions
+                        address={address}
+                        types={documentTypes.filter((type) => !type.aiIntake)}
+                        onToggle={toggleType}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <ConfirmDialog
+                    title={t`Delete inbound email address`}
+                    description={t`Email sent to this address is refused from now on. The address cannot be used again. Documents already received stay.`}
+                    confirmButtonText={t`Delete`}
+                    onConfirm={() => remove(address)}
+                    trigger={
+                      <Button variant="ghost-destructive" size="icon-sm" aria-label={t`Delete`} title={t`Delete`}>
+                        <Trash2 />
+                      </Button>
+                    }
+                  />
+                </div>
+              )}
+            </InlineListItem>
+          ))}
+        </InlineList>
+      )}
+    </Section>
   );
 }
 

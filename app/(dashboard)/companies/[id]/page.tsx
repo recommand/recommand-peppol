@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, useHasPermission } from "@core/hooks/user";
 import { Loader2, ArrowRight, Plug, Copy } from "lucide-react";
 import { FormDialog } from "@core/components/form-dialog";
 import { Section } from "@core/components/section";
@@ -27,6 +27,7 @@ import { StatusLabel, StatusPixel } from "@core/components/ui/status-pixel";
 import { DetailItem, DetailList } from "@core/components/detail-list";
 import { useIsPlayground } from "@peppol/lib/client/playgrounds";
 import { PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlement-ids";
+import { PEPPOL_PERMISSIONS } from "@peppol/lib/permission-ids";
 import { BUILT_IN_INTEGRATIONS, getBuiltInIntegration } from "@peppol/utils/integrations";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { cleanEnterpriseNumber, cleanVatNumber } from "@peppol/utils/util";
@@ -61,7 +62,7 @@ const entitlementsClient = rc<GetTeamEntitlements>("v1");
 
 type IntegrationsEntitlement = { allowed: boolean; message: string | null; actionUrl: string | null };
 
-const TABS = ["overview", "identifiers", "document-types", "integrations", "notifications"] as const;
+const TABS = ["overview", "identifiers", "document-types", "integrations", "inbound-email", "notifications"] as const;
 type Tab = (typeof TABS)[number];
 
 type Overview = {
@@ -88,6 +89,7 @@ export default function CompanyDetailPage() {
   const [overview, setOverview] = useState<Overview>({});
   const activeTeam = useActiveTeam();
   const isPlayground = useIsPlayground();
+  const canReadInboundAddresses = useHasPermission(PEPPOL_PERMISSIONS.INBOUND_ADDRESSES_READ);
   const settings = useTeamVerificationSettings();
   const capabilities = useReceivingCapabilities();
   const modeLabel = useCompanyModeLabel();
@@ -345,6 +347,11 @@ export default function CompanyDetailPage() {
           <TabsTrigger value="integrations" className="font-normal">
             {tabLabel(t`Integrations`, integrationsAvailable ? overview.integrations?.length : undefined)}
           </TabsTrigger>
+          {canReadInboundAddresses && (
+            <TabsTrigger value="inbound-email" className="font-normal">
+              {t`Inbound email`}
+            </TabsTrigger>
+          )}
           <TabsTrigger value="notifications" className="font-normal">
             {tabLabel(t`Notifications`, overview.notifications?.length)}
           </TabsTrigger>
@@ -601,6 +608,8 @@ export default function CompanyDetailPage() {
         {tab === "document-types" && activeTeam && (
           <CompanyDocumentTypesManager teamId={activeTeam.id} companyId={company.id} onChange={fetchOverview} />
         )}
+
+        {tab === "inbound-email" && <CompanyInboundAddressesManager companyId={company.id} />}
 
         {tab === "notifications" && activeTeam && (
           <CompanyNotificationsManager teamId={activeTeam.id} companyId={company.id} onChange={fetchOverview} />

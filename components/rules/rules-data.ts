@@ -182,11 +182,20 @@ export function describeCondition(
           return `${label} = ${value}`;
         case "neq":
           return `${label} ≠ ${value}`;
+        case "gt":
+          return `${label} > ${value}`;
+        case "gte":
+          return `${label} ≥ ${value}`;
+        case "lt":
+          return `${label} < ${value}`;
+        case "lte":
+          return `${label} ≤ ${value}`;
         case "in":
           return t`${label} in ${value}`;
         case "notIn":
           return t`${label} not in ${value}`;
         case "contains":
+        case "includes":
           return t`${label} contains ${value}`;
         case "exists":
           return row.value === false ? t`${label} is empty` : t`${label} is set`;

@@ -65,8 +65,6 @@ function withTransparentPage(html: string) {
   return html.includes("</head>") ? html.replace("</head>", `${TRANSPARENT_PAGE_STYLE}</head>`) : TRANSPARENT_PAGE_STYLE + html;
 }
 
-type ParsedParty = { name?: string | null } | null | undefined;
-
 function downloadBlob(blob: Blob, filename: string) {
   const url = window.URL.createObjectURL(blob);
   const link = window.document.createElement("a");
@@ -388,9 +386,7 @@ export default function DocumentDetailPage() {
   const failures = (doc.deliveries ?? []).filter((delivery) => delivery.status === "failed");
   const timeline = buildDocumentTimeline(doc, t);
 
-  const isSelfBilling = doc.type === "selfBillingInvoice" || doc.type === "selfBillingCreditNote";
-  const senderName = ((isSelfBilling ? parsed?.buyer : parsed?.seller) as ParsedParty)?.name;
-  const receiverName = ((isSelfBilling ? parsed?.seller : parsed?.buyer) as ParsedParty)?.name;
+  const { senderName, receiverName } = summary;
   const subtitle = [
     `${outgoing ? t`Outgoing` : t`Incoming`} ${typeLabel.toLowerCase()}`,
     senderName && receiverName ? t`${senderName} to ${receiverName}` : null,

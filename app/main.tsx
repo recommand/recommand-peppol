@@ -128,14 +128,6 @@ export default function Main({ children }: { children: React.ReactNode }) {
     });
 
     registerMenuItem({
-      id: "main.imports",
-      title: t`Imports`,
-      icon: FileUp,
-      href: "/imports",
-      requiredPermission: PEPPOL_PERMISSIONS.IMPORTS_READ,
-    });
-
-    registerMenuItem({
       id: "main.companies",
       title: t`Companies`,
       icon: Building2,

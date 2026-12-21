@@ -67,11 +67,13 @@ const PARTY_FIELDS: Record<string, { sender: PartyField; receiver: PartyField }>
 };
 
 /**
- * What the documents view shows of a document: its number, the other party and the
+ * What the documents view shows of a document: its number, the parties and the
  * amount.
  */
 export function getDocumentSummary(document: SummaryInput): {
   number: string | null;
+  senderName: string | null;
+  receiverName: string | null;
   counterpartyName: string | null;
   counterpartyAddress: string | null;
   counterparty: CounterpartyDetails;
@@ -105,6 +107,8 @@ export function getDocumentSummary(document: SummaryInput): {
       parsed?.orderResponseNumber ??
       parsed?.despatchAdviceNumber ??
       null,
+    senderName: sender?.name ?? null,
+    receiverName: receiver?.name ?? null,
     counterpartyName,
     counterpartyAddress,
     counterparty: {

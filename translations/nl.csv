@@ -1558,7 +1558,6 @@ Open verification,Verificatie openen
 The company register does not list enterprise number {0} as an active company\, so we cannot check who represents it. A new company is listed from its start date: open this page again once it has started. If it has already started\, check that the enterprise number is correct.,Het ondernemingsregister vermeldt ondernemingsnummer {0} niet als actief bedrijf\, waardoor we niet kunnen nagaan wie het vertegenwoordigt. Een nieuw bedrijf wordt vermeld vanaf zijn startdatum: open deze pagina opnieuw zodra het gestart is. Is het al gestart\, controleer dan of het ondernemingsnummer klopt.
 Accept at least one document type,Accepteer minstens één documenttype
 All supported types,Alle ondersteunde types
-Choose a company and a file,Kies een bedrijf en een bestand
 Completed,Voltooid
 Delete import,Import verwijderen
 Delete inbound email address,Inkomend e-mailadres verwijderen
@@ -1584,8 +1583,7 @@ Inbound email addresses,Inkomende e-mailadressen
 Load more,Meer laden
 No business document was found in the files.,Er is geen zakelijk document gevonden in de bestanden.
 No imports yet,Nog geen imports
-No inbound email addresses,Geen inkomende e-mailadressen
-Add an address to receive documents by email,Voeg een adres toe om documenten per e-mail te ontvangen
+No inbound email addresses yet.,Nog geen inkomende e-mailadressen.
 No results yet.,Nog geen resultaten.
 None of the files can be read,Geen enkel bestand kan gelezen worden
 One PDF or XML file of at most 25 MB.,Eén PDF- of XML-bestand van maximaal 25 MB.
@@ -1606,7 +1604,6 @@ The document is not of the expected type,Het document is niet van het verwachte 
 The file cannot be read,Het bestand kan niet gelezen worden
 The file is too large,Het bestand is te groot
 The file could not be downloaded: {0},Het bestand kon niet gedownload worden: {0}
-The file could not be uploaded: {0},Het bestand kon niet geüpload worden: {0}
 The file was uploaded and is being processed,Het bestand is geüpload en wordt verwerkt
 The files are being processed. Results appear here as they are ready.,De bestanden worden verwerkt. Resultaten verschijnen hier zodra ze klaar zijn.
 The import and its results are removed. The documents it produced stay.,De import en de resultaten ervan worden verwijderd. De documenten die eruit voortkwamen blijven bewaard.
@@ -1646,3 +1643,8 @@ Inbound email,Inkomende e-mail
 Order,Bestelling
 Order Response,Orderbevestiging
 Despatch Advice,Leverbon
+is more than,is meer dan
+is at least,is minstens
+is less than,is minder dan
+is at most,is hoogstens
+includes,bevat tekst

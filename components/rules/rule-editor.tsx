@@ -339,6 +339,16 @@ export function getOperatorLabel(operator: EventFieldOperator, t: ReturnType<typ
       return t`contains`;
     case "exists":
       return t`exists`;
+    case "gt":
+      return t`is more than`;
+    case "gte":
+      return t`is at least`;
+    case "lt":
+      return t`is less than`;
+    case "lte":
+      return t`is at most`;
+    case "includes":
+      return t`includes`;
   }
 }
 

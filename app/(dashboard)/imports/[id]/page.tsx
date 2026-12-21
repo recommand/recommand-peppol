@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Download, FileText, Loader2, Trash2 } from "lucide-react";
+import { Download, FileText, Loader2 } from "lucide-react";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { PageTemplate } from "@core/components/page-template";
+import { DateTime } from "@core/components/date-time";
+import { DetailItem, DetailList, DetailSection } from "@core/components/detail-list";
+import { Section } from "@core/components/section";
 import { Badge } from "@core/components/ui/badge";
 import { Button } from "@core/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@core/components/ui/card";
 import { StatusPixel } from "@core/components/ui/status-pixel";
 import { toast } from "@core/components/ui/sonner";
 import { useHasPermission } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
+import { InlineList, InlineListItem } from "@peppol/components/companies/inline-list";
 import { ImportStatusLabel } from "@peppol/components/imports/import-status";
 import {
   downloadImportFile,
@@ -28,8 +31,8 @@ const POLL_MS = 3000;
 function FailureDetails({ failure }: { failure: Failure }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-1">
-      <p className="font-medium">{failureLabel(t, failure.code)}</p>
+    <div className="flex min-w-0 flex-col gap-1">
+      <p className="text-sm font-medium">{failureLabel(t, failure.code)}</p>
       <p className="text-sm text-muted-foreground">{failure.message}</p>
       {failure.issues && failure.issues.length > 0 && (
         <ul className="list-disc ml-5 text-sm text-muted-foreground">
@@ -98,7 +101,7 @@ export default function ImportDetailPage() {
 
   if (!importRow) {
     return (
-      <PageTemplate breadcrumbs={[{ label: "Peppol" }, { label: t`Imports`, href: "/imports" }, { label: id ?? "" }]}>
+      <PageTemplate breadcrumbs={[{ label: t`Imports`, href: "/imports" }, { label: id ?? "" }]}>
         <div className="flex items-center justify-center py-8">
           {error ? <p className="text-muted-foreground">{error}</p> : <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />}
         </div>
@@ -109,136 +112,112 @@ export default function ImportDetailPage() {
   const source = importRow.source;
   return (
     <PageTemplate
-      breadcrumbs={[{ label: "Peppol" }, { label: t`Imports`, href: "/imports" }, { label: importRow.id }]}
-      buttons={
-        canDelete && finished
-          ? [
-              <ConfirmDialog
-                key="delete"
-                title={t`Delete import`}
-                description={t`The import and its results are removed. The documents it produced stay.`}
-                confirmButtonText={t`Delete`}
-                onConfirm={remove}
-                trigger={
-                  <Button variant="outline">
-                    <Trash2 className="h-4 w-4" />
-                    {t`Delete`}
-                  </Button>
-                }
-              />,
-            ]
-          : []
+      breadcrumbs={[{ label: t`Imports`, href: "/imports" }, { label: importRow.id }]}
+      controls={
+        canDelete &&
+        finished && (
+          <ConfirmDialog
+            title={t`Delete import`}
+            description={t`The import and its results are removed. The documents it produced stay.`}
+            confirmButtonText={t`Delete`}
+            onConfirm={remove}
+            trigger={<Button variant="outline">{t`Delete`}</Button>}
+          />
+        )
       }
     >
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>{t`Results`}</CardTitle>
-            <CardDescription>
-              {finished
-                ? t`Each result is one document, or the reason why no document was made.`
-                : t`The files are being processed. Results appear here as they are ready.`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {importRow.error && (
-              <div className="flex gap-3 rounded-lg border p-3">
-                <StatusPixel tone="attention" className="mt-1.5" />
-                <FailureDetails failure={importRow.error} />
-              </div>
-            )}
-            {results.length === 0 && !importRow.error && (
-              <p className="text-sm text-muted-foreground">
-                {finished ? t`No business document was found in the files.` : t`No results yet.`}
-              </p>
-            )}
-            {results.map((result) => (
-              <div key={result.id} className="flex gap-3 rounded-lg border p-3">
-                <StatusPixel tone={result.documentId ? "positive" : "attention"} className="mt-1.5" />
-                <div className="flex-1 space-y-2">
-                  {result.documentId ? (
-                    <Link to={`/transmitted-documents/${result.documentId}`} className="font-medium hover:underline">
-                      {t`View document`}
-                    </Link>
-                  ) : (
-                    result.error && <FailureDetails failure={result.error} />
-                  )}
-                  <div className="flex flex-wrap gap-1">
-                    {result.locations.map((location) => (
-                      <Badge key={location.fileId} variant="outline">
-                        <FileText />
-                        {fileName(location.fileId)}
-                        {location.role === "supporting" && ` (${t`supporting`})`}
-                      </Badge>
-                    ))}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <Section
+          title={t`Results`}
+          description={
+            finished
+              ? t`Each result is one document, or the reason why no document was made.`
+              : t`The files are being processed. Results appear here as they are ready.`
+          }
+          className="self-start"
+        >
+          {results.length === 0 && !importRow.error ? (
+            <p className="text-sm text-muted-foreground">
+              {finished ? t`No business document was found in the files.` : t`No results yet.`}
+            </p>
+          ) : (
+            <InlineList>
+              {importRow.error && (
+                <InlineListItem className="items-start justify-start gap-3">
+                  <StatusPixel tone="attention" className="mt-1.5" />
+                  <FailureDetails failure={importRow.error} />
+                </InlineListItem>
+              )}
+              {results.map((result) => (
+                <InlineListItem key={result.id} className="items-start justify-start gap-3">
+                  <StatusPixel tone={result.documentId ? "positive" : "attention"} className="mt-1.5" />
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    {result.documentId ? (
+                      <Link to={`/documents/${result.documentId}`} className="text-sm font-medium hover:underline">
+                        {t`View document`}
+                      </Link>
+                    ) : (
+                      result.error && <FailureDetails failure={result.error} />
+                    )}
+                    <div className="flex flex-wrap gap-1">
+                      {result.locations.map((location) => (
+                        <Badge key={location.fileId} variant="outline">
+                          <FileText />
+                          {fileName(location.fileId)}
+                          {location.role === "supporting" && ` (${t`supporting`})`}
+                        </Badge>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+                </InlineListItem>
+              ))}
+            </InlineList>
+          )}
+        </Section>
 
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t`Import`}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">{t`Status`}</span>
+        <aside className="flex min-w-0 flex-col gap-6">
+          <DetailSection title={t`Details`}>
+            <DetailList>
+              <DetailItem label={t`Status`}>
                 <ImportStatusLabel status={importRow.status} />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">{t`Received`}</span>
-                <span>{new Date(importRow.createdAt).toLocaleString()}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">{t`Source`}</span>
-                <span>{source.channel === "email" ? t`Email` : t`Upload`}</span>
-              </div>
+              </DetailItem>
+              <DetailItem label={t`Received`}>
+                <DateTime value={importRow.createdAt} format="dateTime" />
+              </DetailItem>
+              <DetailItem label={t`Source`}>{source.channel === "email" ? t`Email` : t`Upload`}</DetailItem>
               {source.channel === "email" && (
                 <>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-muted-foreground">{t`From`}</span>
-                    <span className="truncate">{source.from ?? "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-muted-foreground">{t`To`}</span>
-                    <span className="truncate">{source.to}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-muted-foreground">{t`Subject`}</span>
-                    <span className="truncate">{source.subject ?? "—"}</span>
-                  </div>
+                  <DetailItem label={t`From`}>{source.from ?? "—"}</DetailItem>
+                  <DetailItem label={t`To`}>{source.to}</DetailItem>
+                  <DetailItem label={t`Subject`}>{source.subject ?? "—"}</DetailItem>
                 </>
               )}
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">{t`Documents`}</span>
-                <span>{importRow.resultCounts.documents}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">{t`Failed`}</span>
-                <span>{importRow.resultCounts.failed}</span>
-              </div>
-            </CardContent>
-          </Card>
+              <DetailItem label={t`Documents`}>{importRow.resultCounts.documents}</DetailItem>
+              <DetailItem label={t`Failed`}>{importRow.resultCounts.failed}</DetailItem>
+            </DetailList>
+          </DetailSection>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t`Files`}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
+          <DetailSection title={t`Files`}>
+            <ul className="flex flex-col gap-1">
               {importRow.files.map((file) => (
-                <div key={file.id} className="flex items-center justify-between gap-2 text-sm">
-                  <span className="truncate">{file.filename}</span>
-                  <Button variant="ghost" size="icon" title={t`Download`} onClick={() => download(file)}>
-                    <Download className="h-4 w-4" />
+                <li key={file.id} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="truncate" title={file.filename}>
+                    {file.filename}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t`Download`}
+                    title={t`Download`}
+                    onClick={() => download(file)}
+                  >
+                    <Download />
                   </Button>
-                </div>
+                </li>
               ))}
-            </CardContent>
-          </Card>
-        </div>
+            </ul>
+          </DetailSection>
+        </aside>
       </div>
     </PageTemplate>
   );

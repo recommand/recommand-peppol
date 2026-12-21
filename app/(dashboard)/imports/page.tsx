@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { FileUp, Loader2, Mail, Upload } from "lucide-react";
+import { FileUp, Mail, Upload } from "lucide-react";
 import { PageTemplate } from "@core/components/page-template";
 import { DataTable } from "@core/components/data-table";
+import { DateTime } from "@core/components/date-time";
 import { ColumnHeader } from "@core/components/data-table/column-header";
 import { DataTableToolbar, type FilterConfig } from "@core/components/data-table/toolbar";
 import { Button } from "@core/components/ui/button";
@@ -107,7 +108,7 @@ export default function ImportsPage() {
         accessorKey: "createdAt",
         header: ({ column }) => <ColumnHeader column={column} title={t`Received`} />,
         meta: { label: t`Received`, cellClassName: "whitespace-nowrap" },
-        cell: ({ row }) => new Date(row.original.createdAt).toLocaleString(),
+        cell: ({ row }) => <DateTime value={row.original.createdAt} format="dateTime" />,
       },
       {
         accessorKey: "companyId",
@@ -123,7 +124,11 @@ export default function ImportsPage() {
           const { source } = row.original;
           return (
             <div className="flex items-center gap-2">
-              {source.channel === "email" ? <Mail className="h-4 w-4 shrink-0" /> : <Upload className="h-4 w-4 shrink-0" />}
+              {source.channel === "email" ? (
+                <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              ) : (
+                <Upload className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              )}
               <span className="truncate max-w-56">{source.channel === "email" ? (source.from ?? t`Email`) : t`Upload`}</span>
             </div>
           );
@@ -190,19 +195,17 @@ export default function ImportsPage() {
 
   return (
     <PageTemplate
-      breadcrumbs={[{ label: "Peppol" }, { label: t`Imports` }]}
+      breadcrumbs={[{ label: t`Imports` }]}
       description={t`Documents uploaded or received by email, and how they were processed into incoming documents.`}
-      buttons={
-        canUpload && companies
-          ? [
-              <UploadImportDialog
-                key="upload"
-                companies={companies}
-                defaultCompanyId={companyFilter.split(",")[0] || companies[0]?.id || null}
-                onUploaded={(created) => navigate(`/imports/${created.id}`)}
-              />,
-            ]
-          : []
+      controls={
+        canUpload &&
+        companies && (
+          <UploadImportDialog
+            companies={companies}
+            defaultCompanyId={companyFilter.split(",")[0] || companies[0]?.id || null}
+            onUploaded={(created) => navigate(`/imports/${created.id}`)}
+          />
+        )
       }
     >
       {!canRead ? (
@@ -211,11 +214,7 @@ export default function ImportsPage() {
             <EmptyTitle>{t`You do not have permission to see imports`}</EmptyTitle>
           </EmptyHeader>
         </Empty>
-      ) : isLoading || companies === null ? (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      ) : imports.length === 0 && columnFilters.length === 0 ? (
+      ) : !isLoading && companies !== null && imports.length === 0 && columnFilters.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -228,21 +227,24 @@ export default function ImportsPage() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="space-y-6">
+        <>
           <DataTableToolbar table={table} filterColumns={filterConfigs} />
           <DataTable
             columns={columns}
             table={table}
+            arrangement="edge"
             rowProps={(row) => ({ className: "cursor-pointer", onClick: () => navigate(`/imports/${row.original.id}`) })}
+            keyboardNavigation
+            isLoading={isLoading || companies === null}
           />
-          {nextCursor && (
+          {nextCursor && !isLoading && (
             <div className="flex justify-center">
               <Button variant="outline" onClick={() => load(nextCursor)}>
                 {t`Load more`}
               </Button>
             </div>
           )}
-        </div>
+        </>
       )}
     </PageTemplate>
   );
