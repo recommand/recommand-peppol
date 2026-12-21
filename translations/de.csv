@@ -1562,32 +1562,74 @@ Credit note · 1 line,Gutschrift · 1 Position
 In process,In Bearbeitung
 Incoming document,Eingehendes Dokument
 Invoice · 3 lines,Rechnung · 3 Positionen
-No simulations yet. Run one above to see what your integration receives.,Noch keine Simulationen. Führen Sie oben eine aus\, um zu sehen\, was Ihre Integration empfängt.
 Paid,Bezahlt
-Playground company,Playground-Unternehmen
-Playground data never reaches the Peppol network,Playground-Daten erreichen das Peppol-Netzwerk nie
 Recent simulations,Letzte Simulationen
 Run my rules and webhooks,Meine Regeln und Webhooks ausführen
 Run simulation,Simulation ausführen
 Running…,Läuft…
 Sample document,Beispieldokument
-Simulate what the network does to your integration\, without the network,Simulieren Sie\, was das Netzwerk mit Ihrer Integration macht\, ohne das Netzwerk
 Simulation ran: {0},Simulation ausgeführt: {0}
 The simulation failed.,Die Simulation ist fehlgeschlagen.
 This playground is connected to the Peppol test network\, where documents and responses come from real test access points. Simulations are only available in a playground that is not connected to the test network.,Dieser Playground ist mit dem Peppol-Testnetzwerk verbunden\, wo Dokumente und Antworten von echten Test-Access-Points kommen. Simulationen sind nur in einem Playground verfügbar\, der nicht mit dem Testnetzwerk verbunden ist.
 Under query,In Klärung
 for,für
-no events,keine Events
-rules and webhooks skipped,Regeln und Webhooks übersprungen
 Delivery outcome,Zustellergebnis
 Never confirmed,Nie bestätigt
 Outgoing document,Ausgehendes Dokument
 Refused by the access point,Vom Access Point abgelehnt
-The counterparty sends an invoice or credit note to your playground company. It arrives like one from the network and fires document.received.,Der Geschäftspartner sendet eine Rechnung oder Gutschrift an Ihr Playground-Unternehmen. Sie kommt wie ein Dokument aus dem Netzwerk an und löst document.received aus.
-Your customer answers your company's last delivered invoice with an Invoice Response in the status you pick.,Ihr Kunde beantwortet die zuletzt zugestellte Rechnung Ihres Unternehmens mit einer Rechnungsantwort im von Ihnen gewählten Status.
-Your playground company sends a document to the counterparty\, and its delivery ends the way you pick. A delivered or failed delivery fires document.delivery_status_changed.,Ihr Playground-Unternehmen sendet ein Dokument an den Geschäftspartner\, und die Zustellung endet so\, wie Sie es wählen. Eine erfolgreiche oder gescheiterte Zustellung löst document.delivery_status_changed aus.
-access point unreachable,Access Point nicht erreichbar
-for {0},für {0}
-never confirmed,nie bestätigt
 next send,nächster Versand
-refused by the access point,vom Access Point abgelehnt
+A supplier sends your company an invoice or credit note.,Ein Lieferant sendet Ihrem Unternehmen eine Rechnung oder Gutschrift.
+Delivered to the receiving access point,Dem empfangenden Access Point zugestellt
+Document accepted and sent to the counterparty,Dokument angenommen und an den Geschäftspartner gesendet
+Document over Peppol,Dokument über Peppol
+Document received from the counterparty,Dokument vom Geschäftspartner empfangen
+Invoice Response received from the customer,Rechnungsantwort vom Kunden empfangen
+Invoice or credit note,Rechnung oder Gutschrift
+New simulation,Neue Simulation
+No confirmation arrives in this simulation\, so the delivery stays pending.,In dieser Simulation trifft keine Bestätigung ein\, daher bleibt die Zustellung ausstehend.
+No delivery confirmation arrives\, so the delivery stays pending.,Es trifft keine Zustellbestätigung ein\, daher bleibt die Zustellung ausstehend.
+No scenarios found.,Keine Szenarien gefunden.
+No simulations yet. Run one to see what your integration receives.,Noch keine Simulationen. Führen Sie eine aus\, um zu sehen\, was Ihre Integration empfängt.
+Open answered invoice,Beantwortete Rechnung öffnen
+Responses,Antworten
+Rules and webhooks skipped,Regeln und Webhooks übersprungen
+Scenario,Szenario
+Search scenarios,Szenarien suchen
+Simulate what the Peppol network does\, and watch how your integration responds.,Simulieren Sie\, was das Peppol-Netzwerk tut\, und beobachten Sie\, wie Ihre Integration reagiert.
+Started,Gestartet
+Status {0}\, stored with the invoice it answers.,Status {0}\, bei der beantworteten Rechnung gespeichert.
+Status {0},Status {0}
+Stored as a sent document. It never leaves the playground.,Als gesendetes Dokument gespeichert. Es verlässt den Playground nie.
+Stored as an incoming document of {0}.,Als eingehendes Dokument von {0} gespeichert.
+That send is accepted\, and its delivery then fails.,Dieser Versand wird angenommen\, danach schlägt die Zustellung fehl.
+The receiving access point cannot be reached\, so the delivery fails.,Der empfangende Access Point ist nicht erreichbar\, daher schlägt die Zustellung fehl.
+The receiving access point confirms the delivery.,Der empfangende Access Point bestätigt die Zustellung.
+The receiving access point could not be reached.,Der empfangende Access Point war nicht erreichbar.
+The receiving access point refused the document.,Der empfangende Access Point hat das Dokument abgelehnt.
+The receiving access point refuses the document\, so the delivery fails.,Der empfangende Access Point lehnt das Dokument ab\, daher schlägt die Zustellung fehl.
+Waiting for a delivery confirmation,Warten auf eine Zustellbestätigung
+Waiting for the send of {0},Warten auf den Versand von {0}
+Waiting for your next send,Warten auf Ihren nächsten Versand
+You send a document and pick how its delivery ends.,Sie senden ein Dokument und wählen\, wie die Zustellung endet.
+Your customer answers the last invoice your company sent.,Ihr Kunde beantwortet die letzte Rechnung\, die Ihr Unternehmen gesendet hat.
+from,von
+to,an
+Could not load more simulations.,Weitere Simulationen konnten nicht geladen werden.
+Loading more...,Weitere werden geladen...
+The simulations could not be loaded.,Die Simulationen konnten nicht geladen werden.
+1 email,1 E-Mail
+1 rule ran,1 Regel ausgeführt
+1 webhook,1 Webhook
+Event payload,Ereignis-Payload
+No rule ran,Keine Regel ausgeführt
+None of your rules reacts to these events\, so nothing was sent. Add a rule with a webhook to receive them.,Keine Ihrer Regeln reagiert auf diese Ereignisse\, daher wurde nichts gesendet. Fügen Sie eine Regel mit einem Webhook hinzu\, um sie zu erhalten.
+Webhook body,Webhook-Body
+What the simulation set off could not be loaded.,Was die Simulation ausgelöst hat\, konnte nicht geladen werden.
+all delivered,alle zugestellt
+{0} emails,{0} E-Mails
+{0} failing,{0} fehlgeschlagen
+{0} pending,{0} ausstehend
+{0} rules ran,{0} Regeln ausgeführt
+{0} webhooks,{0} Webhooks
+View details,Details anzeigen
+delivered,zugestellt

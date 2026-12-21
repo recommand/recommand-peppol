@@ -1562,32 +1562,74 @@ Credit note · 1 line,Creditnota · 1 regel
 In process,In behandeling
 Incoming document,Inkomend document
 Invoice · 3 lines,Factuur · 3 regels
-No simulations yet. Run one above to see what your integration receives.,Nog geen simulaties. Voer er hierboven een uit om te zien wat je integratie ontvangt.
 Paid,Betaald
-Playground company,Playgroundbedrijf
-Playground data never reaches the Peppol network,Playgroundgegevens bereiken het Peppol-netwerk nooit
 Recent simulations,Recente simulaties
 Run my rules and webhooks,Mijn regels en webhooks uitvoeren
 Run simulation,Simulatie uitvoeren
 Running…,Bezig…
 Sample document,Voorbeelddocument
-Simulate what the network does to your integration\, without the network,Simuleer wat het netwerk met je integratie doet\, zonder het netwerk
 Simulation ran: {0},Simulatie uitgevoerd: {0}
 The simulation failed.,De simulatie is mislukt.
 This playground is connected to the Peppol test network\, where documents and responses come from real test access points. Simulations are only available in a playground that is not connected to the test network.,Deze playground is verbonden met het Peppol-testnetwerk\, waar documenten en antwoorden van echte test-access points komen. Simulaties zijn alleen beschikbaar in een playground die niet met het testnetwerk verbonden is.
 Under query,In vraag gesteld
 for,voor
-no events,geen events
-rules and webhooks skipped,regels en webhooks overgeslagen
 Delivery outcome,Afleveringsresultaat
 Never confirmed,Nooit bevestigd
 Outgoing document,Uitgaand document
 Refused by the access point,Geweigerd door het access point
-The counterparty sends an invoice or credit note to your playground company. It arrives like one from the network and fires document.received.,De tegenpartij stuurt een factuur of creditnota naar je playgroundbedrijf. Die komt binnen zoals een document van het netwerk en activeert document.received.
-Your customer answers your company's last delivered invoice with an Invoice Response in the status you pick.,Je klant beantwoordt de laatst afgeleverde factuur van je bedrijf met een factuurantwoord in de status die je kiest.
-Your playground company sends a document to the counterparty\, and its delivery ends the way you pick. A delivered or failed delivery fires document.delivery_status_changed.,Je playgroundbedrijf stuurt een document naar de tegenpartij\, en de aflevering loopt af zoals je kiest. Een geslaagde of mislukte aflevering activeert document.delivery_status_changed.
-access point unreachable,access point onbereikbaar
-for {0},voor {0}
-never confirmed,nooit bevestigd
 next send,volgende verzending
-refused by the access point,geweigerd door het access point
+A supplier sends your company an invoice or credit note.,Een leverancier stuurt je bedrijf een factuur of creditnota.
+Delivered to the receiving access point,Afgeleverd bij het ontvangende access point
+Document accepted and sent to the counterparty,Document aanvaard en naar de tegenpartij verzonden
+Document over Peppol,Document via Peppol
+Document received from the counterparty,Document ontvangen van de tegenpartij
+Invoice Response received from the customer,Factuurantwoord ontvangen van de klant
+Invoice or credit note,Factuur of creditnota
+New simulation,Nieuwe simulatie
+No confirmation arrives in this simulation\, so the delivery stays pending.,In deze simulatie komt er geen bevestiging\, dus de aflevering blijft in afwachting.
+No delivery confirmation arrives\, so the delivery stays pending.,Er komt geen afleveringsbevestiging\, dus de aflevering blijft in afwachting.
+No scenarios found.,Geen scenario's gevonden.
+No simulations yet. Run one to see what your integration receives.,Nog geen simulaties. Voer er een uit om te zien wat je integratie ontvangt.
+Open answered invoice,Beantwoorde factuur openen
+Responses,Antwoorden
+Rules and webhooks skipped,Regels en webhooks overgeslagen
+Scenario,Scenario
+Search scenarios,Scenario's zoeken
+Simulate what the Peppol network does\, and watch how your integration responds.,Simuleer wat het Peppol-netwerk doet\, en bekijk hoe je integratie reageert.
+Started,Gestart
+Status {0}\, stored with the invoice it answers.,Status {0}\, opgeslagen bij de factuur die het beantwoordt.
+Status {0},Status {0}
+Stored as a sent document. It never leaves the playground.,Opgeslagen als verzonden document. Het verlaat de playground nooit.
+Stored as an incoming document of {0}.,Opgeslagen als inkomend document van {0}.
+That send is accepted\, and its delivery then fails.,Die verzending wordt aanvaard\, waarna de aflevering mislukt.
+The receiving access point cannot be reached\, so the delivery fails.,Het ontvangende access point is onbereikbaar\, dus de aflevering mislukt.
+The receiving access point confirms the delivery.,Het ontvangende access point bevestigt de aflevering.
+The receiving access point could not be reached.,Het ontvangende access point was onbereikbaar.
+The receiving access point refused the document.,Het ontvangende access point heeft het document geweigerd.
+The receiving access point refuses the document\, so the delivery fails.,Het ontvangende access point weigert het document\, dus de aflevering mislukt.
+Waiting for a delivery confirmation,Wacht op een afleveringsbevestiging
+Waiting for the send of {0},Wacht op de verzending van {0}
+Waiting for your next send,Wacht op je volgende verzending
+You send a document and pick how its delivery ends.,Je verstuurt een document en kiest hoe de aflevering afloopt.
+Your customer answers the last invoice your company sent.,Je klant beantwoordt de laatste factuur die je bedrijf verzond.
+from,van
+to,aan
+Could not load more simulations.,Meer simulaties laden is mislukt.
+Loading more...,Meer laden...
+The simulations could not be loaded.,De simulaties konden niet worden geladen.
+1 email,1 e-mail
+1 rule ran,1 regel uitgevoerd
+1 webhook,1 webhook
+Event payload,Payload van de gebeurtenis
+No rule ran,Geen regel uitgevoerd
+None of your rules reacts to these events\, so nothing was sent. Add a rule with a webhook to receive them.,Geen van je regels reageert op deze gebeurtenissen\, dus er is niets verzonden. Voeg een regel met een webhook toe om ze te ontvangen.
+Webhook body,Body van de webhook
+What the simulation set off could not be loaded.,Wat de simulatie in gang zette\, kon niet worden geladen.
+all delivered,alles afgeleverd
+{0} emails,{0} e-mails
+{0} failing,{0} mislukt
+{0} pending,{0} in afwachting
+{0} rules ran,{0} regels uitgevoerd
+{0} webhooks,{0} webhooks
+View details,Details bekijken
+delivered,afgeleverd
