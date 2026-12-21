@@ -58,10 +58,60 @@ function counterpartyParty(name: string, address: string) {
   };
 }
 
+type SampleLine = {
+  name: string;
+  quantity: string;
+  unitCode: string;
+  netPriceAmount: string;
+  vat: { category: string; percentage: string };
+};
+
+/**
+ * What a sample bills, by the company's role in it. A document a supplier sends the
+ * company and one the company sends a customer are about different things and are
+ * numbered apart, so the two are not mistaken for each other in a list of documents.
+ */
+const SAMPLE_CONTENT: Record<
+  "buyer" | "seller",
+  { numberPrefix: string; lines: SampleLine[]; creditNote: { note: string; lines: SampleLine[] } }
+> = {
+  // A supplier bills the company for supplies, and credits the ones it took back.
+  buyer: {
+    numberPrefix: "SIM-IN",
+    lines: [
+      { name: "Bread flour, 25 kg", quantity: "10", unitCode: "C62", netPriceAmount: "32.00", vat: { category: "S", percentage: "6.00" } },
+      { name: "Baking paper, roll", quantity: "20", unitCode: "C62", netPriceAmount: "31.50", vat: { category: "S", percentage: "21.00" } },
+      { name: "Delivery", quantity: "1", unitCode: "C62", netPriceAmount: "80.00", vat: { category: "S", percentage: "21.00" } },
+    ],
+    creditNote: {
+      note: "Credit for the returned baking paper.",
+      lines: [
+        { name: "Baking paper, roll", quantity: "20", unitCode: "C62", netPriceAmount: "31.50", vat: { category: "S", percentage: "21.00" } },
+      ],
+    },
+  },
+  // The company bills a customer for workshops, and credits the one that was cancelled.
+  seller: {
+    numberPrefix: "SIM-OUT",
+    lines: [
+      { name: "Workshop, half day", quantity: "2", unitCode: "C62", netPriceAmount: "450.00", vat: { category: "S", percentage: "21.00" } },
+      { name: "Course handbook", quantity: "12", unitCode: "C62", netPriceAmount: "18.50", vat: { category: "S", percentage: "6.00" } },
+      { name: "Travel costs", quantity: "1", unitCode: "C62", netPriceAmount: "65.00", vat: { category: "S", percentage: "21.00" } },
+    ],
+    creditNote: {
+      note: "Credit for the cancelled second workshop.",
+      lines: [
+        { name: "Workshop, half day", quantity: "1", unitCode: "C62", netPriceAmount: "450.00", vat: { category: "S", percentage: "21.00" } },
+      ],
+    },
+  },
+};
+
 /**
  * A realistic Peppol BIS Billing 3.0 UBL document between one of the team's companies
  * and a simulated counterparty. The company is the buyer of a document a supplier
- * sends it, and the seller of one it sends to a customer.
+ * sends it, and the seller of one it sends to a customer; the two bill different
+ * things.
  */
 export function buildSampleDocument(
   key: SampleDocumentKey,
@@ -69,7 +119,8 @@ export function buildSampleDocument(
 ): { xml: string; docTypeId: string; processId: string } {
   const issueDate = new Date();
   const dueDate = new Date(issueDate.getTime() + 30 * 24 * 60 * 60 * 1000);
-  const number = `SIM-${ulid().slice(-8)}`;
+  const content = SAMPLE_CONTENT[context.companyRole];
+  const number = `${content.numberPrefix}-${ulid().slice(-8)}`;
   const party =
     context.companyRole === "buyer"
       ? {
@@ -81,11 +132,6 @@ export function buildSampleDocument(
           seller: companyParty(context.company, context.company.vatNumber ?? simulatedVatNumber(context.senderId)),
           buyer: counterpartyParty("Simulated Customer BV", context.receiverId),
         };
-  const lines = [
-    { name: "Bread flour, 25 kg", quantity: "10", unitCode: "C62", netPriceAmount: "32.00", vat: { category: "S", percentage: "6.00" } },
-    { name: "Baking paper, roll", quantity: "20", unitCode: "C62", netPriceAmount: "31.50", vat: { category: "S", percentage: "21.00" } },
-    { name: "Delivery", quantity: "1", unitCode: "C62", netPriceAmount: "80.00", vat: { category: "S", percentage: "21.00" } },
-  ];
   const encodeContext = {
     senderAddress: context.senderId,
     recipientAddress: context.receiverId,
@@ -99,8 +145,8 @@ export function buildSampleDocument(
       issueDate: isoDate(issueDate),
       currency: "EUR",
       ...party,
-      note: "Credit for the returned baking paper.",
-      lines: [lines[1]],
+      note: content.creditNote.note,
+      lines: content.creditNote.lines,
     });
     return {
       xml: peppolUblBis3CreditnoteCodec.encode(creditNote, encodeContext),
@@ -116,7 +162,7 @@ export function buildSampleDocument(
     currency: "EUR",
     ...party,
     paymentMeans: [{ paymentMethod: "credit_transfer", reference: number, iban: "BE68539007547034" }],
-    lines,
+    lines: content.lines,
   });
   return {
     xml: peppolUblBis3InvoiceCodec.encode(invoice, encodeContext),

@@ -66,6 +66,33 @@ describe("sample documents", () => {
     const built = buildSampleDocument("creditNote", { ...addresses, company: buyer, companyRole: "buyer" });
     expect(detectPeppolCodec(built.xml)?.key).toBe(peppolUblBis3CreditnoteCodec.key);
   });
+
+  // A received sample and a sent one sit in the same list of documents, so they bill
+  // different things under different numbers.
+  it.each([
+    ["invoice", peppolUblBis3InvoiceCodec, "invoiceNumber"],
+    ["creditNote", peppolUblBis3CreditnoteCodec, "creditNoteNumber"],
+  ] as const)("are a different %s when the company receives it than when it sends it", (key, codec, numberField) => {
+    const received = codec.decode(
+      buildSampleDocument(key, { ...addresses, company: buyer, companyRole: "buyer" }).xml,
+    ) as any;
+    const sent = codec.decode(
+      buildSampleDocument(key, {
+        senderId: "0208:0999000030",
+        receiverId: "0208:0750000040",
+        company: buyer,
+        companyRole: "seller",
+      }).xml,
+    ) as any;
+
+    expect(received[numberField]).toMatch(/^SIM-IN-/);
+    expect(sent[numberField]).toMatch(/^SIM-OUT-/);
+    const names = (document: any) => document.lines.map((line: any) => line.name);
+    expect(names(received).filter((name: string) => names(sent).includes(name))).toEqual([]);
+    expect(received.totals.payableAmount).not.toBe(sent.totals.payableAmount);
+    expect(received.lines).toHaveLength(key === "invoice" ? 3 : 1);
+    expect(sent.lines).toHaveLength(key === "invoice" ? 3 : 1);
+  });
 });
 
 describe("a simulated Invoice Response", () => {
