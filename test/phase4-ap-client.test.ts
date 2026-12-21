@@ -40,6 +40,92 @@ describe("sendAs4", () => {
     expect(result.outcomeUnknown).toBe(true);
   });
 
+  it("reports the receiving access point's refusal with its reason", async () => {
+    answer(
+      Response.json({
+        overallSuccess: false,
+        sendingResult: "AS4_ERROR_MESSAGE_RECEIVED",
+        as4MessageId: "msg-1",
+        as4ResponseErrors: [
+          {
+            errorCode: "EBMS:0004",
+            severity: "failure",
+            shortDescription: "Other",
+            errorDetails:
+              "[BR-SBDH-1]-The value of the SBDH element Receiver/Identifier SHALL match the Party/EndpointID element value of the receiver party.",
+            refToMessageInError: "msg-1",
+          },
+        ],
+      })
+    );
+    const result = await send();
+    expect(result.ok).toBe(false);
+    expect(result.outcomeUnknown).toBeUndefined();
+    expect(result.sendingException).toEqual({
+      message:
+        "The receiving access point refused it: [BR-SBDH-1]-The value of the SBDH element Receiver/Identifier SHALL match the Party/EndpointID element value of the receiver party. (EBMS:0004)",
+      category: "recipient_rejected",
+    });
+  });
+
+  it("reports a refusal without a reason as a refusal", async () => {
+    answer(
+      Response.json({
+        overallSuccess: false,
+        sendingResult: "AS4_ERROR_MESSAGE_RECEIVED",
+        as4ResponseErrors: [{}],
+      })
+    );
+    const result = await send();
+    expect(result.outcomeUnknown).toBeUndefined();
+    expect(result.sendingException?.message).toBe(
+      "The receiving access point refused it without giving a reason."
+    );
+  });
+
+  it("leaves an AS4 error about another message unknown", async () => {
+    answer(
+      Response.json({
+        overallSuccess: false,
+        sendingResult: "AS4_ERROR_MESSAGE_RECEIVED",
+        as4MessageId: "msg-1",
+        as4ResponseErrors: [{ errorCode: "EBMS:0004", refToMessageInError: "msg-2" }],
+      })
+    );
+    const result = await send();
+    expect(result.outcomeUnknown).toBe(true);
+    expect(result.sendingException).toBeUndefined();
+  });
+
+  it("names only the failures when the reply also holds warnings", async () => {
+    answer(
+      Response.json({
+        overallSuccess: false,
+        sendingResult: "AS4_ERROR_MESSAGE_RECEIVED",
+        as4ResponseErrors: [
+          { errorCode: "EBMS:0004", severity: "warning", description: "Ignored header" },
+          { errorCode: "EBMS:0010", severity: "failure", description: "Payload rejected" },
+        ],
+      })
+    );
+    expect((await send()).sendingException?.message).toBe(
+      "The receiving access point refused it: Payload rejected (EBMS:0010)"
+    );
+  });
+
+  it("shortens a very long reason", async () => {
+    answer(
+      Response.json({
+        overallSuccess: false,
+        sendingResult: "AS4_ERROR_MESSAGE_RECEIVED",
+        as4ResponseErrors: [{ errorDetails: "x".repeat(5000) }],
+      })
+    );
+    const message = (await send()).sendingException?.message ?? "";
+    expect(message.length).toBeLessThan(1100);
+    expect(message.endsWith("…")).toBe(true);
+  });
+
   it("reports a request the access point refused as refused", async () => {
     answer(new Response("Bad request", { status: 400 }));
     expect((await send()).outcomeUnknown).toBeUndefined();
