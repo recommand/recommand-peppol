@@ -229,13 +229,40 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
     await seedKey("key_none", []);
     const { default: peppol } = await import("../../index");
     const routes = [...new Set(peppol.routes.filter((route) => route.method !== "ALL").map((route) => `${route.method} ${route.path}`))];
+    // The v2 routes find the team through the import, file or company the request names, and check the request
+    // first, so they get existing ids and valid requests
+    await pool.query(
+      `INSERT INTO peppol_imports (id, team_id, company_id, channel, source, status)
+       VALUES ('imp_sweep', $1, $2, 'api', '{"channel":"api","requestId":"req_sweep"}', 'completed')`,
+      [TEAM_ID, COMPANY_ID]
+    );
+    await pool.query(
+      `INSERT INTO peppol_files (id, team_id, company_id, import_id, filename, media_type, size, sha256, s3_key, provenance)
+       VALUES ('file_sweep', $1, $2, 'imp_sweep', 'invoice.xml', 'application/xml', 1, 'x', 'sweep/key', '{"kind":"source"}')`,
+      [TEAM_ID, COMPANY_ID]
+    );
+    const upload = () => {
+      const form = new FormData();
+      form.append("request", new Blob([JSON.stringify({ companyId: COMPANY_ID })], { type: "application/json" }));
+      form.append("file", new File(["<Invoice/>"], "invoice.xml", { type: "application/xml" }));
+      return form;
+    };
     const open = await Promise.all(routes.map(async (route) => {
       const [method, path] = route.split(" ") as [string, string];
-      const response = await peppol.request(path.replace(":teamId", TEAM_ID).replace(":companyId", COMPANY_ID).replace(/:\w+/g, "unknown"), {
-        body: ["DELETE", "GET"].includes(method) ? undefined : "{}",
-        headers: { ...basic("key_none", "secret_key_none"), "Content-Type": "application/json" },
-        method,
-      });
+      const isUpload = route === "POST /v2/imports";
+      const response = await peppol.request(
+        path
+          .replace(":teamId", TEAM_ID)
+          .replace(":companyId", COMPANY_ID)
+          .replace("/v2/imports/:id", "/v2/imports/imp_sweep")
+          .replace("/v2/files/:id", "/v2/files/file_sweep")
+          .replace(/:\w+/g, "unknown"),
+        {
+          body: ["DELETE", "GET"].includes(method) ? undefined : isUpload ? upload() : method === "PATCH" && path.startsWith("/v2/") ? '{"enabled":true}' : "{}",
+          headers: { ...basic("key_none", "secret_key_none"), ...(isUpload ? {} : { "Content-Type": "application/json" }) },
+          method,
+        }
+      );
       const body = await response.json().catch(() => null);
 
       // The v2 routes answer with a problem, whose code is `forbidden`
@@ -243,8 +270,6 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
     }));
     // Routes without team data: they serve no team, or only what the team may use
     expect([...new Set(open.filter((route) => route !== null))].toSorted()).toEqual([
-      // The v2 routes that name an import or a file take its team from it, so an unknown one is not found
-      "DELETE /v2/imports/:id",
       "GET /:teamId/entitlements",
       "GET /:teamId/playground",
       "GET /:teamId/team-extension",
@@ -255,13 +280,7 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
       "GET /mcp/downloads/:token",
       "GET /playgrounds/current",
       "GET /receivingCapabilities",
-      "GET /v2/files/:id",
-      "GET /v2/files/:id/content",
-      "GET /v2/imports/:id",
-      "GET /v2/imports/:id/results",
       "GET /vat-lookup",
-      // Refuses the empty body first
-      "PATCH /v2/companies/:companyId/email/inbound-addresses/:addressId",
       "POST /:teamId/verify",
       "POST /companies/verification/:companyVerificationLogId/continue",
       "POST /companies/verification/:companyVerificationLogId/forward",
@@ -279,8 +298,6 @@ describe.skipIf(!testDatabaseUrl)("permissions on Peppol routes against PostgreS
       "POST /playgrounds",
       "POST /search-peppol-directory",
       "POST /searchPeppolDirectory",
-      // Reads the company from the form, which this body lacks
-      "POST /v2/imports",
       "POST /verify",
       "POST /verify-document-support",
       "POST /verifyDocumentSupport",
