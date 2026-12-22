@@ -11,6 +11,10 @@ type Insert = {
 const inserts: Insert[] = [];
 
 const transaction = {
+  // The team is new, so it has no roles yet
+  select() {
+    return { from: () => ({ where: async () => [] }) };
+  },
   insert(table: unknown) {
     return {
       values(values: unknown) {
@@ -41,7 +45,7 @@ const transaction = {
           };
         }
 
-        return Promise.resolve();
+        return Object.assign(Promise.resolve(), { onConflictDoNothing: async () => undefined });
       },
     };
   },
