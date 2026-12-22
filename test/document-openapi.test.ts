@@ -103,3 +103,13 @@ test("a response publishes the enums the API may add to as open, while a request
     "anyOf",
   );
 });
+
+test("send leaves the profile out of raw XML, which keeps its doc type id", async () => {
+  const { default: api } = await import("../api/send-document");
+  const { components } = await generateSpecs(api);
+  const xml = components?.schemas?.XMLSendDocumentRequest as { properties?: Record<string, unknown> };
+  expect(xml?.properties).not.toHaveProperty("documentProfile");
+  expect(xml?.properties).toHaveProperty("doctypeId");
+  const invoice = components?.schemas?.InvoiceSendDocumentRequest as { properties?: Record<string, unknown> };
+  expect(invoice?.properties).toHaveProperty("documentProfile");
+});

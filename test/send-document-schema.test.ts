@@ -54,4 +54,32 @@ describe("send document schema", () => {
     expect(issue?.code).toBe("invalid_union_discriminator");
     expect(issue?.path).toEqual(["documentType"]);
   });
+
+  it("refuses a profile for raw XML, which already is one format", () => {
+    const result = sendDocumentSchema.safeParse({
+      document: "<Invoice/>",
+      documentProfile: "en16931-ubl",
+      documentType: DocumentType.XML,
+      recipient: "0208:1012081766",
+    });
+
+    expect(result.success).toBe(false);
+    const issues = result.success ? [] : result.error.issues;
+    expect(issues).toContainEqual(expect.objectContaining({
+      message: "Raw XML cannot be converted to another profile.",
+      path: ["documentProfile"],
+    }));
+  });
+
+  it("keeps the doc type id of raw XML", () => {
+    const doctypeId = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0::2.1";
+    const result = sendDocumentSchema.safeParse({
+      doctypeId,
+      document: "<Invoice/>",
+      documentType: DocumentType.XML,
+      recipient: "0208:1012081766",
+    });
+
+    expect(result.success && result.data.doctypeId).toBe(doctypeId);
+  });
 });

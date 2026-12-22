@@ -109,14 +109,18 @@ export function documentRequestSchema<
   base: Base,
   types: Types,
   componentSuffix: string,
-  /** Fields of `base` a document type documents differently, such as its own profiles. */
+  /**
+   * Fields of `base` a document type documents differently, such as its own profiles,
+   * or `undefined` for a field it doesn't take.
+   */
   perType?: (type: Types[number]) => Partial<Base>,
 ) {
   const variants = types.map((type) =>
     z
       .object({
-        ...base,
-        ...perType?.(type),
+        ...Object.fromEntries(
+          Object.entries({ ...base, ...perType?.(type) }).filter(([, field]) => field !== undefined),
+        ),
         documentType: z.literal(type).openapi({
           description: "The type of document.",
           examples: [type],
@@ -146,7 +150,7 @@ export const visualPdfSchema = z.literal("pdf").optional().openapi({
 export const documentProfilesGuide = "https://docs.recommand.eu/docs/document-profiles";
 
 const peppolProfileDescription =
-  `Require this profile for the Peppol recipient. Omit for automatic selection. Cannot be combined with doctypeId or raw XML. See ${documentProfilesGuide}.`;
+  `Require this profile for the Peppol recipient. Omit for automatic selection. Cannot be combined with doctypeId. See ${documentProfilesGuide}.`;
 
 export const sendDocumentBaseShape = {
   documentProfile: peppolProfileSchema.optional().openapi({
@@ -237,8 +241,9 @@ const sendRequest = documentRequestSchema(
   sendDocumentBaseShape,
   documentTypeSchema.options,
   "SendDocumentRequest",
-  // Raw XML takes no profile, so it keeps the shared list and its description.
-  (type) => type === DocumentType.XML ? {} : {
+  // Raw XML already is one format and can't be converted to another profile, so its
+  // variant leaves the field out. A request that sets one anyway is refused below.
+  (type) => type === DocumentType.XML ? { documentProfile: undefined } : {
     documentProfile: documentTypeProfileSchema("peppolSend", type)
       .optional()
       .openapi({ description: peppolProfileDescription }),
@@ -248,6 +253,17 @@ const sendRequest = documentRequestSchema(
 export const sendDocumentSchema = z.preprocess((value, ctx) => {
   if (value && typeof value === "object" && "format" in value) {
     ctx.addIssue({ code: "custom", path: ["format"], message: "Use documentProfile for Peppol or email.format for a visual PDF." });
+  }
+
+  if (
+    value &&
+    typeof value === "object" &&
+    "documentType" in value &&
+    value.documentType === DocumentType.XML &&
+    "documentProfile" in value &&
+    value.documentProfile !== undefined
+  ) {
+    ctx.addIssue({ code: "custom", path: ["documentProfile"], message: "Raw XML cannot be converted to another profile." });
   }
   return value;
 }, sendRequest) as z.ZodEffects<typeof sendRequest, z.output<typeof sendRequest>, z.input<typeof sendRequest>>;
