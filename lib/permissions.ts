@@ -1,4 +1,4 @@
-import { memberPermission, registerPermission } from "@core/lib/permissions";
+import { getRolePermissions, memberPermission, registerPermission, registerStartingRole } from "@core/lib/permissions";
 
 /** The kind of resource a permission's `ResourceScope` lists when a grant is limited to some of the team's companies. */
 export const COMPANY_RESOURCE_SCOPE_TYPE = "exchange.company";
@@ -68,3 +68,54 @@ const COMPANY_SCOPED_PERMISSION_GROUPS = ["companies", "document_types", "docume
     })
   )
 );
+
+// The roles a new team starts with. A team gets its own copies and can change them, so a permission
+// added here later reaches new teams only: an existing team's roles stay as the team left them.
+const OPERATOR_PERMISSIONS = [
+  "core.rules.write",
+  "exchange.companies.write",
+  "exchange.customers.write",
+  "exchange.document_types.write",
+  "exchange.documents.export",
+  "exchange.documents.generate",
+  "exchange.documents.mark_as_read",
+  "exchange.documents.send",
+  "exchange.documents.write",
+  "exchange.identifiers.write",
+  "exchange.labels.write",
+  "exchange.notification_email_addresses.write",
+  "exchange.reporting.write",
+  "exchange.suppliers.write",
+  "exchange.webhooks.write",
+];
+
+/** Every permission that only lets its holder look, whichever package registers it. */
+const readPermissionIds = () => getRolePermissions().map((permission) => permission.id).filter((id) => id.endsWith(".read"));
+
+registerStartingRole({
+  description: "Can see everything in the team and change nothing.",
+  key: "reader",
+  position: 10,
+  name: "Reader",
+  get permissionIds() {
+    return readPermissionIds();
+  },
+});
+registerStartingRole({
+  description: "Does the daily work: sends and handles documents and keeps companies, customers and suppliers up to date. Can't delete anything.",
+  key: "operator",
+  position: 20,
+  name: "Operator",
+  get permissionIds() {
+    return [...readPermissionIds(), ...OPERATOR_PERMISSIONS];
+  },
+});
+registerStartingRole({
+  description: "Can do everything a role allows, including deleting.",
+  hasEveryPermission: true,
+  isGivenToCreator: true,
+  key: "administrator",
+  position: 30,
+  name: "Administrator",
+  permissionIds: [],
+});
