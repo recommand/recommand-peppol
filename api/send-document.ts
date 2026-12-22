@@ -1,6 +1,7 @@
 import {
   describeErrorResponse,
   describeSuccessResponse,
+  openEnum,
 } from "@core/lib/api-docs";
 import {
   describeIdempotencyConflictResponse,
@@ -87,8 +88,8 @@ const sendDocumentResponse = z.object({
 
 const sendDocumentFailureResponse = z.object({
   deliveryFailure: z.object({
-    category: deliveryFailureCategorySchema.openapi({ examples: ["validation"] }),
-    channel: deliveryChannelSchema.openapi({
+    category: openEnum(deliveryFailureCategorySchema).openapi({ examples: ["validation"] }),
+    channel: openEnum(deliveryChannelSchema).openapi({
       description: "The channel whose failure the category describes.",
       examples: ["peppol"],
     }),
