@@ -51,7 +51,7 @@ describe("authentication middlewares", () => {
     );
 
     expect(paths["/{companyId}/send"]?.post?.responses?.[401]).toMatchObject({
-      description: "Unauthorized, or this team cannot exchange documents",
+      description: "Unauthorized\n\nThis team cannot exchange documents",
     });
   });
 
