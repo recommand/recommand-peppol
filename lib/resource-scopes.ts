@@ -8,5 +8,6 @@ registerResourceScopeType({
   id: COMPANY_RESOURCE_SCOPE_TYPE,
   listResources: async (teamId) => (await getCompanies(teamId)).map(({ id, name }) => ({ id, name })),
   name: "Companies",
+  notLimitedLabel: "Not restricted by the company selection",
   readPermissionId: "exchange.companies.read",
 });
