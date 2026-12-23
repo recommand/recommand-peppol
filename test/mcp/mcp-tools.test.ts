@@ -1,5 +1,5 @@
 import { expect, mock, test } from "bun:test";
-import { loadMcpTools } from "./utils/mcp";
+import { loadMcpTools } from "../utils/mcp";
 
 // Only the tools' definitions are read, never the database
 mock.module("@recommand/db", () => ({ db: {} }));

@@ -410,7 +410,7 @@ export type IntegrationSupportedAuthContext = {
 
 // Core's requireAuth needs a user, which an integration token doesn't have, so any verified credential passes here
 export function requireIntegrationSupportedAuth() {
-  return createMiddleware<IntegrationSupportedAuthContext>(async (c, next) => {
+  const middleware = createMiddleware<IntegrationSupportedAuthContext>(async (c, next) => {
     const session = await verifySession(c, integrationSupportedAuthExtensions);
     if (!session) {
       await audit(c, {
@@ -432,6 +432,8 @@ export function requireIntegrationSupportedAuth() {
 
     await next();
   });
+
+  return describeMiddleware(middleware, { responses: unauthorizedResponse });
 }
 
 type ResourceTeamLookup = {

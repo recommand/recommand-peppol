@@ -6,6 +6,7 @@ import {
   describeErrorResponse,
   describeSuccessResponse,
   describeValidationErrorResponse,
+  openEnum,
 } from "@core/lib/api-docs";
 import { audit } from "@core/lib/audit";
 import {
@@ -74,7 +75,7 @@ export const frenchReportingDeclarantResponse = z
       description:
         "Whether reports are currently accepted. A suspended registration keeps its registered state but refuses reports with a 400 until support re-enables it.",
     }),
-    state: zodFrReportingDeclarantStates.openapi({
+    state: openEnum(zodFrReportingDeclarantStates).openapi({
       description:
         "`pending` while the registration is being completed, `registered` once reports can be submitted, `blocked` when the registration needs support.",
     }),

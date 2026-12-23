@@ -84,3 +84,32 @@ test("ParseResponse covers every parseable document type", async () => {
     "#/components/schemas/BillingParsedDocumentProfile",
   );
 });
+
+test("a response publishes the enums the API may add to as open, while a request and the format that tells responses apart keep them closed", async () => {
+  const { default: generate } = await import("../api/generate-document");
+  const { default: parse } = await import("../api/parse-document");
+  const generated = await generateSpecs(generate);
+  const parsed = await generateSpecs(parse);
+  const open = (name: string) => ({ anyOf: [{ $ref: `#/components/schemas/${name}` }, { type: "string" as const }] });
+
+  expect(parsed.components?.schemas?.InvoiceParseResponse?.properties?.format).toEqual(open("ParsedDocumentFormat"));
+  expect(parsed.components?.schemas?.InvoiceParseResponse?.properties?.documentProfile).toMatchObject({
+    anyOf: [...open("BillingParsedDocumentProfile").anyOf, { type: "null" }],
+  });
+  expect(generated.components?.schemas?.XMLGenerateResponse?.properties?.format).toEqual({
+    $ref: "#/components/schemas/GeneratedXMLFormat",
+  });
+  expect(JSON.stringify(generated.components?.schemas?.InvoiceGenerateRequest?.properties?.documentProfile)).not.toContain(
+    "anyOf",
+  );
+});
+
+test("send leaves the profile out of raw XML, which keeps its doc type id", async () => {
+  const { default: api } = await import("../api/send-document");
+  const { components } = await generateSpecs(api);
+  const xml = components?.schemas?.XMLSendDocumentRequest as { properties?: Record<string, unknown> };
+  expect(xml?.properties).not.toHaveProperty("documentProfile");
+  expect(xml?.properties).toHaveProperty("doctypeId");
+  const invoice = components?.schemas?.InvoiceSendDocumentRequest as { properties?: Record<string, unknown> };
+  expect(invoice?.properties).toHaveProperty("documentProfile");
+});
