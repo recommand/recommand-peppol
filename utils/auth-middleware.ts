@@ -15,16 +15,19 @@ import {
   type TeamAccessOptions,
 } from "@core/lib/auth-middleware";
 import { presentsBearerToken, presentsOAuthAccessToken, setBearerChallenge } from "@core/lib/oauth/bearer";
+import type { ScopedResource } from "@core/lib/permissions";
+import { resourceScopeCovers, ALL_RESOURCE_SCOPE } from "@core/lib/permissions";
 import { hasRequestPermission, requirePermission as requireTeamPermission } from "@core/lib/permissions/permission-middleware";
 import { verifySession, type SessionVerificationExtension } from "@core/lib/session";
 import { getCompanyById, type Company } from "@peppol/data/companies";
 import { getCustomerTeamId } from "@peppol/data/customers";
 import { verifyIntegrationJwt } from "@peppol/data/integrations/auth";
 import { getLabelTeamId } from "@peppol/data/labels";
+import { COMPANY_RESOURCE_SCOPE_TYPE } from "@peppol/lib/permissions";
 import { getSupplierTeamId } from "@peppol/data/suppliers";
 import { getExtendedTeam, type ExtendedTeam } from "@peppol/data/teams";
-import { getTransmittedDocumentTeamId } from "@peppol/data/transmitted-documents";
-import { getWebhookById } from "@peppol/data/webhooks";
+import { getTransmittedDocumentCompanyId, getTransmittedDocumentTeamId } from "@peppol/data/transmitted-documents";
+import { getWebhook, getWebhookById } from "@peppol/data/webhooks";
 import { checkPeppolEntitlement, checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlements";
 import { actionFailure } from "@recommand/lib/utils";
 import type { Context } from "hono";
@@ -240,14 +243,88 @@ const integrationSupportedAuthExtensions: SessionVerificationExtension[] = [
 // Only integrationSupportedAuthExtensions authenticate as an extension without a user
 const isIntegrationToken = (c: Context) => c.get("authenticationMethod") === "extension" && !c.get("user")?.id;
 
+/** A company, as the resource a grant's `ResourceScope` lists. */
+export const companyResource = (companyId: string | null | undefined): ScopedResource | null =>
+  companyId ? { id: companyId, type: COMPANY_RESOURCE_SCOPE_TYPE } : null;
+
+/** Names the company a request acts on, for a credential that holds the route's permission for some companies only. */
+export type CompanyResolver = {
+  /**
+   * The company of what the path names. `null` when that doesn't exist or belongs to the whole team,
+   * which no such credential reaches, and `undefined` when the path names nothing.
+   */
+  find: (c: Context) => Promise<string | null | undefined> | string | null | undefined;
+  /**
+   * The route's answer when what the path names doesn't exist. A company, document or webhook out of
+   * the credential's reach gets the same answer, so the credential can't tell that it exists.
+   */
+  notFound: (c: Context) => Promise<Response> | Response;
+};
+
+const notFound = (message: string) => (c: Context) => c.json(actionFailure(message), 404);
+
+/** The company the path names: the one `requireCompanyAccess` loaded, or else its `companyId` parameter. */
+export const pathCompany: CompanyResolver = {
+  find: (c) => c.get("company")?.id ?? c.req.param("companyId"),
+  notFound: notFound("Company not found"),
+};
+
+/** The company of the document the path names by its `documentId`. */
+export const documentCompany: CompanyResolver = {
+  find: async (c) => {
+    const documentId = c.req.param("documentId");
+    const teamId = c.get("team")?.id;
+
+    return documentId && teamId ? ((await getTransmittedDocumentCompanyId(teamId, documentId)) ?? null) : undefined;
+  },
+  notFound: notFound("Document not found"),
+};
+
+/** The company of the webhook the path names by its `webhookId`, or `null` for a webhook of the whole team. */
+export const webhookCompany: CompanyResolver = {
+  find: async (c) => {
+    const webhookId = c.req.param("webhookId");
+    const teamId = c.get("team")?.id;
+
+    return webhookId && teamId ? ((await getWebhook(teamId, webhookId))?.companyId ?? null) : undefined;
+  },
+  notFound: notFound("Webhook not found"),
+};
+
+export type PermissionOptions = {
+  /**
+   * The company a credential must reach when it holds the permission for some companies only: by
+   * default the one the path names. `filtered` is for a route that narrows what it returns or changes
+   * to the companies in reach itself, with `narrowToReachableCompanies` or `reachesCompany`. A route
+   * that names no company and doesn't filter needs the permission for the whole team.
+   */
+  company?: "filtered" | CompanyResolver;
+};
+
 /**
- * Core's `requirePermission`, except that an integration token passes. It carries no user to hold
- * permissions: it acts for an integration the team set up, and keeps the access it has always had.
+ * Core's `requirePermission`, checked for the company the request acts on, except that an integration
+ * token passes. It carries no user to hold permissions: it acts for an integration the team set up, and
+ * keeps the access it has always had.
  */
-export const requirePermission = (permissionId: string) => {
-  const check = requireTeamPermission(permissionId);
+export const requirePermission = (permissionId: string, options: PermissionOptions = {}) => {
+  const company = options.company ?? pathCompany;
+  const check = requireTeamPermission(
+    permissionId,
+    company === "filtered"
+      ? { resource: "filtered" }
+      : {
+          notFound: company.notFound,
+          resource: async (c) => {
+            const companyId = await company.find(c);
+
+            return companyId === undefined ? undefined : companyResource(companyId);
+          },
+        }
+  );
   const middleware = createMiddleware<AuthenticatedUserContext>(async (c, next) => {
     if (isIntegrationToken(c)) {
+      c.set("resourceScope", ALL_RESOURCE_SCOPE);
+
       return next();
     }
 
@@ -258,16 +335,68 @@ export const requirePermission = (permissionId: string) => {
   return Object.assign(middleware, check);
 };
 
-/** Whether the request holds the team permission. An integration token holds them all, as `requirePermission` lets it through. */
+/**
+ * Whether the request holds the team permission for the company the path names, or, on a path that
+ * names none, for the whole team. An integration token holds them all, as `requirePermission` lets it through.
+ */
 export const holdsPermission = async <E extends AuthenticatedUserContext>(c: Context<E>, permissionId: string) =>
-  isIntegrationToken(c) || hasRequestPermission(c, permissionId);
+  isIntegrationToken(c) || hasRequestPermission(c, permissionId, companyResource(await pathCompany.find(c)));
+
+/**
+ * Whether the request reaches the company with the permission its route required. `null` stands for
+ * what belongs to the whole team, such as a webhook for every company, which only a credential that
+ * holds the permission for the whole team reaches.
+ */
+export const reachesCompany = (c: Context, companyId: string | null | undefined): boolean =>
+  resourceScopeCovers(c.get("resourceScope") ?? null, companyResource(companyId));
+
+/**
+ * The companies the request reaches with the permission its route required, or `null` when it
+ * reaches every company of the team. Throws on a route that required no permission, rather than
+ * take a request nothing was checked for as one that reaches them all.
+ */
+export const reachableCompanyIds = (c: Context): string[] | null => {
+  const resourceScope = c.get("resourceScope");
+  if (!resourceScope) {
+    throw new Error("No permission was required, so the companies in reach are unknown");
+  }
+
+  if (resourceScope.access === "all") {
+    return null;
+  }
+
+  return resourceScope.resourceType === COMPANY_RESOURCE_SCOPE_TYPE ? resourceScope.resourceIds : [];
+};
+
+/**
+ * The companies a route narrows to: the ones the request asked for, which must all be in reach, or
+ * else every company in reach. Without `companyIds`, nothing narrows: the request asked for none
+ * and reaches the whole team. Asking for a company out of reach is refused, never left out silently.
+ */
+export const narrowToReachableCompanies = (
+  c: Context,
+  requestedCompanyIds?: string[]
+): { allowed: true; companyIds: string[] | undefined } | { allowed: false } => {
+  const reachable = reachableCompanyIds(c);
+  if (!reachable) {
+    return { allowed: true, companyIds: requestedCompanyIds };
+  }
+
+  if (!requestedCompanyIds) {
+    return { allowed: true, companyIds: reachable };
+  }
+
+  return requestedCompanyIds.every((companyId) => reachable.includes(companyId))
+    ? { allowed: true, companyIds: requestedCompanyIds }
+    : { allowed: false };
+};
 
 /**
  * `requirePermission` for the requests `applies` picks out; the others pass without it. It adds nothing
  * to the OpenAPI description, so the operation describes when it applies.
  */
-export const requirePermissionWhen = (permissionId: string, applies: (c: Context) => Promise<boolean>) => {
-  const check = requirePermission(permissionId);
+export const requirePermissionWhen = (permissionId: string, applies: (c: Context) => Promise<boolean>, options: PermissionOptions = {}) => {
+  const check = requirePermission(permissionId, options);
 
   return createMiddleware<AuthenticatedUserContext>(async (c, next) => (await applies(c)) ? check(c, next) : next());
 };

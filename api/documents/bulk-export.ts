@@ -1,6 +1,6 @@
 import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { getTransmittedDocumentsByIds } from "@peppol/data/transmitted-documents";
-import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, reachableCompanyIds } from "@peppol/utils/auth-middleware";
 import { Server, type Context } from "@recommand/lib/api";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { actionFailure } from "@recommand/lib/utils";
@@ -40,14 +40,14 @@ const _bulkExport = server.post(
   "/:teamId/documents/bulk-export",
   requireIntegrationSupportedTeamAccess(),
   requireDocumentAccess(),
-  requirePermission("exchange.documents.export"),
+  requirePermission("exchange.documents.export", { company: "filtered" }),
   describeRoute({ hide: true }),
   zodValidator("param", bulkExportParamSchema),
   zodValidator("json", bulkExportJsonBodySchema),
   async (c: BulkExportContext) => {
     try {
       const { documentIds, outputType, generatePdf } = c.req.valid("json");
-      const documents = await getTransmittedDocumentsByIds(c.var.team.id, documentIds);
+      const documents = await getTransmittedDocumentsByIds(c.var.team.id, documentIds, reachableCompanyIds(c) ?? undefined);
 
       if (documents.length === 0) {
         return c.json(actionFailure("No documents found"), 400);

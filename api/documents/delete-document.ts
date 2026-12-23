@@ -1,4 +1,4 @@
-import { requireDocumentAccess, requirePermission, requireTeamAccess } from "@peppol/utils/auth-middleware";
+import { requireDocumentAccess, requirePermission, requireTeamAccess, documentCompany } from "@peppol/utils/auth-middleware";
 import { Server, type Context } from "@recommand/lib/api";
 import { z } from "zod";
 import "zod-openapi/extend";
@@ -47,7 +47,7 @@ const _deleteTransmittedDocumentMinimal = server.delete(
     "/documents/:documentId",
     requireTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.delete"),
+    requirePermission("exchange.documents.delete", { company: documentCompany }),
     deleteTransmittedDocumentRouteDescription,
     zodValidator("param", deleteTransmittedDocumentParamSchema),
     _deleteTransmittedDocumentImplementation,
@@ -57,7 +57,7 @@ const _deleteTransmittedDocument = server.delete(
     "/:teamId/documents/:documentId",
     requireTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.delete"),
+    requirePermission("exchange.documents.delete", { company: documentCompany }),
     describeRoute({hide: true}),
     zodValidator("param", deleteTransmittedDocumentParamSchemaWithTeamId),
     _deleteTransmittedDocumentImplementation,

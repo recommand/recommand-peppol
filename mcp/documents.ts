@@ -6,6 +6,7 @@ import { transmittedDocumentFilters } from "@peppol/api/documents/shared";
 import { withDocumentDeliveries } from "@peppol/data/deliveries";
 import { withFrenchReportingStatus } from "@peppol/data/fr-reporting-submissions";
 import { resolveDocumentParsedWithAttachments } from "@peppol/data/offload/storage";
+import { reachableCompanyIds, reachesCompany, requireCompanyReach } from "@peppol/mcp/resource-scope";
 import { getTransmittedDocument, getTransmittedDocuments, markDocumentsAsRead } from "@peppol/data/transmitted-documents";
 import { checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlements";
 import { documentDetails } from "@peppol/mcp/document-details";
@@ -88,15 +89,25 @@ registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
   description:
     "Find documents the team's companies sent or received: invoices, credit notes and other Peppol documents. Filter by direction, type, company, label, date, delivery status or unread ones (the inbox), or search by number, name or Peppol ID. Returns a summary per document, with an `appUrl` that opens it in the app; use get_document for one document's full contents and delivery details.",
-  handler: async ({ team }, { companyId, deliveryStatus, direction, from, labelId, limit, page, search, to, type, unreadOnly }) => {
+  handler: async (context, { companyId, deliveryStatus, direction, from, labelId, limit, page, search, to, type, unreadOnly }) => {
+    const { team } = context;
     await requireDocumentAccess(team);
     // The inbox holds received documents only, whether or not sent ones were marked as read
     if (unreadOnly && direction === "outgoing") {
       throw new McpToolError("Only received documents are in the inbox: leave `direction` out, or set it to `incoming`.", "invalid_input");
     }
 
+    if (companyId) {
+      requireCompanyReach(context, "exchange.documents.read", companyId);
+    }
+    // Without a company named, only the documents of the companies the permission reaches
+    const companyIds = companyId ? [companyId] : (reachableCompanyIds(context, "exchange.documents.read") ?? undefined);
+    if (companyIds?.length === 0) {
+      return { documents: [], pagination: { limit, page, total: 0, totalPages: 0 } };
+    }
+
     const { documents, total } = await getTransmittedDocuments(team.id, {
-      companyId: companyId ? [companyId] : undefined,
+      companyId: companyIds,
       deliveryStatus,
       direction: unreadOnly ? "incoming" : direction,
       excludeAttachments: true,
@@ -152,6 +163,7 @@ registerTool({
   }),
   name: "search_documents",
   permissions: ["exchange.documents.read"],
+  resourceScoped: true,
   title: "Search documents",
 });
 
@@ -159,10 +171,12 @@ registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
   description:
     "Get one document by ID: its contents (lines, totals, parties, payment details), and for a sent document whether it was delivered, and why not if a delivery failed. A long document's lines come a page at a time: `linePagination` says how many there are. `appUrl` opens the document in the app, for the user to look at it there: it opens in the team they have selected in the app, so tell them which team it's in when they use more than one.",
-  handler: async ({ team }, { documentId, limit, page }) => {
+  handler: async (context, { documentId, limit, page }) => {
+    const { team } = context;
     await requireDocumentAccess(team);
     const document = await getTransmittedDocument(team.id, documentId);
-    if (!document) {
+    // A document of a company out of reach answers as one that doesn't exist
+    if (!document || !reachesCompany(context, "exchange.documents.read", document.companyId)) {
       throw new McpToolError(`There's no document ${documentId} in this team.`, "not_found");
     }
 
@@ -195,6 +209,7 @@ registerTool({
   }),
   name: "get_document",
   permissions: ["exchange.documents.read"],
+  resourceScoped: true,
   title: "Get a document",
 });
 
@@ -203,14 +218,18 @@ registerTool({
   annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: false, readOnlyHint: false },
   description:
     "Mark documents as read, received and sent ones alike, or as unread with `read: false`. A received document marked as read leaves the inbox, and marking it as unread puts it back. Reading a document with the other tools doesn't mark it: do it once the user is done with it.",
-  handler: async ({ team }, { documentIds, read }) => {
+  handler: async (context, { documentIds, read }) => {
+    const { team } = context;
     await requireDocumentAccess(team);
     try {
-      // None of them is marked when one isn't the team's
-      await markDocumentsAsRead(team.id, documentIds, read);
+      // None of them is marked when one isn't the team's, or is of a company the permission doesn't reach
+      await markDocumentsAsRead(team.id, documentIds, read, reachableCompanyIds(context, "exchange.documents.mark_as_read") ?? undefined);
     } catch (error) {
       if (error instanceof Error && error.message === "Document not found") {
-        throw new McpToolError("Not every one of these documents is in this team, so none was marked. Check their IDs with search_documents.", "not_found");
+        throw new McpToolError(
+          "Not every one of these documents is in this team and within this connection's reach, so none was marked. Check their IDs with search_documents.",
+          "not_found"
+        );
       }
 
       throw error;
@@ -228,5 +247,6 @@ registerTool({
   }),
   name: "mark_documents_read",
   permissions: ["exchange.documents.mark_as_read"],
+  resourceScoped: true,
   title: "Mark documents as read",
 });

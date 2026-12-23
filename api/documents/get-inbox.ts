@@ -9,10 +9,11 @@ import {
     getInbox,
 } from "@peppol/data/transmitted-documents";
 import {
-    describeErrorResponse,
-    describeSuccessResponse,
+  describeErrorResponse,
+  describeSuccessResponse,
+  outsideResourceScope,
 } from "@core/lib/api-docs";
-import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, narrowToReachableCompanies } from "@peppol/utils/auth-middleware";
 import { transmittedDocumentResponse } from "./shared";
 import { withDocumentDeliveries } from "@peppol/data/deliveries";
 
@@ -50,7 +51,7 @@ const _getInboxMinimal = server.get(
     "/inbox",
     requireIntegrationSupportedTeamAccess({ documentTeamHeader: true }),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: "filtered" }),
     getInboxRouteDescription,
     zodValidator("query", getInboxQuerySchema),
     _getInboxImplementation,
@@ -60,7 +61,7 @@ const _getInbox = server.get(
     "/:teamId/inbox",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: "filtered" }),
     describeRoute({hide: true}),
     zodValidator("query", getInboxQuerySchema),
     zodValidator("param", z.object({
@@ -74,7 +75,12 @@ const _getInbox = server.get(
 async function _getInboxImplementation(c: GetInboxContext) {
     try {
         const { companyId } = c.req.valid("query");
-        const documents = await withDocumentDeliveries(await getInbox(c.var.team.id, companyId));
+        const companies = narrowToReachableCompanies(c, companyId ? [companyId] : undefined);
+        if (!companies.allowed) {
+            return c.json(outsideResourceScope("exchange.documents.read"), 403);
+        }
+
+        const documents = await withDocumentDeliveries(await getInbox(c.var.team.id, companies.companyIds));
         return c.json(actionSuccess({ documents }));
     } catch (error) {
         return c.json(actionFailure("Failed to fetch inbox documents"), 500);

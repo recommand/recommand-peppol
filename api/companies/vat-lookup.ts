@@ -66,7 +66,8 @@ const _vatLookup = server.get(
 const _vatLookupWithTeamId = server.get(
     "/:teamId/vat-lookup",
     requireIntegrationSupportedTeamAccess(),
-    requirePermission("exchange.companies.read"),
+    // The register is public, so the lookup reads nothing of the team: any holder passes, whichever companies it reaches
+    requirePermission("exchange.companies.read", { company: "filtered" }),
     describeRoute({
         deprecated: true,
         hide: true,

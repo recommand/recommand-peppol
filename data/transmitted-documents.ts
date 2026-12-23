@@ -646,9 +646,17 @@ export async function getTransmittedDocumentsFeed(
   };
 }
 
+/**
+ * Narrows a query to the documents of `companyIds`, for a credential that reaches some of the
+ * team's companies only. Without them, nothing narrows: the caller reaches the whole team.
+ */
+const withinCompanies = (companyIds: string[] | undefined): SQL[] =>
+  companyIds ? [inArray(transmittedDocuments.companyId, companyIds)] : [];
+
 export async function getTransmittedDocumentsByIds(
   teamId: string,
-  documentIds: string[]
+  documentIds: string[],
+  companyIds?: string[]
 ): Promise<PublicTransmittedDocumentWithLabels[]> {
   const uniqueDocumentIds = [...new Set(documentIds)];
 
@@ -662,7 +670,8 @@ export async function getTransmittedDocumentsByIds(
     .where(
       and(
         eq(transmittedDocuments.teamId, teamId),
-        inArray(transmittedDocuments.id, uniqueDocumentIds)
+        inArray(transmittedDocuments.id, uniqueDocumentIds),
+        ...withinCompanies(companyIds)
       )
     )
     .orderBy(desc(transmittedDocuments.createdAt));
@@ -703,7 +712,8 @@ export async function deleteTransmittedDocument(
 
 export async function deleteTransmittedDocuments(
   teamId: string,
-  documentIds: string[]
+  documentIds: string[],
+  companyIds?: string[]
 ): Promise<void> {
   const uniqueDocumentIds = [...new Set(documentIds)];
 
@@ -711,13 +721,15 @@ export async function deleteTransmittedDocuments(
     return;
   }
 
+  // A document of a company out of reach counts as not found, so nothing is deleted
   const existingDocuments = await db
     .select(offloadedDocumentSelect)
     .from(transmittedDocuments)
     .where(
       and(
         eq(transmittedDocuments.teamId, teamId),
-        inArray(transmittedDocuments.id, uniqueDocumentIds)
+        inArray(transmittedDocuments.id, uniqueDocumentIds),
+        ...withinCompanies(companyIds)
       )
     );
 
@@ -756,18 +768,15 @@ export async function deleteAllTransmittedDocuments(
 
 export async function getInbox(
   teamId: string,
-  companyId?: string
+  companyIds?: string[]
 ): Promise<InboxTransmittedDocument[]> {
   // Build the where clause
   const whereClause = [
     eq(transmittedDocuments.teamId, teamId),
     eq(transmittedDocuments.direction, "incoming"),
-    isNull(transmittedDocuments.readAt)
+    isNull(transmittedDocuments.readAt),
+    ...withinCompanies(companyIds),
   ];
-
-  if (companyId) {
-    whereClause.push(eq(transmittedDocuments.companyId, companyId));
-  }
 
   const documents = await db
     .select({
@@ -815,7 +824,8 @@ export async function markAsRead(teamId: string, documentId: string, read: boole
 export async function markDocumentsAsRead(
   teamId: string,
   documentIds: string[],
-  read: boolean = true
+  read: boolean = true,
+  companyIds?: string[]
 ): Promise<void> {
   const uniqueDocumentIds = [...new Set(documentIds)];
 
@@ -823,13 +833,15 @@ export async function markDocumentsAsRead(
     return;
   }
 
+  // A document of a company out of reach counts as not found, so nothing is changed
   const existingDocuments = await db
     .select({ id: transmittedDocuments.id })
     .from(transmittedDocuments)
     .where(
       and(
         eq(transmittedDocuments.teamId, teamId),
-        inArray(transmittedDocuments.id, uniqueDocumentIds)
+        inArray(transmittedDocuments.id, uniqueDocumentIds),
+        ...withinCompanies(companyIds)
       )
     );
 
@@ -877,6 +889,15 @@ export async function getTransmittedDocument(
   };
 }
 
+/** The company a team's document belongs to, for checking that a credential limited to some companies reaches it. */
+export async function getTransmittedDocumentCompanyId(teamId: string, documentId: string): Promise<string | undefined> {
+  return await db
+    .select({ companyId: transmittedDocuments.companyId })
+    .from(transmittedDocuments)
+    .where(and(eq(transmittedDocuments.id, documentId), eq(transmittedDocuments.teamId, teamId)))
+    .then((rows) => rows[0]?.companyId);
+}
+
 /** The team a document belongs to, for finding the team a request acts in. */
 export async function getTransmittedDocumentTeamId(documentId: string): Promise<string | undefined> {
   return await db
@@ -890,12 +911,14 @@ export async function getAllTransmittedDocumentsInRange(
   teamId: string,
   from: Date,
   to: Date,
-  direction?: "incoming" | "outgoing"
+  direction?: "incoming" | "outgoing",
+  companyIds?: string[]
 ): Promise<PublicTransmittedDocumentWithLabels[]> {
   const whereClause = [
     eq(transmittedDocuments.teamId, teamId),
     gte(transmittedDocuments.createdAt, from),
     lt(transmittedDocuments.createdAt, to),
+    ...withinCompanies(companyIds),
   ];
 
   if (direction) {

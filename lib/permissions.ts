@@ -1,5 +1,13 @@
 import { memberPermission, registerPermission } from "@core/lib/permissions";
 
+/** The kind of resource a permission's `ResourceScope` lists when a grant is limited to some of the team's companies. */
+export const COMPANY_RESOURCE_SCOPE_TYPE = "exchange.company";
+
+// What an API key can hold for some of the team's companies only: the permissions about a company and what
+// belongs to one. The others are held for the whole team or not at all. Customers, suppliers and labels are
+// the team's, not a company's, and an integration gets tokens for the whole team.
+const COMPANY_SCOPED_PERMISSION_GROUPS = ["companies", "document_types", "documents", "identifiers", "notification_email_addresses", "reporting", "webhooks"];
+
 // Every member could use these routes before they required a permission, so every member gets them
 // OAuth clients can be granted most of them too. The ones that would give an app access that outlives the grant
 // aren't offered to apps, and the ones that send something out start unticked, so a user grants them deliberately.
@@ -52,4 +60,11 @@ import { memberPermission, registerPermission } from "@core/lib/permissions";
   { delegation: "never" as const, description: "See webhooks and the addresses their events go to", id: "exchange.webhooks.read", name: "Read webhooks", resource: "Webhooks" },
   // A webhook keeps sending the team's events wherever the app pointed it
   { delegation: "opt_in" as const, description: "Create and change webhooks", id: "exchange.webhooks.write", name: "Manage webhooks", resource: "Webhooks" },
-].forEach((permission) => registerPermission(memberPermission(permission)));
+].forEach((permission) =>
+  registerPermission(
+    memberPermission({
+      ...permission,
+      resourceScopeType: COMPANY_SCOPED_PERMISSION_GROUPS.includes(permission.id.split(".")[1]) ? COMPANY_RESOURCE_SCOPE_TYPE : undefined,
+    })
+  )
+);

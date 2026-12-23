@@ -10,7 +10,7 @@ import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import { companyFilters, companyResponse, toCompanyResponse } from "./shared";
-import { type CompanyAccessContext, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireIntegrationSupportedTeamAccess, requirePermission, reachesCompany } from "@peppol/utils/auth-middleware";
 import { getTeamExtension } from "@peppol/data/teams";
 import { availableDocumentProfiles } from "@peppol/utils/pipelines/sending/sending-policy";
 
@@ -46,7 +46,7 @@ type GetCompaniesContext = Context<AuthenticatedUserContext & AuthenticatedTeamC
 const _getCompaniesMinimal = server.get(
     "/companies",
     requireIntegrationSupportedTeamAccess({ documentTeamHeader: true }),
-    requirePermission("exchange.companies.read"),
+    requirePermission("exchange.companies.read", { company: "filtered" }),
     getCompaniesRouteDescription,
     zodValidator("query", getCompaniesQuerySchema),
     _getCompaniesImplementation,
@@ -55,7 +55,7 @@ const _getCompaniesMinimal = server.get(
 const _getCompanies = server.get(
     "/:teamId/companies",
     requireIntegrationSupportedTeamAccess(),
-    requirePermission("exchange.companies.read"),
+    requirePermission("exchange.companies.read", { company: "filtered" }),
     describeRoute({hide: true}),
     zodValidator("param", getCompaniesParamSchemaWithTeamId),
     zodValidator("query", getTeamCompaniesQuerySchema),
@@ -65,11 +65,12 @@ const _getCompanies = server.get(
 async function _getCompaniesImplementation(c: GetCompaniesContext) {
     try {
         const { enterpriseNumber, vatNumber, identifier } = c.req.valid("query");
-        const allCompanies = await getCompanies(c.var.team.id, {
+        // A credential limited to some companies lists those only
+        const allCompanies = (await getCompanies(c.var.team.id, {
             enterpriseNumber,
             vatNumber,
             identifier,
-        });
+        })).filter((company) => reachesCompany(c, company.id));
         if (!c.req.param("teamId")) {
             return c.json(actionSuccess({ companies: allCompanies.map(toCompanyResponse) }));
         }

@@ -8,7 +8,7 @@ import type { AuthenticatedTeamContext, AuthenticatedUserContext } from "@core/l
 import { describeRoute } from "hono-openapi";
 import { describeErrorResponse } from "@core/lib/api-docs";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
-import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, documentCompany } from "@peppol/utils/auth-middleware";
 import { documentPdfDownload } from "@peppol/utils/document-files";
 
 const server = new Server();
@@ -69,7 +69,7 @@ const _downloadPdf = server.get(
     "/:teamId/documents/:documentId/downloadPdf",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: documentCompany }),
     downloadPdfRouteDescription,
     zodValidator("param", downloadPdfParamSchema),
     async (c: DownloadPdfContext) => {

@@ -3,8 +3,8 @@ import { z } from "zod";
 import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
-import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { type CompanyAccessContext, requirePermission } from "@peppol/utils/auth-middleware";
+import { describeErrorResponse, describeSuccessResponse, outsideResourceScope } from "@core/lib/api-docs";
+import { type CompanyAccessContext, requirePermission, reachesCompany } from "@peppol/utils/auth-middleware";
 import { webhookResponse } from "./shared";
 import { type AuthenticatedUserContext, type AuthenticatedTeamContext, requireTeamAccess } from "@core/lib/auth-middleware";
 import { createWebhook } from "@peppol/data/webhooks";
@@ -53,7 +53,7 @@ type CreateWebhookContext = Context<AuthenticatedUserContext & AuthenticatedTeam
 const _createWebhookMinimal = server.post(
     "/webhooks",
     requireTeamAccess({ documentTeamHeader: true }),
-    requirePermission("exchange.webhooks.write"),
+    requirePermission("exchange.webhooks.write", { company: "filtered" }),
     createWebhookRouteDescription,
     zodValidator("json", createWebhookJsonBodySchema),
     _createWebhookImplementation,
@@ -62,7 +62,7 @@ const _createWebhookMinimal = server.post(
 const _createWebhook = server.post(
     "/:teamId/webhooks",
     requireTeamAccess(),
-    requirePermission("exchange.webhooks.write"),
+    requirePermission("exchange.webhooks.write", { company: "filtered" }),
     describeRoute({hide: true}),
     zodValidator("param", createWebhookParamSchemaWithTeamId),
     zodValidator("json", createWebhookJsonBodySchema),
@@ -71,6 +71,12 @@ const _createWebhook = server.post(
 
 async function _createWebhookImplementation(c: CreateWebhookContext) {
     try {
+        // A credential limited to some companies only sets up webhooks for those: one without a company
+        // would receive the events of every company of the team
+        if (!reachesCompany(c, c.req.valid("json").companyId)) {
+            return c.json(outsideResourceScope("exchange.webhooks.write"), 403);
+        }
+
         const webhook = await createWebhook({
             ...c.req.valid("json"),
             teamId: c.var.team.id,
