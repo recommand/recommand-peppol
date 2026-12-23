@@ -61,6 +61,33 @@ function isFranceBillingProcessId(
   );
 }
 
+const BILLING_CUSTOMIZATION_ID =
+  "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
+const SELF_BILLING_CUSTOMIZATION_ID =
+  "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0";
+
+/**
+ * The receiver endpoint a raw BIS Billing or Self-Billing XML document names, as
+ * `scheme:identifier`, or null when it is not such a document or names none. A
+ * rough reading, enough to recognise the recordings the envelope check now refuses.
+ */
+function documentReceiver(xml: string): string | null {
+  const customization = xml.match(/<(?:[\w-]+:)?CustomizationID>\s*([^<]*?)\s*</)?.[1];
+  const party =
+    customization === BILLING_CUSTOMIZATION_ID
+      ? "AccountingCustomerParty"
+      : customization === SELF_BILLING_CUSTOMIZATION_ID
+        ? "AccountingSupplierParty"
+        : null;
+  if (!party) return null;
+  const endpoint = xml.match(
+    new RegExp(
+      `<(?:[\\w-]+:)?${party}\\b[\\s\\S]*?<(?:[\\w-]+:)?EndpointID\\b[^>]*schemeID=["']([^"']*)["'][^>]*>([^<]*)<`,
+    ),
+  );
+  return endpoint ? `${endpoint[1]!.trim()}:${endpoint[2]!.trim()}` : null;
+}
+
 export const IMPROVEMENTS: Improvement[] = [
   {
     reason:
@@ -97,6 +124,23 @@ export const IMPROVEMENTS: Improvement[] = [
         `<cbc:ProfileID>${PEPPOL_BIS3_PROFILE_ID}</cbc:ProfileID>`,
         `<cbc:ProfileID>${recording.request.processId}</cbc:ProfileID>`,
       ),
+  },
+  {
+    reason:
+      "Raw XML BIS Billing and Self-Billing documents whose receiver EndpointID is not the recipient they are sent to are refused before sending (BR-SBDH-1 and BR-SBDH-3). Only a receiver that was not a valid identifier at all used to be refused; another valid identifier went out, and a strict receiving access point could refuse it.",
+    since: "2026-12-08",
+    matches: (recording) => {
+      if (recording.responseStatus !== 200) return false;
+      if (recording.request?.documentType !== "xml") return false;
+      const recipient = recording.request?.recipient;
+      const document = recording.request?.document;
+      if (typeof recipient !== "string" || typeof document !== "string") return false;
+      const receiver = documentReceiver(document);
+      const normalise = (value: string) =>
+        value.replace(/^iso6523-actorid-upis::/i, "").replace(/\s+/g, "").toLowerCase();
+      return receiver !== null && normalise(receiver) !== normalise(recipient);
+    },
+    allows: (status) => status === 400,
   },
 ];
 
