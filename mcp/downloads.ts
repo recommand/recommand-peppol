@@ -6,6 +6,7 @@ import { McpToolError, registerTool } from "@core/lib/mcp/tools";
 import { requestPrincipal } from "@core/lib/permissions/permission-middleware";
 import type { PublicTransmittedDocumentWithLabels } from "@peppol/data/transmitted-documents";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
+import { reachesCompany } from "@peppol/mcp/resource-scope";
 import { createDownloadLink, DOWNLOAD_LINK_LIFETIME_MS, DOWNLOAD_LINK_PERMISSION } from "@peppol/data/document-download-links";
 import { resolveDocumentAttachments } from "@peppol/data/offload/storage";
 import { requireDocumentAccess } from "@peppol/mcp/documents";
@@ -31,9 +32,10 @@ const FILE_EXTENSIONS: Record<DocumentFileFormatOfItsOwn, string> = {
   xml: "xml",
 };
 
-const findDocument = async (teamId: string, documentId: string) => {
-  const document = await getTransmittedDocument(teamId, documentId);
-  if (!document) {
+/** The team's document, for a credential that reaches its company. One out of reach answers as one that doesn't exist. */
+const findDocument = async (context: McpToolContext, documentId: string) => {
+  const document = await getTransmittedDocument(context.team.id, documentId);
+  if (!document || !reachesCompany(context, DOWNLOAD_LINK_PERMISSION, document.companyId)) {
     throw new McpToolError(`There's no document ${documentId} in this team.`, "not_found");
   }
 
@@ -141,7 +143,7 @@ registerTool({
     }
 
     await requireDocumentAccess(context.team);
-    const document = await findDocument(context.team.id, documentId);
+    const document = await findDocument(context, documentId);
     // Only these formats choose among the attachments, so the others neither read them nor fail when they can't be read
     const stored = format === "attachment" || format === "pdf" ? await resolveDocumentAttachments(document) : [];
     const listed = listAttachments(stored);
@@ -196,5 +198,6 @@ registerTool({
   }),
   name: "download_document",
   permissions: [DOWNLOAD_LINK_PERMISSION],
+  resourceScoped: true,
   title: "Download a document",
 });

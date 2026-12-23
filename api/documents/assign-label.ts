@@ -8,7 +8,7 @@ import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import { UserFacingError } from "@peppol/utils/util";
-import { requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { requireIntegrationSupportedTeamAccess, requirePermission, documentCompany } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -43,7 +43,7 @@ type AssignLabelContext = Context<AuthenticatedUserContext & AuthenticatedTeamCo
 const _assignLabelMinimal = server.post(
     "/documents/:documentId/labels/:labelId",
     requireIntegrationSupportedTeamAccess(),
-    requirePermission("exchange.documents.write"),
+    requirePermission("exchange.documents.write", { company: documentCompany }),
     assignLabelRouteDescription,
     zodValidator("param", assignLabelParamSchema),
     _assignLabelImplementation,
@@ -52,7 +52,7 @@ const _assignLabelMinimal = server.post(
 const _assignLabel = server.post(
     "/:teamId/documents/:documentId/labels/:labelId",
     requireIntegrationSupportedTeamAccess(),
-    requirePermission("exchange.documents.write"),
+    requirePermission("exchange.documents.write", { company: documentCompany }),
     describeRoute({hide: true}),
     zodValidator("param", assignLabelParamSchemaWithTeamId),
     _assignLabelImplementation,

@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { ActorPrincipal } from "@core/data/principal-permissions";
-import { listPrincipalTeamPermissionIds } from "@core/data/principal-permissions";
+import { hasPrincipalPermission } from "@core/data/principal-permissions";
 import { apiKeys, users } from "@core/db/schema";
+import { getTransmittedDocumentCompanyId } from "@peppol/data/transmitted-documents";
 import { documentDownloadLinks } from "@peppol/db/schema";
+import { COMPANY_RESOURCE_SCOPE_TYPE } from "@peppol/lib/permissions";
 import { appUrl } from "@peppol/utils/app-urls";
 import type { DocumentFileFormat } from "@peppol/utils/document-files";
 import { db } from "@recommand/db";
@@ -131,14 +133,25 @@ const principalOf = async ({ apiKeyId, createdByUserId, grantId }: DownloadLink,
 
 /**
  * Whether the credential that made a link may still download the document: the OAuth grant or API key it
- * used still exists and holds the permission, and its user still holds the permission in the team too,
- * though an admin's API key doesn't need the admin to be a member. A link outlives the request that made
- * it, so revoking that access has to stop the link as well.
+ * used still exists and holds the permission for the document's company, and its user still holds the
+ * permission in the team too, though an admin's API key doesn't need the admin to be a member. A link
+ * outlives the request that made it, so revoking that access has to stop the link as well.
  */
 export const holdsDownloadLinkAccess = async (link: DownloadLink, now = new Date()) => {
   const principal = await principalOf(link, now);
+  if (!principal) {
+    return false;
+  }
 
-  return !!principal && (await listPrincipalTeamPermissionIds(principal, link.teamId)).includes(DOWNLOAD_LINK_PERMISSION);
+  // Without its document, only a credential that reaches the whole team passes, and the download then finds nothing
+  const companyId = await getTransmittedDocumentCompanyId(link.teamId, link.documentId);
+
+  return hasPrincipalPermission(
+    principal,
+    link.teamId,
+    DOWNLOAD_LINK_PERMISSION,
+    companyId ? { id: companyId, type: COMPANY_RESOURCE_SCOPE_TYPE } : null
+  );
 };
 
 /** Deletes the links that expired more than a day ago. */

@@ -1,6 +1,8 @@
 import { companies, companyIdentifiers, companyVerificationLog, teamExtensions } from "@peppol/db/schema";
 import { db } from "@recommand/db";
 import { eq, and, or, isNull, asc, inArray, ilike, sql } from "drizzle-orm";
+import { removeResourceFromResourceScopes } from "@core/data/principal-permissions";
+import { COMPANY_RESOURCE_SCOPE_TYPE } from "@peppol/lib/permissions";
 import { unregisterCompanyRegistrations, upsertCompanyRegistrations } from "./smp-providers";
 import { cleanEnterpriseNumber, cleanVatNumber, UserFacingError } from "@peppol/utils/util";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
@@ -720,6 +722,8 @@ export async function deleteCompany({
     await tx
       .delete(companies)
       .where(and(eq(companies.teamId, teamId), eq(companies.id, companyId)));
+    // An API key or OAuth grant limited to this company keeps its other companies, and reaches nothing when it had no other
+    await removeResourceFromResourceScopes({ id: companyId, type: COMPANY_RESOURCE_SCOPE_TYPE }, tx);
   });
 
   if (declarants.length > 0) {

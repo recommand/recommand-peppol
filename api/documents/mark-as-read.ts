@@ -12,7 +12,7 @@ import {
     describeErrorResponse,
     describeSuccessResponse,
 } from "@core/lib/api-docs";
-import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, documentCompany } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -53,7 +53,7 @@ const _markAsReadMinimal = server.post(
     "/documents/:documentId/mark-as-read",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.mark_as_read"),
+    requirePermission("exchange.documents.mark_as_read", { company: documentCompany }),
     markAsReadRouteDescription,
     zodValidator("param", markAsReadParamSchema),
     zodValidator("json", markAsReadJsonBodySchema),
@@ -64,7 +64,7 @@ const _markAsRead = server.post(
     "/:teamId/documents/:documentId/markAsRead",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.mark_as_read"),
+    requirePermission("exchange.documents.mark_as_read", { company: documentCompany }),
     describeRoute({hide: true}),
     zodValidator("param", markAsReadParamSchemaWithTeamId),
     zodValidator("json", markAsReadJsonBodySchema),

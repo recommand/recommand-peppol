@@ -1,6 +1,6 @@
 import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { assignLabelToDocuments } from "@peppol/data/document-labels";
-import { type CompanyAccessContext, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireIntegrationSupportedTeamAccess, requirePermission, reachableCompanyIds } from "@peppol/utils/auth-middleware";
 import { UserFacingError } from "@peppol/utils/util";
 import { Server, type Context } from "@recommand/lib/api";
 import { zodValidator } from "@recommand/lib/zod-validator";
@@ -37,7 +37,7 @@ type BulkAssignLabelContext = Context<
 const _bulkAssignLabel = server.post(
   "/:teamId/documents/bulk-assign-label/:labelId",
   requireIntegrationSupportedTeamAccess(),
-  requirePermission("exchange.documents.write"),
+  requirePermission("exchange.documents.write", { company: "filtered" }),
   describeRoute({ hide: true }),
   zodValidator("param", bulkAssignLabelParamSchema),
   zodValidator("json", bulkAssignLabelJsonBodySchema),
@@ -46,7 +46,7 @@ const _bulkAssignLabel = server.post(
       const { labelId } = c.req.valid("param");
       const { documentIds } = c.req.valid("json");
 
-      await assignLabelToDocuments(c.var.team.id, documentIds, labelId);
+      await assignLabelToDocuments(c.var.team.id, documentIds, labelId, reachableCompanyIds(c) ?? undefined);
 
       return c.json(actionSuccess({}));
     } catch (error) {
