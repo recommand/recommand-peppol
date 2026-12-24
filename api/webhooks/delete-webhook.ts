@@ -5,7 +5,7 @@ import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
 import { irreversible } from "@peppol/utils/openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { type CompanyAccessContext, requirePermission, requireTeamAccess, webhookCompany } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requirePermission, requireTeamAccess, webhookCompany, succeedWhenNotFound } from "@peppol/utils/auth-middleware";
 import { type AuthenticatedUserContext, type AuthenticatedTeamContext } from "@core/lib/auth-middleware";
 import { deleteWebhook } from "@peppol/data/webhooks";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
@@ -40,7 +40,7 @@ type DeleteWebhookContext = Context<AuthenticatedUserContext & AuthenticatedTeam
 const _deleteWebhookMinimal = server.delete(
     "/webhooks/:webhookId",
     requireTeamAccess(),
-    requirePermission("exchange.webhooks.delete", { company: webhookCompany }),
+    requirePermission("exchange.webhooks.delete", { company: succeedWhenNotFound(webhookCompany) }),
     deleteWebhookRouteDescription,
     zodValidator("param", deleteWebhookParamSchema),
     _deleteWebhookImplementation,
@@ -49,7 +49,7 @@ const _deleteWebhookMinimal = server.delete(
 const _deleteWebhook = server.delete(
     "/:teamId/webhooks/:webhookId",
     requireTeamAccess(),
-    requirePermission("exchange.webhooks.delete", { company: webhookCompany }),
+    requirePermission("exchange.webhooks.delete", { company: succeedWhenNotFound(webhookCompany) }),
     describeRoute({hide: true}),
     zodValidator("param", deleteWebhookParamSchemaWithTeamId),
     _deleteWebhookImplementation,
