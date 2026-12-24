@@ -1,7 +1,6 @@
 import type { RecommandApp } from "@recommand/lib/app";
 import { Server } from "@recommand/lib/api";
 import { Logger } from "@recommand/lib/logger";
-import { withSortedParameters } from "./utils/openapi";
 import reportingServer from "./api/reporting";
 import companiesServer from "./api/companies";
 import labelsServer from "@peppol/api/labels";
@@ -86,6 +85,9 @@ export function registerOpenApiRoutes(server: Server) {
     // its own, so that response would describe a body that is never sent.
     defaultValidationErrorResponse: false,
     exclude,
+    // Validators list parameters in their schemas' key order, so a schema built
+    // from shared parts would reorder them although none of them changed.
+    sortParameters: true,
     documentation: {
       info: {
         title: "Recommand Peppol API",
@@ -221,12 +223,10 @@ For additional support or questions, don't hesitate to contact our support team.
     },
   };
   // The routes do not change once the server runs, so generate the document
-  // once and serve it from both routes, with every operation's parameters in a
-  // fixed order (see withSortedParameters).
+  // once and serve it from both routes.
   let openApiDocument: ReturnType<typeof generateSpecs> | undefined;
   const getOpenApiDocument = (c: Context) => {
-    openApiDocument ??= generateSpecs(server, specsOptions, c).then(
-      withSortedParameters,
+    openApiDocument ??= generateSpecs(server, specsOptions, c).catch(
       (error) => {
         openApiDocument = undefined;
         throw error;
