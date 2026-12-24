@@ -105,7 +105,7 @@ function describeUploadError(status: UploadStatus) {
   return describeErrorResponse(
     status,
     message,
-    z.object({ code: z.literal(code) }).openapi({ ref: uploadErrorComponents[code] }),
+    z.object({ code: openEnum(z.enum([code])) }).openapi({ ref: uploadErrorComponents[code] }),
   );
 }
 
