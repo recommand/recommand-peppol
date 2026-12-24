@@ -477,6 +477,57 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     }
   });
 
+  it("refuses an app's link while its user lacks the two-factor authentication the team requires", async () => {
+    const { structuredContent } = await callTool("download_document", { documentId: "doc_xml", format: "xml" });
+    await pool.query(`UPDATE teams SET require_two_factor = true WHERE id = $1`, [TEAM_ID]);
+    try {
+      expect((await open(structuredContent.url)).status).toBe(403);
+      await pool.query(
+        `INSERT INTO totp_authenticators (id, user_id, name, secret_encrypted, last_used_step) VALUES ('totp_member', 'usr_member', 'Phone', 'x', 1)`
+      );
+      expect((await open(structuredContent.url)).status).toBe(200);
+    } finally {
+      await pool.query(`DELETE FROM totp_authenticators WHERE id = 'totp_member'`);
+      await pool.query(`UPDATE teams SET require_two_factor = false WHERE id = $1`, [TEAM_ID]);
+    }
+  });
+
+  it("opens a link made with a token of a team's signed assertion only for that team, for an admin too", async () => {
+    const { CLIENT_ASSERTION_KEY_NAME } = await import("@core/lib/oauth/client-assertion-key");
+    const { holdsDownloadLinkAccess } = await import("@peppol/data/document-download-links");
+    await pool.query(`INSERT INTO teams (id, name) VALUES ('team_elsewhere', 'Elsewhere')`);
+    await pool.query(`UPDATE users SET is_admin = true WHERE id = 'usr_member'`);
+    await pool.query(
+      `INSERT INTO api_keys (id, name, team_id, type, user_id, secret_hash) VALUES
+        ('key_assertion', $2, $1, 'jwt', 'usr_member', ''), ('key_own', 'Own', $1, 'jwt', 'usr_member', '')`,
+      [TEAM_ID, CLIENT_ASSERTION_KEY_NAME]
+    );
+    await pool.query(
+      `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id)
+        SELECT 'api_key', id, $1, 'exchange.documents.read' FROM api_keys WHERE id IN ('key_assertion', 'key_own')`,
+      [TEAM_ID]
+    );
+    const link = {
+      attachmentIndex: null,
+      createdByUserId: "usr_member",
+      documentId: "doc_xml",
+      expiresAt: new Date(Date.now() + 60_000),
+      format: "xml" as const,
+      grantId: null,
+      id: "link",
+    };
+    try {
+      expect(await holdsDownloadLinkAccess({ ...link, apiKeyId: "key_assertion", teamId: TEAM_ID })).toBe(true);
+      expect(await holdsDownloadLinkAccess({ ...link, apiKeyId: "key_assertion", teamId: "team_elsewhere" })).toBe(false);
+      expect(await holdsDownloadLinkAccess({ ...link, apiKeyId: "key_own", teamId: "team_elsewhere" })).toBe(true);
+    } finally {
+      await pool.query(`DELETE FROM principal_permissions WHERE principal_id IN ('key_assertion', 'key_own')`);
+      await pool.query(`DELETE FROM api_keys WHERE id IN ('key_assertion', 'key_own')`);
+      await pool.query(`UPDATE users SET is_admin = false WHERE id = 'usr_member'`);
+      await pool.query(`DELETE FROM teams WHERE id = 'team_elsewhere'`);
+    }
+  });
+
   it("refuses a link made with an API key once the key expires or is deleted", async () => {
     await pool.query(`INSERT INTO api_keys (id, name, team_id, user_id, secret_hash) VALUES ('key_downloads', 'Key', $1, 'usr_member', $2)`, [
       TEAM_ID,

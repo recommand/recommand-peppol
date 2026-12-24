@@ -1,7 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
+import { findGrant } from "@core/data/oauth-grants";
 import type { ActorPrincipal } from "@core/data/principal-permissions";
 import { hasPrincipalPermission } from "@core/data/principal-permissions";
+import { lacksRequiredTwoFactor } from "@core/data/two-factor";
 import { apiKeys, users } from "@core/db/schema";
+import { isClientAssertionKey } from "@core/lib/oauth/client-assertion-key";
 import { getTransmittedDocumentCompanyId } from "@peppol/data/transmitted-documents";
 import { documentDownloadLinks } from "@peppol/db/schema";
 import { COMPANY_RESOURCE_SCOPE_TYPE } from "@peppol/lib/permissions";
@@ -119,7 +122,7 @@ const principalOf = async ({ apiKeyId, createdByUserId, grantId }: DownloadLink,
   }
 
   const [key] = await db
-    .select({ expiresAt: apiKeys.expiresAt, ownerIsAdmin: users.isAdmin, teamId: apiKeys.teamId })
+    .select({ expiresAt: apiKeys.expiresAt, name: apiKeys.name, ownerIsAdmin: users.isAdmin, teamId: apiKeys.teamId, type: apiKeys.type })
     .from(apiKeys)
     .innerJoin(users, eq(users.id, apiKeys.userId))
     .where(eq(apiKeys.id, apiKeyId))
@@ -128,18 +131,23 @@ const principalOf = async ({ apiKeyId, createdByUserId, grantId }: DownloadLink,
     return null;
   }
 
-  return { apiKeyId, ownerIsAdmin: key.ownerIsAdmin, ownerUserId: createdByUserId, teamId: key.teamId, type: "api_key" };
+  return { apiKeyId, ownerIsAdmin: key.ownerIsAdmin && !isClientAssertionKey(key), ownerUserId: createdByUserId, teamId: key.teamId, type: "api_key" };
 };
+
+// As `checkTeamAccess` decides for the request that made the link: it applies to an app that a member connected
+const lacksTwoFactor = async ({ createdByUserId, grantId, teamId }: DownloadLink) =>
+  !!grantId && !!(await findGrant(grantId))?.clientId && (await lacksRequiredTwoFactor(createdByUserId, teamId));
 
 /**
  * Whether the credential that made a link may still download the document: the OAuth grant or API key it
  * used still exists and holds the permission for the document's company, and its user still holds the
- * permission in the team too, though an admin's API key doesn't need the admin to be a member. A link
+ * permission in the team too, though an admin's API key doesn't need the admin to be a member. An app's
+ * user also needs two-factor authentication where the team requires it. A link
  * outlives the request that made it, so revoking that access has to stop the link as well.
  */
 export const holdsDownloadLinkAccess = async (link: DownloadLink, now = new Date()) => {
   const principal = await principalOf(link, now);
-  if (!principal) {
+  if (!principal || (await lacksTwoFactor(link))) {
     return false;
   }
 
