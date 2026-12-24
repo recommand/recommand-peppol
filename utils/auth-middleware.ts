@@ -175,9 +175,8 @@ export function requireTransactionEntitlement() {
     }
   );
 
-  // It runs after the access middleware, whose `401` this one replaces in the route's description, so it names both
   return describeMiddleware(middleware, {
-    responses: describeErrorResponse(401, "Unauthorized, or this team cannot exchange documents"),
+    responses: describeErrorResponse(401, "This team cannot exchange documents"),
   });
 }
 
