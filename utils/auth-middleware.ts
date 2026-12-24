@@ -5,6 +5,7 @@ import {
   checkTeamAccess,
   describeMiddleware,
   getTeamHeader,
+  refuseMissingTwoFactor,
   refuseOAuthToken,
   refuseTeamMismatch,
   requireTeamAccess as requireCoreTeamAccess,
@@ -100,6 +101,20 @@ export function requireCompanyAccess(options: CompanyAccessOptions = {}) {
     }
 
     const access = await checkTeamAccess(c, company.teamId);
+    // As Core's `requireTeamAccess` answers it; the member already knows the company's team
+    if (!access.allowed && access.reason === "two_factor_required") {
+      await audit(c, {
+        action: "authorize",
+        objectId: company.teamId,
+        objectType: "core.team",
+        outcome: "denied",
+        reasonCode: access.reason,
+        subsystem: "core.team_access",
+      });
+
+      return refuseMissingTwoFactor(c);
+    }
+
     // Answered as Core's `requireTeamAccess` answers an OAuth grant: the user can grant
     // the client a team they're a member of on the consent screen, but not another team
     if (!access.allowed && c.get("grant")) {
