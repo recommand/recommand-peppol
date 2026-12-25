@@ -30,7 +30,7 @@ import { getExtendedTeam, type ExtendedTeam } from "@peppol/data/teams";
 import { getTransmittedDocumentCompanyId, getTransmittedDocumentTeamId } from "@peppol/data/transmitted-documents";
 import { getWebhook, getWebhookById } from "@peppol/data/webhooks";
 import { checkPeppolEntitlement, checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlements";
-import { actionFailure } from "@recommand/lib/utils";
+import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { requiresCompanyVerification } from "@peppol/utils/playground";
@@ -304,6 +304,15 @@ export const webhookCompany: CompanyResolver = {
   },
   notFound: notFound("Webhook not found"),
 };
+
+/**
+ * `resolver` for an operation that succeeds for what doesn't exist, such as a delete that is safe to
+ * repeat. What the credential can't reach gets that success as well, and is left as it is.
+ */
+export const succeedWhenNotFound = (resolver: CompanyResolver): CompanyResolver => ({
+  find: resolver.find,
+  notFound: (c) => c.json(actionSuccess()),
+});
 
 export type PermissionOptions = {
   /**
