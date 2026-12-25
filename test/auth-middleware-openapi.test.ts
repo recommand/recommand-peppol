@@ -9,11 +9,14 @@ process.env.JWT_SECRET ??= "test_secret";
 
 mock.module("@recommand/db", () => ({ db: {} }));
 const {
+  documentCompany,
+  namedCompany,
   requireCompanyAccess,
   requireIntegrationSupportedAuth,
   requireIntegrationSupportedCompanyAccess,
   requireIntegrationSupportedTeamAccess,
   requireInternalToken,
+  requirePermission,
   requireTeamAccess,
   requireTransactionEntitlement,
 } = await import("@peppol/utils/auth-middleware");
@@ -60,5 +63,21 @@ describe("authentication middlewares", () => {
 
     expect(Object.keys(paths["/documents"]?.get?.responses ?? {})).toEqual(["400", "401", "404"]);
     expect(paths["/documents"]?.get?.parameters).toContainEqual(expect.objectContaining({ in: "header", name: "Recommand-Team" }));
+  });
+
+  test("document the 404 of a company, document or webhook the path names that isn't found or is out of reach", async () => {
+    const { paths } = await generateSpecs(
+      new Hono()
+        .get("/:companyId/company", requireCompanyAccess(), ok)
+        .delete("/companies/:companyId", requirePermission("exchange.companies.delete", { company: namedCompany }), ok)
+        .get("/documents/:documentId", requirePermission("exchange.documents.read", { company: documentCompany }), ok)
+        // A route that names no company needs the permission for the whole team, so it can't answer `404`
+        .get("/labels", requirePermission("exchange.labels.read"), ok),
+    );
+
+    expect(paths["/{companyId}/company"]?.get?.responses?.[404]).toMatchObject({ description: "Company not found" });
+    expect(paths["/companies/{companyId}"]?.delete?.responses?.[404]).toMatchObject({ description: "Company not found" });
+    expect(paths["/documents/{documentId}"]?.get?.responses?.[404]).toMatchObject({ description: "Document not found" });
+    expect(Object.keys(paths["/labels"]?.get?.responses ?? {})).toEqual(["403"]);
   });
 });

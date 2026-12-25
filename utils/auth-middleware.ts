@@ -32,6 +32,7 @@ import { getWebhook, getWebhookById } from "@peppol/data/webhooks";
 import { checkPeppolEntitlement, checkPeppolEntitlementForTeamId, PEPPOL_ENTITLEMENTS } from "@peppol/lib/entitlements";
 import { actionFailure } from "@recommand/lib/utils";
 import type { Context } from "hono";
+import type { DescribeRouteOptions } from "hono-openapi";
 import { createMiddleware } from "hono/factory";
 import { requiresCompanyVerification } from "@peppol/utils/playground";
 
@@ -165,7 +166,7 @@ export function requireCompanyAccess(options: CompanyAccessOptions = {}) {
     await next();
   });
 
-  return describeMiddleware(middleware, { responses: unauthorizedResponse });
+  return describeMiddleware(middleware, { responses: { ...unauthorizedResponse, ...describeErrorResponse(404, "Company not found") } });
 }
 
 /**
@@ -273,14 +274,29 @@ export type CompanyResolver = {
    * the credential's reach gets the same answer, so the credential can't tell that it exists.
    */
   notFound: (c: Context) => Promise<Response> | Response;
+  /** How the operation's OpenAPI description documents `notFound`'s answer. */
+  notFoundResponse?: DescribeRouteOptions["responses"];
 };
 
-const notFound = (message: string) => (c: Context) => c.json(actionFailure(message), 404);
+const notFound = (message: string) => ({
+  notFound: (c: Context) => c.json(actionFailure(message), 404),
+  notFoundResponse: describeErrorResponse(404, message),
+});
 
-/** The company the path names: the one `requireCompanyAccess` loaded, or else its `companyId` parameter. */
+/**
+ * The company the path names: the one `requireCompanyAccess` loaded, or else its `companyId` parameter.
+ * Its `404` isn't documented here, since it is the default of routes that name no company too:
+ * `requireCompanyAccess` documents it where the path names one.
+ */
 export const pathCompany: CompanyResolver = {
   find: (c) => c.get("company")?.id ?? c.req.param("companyId"),
-  notFound: notFound("Company not found"),
+  notFound: notFound("Company not found").notFound,
+};
+
+/** `pathCompany` with its `404` documented, for a route that names a company without `requireCompanyAccess`. */
+export const namedCompany: CompanyResolver = {
+  find: pathCompany.find,
+  ...notFound("Company not found"),
 };
 
 /** The company of the document the path names by its `documentId`. */
@@ -291,7 +307,7 @@ export const documentCompany: CompanyResolver = {
 
     return documentId && teamId ? ((await getTransmittedDocumentCompanyId(teamId, documentId)) ?? null) : undefined;
   },
-  notFound: notFound("Document not found"),
+  ...notFound("Document not found"),
 };
 
 /** The company of the webhook the path names by its `webhookId`, or `null` for a webhook of the whole team. */
@@ -302,7 +318,7 @@ export const webhookCompany: CompanyResolver = {
 
     return webhookId && teamId ? ((await getWebhook(teamId, webhookId))?.companyId ?? null) : undefined;
   },
-  notFound: notFound("Webhook not found"),
+  ...notFound("Webhook not found"),
 };
 
 export type PermissionOptions = {
@@ -328,6 +344,7 @@ export const requirePermission = (permissionId: string, options: PermissionOptio
       ? { resource: "filtered" }
       : {
           notFound: company.notFound,
+          notFoundResponse: company.notFoundResponse,
           resource: async (c) => {
             const companyId = await company.find(c);
 
