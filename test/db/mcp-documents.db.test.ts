@@ -75,8 +75,6 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
         ('usr_member', $1, 'exchange.documents.write'), ('usr_member', $1, 'exchange.labels.read')`,
       [TEAM_ID]
     );
-    await pool.query(`INSERT INTO oauth_clients (id, kind, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
-      ('dcr_app', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none')`);
     await pool.query(`INSERT INTO teams (id, name) VALUES ('team_other', 'Other team')`);
     await pool.query(`INSERT INTO peppol_labels (id, team_id, name, color_hex) VALUES
       ('lbl_paid', $1, 'Paid', '#00aa00'), ('lbl_disputed', $1, 'Disputed', '#aa0000'), ('lbl_other', 'team_other', 'Other', '#000000')`, [
@@ -102,9 +100,15 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     const { findClient } = await import("@core/data/oauth-clients");
     const { createGrant } = await import("@core/data/oauth-grants");
     const { issueTokens } = await import("@core/data/oauth-tokens");
-    const client = (await findClient("dcr_app"))!;
+    // Each grant goes to an app of its own, since consenting again to an app replaces what it was granted before
     authorize = async (permissionIds: string[]) => {
-      const { grant } = await createGrant({ client, permissionIds, teamIds: [TEAM_ID], userId: "usr_member" });
+      const clientId = `dcr_${crypto.randomUUID()}`;
+      await pool.query(
+        `INSERT INTO oauth_clients (id, kind, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+          ($1, 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none')`,
+        [clientId]
+      );
+      const { grant } = await createGrant({ client: (await findClient(clientId))!, permissionIds, teamIds: [TEAM_ID], userId: "usr_member" });
       const { accessToken } = (await issueTokens({
         grantId: grant.id,
         resources: [`${BASE_URL}/mcp`],
