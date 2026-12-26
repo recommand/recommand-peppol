@@ -58,7 +58,7 @@ describe("authentication middlewares", () => {
   test("keep the `Recommand-Team` header's answers beside the 401", async () => {
     const { paths } = await generateSpecs(new Hono().get("/documents", requireTeamAccess({ documentTeamHeader: true }), ok));
 
-    expect(Object.keys(paths["/documents"]?.get?.responses ?? {})).toEqual(["400", "401", "404"]);
+    expect(Object.keys(paths["/documents"]?.get?.responses ?? {})).toEqual(["400", "401", "403", "404"]);
     expect(paths["/documents"]?.get?.parameters).toContainEqual(expect.objectContaining({ in: "header", name: "Recommand-Team" }));
   });
 });
