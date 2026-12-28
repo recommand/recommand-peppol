@@ -33,6 +33,9 @@ const ago = (hours: number) => new Date(Date.now() - hours * HOUR_MS);
 
 const turnOn = (userId = "usr_anna", channels = ["email"]) => setTeamNotificationPreference(userId, TEAM_ID, kind, channels);
 
+/** As if the emails so far went out more than 15 minutes ago. */
+const endGroupInterval = () => pool.query("UPDATE notification_deliveries SET sent_at = sent_at - interval '16 minutes'");
+
 let documentCount = 0;
 type SeededDelivery = { address?: string; channel?: "email" | "peppol"; pendingHours?: number; status?: "delivered" | "failed" | "pending" };
 /** A document that was sent before, with its deliveries `<id>_0`, `<id>_1`... */
@@ -209,10 +212,13 @@ describe.skipIf(!testDatabaseUrl)("delivery problem notifications against Postgr
       expect(await notifyUnknownOutcomes()).toBe(0);
       expect(await notifyUnknownOutcomes(new Date(Date.now() + 4.1 * HOUR_MS))).toBe(1);
       await processNotificationDeliveries();
-      expect(subjects().toSorted()).toEqual([
+      expect(subjects()).toEqual(["2 delivery problems"]);
+      for (const text of [
         `Invoice ${bounced.number} to Staalbouw Lemmens was not delivered`,
         `No confirmation yet for Invoice ${silent.number}`,
-      ].toSorted());
+      ]) {
+        expect(emails[0]!.html).toContain(text);
+      }
     });
   });
 
@@ -250,6 +256,32 @@ describe.skipIf(!testDatabaseUrl)("delivery problem notifications against Postgr
     });
   });
 
+  describe("a burst", () => {
+    it("gives one email with the newest few, and a link to the list of failed documents", async () => {
+      await turnOn();
+      const documents = [];
+      for (let index = 0; index < 7; index += 1) documents.push(await sent([{}]));
+      for (const { id } of documents) await report(`${id}_0`, "failed");
+      await processNotificationDeliveries();
+      expect(subjects()).toEqual(["7 deliveries failed"]);
+      const { html } = emails[0]!;
+      const isNamed = documents.map(({ number }) => html.includes(`Invoice ${number} to Staalbouw Lemmens was not delivered`));
+      expect(isNamed).toEqual([false, false, true, true, true, true, true]);
+      expect(html).toContain("2 more");
+      expect(html).toContain("https://app.example.test/documents?view=failed");
+    });
+
+    it("of documents without an outcome links to the list of those", async () => {
+      await turnOn();
+      await sent([{ pendingHours: 5 }]);
+      await sent([{ pendingHours: 5 }]);
+      await notifyUnknownOutcomes();
+      await processNotificationDeliveries();
+      expect(subjects()).toEqual(["2 delivery outcomes unknown"]);
+      expect(emails[0]!.html).toContain("https://app.example.test/documents?view=unknown");
+    });
+  });
+
   describe("a delivery without an outcome", () => {
     it("is told once after 4 hours, not before", async () => {
       await turnOn();
@@ -273,11 +305,13 @@ describe.skipIf(!testDatabaseUrl)("delivery problem notifications against Postgr
 
     it("is told again when it fails later", async () => {
       await turnOn();
-      const { id } = await sent([{ pendingHours: 5 }]);
+      const { id, number } = await sent([{ pendingHours: 5 }]);
       await notifyUnknownOutcomes();
-      await report(`${id}_0`, "failed");
       await processNotificationDeliveries();
-      expect(emails).toHaveLength(2);
+      await report(`${id}_0`, "failed");
+      await endGroupInterval();
+      await processNotificationDeliveries();
+      expect(subjects()).toEqual([`No confirmation yet for Invoice ${number}`, `Invoice ${number} to Staalbouw Lemmens was not delivered`]);
     });
 
     it("is told once per member in a burst, also by two runs at the same time", async () => {

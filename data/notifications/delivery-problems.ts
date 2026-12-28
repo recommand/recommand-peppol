@@ -1,13 +1,14 @@
 import { notify, registerNotificationKind } from "@core/data/notifications";
 import type { Tx } from "@core/data/rules/db";
 import { teamMembers } from "@core/db/schema";
-import type { NotificationContent } from "@core/lib/notifications/types";
+import type { NotificationContent, NotificationRecord, NotificationRenderContext } from "@core/lib/notifications/types";
+import { formatNumber } from "@core/lib/number-format";
 import type { TranslationFunction } from "@core/lib/translations";
 import { companies, documentDeliveries, transmittedDocuments } from "@peppol/db/schema";
 import { getDeliveryFailureText, UNKNOWN_OUTCOME_AFTER_MS } from "@peppol/lib/client/document-status";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
-import { appDocumentUrl } from "@peppol/utils/app-urls";
+import { appDocumentUrl, appUrl } from "@peppol/utils/app-urls";
 import { db } from "@recommand/db";
 import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 
@@ -95,6 +96,9 @@ export async function notifyUnknownOutcomes(now = new Date()): Promise<number> {
   }
 }
 
+const explainDeliveryProblem = (t: TranslationFunction, teamName: string) =>
+  t`You get this email because you turned on "Delivery problems" for ${teamName}.`;
+
 async function renderDeliveryProblem(
   t: TranslationFunction,
   teamName: string,
@@ -140,7 +144,7 @@ async function renderDeliveryProblem(
   const isDeliveredElsewhere = deliveries.some((delivery) => delivery.status === "delivered");
 
   return {
-    explanation: t`You get this email because you turned on "Delivery problems" for ${teamName}.`,
+    explanation: explainDeliveryProblem(t, teamName),
     eyebrow: status === "failed" ? t`Delivery failed` : t`Unknown outcome`,
     fields: [
       { label: t`Document`, value: name },
@@ -166,6 +170,46 @@ async function renderDeliveryProblem(
   };
 }
 
+/** Counts the problems as the overview does, and links to where they are listed. */
+async function renderDeliveryProblems(
+  { language, t, team }: NotificationRenderContext,
+  problems: NotificationRecord<DeliveryProblemData>[]
+): Promise<NotificationContent> {
+  const total = formatNumber(problems.length, language);
+  const failedCount = problems.filter(({ data }) => data.status === "failed").length;
+  const unknownCount = problems.length - failedCount;
+  const explanation = explainDeliveryProblem(t, team.name);
+  if (unknownCount === 0) {
+    return {
+      explanation,
+      eyebrow: t`Delivery failed`,
+      link: { label: t`Open the full list`, url: appUrl("/documents?view=failed") },
+      title: t`${total} deliveries failed`,
+    };
+  }
+  if (failedCount === 0) {
+    return {
+      explanation,
+      eyebrow: t`Unknown outcome`,
+      link: { label: t`Open the full list`, url: appUrl("/documents?view=unknown") },
+      summary: t`After 4 hours we still have no confirmation, so we do not know whether the documents arrived.`,
+      title: t`${total} delivery outcomes unknown`,
+    };
+  }
+
+  return {
+    explanation,
+    eyebrow: t`Delivery problems`,
+    fields: [
+      { label: t`Delivery failed`, value: formatNumber(failedCount, language) },
+      { label: t`Unknown outcome`, value: formatNumber(unknownCount, language) },
+    ],
+    // The documents page shows one of the two at a time
+    link: { label: t`Open the overview`, url: appUrl("/") },
+    title: t`${total} delivery problems`,
+  };
+}
+
 export function registerDeliveryProblemNotifications() {
   registerNotificationKind<DeliveryProblemData>({
     defaultChannels: [],
@@ -173,6 +217,7 @@ export function registerDeliveryProblemNotifications() {
     permission: "exchange.documents.read",
     preferenceScope: "team",
     render: ({ t, team }, { data, subject }) => renderDeliveryProblem(t, team.name, subject.id, data.status),
+    renderGroup: renderDeliveryProblems,
     ui: {
       description: "Documents that failed, or have no outcome after 4 hours",
       group: "Problems",
