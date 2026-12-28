@@ -1,6 +1,5 @@
-import { notify, registerNotificationKind } from "@core/data/notifications";
+import { notifyTeam, registerNotificationKind } from "@core/data/notifications";
 import type { Tx } from "@core/data/rules/db";
-import { teamMembers } from "@core/db/schema";
 import type { NotificationContent, NotificationRecord, NotificationRenderContext } from "@core/lib/notifications/types";
 import { formatNumber } from "@core/lib/number-format";
 import type { TranslationFunction } from "@core/lib/translations";
@@ -27,8 +26,7 @@ type ProblemDocument = { documentId: string; teamId: string };
  * document that fails after its outcome was unknown is told about again.
  */
 async function notifyMembers({ documentId, teamId }: ProblemDocument, status: DeliveryProblemData["status"], tx?: Tx) {
-  const members = await (tx ?? db).select({ userId: teamMembers.userId }).from(teamMembers).where(eq(teamMembers.teamId, teamId));
-  await notify({
+  await notifyTeam({
     data: { status } satisfies DeliveryProblemData,
     idempotencyKey: `${DELIVERY_PROBLEM_KIND}:${status}:${documentId}`,
     key: documentId,
@@ -36,7 +34,6 @@ async function notifyMembers({ documentId, teamId }: ProblemDocument, status: De
     subject: { id: documentId, type: "document" },
     teamId,
     tx,
-    userIds: members.flatMap((member) => member.userId ?? []),
   });
 }
 

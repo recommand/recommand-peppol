@@ -1577,3 +1577,12 @@ Open rules and webhooks,Regels en webhooks openen
 After 4 hours we still have no confirmation\, so we do not know whether the documents arrived.,Na 4 uur hebben we nog geen bevestiging\, dus we weten niet of de documenten zijn aangekomen.
 Open the full list,Volledige lijst openen
 Open the overview,Overzicht openen
+You get this email because you turned on "Companies that need verification" for {0}.,Je krijgt deze e-mail omdat je "Te verifiëren bedrijven" hebt ingeschakeld voor {0}.
+Open the company to see what is needed and start the verification again.,Open het bedrijf om te zien wat er nodig is en start de verificatie opnieuw.
+Not verified yet,Nog niet geverifieerd
+The company was added a day ago\, but its verification is not finished. Open the company to continue it.,Het bedrijf is een dag geleden toegevoegd\, maar de verificatie is niet afgerond. Open het bedrijf om ermee verder te gaan.
+The company was added a day ago\, but its verification was not started. Open the company to start it.,Het bedrijf is een dag geleden toegevoegd\, maar de verificatie is niet gestart. Open het bedrijf om ze te starten.
+{0} is not verified yet,{0} is nog niet geverifieerd
+Companies that need verification,Te verifiëren bedrijven
+{0} companies need verification,{0} bedrijven moeten worden geverifieerd
+Rejected checks\, and companies that are not verified a day after they were added,Geweigerde controles\, en bedrijven die een dag na toevoeging niet geverifieerd zijn

@@ -15,7 +15,8 @@ import { submitVerificationIdentity, restartVerificationIdentity } from '@peppol
 import { assertCompanyIdentifiersAllowed, assertIdentifiersFreeForRecipient } from "./company-identifiers";
 import { registerReleasingDerivedIdentifiers } from "./derived-identifiers";
 import { lockCompanyRow, sameCompanyIdentity } from "./company-row-lock";
-import { getCurrentVerificationSession } from "./current-verification-session";
+import { getCurrentVerificationSession, VERIFICATION_REVOKED_MESSAGE } from "./current-verification-session";
+import { notifyVerificationRejected } from "./notifications/verification-problems";
 import { sessionMatchesCompany } from "./at/kyc-onboarding-state";
 import { namesMatch } from "@peppol/utils/names-match";
 import { checkRepresentative, findRepresentativeReview, notifySupportOfRepresentativeReview } from "./representative-checks";
@@ -35,8 +36,6 @@ export type FinalizeCompanyVerificationResult = {
 
 const OPEN_VERIFICATION_STATUSES = ["opened", "idVerificationRequested", "inReview"] as const;
 const FINAL_VERIFICATION_STATUSES = ["verified", "rejected", "error"] as const;
-const VERIFICATION_REVOKED_MESSAGE =
-  "Verification session revoked because the company enterprise number or VAT number changed.";
 
 export function isFinalVerificationStatus(
   status: CompanyVerificationStatus
@@ -123,12 +122,15 @@ export async function finalizeCompanyVerification({
   status,
   verificationProofReference,
   rejectionReason,
+  tellTeam = true,
 }: {
   companyVerificationLogId: string;
   company: Company;
   status: "verified" | "rejected";
   verificationProofReference: string;
   rejectionReason?: string | null;
+  /** False keeps a rejection silent: members who asked to hear about rejections are not told either. */
+  tellTeam?: boolean;
 }): Promise<FinalizeCompanyVerificationResult> {
   const existingLog = await getCompanyVerificationLog(companyVerificationLogId);
   if (!existingLog) {
@@ -268,6 +270,9 @@ export async function finalizeCompanyVerification({
           verificationProofReference,
         })
         .where(eq(companies.id, company.id));
+      if (!isVerified && tellTeam) {
+        await notifyVerificationRejected(company, companyVerificationLogId, errorMessage, tx);
+      }
     });
   } catch (error) {
     await rollbackSmpTransition();

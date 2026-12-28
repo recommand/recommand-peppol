@@ -46,6 +46,7 @@ import { addBackendEventListener, CORE_BACKEND_EVENTS } from "@core/lib/backend-
 import { oauth2SecurityScheme } from "@core/lib/oauth/security-scheme";
 import { registerPeppolEventTypes } from "./lib/event-types";
 import { registerDeliveryProblemNotifications } from "./data/notifications/delivery-problems";
+import { initializeUnverifiedCompaniesCron, registerVerificationProblemNotifications } from "./data/notifications/verification-problems";
 import "./lib/permissions";
 import "./mcp";
 
@@ -59,6 +60,7 @@ export async function init(app: RecommandApp, server: Server) {
 
   registerPeppolEventTypes();
   registerDeliveryProblemNotifications();
+  registerVerificationProblemNotifications();
   addBackendEventListener(CORE_BACKEND_EVENTS.TEAM_CREATED, onTeamCreated);
   addBackendEventListener(CORE_BACKEND_EVENTS.TEAM_BEFORE_DELETE, onTeamBeforeDelete);
 
@@ -256,6 +258,7 @@ export function start() {
   initializeDeliveryReconciliationCron(logger);
   initializeEmailDeliveryReconciliationCron(logger);
   initializeDeletedNorwegianOrganisationsCron(logger);
+  initializeUnverifiedCompaniesCron(logger);
 }
 
 for (const prefix of ["/peppol/", "/v1/"]) {

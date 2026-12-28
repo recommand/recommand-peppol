@@ -4,6 +4,10 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/** The error message of a session that ended because the company's own numbers changed. */
+export const VERIFICATION_REVOKED_MESSAGE =
+  "Verification session revoked because the company enterprise number or VAT number changed.";
+
 // A company's current verification session is its newest one that support has not
 // withdrawn. Only the current session is reviewed, completed or resumed: an older
 // one was replaced by a newer link. A withdrawn session stays in the history, with

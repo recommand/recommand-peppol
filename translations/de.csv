@@ -1577,3 +1577,12 @@ Open rules and webhooks,Regeln und Webhooks öffnen
 After 4 hours we still have no confirmation\, so we do not know whether the documents arrived.,Nach 4 Stunden haben wir noch keine Bestätigung. Wir wissen daher nicht\, ob die Dokumente angekommen sind.
 Open the full list,Vollständige Liste öffnen
 Open the overview,Übersicht öffnen
+You get this email because you turned on "Companies that need verification" for {0}.,Sie erhalten diese E-Mail\, weil Sie „Zu verifizierende Unternehmen“ für {0} eingeschaltet haben.
+Open the company to see what is needed and start the verification again.,Öffnen Sie das Unternehmen\, um zu sehen\, was nötig ist\, und starten Sie die Verifizierung erneut.
+Not verified yet,Noch nicht verifiziert
+The company was added a day ago\, but its verification is not finished. Open the company to continue it.,Das Unternehmen wurde vor einem Tag hinzugefügt\, aber die Verifizierung ist nicht abgeschlossen. Öffnen Sie das Unternehmen\, um sie fortzusetzen.
+The company was added a day ago\, but its verification was not started. Open the company to start it.,Das Unternehmen wurde vor einem Tag hinzugefügt\, aber die Verifizierung wurde nicht gestartet. Öffnen Sie das Unternehmen\, um sie zu starten.
+{0} is not verified yet,{0} ist noch nicht verifiziert
+Companies that need verification,Zu verifizierende Unternehmen
+{0} companies need verification,{0} Unternehmen müssen verifiziert werden
+Rejected checks\, and companies that are not verified a day after they were added,Abgelehnte Prüfungen und Unternehmen\, die einen Tag nach dem Hinzufügen nicht verifiziert sind
