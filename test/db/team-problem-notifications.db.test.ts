@@ -21,9 +21,11 @@ let getCompanyById: typeof import("../../data/companies").getCompanyById;
 let getTeamNotificationPreferences: typeof import("@core/data/notifications/preferences").getTeamNotificationPreferences;
 let notifyUnverifiedCompanies: typeof import("../../data/notifications/verification-problems").notifyUnverifiedCompanies;
 let processNotificationDeliveries: typeof import("@core/data/notifications").processNotificationDeliveries;
+let processNotificationSummaries: typeof import("@core/data/notifications").processNotificationSummaries;
 let processRuleDeliveries: typeof import("@core/data/rules/deliveries").processRuleDeliveries;
 let publishCompanyVerificationEvent: typeof import("../../data/company-verification-webhooks").publishCompanyVerificationEvent;
 let revokeOpenCompanyVerificationSessions: typeof import("../../data/company-verification").revokeOpenCompanyVerificationSessions;
+let addSummary: typeof import("@core/data/notifications/summaries").addSummary;
 let setTeamNotificationPreference: typeof import("@core/data/notifications/preferences").setTeamNotificationPreference;
 
 const emails: { html: string; subject: string; to: string }[] = [];
@@ -95,7 +97,8 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
 
     const { render } = await import("@react-email/render");
     const notifications = await import("@core/data/notifications");
-    ({ processNotificationDeliveries } = notifications);
+    ({ processNotificationDeliveries, processNotificationSummaries } = notifications);
+    ({ addSummary } = await import("@core/data/notifications/summaries"));
     notifications.setNotificationEmailSender(async ({ email, subject, to }) => {
       emails.push({ html: await render(email as Parameters<typeof render>[0]), subject, to });
     });
@@ -144,6 +147,20 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
     expect(await kindsOf("usr_anna")).toEqual([VERIFICATION, REGISTRATION, RULE_ACTION]);
     expect(await kindsOf("usr_carl")).toEqual([]);
     await expect(turnOn(VERIFICATION, "usr_carl")).rejects.toThrow("Unknown notification kind");
+  });
+
+  it("puts a topic in the summary of a member who chose that, without a message right away", async () => {
+    const { groups } = await getTeamNotificationPreferences("usr_anna", TEAM_ID, ((text: string) => text) as never);
+    expect(groups.flatMap((group) => group.kinds.map((kind) => kind.supportsSummary))).toEqual([true, true, true]);
+    const { id, nextAt } = await addSummary("usr_anna", TEAM_ID, { frequency: "weekly", hour: 8, name: "Weekly", timeZone: "Europe/Brussels", weekday: 1 });
+    await setTeamNotificationPreference("usr_anna", TEAM_ID, VERIFICATION, [], [id]);
+    await addCompany();
+    await finalize(await addSession(), "rejected", "The photo is not readable");
+    expect(await send()).toEqual([]);
+    await processNotificationSummaries({ now: nextAt });
+    expect(subjects()).toEqual(["Weekly: 1 notification last week in Noordhaven Logistics"]);
+    expect(emails[0]!.html).toContain("The verification of Esimerkki Oy was rejected");
+    expect(emails[0]!.html).toContain(`https://app.example.test/companies/${COMPANY}?team=${TEAM_ID}`);
   });
 
   describe("a rejected verification", () => {

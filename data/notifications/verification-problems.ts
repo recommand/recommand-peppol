@@ -152,6 +152,7 @@ export function registerVerificationProblemNotifications() {
     preferenceScope: "team",
     render: async (context, notification) => renderVerificationProblem(context, notification),
     renderGroup: renderVerificationProblems,
+    supportsSummary: true,
     ui: {
       description: "Rejected checks, and companies that are not verified a day after they were added",
       group: "Problems",

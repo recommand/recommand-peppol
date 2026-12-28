@@ -215,6 +215,7 @@ export function registerDeliveryProblemNotifications() {
     preferenceScope: "team",
     render: ({ t, team }, { data, subject }) => renderDeliveryProblem(t, team.name, subject.id, data.status),
     renderGroup: renderDeliveryProblems,
+    supportsSummary: true,
     ui: {
       description: "Documents that failed, or have no outcome after 4 hours",
       group: "Problems",

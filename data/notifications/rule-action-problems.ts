@@ -86,6 +86,7 @@ export function registerRuleActionProblemNotifications() {
     preferenceScope: "team",
     render: async (context, notification) => renderRuleActionProblem(context, notification),
     renderGroup: renderRuleActionProblems,
+    supportsSummary: true,
     ui: {
       description: "Rule actions we stopped retrying",
       group: "Problems",

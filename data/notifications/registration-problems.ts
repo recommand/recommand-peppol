@@ -152,6 +152,7 @@ export function registerRegistrationProblemNotifications() {
     preferenceScope: "team",
     render: async (context, notification) => renderRegistrationProblem(context, notification),
     renderGroup: renderRegistrationProblems,
+    supportsSummary: true,
     ui: {
       description: "Companies and identifiers that could not be registered, and registrations that were removed",
       group: "Problems",
