@@ -143,6 +143,7 @@ describe.skipIf(!testDatabaseUrl)("document deliveries against PostgreSQL", () =
     // registration runs: the payload these tests produce is validated by the schema
     // the product ships.
     (await import("../../lib/event-types")).registerPeppolEventTypes();
+    (await import("../../data/notifications/delivery-problems")).registerDeliveryProblemNotifications();
     deliveries = await import("../../data/deliveries");
     recordOutgoingDocument = (await import("../../data/record-outgoing-document"))
       .recordOutgoingDocument;

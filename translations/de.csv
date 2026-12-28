@@ -1556,3 +1556,13 @@ Download PDFs,PDFs herunterladen
 Your browser blocked the tab for the verification.,Ihr Browser hat den Tab für die Verifizierung blockiert.
 Open verification,Verifizierung öffnen
 The company register does not list enterprise number {0} as an active company\, so we cannot check who represents it. A new company is listed from its start date: open this page again once it has started. If it has already started\, check that the enterprise number is correct.,Das Unternehmensregister führt die Unternehmensnummer {0} nicht als aktives Unternehmen\, daher können wir nicht prüfen\, wer es vertritt. Ein neues Unternehmen wird ab seinem Startdatum geführt: Öffnen Sie diese Seite erneut\, sobald es gestartet ist. Ist es bereits gestartet\, prüfen Sie bitte\, ob die Unternehmensnummer korrekt ist.
+Problems,Probleme
+Delivery problems,Zustellungsprobleme
+Documents that failed\, or have no outcome after 4 hours,Dokumente\, die fehlgeschlagen sind oder nach 4 Stunden kein Ergebnis haben
+You get this email because you turned on "Delivery problems" for {0}.,Sie erhalten diese E-Mail\, weil Sie „Zustellungsprobleme“ für {0} eingeschaltet haben.
+After 4 hours we still have no confirmation\, so we do not know whether the document arrived.,Nach 4 Stunden liegt noch keine Bestätigung vor. Wir wissen daher nicht\, ob das Dokument angekommen ist.
+Another delivery of this document did arrive\, so you may not have to do anything.,Eine andere Zustellung dieses Dokuments ist angekommen. Möglicherweise müssen Sie also nichts tun.
+No confirmation yet for {0},Noch keine Bestätigung für {0}
+One delivery of {0} failed,Eine Zustellung von {0} ist fehlgeschlagen
+{0} to {1} was not delivered,{0} an {1} wurde nicht zugestellt
+{0} was not delivered,{0} wurde nicht zugestellt

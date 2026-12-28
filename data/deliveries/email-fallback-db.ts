@@ -4,6 +4,7 @@ import { publishEvent } from "@core/data/rules/events";
 import { sendDocumentEmail } from "@peppol/data/email/send-email";
 import { getPlaygroundMemberAddresses } from "@peppol/data/playground/email-db";
 import { loadOutgoingPayload, notifyRecoveredSend, publishDocumentSent, sentDocumentFields } from "@peppol/data/outgoing-document-sent";
+import { notifyDeliveryFailed } from "@peppol/data/notifications/delivery-problems";
 import { summarizeDeliveryStatus } from "./model";
 import {
   documentDeliveries,
@@ -131,6 +132,9 @@ const databaseDependencies: EmailFallbackDependencies = {
       }
       for (const delivery of deliveries) {
         await publishDeliveryEvent(tx, document, delivery);
+      }
+      if (deliveries.some((delivery) => delivery.status === "failed")) {
+        await notifyDeliveryFailed({ documentId: document.id, teamId: document.teamId }, tx);
       }
       return { recovered, closed };
     });

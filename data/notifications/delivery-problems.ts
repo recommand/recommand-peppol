@@ -1,0 +1,132 @@
+import { notify, registerNotificationKind } from "@core/data/notifications";
+import type { Tx } from "@core/data/rules/db";
+import { teamMembers } from "@core/db/schema";
+import type { NotificationContent } from "@core/lib/notifications/types";
+import type { TranslationFunction } from "@core/lib/translations";
+import { companies, documentDeliveries, transmittedDocuments } from "@peppol/db/schema";
+import { getDeliveryFailureText } from "@peppol/lib/client/document-status";
+import { getDocumentSummary } from "@peppol/lib/client/document-summary";
+import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
+import { appDocumentUrl } from "@peppol/utils/app-urls";
+import { db } from "@recommand/db";
+import { desc, eq } from "drizzle-orm";
+
+export const DELIVERY_PROBLEM_KIND = "exchange.delivery_problem";
+
+const SHOWN_RECIPIENT_LINES = 4;
+
+type DeliveryProblemData = { status: "failed" | "unknown" };
+type ProblemDocument = { documentId: string; teamId: string };
+
+/**
+ * Tells the members who turned the topic on, once per document and status. A
+ * document that fails after its outcome was unknown is told about again.
+ */
+async function notifyMembers({ documentId, teamId }: ProblemDocument, status: DeliveryProblemData["status"], tx?: Tx) {
+  const members = await (tx ?? db).select({ userId: teamMembers.userId }).from(teamMembers).where(eq(teamMembers.teamId, teamId));
+  await notify({
+    data: { status } satisfies DeliveryProblemData,
+    idempotencyKey: `${DELIVERY_PROBLEM_KIND}:${status}:${documentId}`,
+    key: documentId,
+    kind: DELIVERY_PROBLEM_KIND,
+    subject: { id: documentId, type: "document" },
+    teamId,
+    tx,
+    userIds: members.flatMap((member) => member.userId ?? []),
+  });
+}
+
+/**
+ * Call it when a delivery failed, in the transaction that records the failure.
+ * Not for a Peppol failure that an email fallback takes over: that is only a
+ * problem when the fallback fails as well, or stays unconfirmed.
+ */
+export async function notifyDeliveryFailed(document: ProblemDocument, tx?: Tx) {
+  await notifyMembers(document, "failed", tx);
+}
+
+async function renderDeliveryProblem(
+  t: TranslationFunction,
+  teamName: string,
+  documentId: string,
+  status: DeliveryProblemData["status"]
+): Promise<NotificationContent> {
+  const [[document], deliveries] = await Promise.all([
+    db
+      .select({
+        companyName: companies.name,
+        direction: transmittedDocuments.direction,
+        emailRecipients: transmittedDocuments.emailRecipients,
+        parsed: transmittedDocuments.parsed,
+        receiverId: transmittedDocuments.receiverId,
+        senderId: transmittedDocuments.senderId,
+        type: transmittedDocuments.type,
+      })
+      .from(transmittedDocuments)
+      .leftJoin(companies, eq(companies.id, transmittedDocuments.companyId))
+      .where(eq(transmittedDocuments.id, documentId)),
+    db
+      .select({
+        address: documentDeliveries.address,
+        failureCategory: documentDeliveries.failureCategory,
+        status: documentDeliveries.status,
+      })
+      .from(documentDeliveries)
+      .where(eq(documentDeliveries.transmittedDocumentId, documentId))
+      .orderBy(desc(documentDeliveries.statusChangedAt)),
+  ]);
+  if (!document) {
+    throw new Error("The document no longer exists");
+  }
+
+  const summary = getDocumentSummary(document);
+  const name = [getDocumentTypeLabel(t, document.type), summary.number].filter(Boolean).join(" ");
+  // An email can go to several addresses, so this names the ones with the problem
+  const troubled = deliveries.filter((delivery) => delivery.status === (status === "failed" ? "failed" : "pending"));
+  const recipient = [...new Set([summary.counterpartyName, ...troubled.map((delivery) => delivery.address)])]
+    .filter((line) => line !== null)
+    .slice(0, SHOWN_RECIPIENT_LINES);
+  const failure = getDeliveryFailureText(t, troubled[0]?.failureCategory ?? "other");
+  const isDeliveredElsewhere = deliveries.some((delivery) => delivery.status === "delivered");
+
+  return {
+    explanation: t`You get this email because you turned on "Delivery problems" for ${teamName}.`,
+    eyebrow: status === "failed" ? t`Delivery failed` : t`Unknown outcome`,
+    fields: [
+      { label: t`Document`, value: name },
+      ...(document.companyName ? [{ label: t`From`, value: document.companyName }] : []),
+      ...(recipient.length > 0 ? [{ label: t`To`, value: recipient }] : []),
+      ...(status === "failed" ? [{ label: t`Reason`, value: failure.title }] : []),
+    ],
+    link: { label: t`Open document`, url: appDocumentUrl(documentId) },
+    summary:
+      status === "unknown"
+        ? t`After 4 hours we still have no confirmation, so we do not know whether the document arrived.`
+        : isDeliveredElsewhere
+          ? t`Another delivery of this document did arrive, so you may not have to do anything.`
+          : failure.explanation,
+    title:
+      status === "unknown"
+        ? t`No confirmation yet for ${name}`
+        : isDeliveredElsewhere
+          ? t`One delivery of ${name} failed`
+          : recipient[0]
+            ? t`${name} to ${recipient[0]} was not delivered`
+            : t`${name} was not delivered`,
+  };
+}
+
+export function registerDeliveryProblemNotifications() {
+  registerNotificationKind<DeliveryProblemData>({
+    defaultChannels: [],
+    kind: DELIVERY_PROBLEM_KIND,
+    permission: "exchange.documents.read",
+    preferenceScope: "team",
+    render: ({ t, team }, { data, subject }) => renderDeliveryProblem(t, team.name, subject.id, data.status),
+    ui: {
+      description: "Documents that failed, or have no outcome after 4 hours",
+      group: "Problems",
+      label: "Delivery problems",
+    },
+  });
+}

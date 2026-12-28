@@ -45,6 +45,7 @@ import { onTeamCreated, onTeamBeforeDelete } from "./lib/backend-events";
 import { addBackendEventListener, CORE_BACKEND_EVENTS } from "@core/lib/backend-events";
 import { oauth2SecurityScheme } from "@core/lib/oauth/security-scheme";
 import { registerPeppolEventTypes } from "./lib/event-types";
+import { registerDeliveryProblemNotifications } from "./data/notifications/delivery-problems";
 import "./lib/permissions";
 import "./mcp";
 
@@ -57,6 +58,7 @@ export async function init(app: RecommandApp, server: Server) {
   logger.info("Initializing peppol app");
 
   registerPeppolEventTypes();
+  registerDeliveryProblemNotifications();
   addBackendEventListener(CORE_BACKEND_EVENTS.TEAM_CREATED, onTeamCreated);
   addBackendEventListener(CORE_BACKEND_EVENTS.TEAM_BEFORE_DELETE, onTeamBeforeDelete);
 

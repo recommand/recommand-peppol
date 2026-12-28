@@ -57,6 +57,8 @@ export type OutgoingDocumentDelivery =
        * document went over Peppol or was never addressed on the network.
        */
       peppolFailure?: DeliveryFailure | null;
+      /** Whether the emails went out in place of the refused Peppol transmission. */
+      emailReplacesPeppol?: boolean;
       /**
        * The email to send if the transmission fails after the access point accepted
        * it, kept with the document until the outcome is known. Null when no such
@@ -110,6 +112,7 @@ export function deliveryFacts(delivery: OutgoingDocumentDelivery) {
     envelopeId: as4Response?.sbdhInstanceIdentifier ?? null,
     apTransactionId: as4Response?.apTransactionId ?? null,
     peppolFailure: isReporting ? null : delivery.peppolFailure ?? null,
+    emailReplacesPeppol: !isReporting && !!delivery.emailReplacesPeppol,
     emailFallback: isReporting ? null : delivery.emailFallback ?? null,
     emailMessages: isReporting ? [] : delivery.emailMessages ?? [],
     emailFailures: isReporting ? [] : delivery.emailFailures ?? [],

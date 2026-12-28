@@ -1556,3 +1556,13 @@ Download PDFs,PDF's downloaden
 Your browser blocked the tab for the verification.,Je browser heeft het tabblad voor de verificatie geblokkeerd.
 Open verification,Verificatie openen
 The company register does not list enterprise number {0} as an active company\, so we cannot check who represents it. A new company is listed from its start date: open this page again once it has started. If it has already started\, check that the enterprise number is correct.,Het ondernemingsregister vermeldt ondernemingsnummer {0} niet als actief bedrijf\, waardoor we niet kunnen nagaan wie het vertegenwoordigt. Een nieuw bedrijf wordt vermeld vanaf zijn startdatum: open deze pagina opnieuw zodra het gestart is. Is het al gestart\, controleer dan of het ondernemingsnummer klopt.
+Problems,Problemen
+Delivery problems,Afleverproblemen
+Documents that failed\, or have no outcome after 4 hours,Documenten die mislukt zijn\, of na 4 uur nog geen resultaat hebben
+You get this email because you turned on "Delivery problems" for {0}.,Je krijgt deze e-mail omdat je "Afleverproblemen" hebt ingeschakeld voor {0}.
+After 4 hours we still have no confirmation\, so we do not know whether the document arrived.,Na 4 uur hebben we nog geen bevestiging\, dus we weten niet of het document is aangekomen.
+Another delivery of this document did arrive\, so you may not have to do anything.,Een andere aflevering van dit document is wel aangekomen\, dus misschien hoef je niets te doen.
+No confirmation yet for {0},Nog geen bevestiging voor {0}
+One delivery of {0} failed,Eén aflevering van {0} is mislukt
+{0} to {1} was not delivered,{0} aan {1} is niet afgeleverd
+{0} was not delivered,{0} is niet afgeleverd

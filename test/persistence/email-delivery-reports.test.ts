@@ -58,6 +58,8 @@ mock.module("@peppol/data/deliveries/email-fallback-db", () => ({
   runEmailFallbackForDocument: async () => ({ kind: "none" }),
 }));
 
+mock.module("@peppol/data/notifications/delivery-problems", () => ({ notifyDeliveryFailed: async () => {} }));
+
 const { applyProviderDeliveryReport } = await import("../../data/deliveries");
 
 const delivery = {
