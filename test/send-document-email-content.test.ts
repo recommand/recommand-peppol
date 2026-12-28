@@ -1,6 +1,6 @@
 /**
  * A send keeps the email it asked for with the document, so a retry of that email
- * writes the same message: its subject, body and reply-to, whether the email went out
+ * writes the same message: its subject, body, reply-to and files, whether the email went out
  * straight away or waits for a Peppol failure.
  */
 
@@ -10,8 +10,10 @@ import { send, useSendingPipeline } from "./utils/sending-pipeline";
 const { invoiceDocument } = await import("./e2e/documents");
 const recipient = await import("../data/recipient");
 const recipientCapabilities = await import("../data/recipient-capabilities");
+const facturX = await import("../data/factur-x/client");
+const { invoiceDocumentType } = await import("../utils/type-repository/document-types/invoice");
 
-const { recorded, stub } = useSendingPipeline({
+const { recorded, sentEmails, stub } = useSendingPipeline({
   transmission: () => ({
     ok: true,
     peppolMessageId: "msg-1",
@@ -53,5 +55,33 @@ describe("the email a send keeps with its document", () => {
 
     expect(recorded[0].delivery.emailContent).toEqual({ subject: "Invoice 42" });
     expect(recorded[1].delivery.emailContent).toBeNull();
+  });
+
+  it("keeps the files made for the email, and none when it carries the stored document", async () => {
+    stub(recipientCapabilities, "getRecipientCapabilities").mockResolvedValue(null);
+    stub(recipient, "isParticipantUnregistered").mockResolvedValue(false);
+    stub(invoiceDocumentType, "render").mockResolvedValue(Buffer.from("%PDF-visual"));
+    stub(facturX, "embedFacturX").mockResolvedValue(Buffer.from("%PDF-hybrid"));
+    const invoice = { documentType: "invoice", document: invoiceDocument() };
+    const to = ["accounting@buyer.example"];
+    const contents = (index: number) =>
+      recorded[index].delivery.emailFiles?.map((file: any) => [file.filename, Buffer.from(file.embeddedDocument, "base64").toString()]);
+
+    for (const recipient of ["0208:0598726857", null]) {
+      recorded.length = 0;
+      sentEmails.length = 0;
+      const email = { to, when: "always" as const };
+      const pdfGeneration = { enabled: false, filename: "copy.pdf" };
+      await send({ ...invoice, recipient, email });
+      await send({ ...invoice, recipient, pdfGeneration, email: { ...email, format: "pdf" } });
+      await send({ ...invoice, recipient, pdfGeneration, email: { ...email, documentProfile: "factur-x-en16931" } });
+      expect(sentEmails).toHaveLength(3);
+      expect(contents(0)).toBeUndefined();
+      expect(contents(1)).toEqual([["copy.pdf", "%PDF-visual"]]);
+      expect(contents(2)).toEqual([["copy.pdf", "%PDF-hybrid"]]);
+    }
+
+    await send({ ...invoice, recipient: "0208:0598726857", email: { to, when: "always", documentProfile: "en16931-cii" } });
+    expect(contents(3)).toEqual([[expect.stringMatching(/\.xml$/), sentEmails[3].xmlDocument]]);
   });
 });

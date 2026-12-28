@@ -1,4 +1,5 @@
 import type { EmailFallbackRequest } from "./email-fallback";
+import type { StoredEmailFiles } from "./email-files";
 
 /**
  * The parts of an email a sender chose when sending a document. Kept with the
@@ -10,6 +11,8 @@ export type DocumentEmailContent = {
   subject?: string;
   htmlBody?: string;
   replyTo?: string;
+  /** The files made for the email, as they were made. Absent when it carries the stored document. */
+  files?: StoredEmailFiles;
 };
 
 /** What to keep with a document for the email a send asked for, or null when it asked for none. */

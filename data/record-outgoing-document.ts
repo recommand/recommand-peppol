@@ -1,4 +1,5 @@
 import { offloadMissingAttachments } from "@peppol/data/deliveries/email-source";
+import { storeEmailFiles } from "@peppol/data/deliveries/email-files";
 import { audit, writeAuditEvent, type AuditEventInput } from "@core/lib/audit";
 import { publishDocumentSent } from "@peppol/data/outgoing-document-sent";
 import type { Company } from "@peppol/data/companies";
@@ -12,6 +13,7 @@ import {
   type OutgoingDocumentStorage,
 } from "@peppol/data/outgoing-document-row";
 import {
+  parsedAttachments,
   uploadDocumentOriginalPayload,
   type OriginalPayloadContainerFormat,
 } from "@peppol/data/offload/storage";
@@ -108,6 +110,19 @@ export async function recordOutgoingDocument(options: {
         "error"
       );
     }
+  }
+
+  // After the original payload, which an email may have carried: once that is stored the
+  // email's copy refers to it, and when it could not be, the email's copy has the content.
+  if (facts.emailFiles) {
+    storage.emailFiles = await storeEmailFiles(
+      { id, teamId, companyId: company.id, createdAt: storage.createdAt },
+      facts.emailFiles,
+      {
+        attachments: parsedAttachments(document.parsed),
+        originalPayload: storage.originalPayloadLocation === "s3" ? options.originalPayload?.content : undefined,
+      }
+    );
   }
 
   // The document and its deliveries are one write: a document never exists without

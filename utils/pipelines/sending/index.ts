@@ -23,9 +23,11 @@ import { sendDocumentResponseBody } from "./response";
 import { emailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
 import { accessPointConfirmsDeliveryOnSend } from "@peppol/data/peppol-providers";
 import { documentEmailContent } from "@peppol/data/deliveries/email-content";
+import { madeEmailFiles } from "@peppol/data/deliveries/email-files";
 import { recordOutgoingDocument } from "@peppol/data/record-outgoing-document";
 import { isParticipantUnregistered } from "@peppol/data/recipient";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
+import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
 import { recordSendDocumentDelivery } from "@peppol/utils/metrics";
 import { UserFacingError } from "@peppol/utils/util";
@@ -169,11 +171,13 @@ export async function sendingPipeline(c: SendingContext) {
     let emailMessages: SentDocumentEmail[] = [];
     let emailFailures: FailedDocumentEmail[] = [];
     let emailFailure = "";
+    let emailFiles: Attachment[] | undefined;
     const warnings = new Set(prepared.warnings);
     if (input.email && !pendingHandover && (input.email.when === "always" || !sentPeppol)) {
       const email = input.email;
       const { attachmentOverride, hybrid, structured } = immediateEmail ?? await prepareEmail();
       for (const warning of hybrid?.warnings ?? []) warnings.add(warning);
+      emailFiles = madeEmailFiles(prepared.type as any, { attachmentOverride, structured });
       const mail: DocumentEmailSender = ({ to, metadata }) =>
         sendDocumentEmail({
           to,
@@ -252,8 +256,10 @@ export async function sendingPipeline(c: SendingContext) {
         emailFallback: emailFallbackRequest(input.email,
           pendingHandover || (sentPeppol && expectsReport),
           emailOptions, prepared),
-        // Kept whatever happens to the email, so a retry of it writes the same message.
+        // Kept whatever happens to the email, so a retry of it writes the same message
+        // with the same files.
         emailContent: documentEmailContent(input.email),
+        emailFiles,
       },
       originalPayload: prepared.originalPayload,
     });

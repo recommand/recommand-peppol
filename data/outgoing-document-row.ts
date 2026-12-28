@@ -8,6 +8,7 @@ import {
 } from "@peppol/data/deliveries/model";
 import type { EmailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
 import type { DocumentEmailContent } from "@peppol/data/deliveries/email-content";
+import type { StoredEmailFiles } from "@peppol/data/deliveries/email-files";
 import type {
   FailedDocumentEmail,
   SentDocumentEmail,
@@ -23,6 +24,7 @@ import type {
   transmittedDocuments,
 } from "@peppol/db/schema";
 import type { ParsedDocument } from "@peppol/utils/document-filename";
+import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import type { ParsedOrUnknownDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { isBillableDocument } from "@peppol/utils/type-repository/document-types/billing";
@@ -69,6 +71,8 @@ export type OutgoingDocumentDelivery =
        * of an email delivery. Null or absent when it asked for no email.
        */
       emailContent?: DocumentEmailContent | null;
+      /** The files made for that email, when it does not carry the stored document. */
+      emailFiles?: Attachment[];
     }
   | {
       kind: "reporting";
@@ -92,6 +96,7 @@ export type OutgoingDocumentStorage = {
   s3KeyPrefix: string | null;
   originalPayloadLocation: "none" | "s3";
   originalPayloadContainerFormat: OriginalPayloadContainerFormat;
+  emailFiles?: StoredEmailFiles;
 };
 
 /**
@@ -118,6 +123,7 @@ export function deliveryFacts(delivery: OutgoingDocumentDelivery) {
     peppolFailure: isReporting ? null : delivery.peppolFailure ?? null,
     emailFallback: isReporting ? null : delivery.emailFallback ?? null,
     emailContent: isReporting ? null : delivery.emailContent ?? null,
+    emailFiles: isReporting ? undefined : delivery.emailFiles,
     emailMessages: isReporting ? [] : delivery.emailMessages ?? [],
     emailFailures: isReporting ? [] : delivery.emailFailures ?? [],
   };
@@ -184,7 +190,7 @@ export function buildOutgoingDocumentRow(options: {
     sentOverEmail: facts.sentOverEmail,
     emailRecipients: facts.emailRecipients,
     emailFallback: facts.emailFallback,
-    emailContent: facts.emailContent,
+    emailContent: storage.emailFiles ? { ...facts.emailContent, files: storage.emailFiles } : facts.emailContent,
 
     type: document.type,
     parsed: document.parsed,

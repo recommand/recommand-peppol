@@ -547,8 +547,9 @@ export const transmittedDocuments = pgTable(
     // data/deliveries/email-fallback).
     emailFallback: jsonb("email_fallback").$type<EmailFallbackRequest>(),
     // The subject, HTML body and reply-to the send asked for, whenever it asked for
-    // an email, so retrying an email delivery writes the same message. Null for a
-    // document sent without email, or before these were kept. Not returned by the API.
+    // an email, and the files made for that email, so retrying an email delivery sends
+    // the same message. Null for a document sent without email, or before these were
+    // kept. Not returned by the API.
     emailContent: jsonb("email_content").$type<DocumentEmailContent>(),
 
     type: supportedDocumentTypeEnum("type").notNull().default("unknown"),
