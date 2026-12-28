@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import {
@@ -267,6 +267,185 @@ describe.skipIf(!testDatabaseUrl)("retrying a delivery against PostgreSQL", () =
 
     expect(mails[0]).toMatchObject({ subject: "Fallback subject", replyTo: "books@acme.example" });
     expect(mails[1]).toMatchObject({ subject: undefined, htmlBody: undefined, replyTo: undefined });
+  });
+
+  describe("with files made for the email", () => {
+    const base64 = (text: string) => Buffer.from(text).toString("base64");
+    const attachment = (filename: string, content: string, mimeCode = "application/pdf") => ({
+      id: filename, filename, mimeCode, description: null, embeddedDocument: base64(content), url: null,
+    });
+    const objects = new Map<string, string | Buffer>();
+    let uploadFails = false;
+    let mails: { attachmentOverride?: { filename: string; embeddedDocument?: string | null }[]; xmlDocument: string | null }[] = [];
+    let spies: { mockRestore(): void }[] = [];
+    let recording: Channels;
+
+    const mailedFiles = () =>
+      mails.map((mail) => mail.attachmentOverride?.map((file) => [file.filename, Buffer.from(file.embeddedDocument!, "base64").toString()]));
+    const emailContent = async () =>
+      (await pool.query(`SELECT email_content FROM peppol_transmitted_documents WHERE id = 'doc_1'`)).rows[0].email_content;
+    const pendingDeletions = async () =>
+      (await pool.query(`SELECT prefix FROM pending_s3_deletions ORDER BY prefix`)).rows.map((row) => row.prefix as string);
+    const seedEmail = async (content: unknown, parsed: unknown = null) => {
+      await seedSentDocument();
+      await pool.query(
+        `UPDATE peppol_transmitted_documents SET email_content = $1, parsed = $2, attachments_location = 'db' WHERE id = 'doc_1'`,
+        [JSON.stringify(content), JSON.stringify(parsed)]
+      );
+      await seedDelivery(pool, { id: "dlv_mail", documentId: "doc_1", channel: "email", address: "ap@example.com", status: "failed" });
+    };
+
+    beforeEach(async () => {
+      const s3 = await import("@core/lib/s3");
+      objects.clear();
+      uploadFails = false;
+      mails = [];
+      recording = channels({
+        async sendEmail(options) {
+          mails.push(options);
+          return { messageId: `postmark-retry-${mails.length}` };
+        },
+      });
+      const read = async (key: string) => {
+        const content = objects.get(key);
+        if (content === undefined) throw new Error("No such object");
+        return content;
+      };
+      spies = [
+        spyOn(s3, "isS3Enabled").mockReturnValue(true),
+        spyOn(s3, "uploadFile").mockImplementation((async (key: string, content: string | Buffer) => {
+          if (uploadFails) throw new Error("S3 unavailable");
+          objects.set(key, content);
+          return key;
+        }) as any),
+        spyOn(s3, "downloadTextFile").mockImplementation((async (key: string) => String(await read(key))) as any),
+        spyOn(s3, "downloadBinaryFile").mockImplementation((async (key: string) => Buffer.from(await read(key))) as any),
+      ];
+      await pool.query("DELETE FROM pending_s3_deletions");
+    });
+
+    afterEach(() => {
+      for (const spy of spies) spy.mockRestore();
+    });
+
+    it("sends the files the email was first sent with", async () => {
+      await seedEmail({ subject: "Invoice 42", files: { attachments: [attachment("invoice.pdf", "%PDF-first")] } });
+
+      await retry.retryDocumentDelivery(input("dlv_mail"), recording);
+
+      expect(mails[0]).toMatchObject({ subject: "Invoice 42" });
+      expect(mailedFiles()).toEqual([[["invoice.pdf", "%PDF-first"]]]);
+    });
+
+    it("sends nothing and writes nothing when the files cannot be read", async () => {
+      await seedEmail({ files: { attachments: [], attachmentKey: "peppol-documents/gone.email-files.json" } });
+
+      expect(await retry.retryDocumentDelivery(input("dlv_mail"), recording)).toEqual({
+        kind: "email_not_prepared", status: 503, error: "Could not download email attachments.",
+      });
+      expect(mails).toEqual([]);
+      expect(await usageIds()).toEqual([]);
+      expect(await deliveryStatusEventRows(pool)).toEqual([]);
+    });
+
+    it("makes files that could not be made before, keeps them, and sends the same ones the next time", async () => {
+      const attachments = await import("../../utils/pipelines/sending/email-attachments");
+      const { SendingFailure } = await import("../../utils/pipelines/sending/errors");
+      const sourceKey = "peppol-documents/team/doc_1.email-source.json";
+      const source = { fields: { note: "As sent" }, attachments: [], attachmentKey: sourceKey };
+      const preparation = { documentProfile: "factur-x-en16931", source };
+      objects.set(sourceKey, JSON.stringify([attachment("layout.pdf", "%PDF-layout")]));
+      await seedEmail({ subject: "Invoice 42", preparation }, { note: "For Peppol", attachments: [] });
+      const prepare = spyOn(attachments, "prepareEmailAttachments")
+        .mockRejectedValueOnce(new SendingFailure("Factur-X unavailable", 503))
+        .mockRejectedValueOnce(new SendingFailure({ root: ["Not valid"] }, 400));
+      spies.push(prepare);
+
+      expect(await retry.retryDocumentDelivery(input("dlv_mail"), recording)).toEqual({
+        kind: "email_not_prepared", status: 503, error: "Factur-X unavailable",
+      });
+      expect(await retry.retryDocumentDelivery(input("dlv_mail"), recording)).toEqual({
+        kind: "email_not_prepared", status: 422, error: { root: ["Not valid"] },
+      });
+      expect(mails).toEqual([]);
+      expect(await emailContent()).toEqual({ subject: "Invoice 42", preparation });
+      expect(await pendingDeletions()).toEqual([]);
+      expect(await usageIds()).toEqual([]);
+
+      prepare.mockResolvedValue({ attachmentOverride: [attachment("invoice.pdf", "%PDF-made")] });
+      // Refused by the mail service: the files are kept all the same.
+      const refused = await retry.retryDocumentDelivery(input("dlv_mail"), channels({
+        async sendEmail() { throw new Error("Mailbox full"); },
+      }));
+      expect(refused.kind === "retried" && refused.delivery.status).toBe("failed");
+      expect(prepare.mock.calls.at(-1)![0]).toMatchObject({ parsed: { note: "As sent", attachments: [{ filename: "layout.pdf" }] } });
+      const kept = await emailContent();
+      expect(kept).toEqual({ subject: "Invoice 42", files: { attachments: [], attachmentKey: expect.stringMatching(/doc_1\.email-files\.json$/) } });
+      expect(await pendingDeletions()).toEqual([sourceKey]);
+
+      const result = await retry.retryDocumentDelivery(
+        input(refused.kind === "retried" ? refused.delivery.id : ""), recording);
+      expect(result.kind).toBe("retried");
+      expect(prepare).toHaveBeenCalledTimes(3);
+      expect(mailedFiles()).toEqual([[["invoice.pdf", "%PDF-made"]]]);
+
+      const { deleteTransmittedDocument } = await import("../../data/transmitted-documents");
+      await deleteTransmittedDocument(TEAM_ID, "doc_1");
+      expect(await pendingDeletions()).toEqual([kept.files.attachmentKey, sourceKey].sort());
+    });
+
+    it("sends the PDF of a hybrid invoice emailed without a Peppol recipient, whether or not S3 took it", async () => {
+      const { recordOutgoingDocument } = await import("../../data/record-outgoing-document");
+      const extra = attachment("extra.csv", "a,b", "text/csv");
+      const pdf = Buffer.from("%PDF-hybrid");
+      const record = (id: string) => recordOutgoingDocument({
+        c: null, id, teamId: TEAM_ID, inputFormat: "json_api",
+        company: { ...ownAccessPoint, name: "Example SARL", smpProvider: "at-shared-smp-fr" } as any,
+        document: {
+          senderId: "0208:1", receiverId: null, docTypeId: "doc-type", processId: "process", countryC1: "BE",
+          type: "invoice", parsed: { attachments: [extra] } as any, xml: "<CrossIndustryInvoice/>",
+        },
+        delivery: {
+          kind: "peppol", sentPeppol: false, as4Response: null, emailRecipients: ["ap@example.com"],
+          emailMessages: [{ deliveryId: `dlv_${id}`, address: "ap@example.com", providerMessageId: null, simulated: true }],
+          emailContent: {}, emailFiles: [attachment("chosen.pdf", pdf.toString()), extra],
+        },
+        originalPayload: { content: pdf, containerFormat: "pdf" },
+      });
+      const type = await import("../../utils/type-repository/document-types/invoice");
+      for (const name of ["extractCounterparties", "extractDocumentNumber", "extractSearchableText"] as const) {
+        spies.push(spyOn(type.invoiceDocumentType, name).mockReturnValue((name === "extractCounterparties" ? { senderName: null, receiverName: null } : "42") as any));
+      }
+
+      await record("doc_1");
+      uploadFails = true;
+      await record("doc_2");
+      uploadFails = false;
+
+      expect(JSON.stringify(await emailContent())).not.toContain(pdf.toString("base64"));
+      for (const id of ["doc_1", "doc_2"]) {
+        const result = await retry.retryDocumentDelivery(input(`dlv_${id}`, { documentId: id }), recording);
+        expect(result.kind).toBe("retried");
+      }
+      const expected = [["chosen.pdf", "%PDF-hybrid"], ["extra.csv", "a,b"]];
+      expect(mailedFiles()).toEqual([expected, expected]);
+    });
+
+    it("sends the original PDF for a hybrid emailed before its files were kept", async () => {
+      await seedSentDocument();
+      objects.set("peppol-documents/old.original", Buffer.from("%PDF-old"));
+      await pool.query(
+        `UPDATE peppol_transmitted_documents SET receiver_id = NULL, original_payload_location = 's3',
+           original_payload_container_format = 'pdf', s3_key_prefix = 'peppol-documents/old', attachments_location = 'db', parsed = $1
+         WHERE id = 'doc_1'`,
+        [JSON.stringify({ invoiceNumber: "42", attachments: [attachment("extra.csv", "a,b", "text/csv")] })]
+      );
+      await seedDelivery(pool, { id: "dlv_mail", documentId: "doc_1", channel: "email", address: "ap@example.com", status: "delivered" });
+
+      await retry.retryDocumentDelivery(input("dlv_mail"), recording);
+
+      expect(mailedFiles()).toEqual([[[expect.stringMatching(/42.*\.pdf$/), "%PDF-old"], ["extra.csv", "a,b"]]]);
+    });
   });
 
   it("refuses a delivery that is still being checked, and the one it would overlap", async () => {

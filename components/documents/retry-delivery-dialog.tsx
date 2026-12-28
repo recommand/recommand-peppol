@@ -60,8 +60,8 @@ export function RetryDeliveryDialog({
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  // Whether an email retry has only the default subject and text: the document was
-  // sent before the sender's own were kept.
+  // Whether an email retry has only the default subject, text and attachments: the
+  // document was sent before the sender's own were kept.
   const [defaultEmailContent, setDefaultEmailContent] = useState(false);
 
   const summary = getDocumentSummary(document as never);
@@ -202,7 +202,7 @@ export function RetryDeliveryDialog({
 
         {isEmail && defaultEmailContent && (
           <p className="text-xs text-muted-foreground">
-            {t`This document was sent before its email's own subject and text were kept, so the email is sent again with the default subject and text.`}
+            {t`This document was sent before its email's own subject, text and attachments were kept, so the email is sent again with the default ones.`}
           </p>
         )}
 

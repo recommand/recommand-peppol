@@ -98,7 +98,8 @@ const retryDeliveryRouteDescription = describeRoute({
     ...describeValidationErrorResponse("Invalid document or delivery ID"),
     ...describeErrorResponse(404, "Document or delivery not found"),
     ...describeErrorResponse(409, "The delivery cannot be retried right now, or a request with the same `Idempotency-Key` is still running"),
-    ...describeErrorResponse(422, "The document has no stored content to send again"),
+    ...describeErrorResponse(422, "The document has no stored content to send again, or its email's attachments cannot be made"),
+    ...describeErrorResponse(503, "The email's attachments cannot be read or made right now"),
   },
 });
 
@@ -164,14 +165,20 @@ async function retryDeliveryImplementation(c: RetryContext) {
     case "no_content":
       markRefused(c);
       return c.json(actionFailure("The document has no stored content to send again."), 422);
+    case "email_not_prepared":
+      markRefused(c);
+      return c.json(
+        typeof result.error === "string" ? actionFailure(result.error) : actionFailure(result.error),
+        result.status
+      );
     case "retried":
       return c.json(actionSuccess({ documentId: result.documentId, delivery: result.delivery }));
   }
 }
 
 // What a retry would send, for the Console's dialog to say so before anyone confirms.
-// Today only whether an email retry has the sender's own subject and body, or only
-// the defaults because the document was sent before those were kept. The content
+// Today only whether an email retry has the sender's own subject, body and files, or
+// only the defaults because the document was sent before those were kept. The content
 // itself is not returned.
 type RetryPreviewContext = Context<
   AuthenticatedUserContext & AuthenticatedTeamContext,

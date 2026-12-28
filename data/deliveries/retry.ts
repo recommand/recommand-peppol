@@ -12,6 +12,8 @@ import {
   type DocumentEmailSender,
 } from "@peppol/data/email/send-document-emails";
 import {
+  parsedAttachments,
+  resolveDocumentOriginalPayload,
   resolveDocumentParsedWithAttachments,
   resolveDocumentXml,
 } from "@peppol/data/offload/storage";
@@ -30,10 +32,18 @@ import { recordUsageEvents } from "@peppol/data/usage";
 import { usageEventId } from "@peppol/data/usage-event-id";
 import { documentDeliveries, transmittedDocuments } from "@peppol/db/schema";
 import type { ParsedDocument } from "@peppol/utils/document-filename";
+import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
+import { pdfAttachment, pdfFilename } from "@peppol/utils/pdf-attachment-helper";
+import { prepareEmailAttachments } from "@peppol/utils/pipelines/sending/email-attachments";
+import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
+import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import type { StoredDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { db } from "@recommand/db";
 import { and, eq } from "drizzle-orm";
 import { storedEmailContent } from "./email-content";
+import { madeEmailFiles } from "./email-files";
+import { keepEmailFiles, loadEmailFiles } from "./email-files-db";
+import { restoreEmailSource } from "./email-source";
 import { applyStagedDeliveryReports, selectDeliveryRows } from "./index";
 import {
   deliveryRetryability,
@@ -72,6 +82,8 @@ export type RetryDeliveryResult =
   | { kind: "not_retryable"; status: DeliveryStatus; reason: DeliveryNotRetryableReason }
   /** The document has no stored content to send again. */
   | { kind: "no_content" }
+  /** The files the email carries could not be read or made, so nothing was sent. */
+  | { kind: "email_not_prepared"; error: SendingFailure["payload"]; status: 422 | 503 }
   | { kind: "retried"; documentId: string; delivery: DeliverySummary };
 
 /** What a retry needs from the channels; the access points and the mail service in production. */
@@ -150,10 +162,26 @@ export async function retryDocumentDelivery(
     return { kind: "no_content" };
   }
 
-  const outcome =
-    target.channel === "peppol"
-      ? await retryPeppol(input, document, target.address, xml!, channels)
-      : await retryEmail(input, document, target.address, xml, channels);
+  let outcome: RetryOutcome;
+  let warnings: string[] = [];
+  if (target.channel === "peppol") {
+    outcome = await retryPeppol(input, document, target.address, xml!, channels);
+  } else {
+    const parsed = (await resolveDocumentParsedWithAttachments(document)) as ParsedDocument | null;
+    let prepared: PreparedEmailRetry;
+    try {
+      prepared = await prepareEmailRetry(document, parsed, target.address);
+    } catch (error) {
+      if (!(error instanceof SendingFailure)) throw error;
+      return { kind: "email_not_prepared", error: error.payload, status: error.status === 503 ? 503 : 422 };
+    }
+    if (prepared.made) {
+      // Kept before the email leaves, so every later retry sends these same files.
+      await keepEmailFiles(document, parsed, prepared.made, storedEmailContent(document) ?? {});
+    }
+    warnings = prepared.warnings ?? [];
+    outcome = await retryEmail(input, document, target.address, { xml, parsed, files: prepared.made ?? prepared.files }, channels);
+  }
 
   const deliveryRow: typeof documentDeliveries.$inferInsert = {
     id: outcome.deliveryId,
@@ -236,6 +264,7 @@ export async function retryDocumentDelivery(
       billed,
       support: input.starter.kind === "support",
       failureCategory: outcome.failure?.category ?? null,
+      ...(warnings.length && { warnings }),
     },
   });
 
@@ -366,23 +395,73 @@ async function retryPeppol(
   };
 }
 
+type PreparedEmailRetry = {
+  /** The files the email was first sent with; absent when it carries the stored document. */
+  files?: Attachment[];
+  /** Files made now, because they could not be made when the email was first due. */
+  made?: Attachment[];
+  warnings?: string[];
+};
+
+/**
+ * The files a retried email carries. Throws a `SendingFailure` when they cannot be
+ * read or made; nothing has been sent or written then, so the retry can be repeated.
+ */
+async function prepareEmailRetry(
+  document: RetryDocument,
+  parsed: ParsedDocument | null,
+  address: string
+): Promise<PreparedEmailRetry> {
+  const { files, preparation } = document.emailContent ?? {};
+  if (files) {
+    return { files: await loadEmailFiles(document, parsed, files) };
+  }
+  const type = getDocumentType(document.type);
+  if (preparation) {
+    try {
+      const made = await prepareEmailAttachments({
+        documentId: document.id,
+        type: document.type,
+        parsed: preparation.source ? await restoreEmailSource(preparation.source, parsed) : parsed,
+        senderAddress: document.senderId,
+        recipientAddress: document.receiverId,
+        emailAddress: address,
+      }, preparation);
+      return { made: madeEmailFiles(document.type as StoredDocumentType, made), warnings: made.hybrid?.warnings };
+    } catch (error) {
+      if (error instanceof SendingFailure) throw error;
+      console.error("Failed to prepare the attachments of a retried email:", error);
+      throw new SendingFailure("Failed to prepare the email attachments.", 422);
+    }
+  }
+  // A hybrid invoice emailed without a Peppol recipient before its files were kept: the
+  // PDF that was sent is the original payload, and the stored XML is only its content.
+  if (type && parsed && !document.receiverId && document.originalPayloadLocation === "s3") {
+    const pdf = await resolveDocumentOriginalPayload(document).catch(() => {
+      throw new SendingFailure("Could not download email attachments.", 503);
+    });
+    if (pdf) return { files: [pdfAttachment(pdfFilename(type.generateFilename(parsed)), pdf), ...parsedAttachments(parsed)] };
+  }
+  return {};
+}
+
 async function retryEmail(
   input: RetryDeliveryInput,
   document: RetryDocument,
   address: string,
-  xml: string | null,
+  message: { xml: string | null; parsed: ParsedDocument | null; files?: Attachment[] },
   channels: RetryChannels
 ): Promise<RetryOutcome> {
-  const parsed = (await resolveDocumentParsedWithAttachments(document)) as ParsedDocument | null;
-  // The message the send wrote: its subject, body and reply-to, or the defaults for
-  // a document sent before those were kept.
+  // The message the send wrote: its subject, body, reply-to and files, or the defaults
+  // for a document sent before those were kept.
   const content = storedEmailContent(document) ?? {};
   const mail: DocumentEmailSender = ({ to, metadata }) =>
     channels.sendEmail({
       to,
-      xmlDocument: xml,
+      ...(message.files && { attachmentOverride: message.files }),
+      xmlDocument: message.xml,
       type: document.type as StoredDocumentType,
-      parsedDocument: parsed ?? null,
+      parsedDocument: message.parsed,
       isPlayground: input.team.isPlayground,
       subject: content.subject,
       htmlBody: content.htmlBody,
