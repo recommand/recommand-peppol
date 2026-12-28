@@ -121,7 +121,7 @@ export async function publishParticipant({
       console.error(`ELMA refused to transfer ${ELMA_ICD}:${organisationNumber} to us`, error);
       const owner = existing?.provider?.title ? ` (${existing.provider.title})` : "";
       throw new UserFacingError(
-        `${ELMA_ICD}:${organisationNumber} is already registered in ELMA, the Norwegian receiver register, by another service provider${owner}, and ELMA did not let us take it over. Ask that provider to transfer it to Recommand in ELMA, or contact support@recommand.eu.`
+        `${ELMA_ICD}:${organisationNumber} is already registered in ELMA, the Norwegian receiver register, by another service provider${owner}. Only that provider can release it: ask them to delete it from ELMA, then register it here again, or contact support@recommand.eu.`
       );
     }
     throw error;
