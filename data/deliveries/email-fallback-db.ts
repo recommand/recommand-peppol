@@ -11,7 +11,7 @@ import {
   teamExtensions,
   transmittedDocuments,
 } from "@peppol/db/schema";
-import { recordUsageEvents } from "@peppol/data/usage";
+import { announceUsage, recordUsageEvents } from "@peppol/data/usage";
 import { db } from "@recommand/db";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import {
@@ -139,6 +139,7 @@ const databaseDependencies: EmailFallbackDependencies = {
       return { recovered, closed };
     });
     if (!result) return false;
+    if (billing.length > 0) await announceUsage(document.teamId);
     if (result.recovered) await notifyRecoveredSend(result.closed, document.isPlayground);
     return true;
   },

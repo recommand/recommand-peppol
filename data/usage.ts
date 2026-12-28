@@ -1,5 +1,7 @@
 import { db } from "@recommand/db";
 import { companies, transferEvents } from "@peppol/db/schema";
+import { emitBackendEvent } from "@core/lib/backend-events";
+import { PEPPOL_BACKEND_EVENTS, type UsageRecordedEvent } from "@peppol/lib/backend-events";
 import { and, count, eq, gte, inArray, lt, lte } from "drizzle-orm";
 
 /**
@@ -24,11 +26,25 @@ type DbOrTransaction = typeof db | Transaction;
 
 /**
  * Record usage events. An event whose id is already recorded is skipped, which
- * makes recording idempotent for events built with `usageEventId`.
+ * makes recording idempotent for events built with `usageEventId`. Call
+ * `announceUsage` once they are committed.
  */
 export async function recordUsageEvents(events: UsageEvent[], tx?: DbOrTransaction) {
   if (events.length === 0) return;
   await (tx ?? db).insert(transferEvents).values(events).onConflictDoNothing({ target: transferEvents.id });
+}
+
+/**
+ * Tells the listeners that a team's usage went up. Call it after the transaction
+ * that recorded the usage, so that they count it. It never throws: the document
+ * is already recorded, whatever a listener does with it.
+ */
+export async function announceUsage(teamId: string) {
+  try {
+    await emitBackendEvent<UsageRecordedEvent>(PEPPOL_BACKEND_EVENTS.USAGE_RECORDED, { teamId });
+  } catch (error) {
+    console.error(`Failed to announce the usage of team ${teamId}:`, error);
+  }
 }
 
 /** Count a team's usage events in [fromInclusive, toInclusive] or [fromInclusive, toExclusive). */

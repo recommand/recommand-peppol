@@ -12,7 +12,7 @@ import { findSupplierByVatAndPeppolId } from "@peppol/data/suppliers";
 import { validateXmlDocument } from "@peppol/data/validation/client";
 import { getValidationProfile } from "@peppol/utils/type-repository/peppol";
 import { transmittedDocuments } from "@peppol/db/schema";
-import { recordUsageEvents, usageEventId } from "@peppol/data/usage";
+import { announceUsage, recordUsageEvents, usageEventId } from "@peppol/data/usage";
 import { isBillableDocument } from "@peppol/utils/type-repository/document-types/billing";
 import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
 import type { Invoice } from "@peppol/utils/parsing/invoice/schemas";
@@ -120,6 +120,11 @@ export async function receivingPipeline(
     }
   }
 
+  // Transport receipts and platform-level lifecycle statuses are not charged; see
+  // isBillableDocument for the rule. The detected type decides, so a lifecycle
+  // status we could not read is not charged as an unknown business document.
+  const isCharged = !options.skipBilling && isBillableDocument(received.probableType, parsedDocument);
+
   // The document, its event and its usage are recorded together. A receipt that
   // fails halfway leaves nothing behind, so the provider's retry processes it from
   // the start instead of finding a document whose event or usage never followed.
@@ -179,10 +184,7 @@ export async function receivingPipeline(
       });
     }
 
-    // Transport receipts and platform-level lifecycle statuses are not charged; see
-    // isBillableDocument for the rule. The detected type decides, so a lifecycle
-    // status we could not read is not charged as an unknown business document.
-    if (!options.skipBilling && isBillableDocument(received.probableType, parsedDocument)) {
+    if (isCharged) {
       await recordUsageEvents([
         {
           id: usageEventId({
@@ -200,6 +202,9 @@ export async function receivingPipeline(
 
     return inserted;
   });
+  if (isCharged) {
+    await announceUsage(company.teamId);
+  }
 
   if (parsedDocument && (type === "invoice" || type === "creditNote")) {
     try {

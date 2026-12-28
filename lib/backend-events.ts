@@ -10,7 +10,13 @@ import { UserFacingError } from "@peppol/utils/util";
 export const PEPPOL_BACKEND_EVENTS = Object.freeze({
   // A playground team was created for a user. Context: PlaygroundCreatedEvent.
   PLAYGROUND_CREATED: "peppol.playground.created",
+  // Usage of a team was recorded and committed. Context: UsageRecordedEvent.
+  USAGE_RECORDED: "peppol.usage.recorded",
 });
+
+export type UsageRecordedEvent = {
+  teamId: string;
+};
 
 export type PlaygroundCreatedEvent = {
   teamId: string;

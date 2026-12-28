@@ -25,7 +25,7 @@ import {
 import { notifyDeliveryFailed } from "@peppol/data/notifications/delivery-problems";
 import { sendOutgoingDocumentNotifications } from "@peppol/data/send-document-notifications";
 import { transmittedDocuments } from "@peppol/db/schema";
-import { recordUsageEvents } from "@peppol/data/usage";
+import { announceUsage, recordUsageEvents } from "@peppol/data/usage";
 import { isUniqueViolation } from "@peppol/utils/db-errors";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
 import { db } from "@recommand/db";
@@ -213,6 +213,9 @@ export async function recordOutgoingDocument(options: {
       delivery,
     });
     await recordUsageEvents(te);
+    if (te.length > 0) {
+      await announceUsage(teamId);
+    }
   }
 
   // The document has left the platform, so a problem with telling about a refused

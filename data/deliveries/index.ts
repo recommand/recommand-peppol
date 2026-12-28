@@ -15,7 +15,7 @@ import { db } from "@recommand/db";
 import type { Logger } from "@recommand/lib/logger";
 import { buildOutgoingTransferEvents } from "@peppol/data/outgoing-document-row";
 import { notifyDeliveryFailed } from "@peppol/data/notifications/delivery-problems";
-import { recordUsageEvents } from "@peppol/data/usage";
+import { announceUsage, recordUsageEvents } from "@peppol/data/usage";
 import { and, eq, exists, inArray, isNull, isNotNull, lt, notExists, or, sql, type SQL } from "drizzle-orm";
 import { runEmailFallbackForDocument } from "./email-fallback-db";
 import {
@@ -297,6 +297,7 @@ async function applyReportToDelivery(
     return false;
   }
   if (moved.recovered) {
+    if (!moved.recovered.isPlayground) await announceUsage(delivery.teamId);
     await notifyRecoveredSend(moved.recovered.document, moved.recovered.isPlayground);
   }
   await writeAuditEvent({
