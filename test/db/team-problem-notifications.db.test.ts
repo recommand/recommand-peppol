@@ -1,15 +1,17 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import { TEAM_ID, connectTestDatabase, testDatabaseUrl } from "./harness";
 
-// The problems of a team that are not about one document: verification and
-// registration. The SMP and the SML are replaced by scripted answers; everything
-// else is real.
+// The problems of a team that are not about one document: verification,
+// registration and rule actions. The SMP, the SML and the webhook's endpoint are
+// replaced by scripted answers; everything else is real.
 
 const VERIFICATION = "exchange.verification_problem";
 const REGISTRATION = "exchange.registration_problem";
+const RULE_ACTION = "exchange.rule_action_problem";
 const COMPANY = "c_problem";
+const RULE = "rule_problem";
 const HOUR_MS = 60 * 60 * 1000;
 
 let pool: Pool;
@@ -19,6 +21,8 @@ let getCompanyById: typeof import("../../data/companies").getCompanyById;
 let getTeamNotificationPreferences: typeof import("@core/data/notifications/preferences").getTeamNotificationPreferences;
 let notifyUnverifiedCompanies: typeof import("../../data/notifications/verification-problems").notifyUnverifiedCompanies;
 let processNotificationDeliveries: typeof import("@core/data/notifications").processNotificationDeliveries;
+let processRuleDeliveries: typeof import("@core/data/rules/deliveries").processRuleDeliveries;
+let publishCompanyVerificationEvent: typeof import("../../data/company-verification-webhooks").publishCompanyVerificationEvent;
 let revokeOpenCompanyVerificationSessions: typeof import("../../data/company-verification").revokeOpenCompanyVerificationSessions;
 let setTeamNotificationPreference: typeof import("@core/data/notifications/preferences").setTeamNotificationPreference;
 
@@ -27,12 +31,15 @@ const subjects = () => emails.map((email) => email.subject);
 /** What the SMP answers a registration with, one per attempt. No entry is a success. */
 const smpErrors: Error[] = [];
 let isPublishedElsewhere = false;
+let endpointStatus = 200;
 
 const turnOn = (kind: string, userId = "usr_anna") => setTeamNotificationPreference(userId, TEAM_ID, kind, ["email"]);
 const send = async () => {
   await processNotificationDeliveries();
   return subjects();
 };
+/** As if the emails so far went out more than 15 minutes ago. */
+const endGroupInterval = () => pool.query("UPDATE notification_deliveries SET sent_at = sent_at - interval '16 minutes'");
 const updatedAt = async () => (await pool.query("SELECT updated_at FROM peppol_companies WHERE id = $1", [COMPANY])).rows[0].updated_at;
 const identifiers = async () =>
   (await pool.query("SELECT scheme || ':' || identifier AS address FROM peppol_company_identifiers ORDER BY id")).rows.map((row) => row.address);
@@ -82,6 +89,9 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
         if (error) throw error;
       },
     }));
+    spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(async () => new Response(null, { status: endpointStatus }), { preconnect: globalThis.fetch.preconnect })
+    );
 
     const { render } = await import("@react-email/render");
     const notifications = await import("@core/data/notifications");
@@ -98,6 +108,12 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
     ({ notifyUnverifiedCompanies } = verification);
     verification.registerVerificationProblemNotifications();
     (await import("@peppol/data/notifications/registration-problems")).registerRegistrationProblemNotifications();
+    const ruleActions = await import("@peppol/data/notifications/rule-action-problems");
+    ruleActions.registerRuleActionProblemNotifications();
+    const { addBackendEventListener, CORE_BACKEND_EVENTS } = await import("@core/lib/backend-events");
+    addBackendEventListener(CORE_BACKEND_EVENTS.RULE_ACTION_GIVEN_UP, ruleActions.notifyRuleActionGivenUp);
+    ({ processRuleDeliveries } = await import("@core/data/rules/deliveries"));
+    ({ publishCompanyVerificationEvent } = await import("@peppol/data/company-verification-webhooks"));
     ({ finalizeCompanyVerification, revokeOpenCompanyVerificationSessions } = await import("@peppol/data/company-verification"));
     ({ deleteCompanyIdentifier } = await import("@peppol/data/company-identifiers"));
     ({ getCompanyById } = await import("@peppol/data/companies"));
@@ -106,16 +122,17 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
     await pool.query("INSERT INTO peppol_team_extensions (id, is_playground, use_test_network, verification_requirements) VALUES ($1, false, false, 'strict')", [TEAM_ID]);
     await pool.query("INSERT INTO users (id, email, password_hash, language) VALUES ('usr_anna', 'anna@example.com', 'unused', 'en'), ('usr_bert', 'bert@example.com', 'unused', 'en'), ('usr_carl', 'carl@example.com', 'unused', 'en')");
     await pool.query("INSERT INTO team_members (team_id, user_id) VALUES ($1, 'usr_anna'), ($1, 'usr_bert'), ($1, 'usr_carl')", [TEAM_ID]);
-    for (const permission of ["exchange.companies.read", "exchange.identifiers.read"]) {
+    for (const permission of ["exchange.companies.read", "exchange.identifiers.read", "core.rules.read"]) {
       await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('usr_anna', $1, $2), ('usr_bert', $1, $2)", [TEAM_ID, permission]);
     }
   }, 60_000);
   beforeEach(async () => {
-    await pool.query("TRUNCATE peppol_companies, notifications, notification_team_preferences CASCADE");
+    await pool.query("TRUNCATE peppol_companies, notifications, notification_team_preferences, rules CASCADE");
     await pool.query("UPDATE peppol_team_extensions SET verification_requirements = 'strict'");
     emails.length = 0;
     smpErrors.length = 0;
     isPublishedElsewhere = false;
+    endpointStatus = 200;
   });
   afterAll(async () => {
     await pool?.end();
@@ -124,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
   it("shows a topic only to members with its permission", async () => {
     const kindsOf = async (userId: string) =>
       (await getTeamNotificationPreferences(userId, TEAM_ID, ((text: string) => text) as never)).groups.flatMap((group) => group.kinds.map(({ kind }) => kind));
-    expect(await kindsOf("usr_anna")).toEqual([VERIFICATION, REGISTRATION]);
+    expect(await kindsOf("usr_anna")).toEqual([VERIFICATION, REGISTRATION, RULE_ACTION]);
     expect(await kindsOf("usr_carl")).toEqual([]);
     await expect(turnOn(VERIFICATION, "usr_carl")).rejects.toThrow("Unknown notification kind");
   });
@@ -290,6 +307,56 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
       });
       expect(await identifiers()).toEqual([]);
       expect(await send()).toEqual(["The registration of 0192:974760673 for Esimerkki Oy was removed"]);
+    });
+  });
+
+  describe("a rule action", () => {
+    let eventCount = 0;
+    const addRule = (enabled = true) =>
+      pool.query(
+        `INSERT INTO rules (id, team_id, name, enabled, event_type, condition, actions, schema_version)
+         VALUES ($1, $2, 'ERP sync', $3, 'peppol.company.verification.v1', null, $4, 1)`,
+        [RULE, TEAM_ID, enabled, JSON.stringify([{ config: { url: "https://hooks.example.com/services/secret-token" }, type: "webhook", version: 1 }])]
+      );
+    /** One event for the rule, whose endpoint answers with `status`. On the last attempt, a failure is given up. */
+    async function deliver(status: number, { attempts = 5 } = {}) {
+      eventCount += 1;
+      await publishCompanyVerificationEvent({ companyId: COMPANY, status: "verified", teamId: TEAM_ID, verificationEventId: `event_${eventCount}` });
+      await pool.query("UPDATE rule_action_deliveries SET attempts = $1 WHERE status = 'pending'", [attempts]);
+      endpointStatus = status;
+      expect(await processRuleDeliveries()).toBe(1);
+    }
+
+    it("is told once it is not retried anymore, and once until it works again", async () => {
+      await turnOn(RULE_ACTION);
+      await addRule();
+      await deliver(500, { attempts: 0 });
+      expect(await send()).toEqual([]);
+
+      await deliver(500);
+      await deliver(500);
+      expect(await send()).toEqual(['The webhook of "ERP sync" failed']);
+      expect(emails[0]!.html).toContain("HTTP 500");
+      expect(emails[0]!.html).toContain("hooks.example.com");
+      expect(emails[0]!.html).not.toContain("secret-token");
+      expect(emails[0]!.html).toContain(`/webhooks/${RULE}?tab=deliveries`);
+
+      await endGroupInterval();
+      await deliver(500);
+      expect(await send()).toHaveLength(1);
+      await deliver(200);
+      await deliver(410, { attempts: 0 });
+      expect(await send()).toHaveLength(2);
+    });
+
+    it("is not told when the rule was turned off in the meantime", async () => {
+      await turnOn(RULE_ACTION);
+      await addRule();
+      await publishCompanyVerificationEvent({ companyId: COMPANY, status: "verified", teamId: TEAM_ID, verificationEventId: "event_off" });
+      await pool.query("UPDATE rules SET enabled = false");
+      endpointStatus = 410;
+      expect(await processRuleDeliveries()).toBe(1);
+      expect(await send()).toEqual([]);
     });
   });
 });

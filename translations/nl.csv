@@ -1603,3 +1603,13 @@ Registration problems,Registratieproblemen
 Companies and identifiers that could not be registered\, and registrations that were removed,Bedrijven en identificaties die niet geregistreerd konden worden\, en verwijderde registraties
 Identity verification succeeded\, but we could not activate your company on the Peppol network. Please contact support@recommand.eu for assistance.,De identiteitscontrole is geslaagd\, maar we konden je bedrijf niet activeren op het Peppol-netwerk. Neem contact op met support@recommand.eu.
 We could not complete this verification because the company could not be updated on the Peppol network. Please contact support@recommand.eu for assistance.,We konden deze verificatie niet afronden omdat het bedrijf niet kon worden bijgewerkt op het Peppol-netwerk. Neem contact op met support@recommand.eu.
+You get this email because you turned on "Failing webhooks and email actions" for {0}.,Je krijgt deze e-mail omdat je "Mislukkende webhooks en e-mailacties" hebt ingeschakeld voor {0}.
+Webhook failed,Webhook mislukt
+Email action failed,E-mailactie mislukt
+Open rule,Regel openen
+We stopped retrying a delivery. If more of them fail\, you only hear about it again once the action has worked in between.,We proberen een aflevering niet meer opnieuw. Als er meer mislukken\, hoor je dat pas weer nadat de actie tussendoor heeft gewerkt.
+The webhook of "{0}" failed,De webhook van "{0}" is mislukt
+The email action of "{0}" failed,De e-mailactie van "{0}" is mislukt
+Failing webhooks and email actions,Mislukkende webhooks en e-mailacties
+{0} webhooks and email actions failed,{0} webhooks en e-mailacties zijn mislukt
+Rule actions we stopped retrying,Regelacties die we niet meer opnieuw proberen

@@ -1603,3 +1603,13 @@ Registration problems,Problèmes d’enregistrement
 Companies and identifiers that could not be registered\, and registrations that were removed,Entreprises et identifiants qui n’ont pas pu être enregistrés\, et enregistrements supprimés
 Identity verification succeeded\, but we could not activate your company on the Peppol network. Please contact support@recommand.eu for assistance.,La vérification d’identité a réussi\, mais nous n’avons pas pu activer votre entreprise sur le réseau Peppol. Contactez support@recommand.eu.
 We could not complete this verification because the company could not be updated on the Peppol network. Please contact support@recommand.eu for assistance.,Nous n’avons pas pu terminer cette vérification\, car l’entreprise n’a pas pu être mise à jour sur le réseau Peppol. Contactez support@recommand.eu.
+You get this email because you turned on "Failing webhooks and email actions" for {0}.,Vous recevez cet e-mail parce que vous avez activé « Webhooks et actions e-mail en échec » pour {0}.
+Webhook failed,Échec du webhook
+Email action failed,Échec de l’action e-mail
+Open rule,Ouvrir la règle
+We stopped retrying a delivery. If more of them fail\, you only hear about it again once the action has worked in between.,Nous avons arrêté de réessayer une livraison. Si d’autres échouent\, vous n’en serez informé à nouveau que si l’action a fonctionné entre-temps.
+The webhook of "{0}" failed,Le webhook de « {0} » a échoué
+The email action of "{0}" failed,L’action e-mail de « {0} » a échoué
+Failing webhooks and email actions,Webhooks et actions e-mail en échec
+{0} webhooks and email actions failed,{0} webhooks et actions e-mail ont échoué
+Rule actions we stopped retrying,Actions de règle que nous ne réessayons plus

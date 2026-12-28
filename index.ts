@@ -47,6 +47,7 @@ import { oauth2SecurityScheme } from "@core/lib/oauth/security-scheme";
 import { registerPeppolEventTypes } from "./lib/event-types";
 import { registerDeliveryProblemNotifications } from "./data/notifications/delivery-problems";
 import { registerRegistrationProblemNotifications } from "./data/notifications/registration-problems";
+import { notifyRuleActionGivenUp, registerRuleActionProblemNotifications } from "./data/notifications/rule-action-problems";
 import { initializeUnverifiedCompaniesCron, registerVerificationProblemNotifications } from "./data/notifications/verification-problems";
 import "./lib/permissions";
 import "./mcp";
@@ -63,8 +64,10 @@ export async function init(app: RecommandApp, server: Server) {
   registerDeliveryProblemNotifications();
   registerVerificationProblemNotifications();
   registerRegistrationProblemNotifications();
+  registerRuleActionProblemNotifications();
   addBackendEventListener(CORE_BACKEND_EVENTS.TEAM_CREATED, onTeamCreated);
   addBackendEventListener(CORE_BACKEND_EVENTS.TEAM_BEFORE_DELETE, onTeamBeforeDelete);
+  addBackendEventListener(CORE_BACKEND_EVENTS.RULE_ACTION_GIVEN_UP, notifyRuleActionGivenUp);
 
   registerOpenApiRoutes(server);
 }
