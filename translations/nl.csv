@@ -1566,3 +1566,10 @@ No confirmation yet for {0},Nog geen bevestiging voor {0}
 One delivery of {0} failed,Eén aflevering van {0} is mislukt
 {0} to {1} was not delivered,{0} aan {1} is niet afgeleverd
 {0} was not delivered,{0} is niet afgeleverd
+They cover all companies in this team.,Ze gelden voor alle bedrijven in dit team.
+An email for every document,Een e-mail voor elk document
+Emails about each incoming or outgoing document are set per company\, and can go to any address.,E-mails over elk inkomend of uitgaand document stel je per bedrijf in\, en kunnen naar elk adres gaan.
+Open companies,Bedrijven openen
+Slack\, Teams or a ticketing tool,Slack\, Teams of een ticketingtool
+Create a rule with a webhook action to send events to another tool.,Maak een regel met een webhookactie om gebeurtenissen naar een andere tool te sturen.
+Open rules and webhooks,Regels en webhooks openen

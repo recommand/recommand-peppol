@@ -1566,3 +1566,10 @@ No confirmation yet for {0},Noch keine Bestätigung für {0}
 One delivery of {0} failed,Eine Zustellung von {0} ist fehlgeschlagen
 {0} to {1} was not delivered,{0} an {1} wurde nicht zugestellt
 {0} was not delivered,{0} wurde nicht zugestellt
+They cover all companies in this team.,Sie gelten für alle Unternehmen in diesem Team.
+An email for every document,Eine E-Mail für jedes Dokument
+Emails about each incoming or outgoing document are set per company\, and can go to any address.,E-Mails zu jedem eingehenden oder ausgehenden Dokument werden pro Unternehmen eingestellt und können an jede Adresse gehen.
+Open companies,Unternehmen öffnen
+Slack\, Teams or a ticketing tool,Slack\, Teams oder ein Ticketsystem
+Create a rule with a webhook action to send events to another tool.,Erstellen Sie eine Regel mit einer Webhook-Aktion\, um Ereignisse an ein anderes Tool zu senden.
+Open rules and webhooks,Regeln und Webhooks öffnen

@@ -9,16 +9,20 @@ import {
   Workflow,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { SETTINGS_MENU_PREFIX } from "@core/components/settings-tabs";
 import { useMenuItemActions } from "@core/lib/menu-store";
 import { useOnboardingActions } from "@core/lib/onboarding-store";
 import { useUIConfigActions } from "@core/lib/ui-config-store";
 import { ButtonLink } from "@core/components/ui/button";
 import CompanyOnboarding from "@peppol/components/onboarding/company";
+import { NotificationPointers } from "@peppol/components/notification-pointers";
 import { TeamEnvironment } from "@peppol/components/team-environment";
 import type { Team } from "@core/data/teams";
 import { API_KEYS_UI_CONFIG, type ApiKeysUIConfig } from "@core/lib/api-keys-ui-config";
 import { SETTINGS_UI_CONFIG, type SettingsUIConfig } from "@core/lib/settings-ui-config";
 import { AUTH_ASIDE_UI_CONFIG, type AuthAsideUIConfig } from "@core/lib/auth-ui-config";
+import { NOTIFICATION_SETTINGS_UI_CONFIG, type NotificationSettingsUIConfig } from "@core/lib/notification-settings-ui-config";
+import { NOTIFICATION_SETTINGS_PATH } from "@core/lib/notifications/settings-path";
 import { TOPBAR_ACTIONS_UI_CONFIG } from "@core/lib/topbar-ui-config";
 import AddPlayground from "./add-playground";
 import PlaygroundUI from "./playground-ui";
@@ -82,6 +86,10 @@ export default function Main({ children }: { children: React.ReactNode }) {
           : null;
       },
     } satisfies SettingsUIConfig);
+    setUIConfig(NOTIFICATION_SETTINGS_UI_CONFIG, {
+      aside: <NotificationPointers />,
+      coverage: t`They cover all companies in this team.`,
+    } satisfies NotificationSettingsUIConfig);
     setUIConfig(API_KEYS_UI_CONFIG, {
       team: (team) => <TeamEnvironment team={team} place="inline" />,
       tryItPath: "/api/v1/companies",
@@ -135,6 +143,14 @@ export default function Main({ children }: { children: React.ReactNode }) {
       icon: Workflow,
       href: "/webhooks",
       order: 0,
+    });
+
+    // A tab of the settings area, between the team and billing.
+    registerMenuItem({
+      id: `${SETTINGS_MENU_PREFIX}notifications`,
+      title: t`Notifications`,
+      href: NOTIFICATION_SETTINGS_PATH,
+      order: 5,
     });
 
     registerMenuItem({
