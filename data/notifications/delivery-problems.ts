@@ -4,16 +4,19 @@ import { teamMembers } from "@core/db/schema";
 import type { NotificationContent } from "@core/lib/notifications/types";
 import type { TranslationFunction } from "@core/lib/translations";
 import { companies, documentDeliveries, transmittedDocuments } from "@peppol/db/schema";
-import { getDeliveryFailureText } from "@peppol/lib/client/document-status";
+import { getDeliveryFailureText, UNKNOWN_OUTCOME_AFTER_MS } from "@peppol/lib/client/document-status";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
 import { appDocumentUrl } from "@peppol/utils/app-urls";
 import { db } from "@recommand/db";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 
 export const DELIVERY_PROBLEM_KIND = "exchange.delivery_problem";
 
 const SHOWN_RECIPIENT_LINES = 4;
+
+/** Documents per transaction, so a burst doesn't hold its rows for long. */
+const BATCH_SIZE = 100;
 
 type DeliveryProblemData = { status: "failed" | "unknown" };
 type ProblemDocument = { documentId: string; teamId: string };
@@ -43,6 +46,53 @@ async function notifyMembers({ documentId, teamId }: ProblemDocument, status: De
  */
 export async function notifyDeliveryFailed(document: ProblemDocument, tx?: Tx) {
   await notifyMembers(document, "failed", tx);
+}
+
+/**
+ * Tells about the documents that arrived nowhere and have a delivery without an
+ * outcome for `UNKNOWN_OUTCOME_AFTER_MS`. Each delivery is looked at once, so a
+ * member who turns the topic on later is not told about it. Returns the number
+ * of documents.
+ */
+export async function notifyUnknownOutcomes(now = new Date()): Promise<number> {
+  const isDue = and(
+    eq(documentDeliveries.status, "pending"),
+    lt(documentDeliveries.statusChangedAt, new Date(now.getTime() - UNKNOWN_OUTCOME_AFTER_MS)),
+    isNull(documentDeliveries.outcomeUnknownAt)
+  );
+  let total = 0;
+  while (true) {
+    const { found, unknown } = await db.transaction(async (tx) => {
+      const due = await tx
+        .selectDistinct({ documentId: documentDeliveries.transmittedDocumentId, teamId: documentDeliveries.teamId })
+        .from(documentDeliveries)
+        .where(isDue)
+        .limit(BATCH_SIZE);
+      if (due.length === 0) return { found: 0, unknown: 0 };
+
+      const documentIds = due.map((document) => document.documentId);
+      // Of two runs at the same time, only one gets to mark a delivery
+      const marked = await tx
+        .update(documentDeliveries)
+        .set({ outcomeUnknownAt: now })
+        .where(and(inArray(documentDeliveries.transmittedDocumentId, documentIds), isDue))
+        .returning({ documentId: documentDeliveries.transmittedDocumentId });
+      const delivered = await tx
+        .select({ documentId: documentDeliveries.transmittedDocumentId })
+        .from(documentDeliveries)
+        .where(and(inArray(documentDeliveries.transmittedDocumentId, documentIds), eq(documentDeliveries.status, "delivered")));
+      const markedIds = new Set(marked.map((delivery) => delivery.documentId));
+      const deliveredIds = new Set(delivered.map((delivery) => delivery.documentId));
+      const documents = due.filter(({ documentId }) => markedIds.has(documentId) && !deliveredIds.has(documentId));
+      for (const document of documents) {
+        await notifyMembers(document, "unknown", tx);
+      }
+
+      return { found: due.length, unknown: documents.length };
+    });
+    total += unknown;
+    if (found < BATCH_SIZE) return total;
+  }
 }
 
 async function renderDeliveryProblem(

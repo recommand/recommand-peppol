@@ -833,6 +833,9 @@ export const documentDeliveries = pgTable(
     // chance to settle it is left as it is, and reported once, instead of being asked
     // about forever. Null while it is still asked about.
     reconciliationEndedAt: timestamp("reconciliation_ended_at", { withTimezone: true }),
+    // When a delivery that stayed pending was first counted as having an unknown
+    // outcome, so the team's members are told about it once.
+    outcomeUnknownAt: timestamp("outcome_unknown_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

@@ -13,6 +13,7 @@ import {
   type ArratechServiceError,
 } from "@peppol/data/deliveries";
 import { resumeStalledEmailFallbacks } from "@peppol/data/deliveries/email-fallback-db";
+import { notifyUnknownOutcomes } from "@peppol/data/notifications/delivery-problems";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
 
 // The access point that reports delivery outcomes after accepting a send, and so the
@@ -242,10 +243,11 @@ export async function stopReconcilingExpiredDeliveries(
 
 /**
  * One tick of the reconciliation: ask the access point about the deliveries it never
- * reported on, give up on the ones it never will, drop the reports that never found
- * a document, and finish the email fallbacks a stopped run left half done. The steps
- * are independent, so a tick does all of them; only an error thrown out of one stops
- * the rest, and the next tick starts over.
+ * reported on, give up on the ones it never will, tell the team's members about the
+ * documents whose outcome stayed unknown, drop the reports that never found a document,
+ * and finish the email fallbacks a stopped run left half done. The steps are
+ * independent, so a tick does all of them; only an error thrown out of one stops the
+ * rest, and the next tick starts over.
  */
 export async function runDeliveryReconciliationTick(logger: Logger): Promise<void> {
   try {
@@ -278,6 +280,13 @@ export async function runDeliveryReconciliationTick(logger: Logger): Promise<voi
   } catch (error) {
     logger.error(
       `Could not give up on expired deliveries: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+  try {
+    await notifyUnknownOutcomes();
+  } catch (error) {
+    logger.error(
+      `Could not notify about unknown outcomes: ${error instanceof Error ? error.message : String(error)}`
     );
   }
   try {

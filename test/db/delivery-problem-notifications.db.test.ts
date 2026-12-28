@@ -18,6 +18,7 @@ type PeppolDelivery = Extract<Send["delivery"], { kind: "peppol" }>;
 let pool: Pool;
 let applyProviderDeliveryReport: typeof import("../../data/deliveries").applyProviderDeliveryReport;
 let recordOutgoingDocument: typeof import("../../data/record-outgoing-document").recordOutgoingDocument;
+let notifyUnknownOutcomes: typeof import("../../data/notifications/delivery-problems").notifyUnknownOutcomes;
 let processNotificationDeliveries: typeof import("@core/data/notifications").processNotificationDeliveries;
 let setTeamNotificationPreference: typeof import("@core/data/notifications/preferences").setTeamNotificationPreference;
 let kind: string;
@@ -27,11 +28,13 @@ const subjects = () => emails.map((email) => email.subject);
 const alerts: string[] = [];
 /** The addresses the mail service refuses. */
 const refused = new Set<string>();
+const HOUR_MS = 60 * 60 * 1000;
+const ago = (hours: number) => new Date(Date.now() - hours * HOUR_MS);
 
 const turnOn = (userId = "usr_anna", channels = ["email"]) => setTeamNotificationPreference(userId, TEAM_ID, kind, channels);
 
 let documentCount = 0;
-type SeededDelivery = { address?: string; channel?: "email" | "peppol"; status?: "delivered" | "failed" | "pending" };
+type SeededDelivery = { address?: string; channel?: "email" | "peppol"; pendingHours?: number; status?: "delivered" | "failed" | "pending" };
 /** A document that was sent before, with its deliveries `<id>_0`, `<id>_1`... */
 async function sent(deliveries: SeededDelivery[], emailFallback?: { to: string[] }) {
   documentCount += 1;
@@ -41,9 +44,10 @@ async function sent(deliveries: SeededDelivery[], emailFallback?: { to: string[]
     id,
     JSON.stringify({ buyer: { name: "Staalbouw Lemmens" }, invoiceNumber: `INV-${documentCount}` }),
   ]);
-  for (const [index, { address, channel = "peppol", status }] of deliveries.entries()) {
+  for (const [index, { address, channel = "peppol", pendingHours = 0, status }] of deliveries.entries()) {
     const deliveryId = `${id}_${index}`;
     await seedDelivery(pool, { address, channel, documentId: id, id: deliveryId, provider: "test", providerTransactionId: deliveryId, status });
+    await pool.query("UPDATE peppol_document_deliveries SET status_changed_at = $2 WHERE id = $1", [deliveryId, ago(pendingHours)]);
   }
 
   return { id, number: `INV-${documentCount}` };
@@ -101,6 +105,7 @@ describe.skipIf(!testDatabaseUrl)("delivery problem notifications against Postgr
     (await import("@peppol/lib/event-types")).registerPeppolEventTypes();
     const topic = await import("@peppol/data/notifications/delivery-problems");
     kind = topic.DELIVERY_PROBLEM_KIND;
+    ({ notifyUnknownOutcomes } = topic);
     topic.registerDeliveryProblemNotifications();
     ({ applyProviderDeliveryReport } = await import("@peppol/data/deliveries"));
     ({ recordOutgoingDocument } = await import("@peppol/data/record-outgoing-document"));
@@ -190,17 +195,24 @@ describe.skipIf(!testDatabaseUrl)("delivery problem notifications against Postgr
       expect(subjects()).toEqual([`Invoice ${number} to Staalbouw Lemmens was not delivered`]);
     });
 
-    it("is told when the fallback bounces", async () => {
+    it("is told when the fallback bounces, or stays without an outcome", async () => {
       await turnOn();
       const bounced = await sent([{}], { to: ["buyer@example.com"] });
+      const silent = await sent([{}], { to: ["buyer@example.com"] });
       await report(`${bounced.id}_0`, "failed");
+      await report(`${silent.id}_0`, "failed");
       const { rows } = await pool.query("SELECT provider_transaction_id AS reference FROM peppol_document_deliveries WHERE transmitted_document_id = $1 AND channel = 'email'", [bounced.id]);
       await applyProviderDeliveryReport({
         channel: "email", eventId: null, eventType: null, failure: { category: "other", message: null, providerCode: null },
         payload: {}, provider: "postmark", providerTransactionId: rows[0].reference, status: "failed", useTestNetwork: false,
       });
+      expect(await notifyUnknownOutcomes()).toBe(0);
+      expect(await notifyUnknownOutcomes(new Date(Date.now() + 4.1 * HOUR_MS))).toBe(1);
       await processNotificationDeliveries();
-      expect(subjects()).toEqual([`Invoice ${bounced.number} to Staalbouw Lemmens was not delivered`]);
+      expect(subjects().toSorted()).toEqual([
+        `Invoice ${bounced.number} to Staalbouw Lemmens was not delivered`,
+        `No confirmation yet for Invoice ${silent.number}`,
+      ].toSorted());
     });
   });
 
@@ -235,6 +247,55 @@ describe.skipIf(!testDatabaseUrl)("delivery problem notifications against Postgr
         await pool.query("ALTER TABLE notifications DROP CONSTRAINT refuse_writes");
       }
       expect(alerts).toEqual(["Delivery Problem Notification Failed"]);
+    });
+  });
+
+  describe("a delivery without an outcome", () => {
+    it("is told once after 4 hours, not before", async () => {
+      await turnOn();
+      await sent([{ pendingHours: 3.9 }]);
+      const { number } = await sent([{ pendingHours: 4.1 }]);
+      expect(await notifyUnknownOutcomes()).toBe(1);
+      expect(await notifyUnknownOutcomes()).toBe(0);
+      await processNotificationDeliveries();
+      expect(subjects()).toEqual([`No confirmation yet for Invoice ${number}`]);
+    });
+
+    it("is not told when the document arrived another way, or to a member who turns the topic on later", async () => {
+      await sent([{ pendingHours: 5 }]);
+      await notifyUnknownOutcomes();
+      await turnOn();
+      await sent([{ pendingHours: 5 }, { channel: "email", status: "delivered" }]);
+      expect(await notifyUnknownOutcomes()).toBe(0);
+      await processNotificationDeliveries();
+      expect(emails).toHaveLength(0);
+    });
+
+    it("is told again when it fails later", async () => {
+      await turnOn();
+      const { id } = await sent([{ pendingHours: 5 }]);
+      await notifyUnknownOutcomes();
+      await report(`${id}_0`, "failed");
+      await processNotificationDeliveries();
+      expect(emails).toHaveLength(2);
+    });
+
+    it("is told once per member in a burst, also by two runs at the same time", async () => {
+      await turnOn();
+      await turnOn("usr_bert");
+      await pool.query(
+        `INSERT INTO peppol_transmitted_documents
+           (id, team_id, company_id, direction, sender_id, doc_type_id, process_id, country_c1, access_point_provider, smp_provider, type, xml_location, attachments_location)
+         SELECT 'burst_' || n, $1, $2, 'outgoing', '0225:1', 'd', 'p', 'FR', 'at-shared-ap-fr', 'at-shared-smp-fr', 'invoice', 'none', 'none' FROM generate_series(1, 250) n`,
+        [TEAM_ID, COMPANY_ID]
+      );
+      await pool.query(
+        `INSERT INTO peppol_document_deliveries (id, transmitted_document_id, team_id, company_id, channel, address, status, status_changed_at)
+         SELECT 'dlv_' || id, id, team_id, company_id, 'peppol', '0208:1', 'pending', now() - interval '5 hours' FROM peppol_transmitted_documents`
+      );
+      const totals = await Promise.all([notifyUnknownOutcomes(), notifyUnknownOutcomes()]);
+      expect(totals[0] + totals[1]).toBe(250);
+      expect((await pool.query("SELECT count(*)::int AS count FROM notifications")).rows).toEqual([{ count: 500 }]);
     });
   });
 });
