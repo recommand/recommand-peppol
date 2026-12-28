@@ -4,6 +4,8 @@ import { publishEvent } from "@core/data/rules/events";
 import { sendDocumentEmail } from "@peppol/data/email/send-email";
 import { getPlaygroundMemberAddresses } from "@peppol/data/playground/email-db";
 import { loadOutgoingPayload, notifyRecoveredSend, publishDocumentSent, sentDocumentFields } from "@peppol/data/outgoing-document-sent";
+import { documentEmailContent } from "./email-content";
+import { keepEmailFiles, loadEmailFiles } from "./email-files-db";
 import { summarizeDeliveryStatus } from "./model";
 import {
   documentDeliveries,
@@ -36,6 +38,23 @@ const deliverySelect = {
   provider: documentDeliveries.provider,
   providerTransactionId: documentDeliveries.providerTransactionId,
 };
+
+async function selectStoredDocument(id: string) {
+  const [document] = await db
+    .select({
+      id: transmittedDocuments.id,
+      teamId: transmittedDocuments.teamId,
+      companyId: transmittedDocuments.companyId,
+      createdAt: transmittedDocuments.createdAt,
+      s3KeyPrefix: transmittedDocuments.s3KeyPrefix,
+      originalPayloadLocation: transmittedDocuments.originalPayloadLocation,
+      emailContent: transmittedDocuments.emailContent,
+    })
+    .from(transmittedDocuments)
+    .where(eq(transmittedDocuments.id, id))
+    .limit(1);
+  return document;
+}
 
 const databaseDependencies: EmailFallbackDependencies = {
   async claim(documentId, options) {
@@ -77,6 +96,17 @@ const databaseDependencies: EmailFallbackDependencies = {
 
   loadPayload: loadOutgoingPayload,
 
+  async keptFiles({ id }, parsed) {
+    const document = await selectStoredDocument(id);
+    const kept = document?.emailContent?.files;
+    return kept ? await loadEmailFiles(document, parsed, kept) : null;
+  },
+
+  async keepFiles({ id, request }, parsed, files) {
+    const document = await selectStoredDocument(id);
+    if (document) await keepEmailFiles(document, parsed, files, documentEmailContent(request)!);
+  },
+
   async sendEmail(options) {
     return await sendDocumentEmail(options);
   },
@@ -96,7 +126,8 @@ const databaseDependencies: EmailFallbackDependencies = {
     return written!;
   },
 
-  async finish({ document, deliveries, transferEvents: billing, sent }) {
+  async finish({ document, deliveries, transferEvents: billing, sent, preparation }) {
+    const emailContent = { ...documentEmailContent(document.request), ...(preparation && { preparation }) };
     const result = await db.transaction(async (tx) => {
       // The request is cleared first, and only if it is still there: the run that
       // finds it gone was beaten to it, and writes nothing. The document's own email
@@ -106,6 +137,7 @@ const databaseDependencies: EmailFallbackDependencies = {
         .update(transmittedDocuments)
         .set({
           emailFallback: null,
+          emailContent: sql`${JSON.stringify(emailContent)}::jsonb || coalesce(${transmittedDocuments.emailContent}, '{}'::jsonb)`,
           ...(sent.length
             ? {
                 sentOverEmail: true,
@@ -123,7 +155,7 @@ const databaseDependencies: EmailFallbackDependencies = {
         return false;
       }
       const key = document.request.source?.attachmentKey;
-      if (key) await enqueueS3PrefixDeletions(tx, [key]);
+      if (key && !preparation) await enqueueS3PrefixDeletions(tx, [key]);
       await recordUsageEvents(billing, tx);
       const recovered = !closed.sentOverPeppol && sent.length > 0;
       if (recovered) {

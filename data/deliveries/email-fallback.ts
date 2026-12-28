@@ -10,7 +10,9 @@ import {
 import { playgroundEmailSender } from "@peppol/data/playground/email";
 import type { documentDeliveries, transferEvents } from "@peppol/db/schema";
 import { EMAIL_DELIVERY_PROVIDER } from "./model";
-import { fallbackSource, restoreEmailSource, type FallbackSource } from "@peppol/data/deliveries/email-source";
+import { emailPreparation, type EmailPreparation } from "@peppol/data/deliveries/email-content";
+import { madeEmailFiles } from "@peppol/data/deliveries/email-files";
+import { fallbackSource, restoreEmailSource } from "@peppol/data/deliveries/email-source";
 import { prepareEmailAttachments, type EmailAttachmentOptions } from "@peppol/utils/pipelines/sending/email-attachments";
 import type { PreparedDocument } from "@peppol/utils/pipelines/sending/types";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
@@ -44,8 +46,7 @@ export type EmailFallbackAttempt = {
   warnings?: string[];
 };
 
-export type EmailFallbackRequest = EmailAttachmentOptions & {
-  source?: FallbackSource;
+export type EmailFallbackRequest = EmailPreparation & {
   /** Transient preparation failures before any new email was attempted. */
   preparationFailures?: number;
   to: string[];
@@ -136,6 +137,10 @@ export type EmailFallbackDependencies = {
   recordedDelivery(deliveryId: string): Promise<EmailFallbackDelivery | null>;
   /** The document's content as sent, with its attachments. */
   loadPayload(documentId: string): Promise<{ xml: string | null; parsed: ParsedDocument | null }>;
+  /** The files an earlier run made for the email and kept with the document, if any. */
+  keptFiles(document: EmailFallbackDocument, parsed: ParsedDocument | null): Promise<Attachment[] | null>;
+  /** Keeps the files made for the email with the document, before any message leaves. */
+  keepFiles(document: EmailFallbackDocument, parsed: ParsedDocument | null, files: Attachment[]): Promise<void>;
   /** Sends one message and returns the mail service's id for it, when it gives one. */
   sendEmail(options: {
     to: string;
@@ -156,14 +161,17 @@ export type EmailFallbackDependencies = {
   /**
    * Closes the request, as one transaction: the transfer events that bill the
    * messages that went out, the document's email fields, the events that announce
-   * each delivery, and the request itself cleared. Returns false without writing
-   * anything when the request was already closed by another run.
+   * each delivery, and the request itself cleared. What the email's files are made
+   * from stays with the document when `preparation` has it, so a retry can make them,
+   * and is dropped otherwise. Returns false without writing anything when the request
+   * was already closed by another run.
    */
   finish(outcome: {
     document: EmailFallbackDocument;
     deliveries: EmailFallbackDelivery[];
     transferEvents: EmailFallbackTransferEventRow[];
     sent: string[];
+    preparation?: EmailPreparation;
   }): Promise<boolean>;
   /** Gives the request up after a run failed, so a retry need not wait for the claim to go stale. */
   release(documentId: string, preparationFailures?: number): Promise<void>;
@@ -222,24 +230,30 @@ export async function runEmailFallback(
   try {
     const payload = await deps.loadPayload(document.id);
     let attachmentOverride: Attachment[] | undefined;
-    let structured: { xml: string; parsed: ParsedDocument } | undefined;
+    // The document as the email describes it: its default subject, sender and reply-to.
+    let described = payload.parsed;
     let warnings: string[] = [];
     let preparationFailure: string | undefined;
     if (document.request.to.some((address) => !document.request.attempts?.[address])) {
       const { request } = document;
+      let made: Attachment[] | undefined;
       try {
-        const parsed = request.source ? await restoreEmailSource(request.source, payload.parsed) : payload.parsed;
-        const prepared = await prepareEmailAttachments({
-          documentId: document.id,
-          type: document.type,
-          parsed,
-          senderAddress: document.senderId,
-          recipientAddress: document.receiverId,
-          emailAddress: request.to[0],
-        }, request);
-        attachmentOverride = prepared.attachmentOverride;
-        structured = prepared.structured;
-        warnings = prepared.hybrid?.warnings ?? [];
+        // A run that stopped may have mailed these files to another address already.
+        attachmentOverride = (emailPreparation(request) && await deps.keptFiles(document, payload.parsed)) || undefined;
+        if (!attachmentOverride) {
+          const parsed = request.source ? await restoreEmailSource(request.source, payload.parsed) : payload.parsed;
+          const prepared = await prepareEmailAttachments({
+            documentId: document.id,
+            type: document.type,
+            parsed,
+            senderAddress: document.senderId,
+            recipientAddress: document.receiverId,
+            emailAddress: request.to[0],
+          }, request);
+          made = madeEmailFiles(document.type, prepared);
+          described = prepared.structured?.parsed ?? described;
+          warnings = prepared.hybrid?.warnings ?? [];
+        }
       } catch (error) {
         if (error instanceof SendingFailure && error.status === 503) {
           const failures = (request.preparationFailures ?? 0) + 1;
@@ -252,6 +266,10 @@ export async function runEmailFallback(
           ? error.message
           : "Failed to prepare the email attachments.";
       }
+      if (made) {
+        await deps.keepFiles(document, payload.parsed, made);
+        attachmentOverride = made;
+      }
     }
     const mail: DocumentEmailSender = ({ to, metadata }) =>
       deps.sendEmail({
@@ -260,9 +278,9 @@ export async function runEmailFallback(
         htmlBody: document.request.htmlBody,
         replyTo: document.request.replyTo,
         ...(attachmentOverride && { attachmentOverride }),
-        xmlDocument: structured?.xml ?? payload.xml,
+        xmlDocument: payload.xml,
         type: document.type,
-        parsedDocument: structured?.parsed ?? payload.parsed,
+        parsedDocument: described,
         isPlayground: document.isPlayground,
         metadata,
       });
@@ -388,7 +406,13 @@ export async function runEmailFallback(
           delivery: { kind: "peppol", sentPeppol: false, emailRecipients: sent, as4Response: null },
         });
 
-    const finished = await deps.finish({ document, deliveries, transferEvents, sent });
+    const finished = await deps.finish({
+      document,
+      deliveries,
+      transferEvents,
+      sent,
+      ...(preparationFailure !== undefined && { preparation: emailPreparation(document.request) }),
+    });
     if (!finished) {
       return { kind: "none" };
     }

@@ -1,5 +1,10 @@
+import type { EmailAttachmentOptions } from "@peppol/utils/pipelines/sending/email-attachments";
 import type { EmailFallbackRequest } from "./email-fallback";
 import type { StoredEmailFiles } from "./email-files";
+import type { FallbackSource } from "./email-source";
+
+/** What an email's files are made from: the options the sender chose and the document as they sent it. */
+export type EmailPreparation = EmailAttachmentOptions & { source?: FallbackSource };
 
 /**
  * The parts of an email a sender chose when sending a document. Kept with the
@@ -13,6 +18,8 @@ export type DocumentEmailContent = {
   replyTo?: string;
   /** The files made for the email, as they were made. Absent when it carries the stored document. */
   files?: StoredEmailFiles;
+  /** Kept when the files could not be made, so a retry can make them. */
+  preparation?: EmailPreparation;
 };
 
 /** What to keep with a document for the email a send asked for, or null when it asked for none. */
@@ -37,4 +44,17 @@ export function storedEmailContent(document: {
   emailFallback: EmailFallbackRequest | null;
 }): DocumentEmailContent | null {
   return document.emailContent ?? (document.emailFallback ? documentEmailContent(document.emailFallback) : null);
+}
+
+/** What a waiting email's files are made from, or undefined when it carries the stored document. */
+export function emailPreparation(request: EmailPreparation): EmailPreparation | undefined {
+  const { format, documentProfile, filename, generatedPdfAttached, source } = request;
+  if (!format && !documentProfile) return;
+  return {
+    ...(format && { format }),
+    ...(documentProfile && { documentProfile }),
+    ...(filename && { filename }),
+    ...(generatedPdfAttached && { generatedPdfAttached }),
+    ...(source && { source }),
+  };
 }

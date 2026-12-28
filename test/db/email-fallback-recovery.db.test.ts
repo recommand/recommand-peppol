@@ -165,6 +165,85 @@ describe.skipIf(!testDatabaseUrl)("recovering an email fallback against PostgreS
     expect(await billedEmails(pool, id)).toHaveLength(2);
   });
 
+  async function emailContent(id: string) {
+    const { rows } = await pool.query(`SELECT email_content FROM peppol_transmitted_documents WHERE id = $1`, [id]);
+    return rows[0].email_content;
+  }
+
+  async function pendingDeletions() {
+    const { rows } = await pool.query(`SELECT prefix FROM pending_s3_deletions`);
+    return rows.map((row) => row.prefix as string);
+  }
+
+  const sourceKey = "peppol-documents/team/doc.email-source.json";
+
+  it("keeps the source and options when the files cannot be made, and the rest of the email", async () => {
+    const attachments = await import("../../utils/pipelines/sending/email-attachments");
+    const { SendingFailure } = await import("../../utils/pipelines/sending/errors");
+    const emailSource = await import("../../data/deliveries/email-source");
+    const prepare = spyOn(attachments, "prepareEmailAttachments").mockRejectedValue(new SendingFailure("Not valid", 400));
+    const restore = spyOn(emailSource, "restoreEmailSource").mockResolvedValue({ attachments: [] } as any);
+    try {
+      await pool.query("DELETE FROM pending_s3_deletions");
+      const source = { fields: {}, attachments: [], attachmentKey: sourceKey };
+      await seedDocument(pool, { id: "doc_kept", emailFallback: {
+        to: ["a@example.com"], subject: "Invoice 1", documentProfile: "factur-x-en16931", source,
+      } });
+      expect(await runEmailFallbackForDocument("doc_kept")).toMatchObject({
+        kind: "sent", sent: [], failed: [{ address: "a@example.com", message: "Not valid" }],
+      });
+      expect((await documentRow(pool, "doc_kept")).emailFallback).toBeNull();
+      expect(await emailContent("doc_kept")).toEqual({
+        subject: "Invoice 1", preparation: { documentProfile: "factur-x-en16931", source },
+      });
+      expect(await pendingDeletions()).toEqual([]);
+      // Nothing waits any more, so the drain leaves the document alone.
+      expect(await resumeStalledEmailFallbacks()).toEqual({ found: 0, resumed: 0 });
+
+      // It goes with the document.
+      const { deleteTransmittedDocument } = await import("../../data/transmitted-documents");
+      await deleteTransmittedDocument("team_db_test", "doc_kept");
+      expect(await pendingDeletions()).toEqual([sourceKey]);
+    } finally {
+      prepare.mockRestore();
+      restore.mockRestore();
+    }
+  });
+
+  it("keeps the files before mailing them, and a resumed run mails the same ones", async () => {
+    const attachments = await import("../../utils/pipelines/sending/email-attachments");
+    const { pdfAttachment } = await import("../../utils/pdf-attachment-helper");
+    let made = 0;
+    const prepare = spyOn(attachments, "prepareEmailAttachments").mockImplementation(async () => ({
+      attachmentOverride: [pdfAttachment("invoice.pdf", Buffer.from(`%PDF-${++made}`))],
+    }));
+    try {
+      const id = "doc_resumed";
+      const to = ["a@example.com", "b@example.com"];
+      await seedDocument(pool, { id, emailFallback: { to, subject: "Invoice 1", format: "pdf" } });
+      // The run stops when it notes the second address.
+      await pool.query(`
+        CREATE FUNCTION refuse_second() RETURNS trigger AS $$
+        BEGIN
+          IF NEW.email_fallback->'attempts' ? 'b@example.com' THEN RAISE EXCEPTION 'stopped'; END IF;
+          RETURN NEW;
+        END; $$ LANGUAGE plpgsql;
+        CREATE TRIGGER refuse_second BEFORE UPDATE ON peppol_transmitted_documents FOR EACH ROW EXECUTE FUNCTION refuse_second();
+      `);
+      await expect(runEmailFallbackForDocument(id)).rejects.toThrow();
+      await pool.query("DROP TRIGGER refuse_second ON peppol_transmitted_documents; DROP FUNCTION refuse_second()");
+      expect(mailed).toEqual(["a@example.com"]);
+      expect((await emailContent(id)).files.attachments).toHaveLength(1);
+
+      await runEmailFallbackForDocument(id);
+      expect(mailed).toEqual(to);
+      expect(files).toEqual([["%PDF-1"], ["%PDF-1"]]);
+      expect(await emailContent(id)).toMatchObject({ subject: "Invoice 1", files: { attachments: [{ filename: "invoice.pdf" }] } });
+    } finally {
+      prepare.mockRestore();
+    }
+  });
+
   it("audits a replaced layout once even when closing the request needs a retry", async () => {
     const { invoiceDocument } = await import("@peppol/test/e2e/documents");
     const { invoiceSchema } = await import("@peppol/utils/parsing/invoice/schemas");

@@ -78,6 +78,7 @@ function fakeDependencies(options: {
   memberAddresses?: string[];
 }) {
   let request: EmailFallbackRequest | null = options.document?.request ?? null;
+  let keptFiles: Parameters<EmailFallbackDependencies["keepFiles"]>[2] | null = null;
   const sent: string[] = [];
   const messages: { to: string; replyTo?: string; metadata: Record<string, string> }[] = [];
   const deliveries = new Map<string, EmailFallbackDelivery>(
@@ -109,6 +110,12 @@ function fakeDependencies(options: {
     },
     async loadPayload() {
       return { xml: "<Invoice/>", parsed: null };
+    },
+    async keptFiles() {
+      return keptFiles;
+    },
+    async keepFiles(_document, _parsed, files) {
+      keptFiles = files;
     },
     async sendEmail(email) {
       if (options.failing?.includes(email.to)) {

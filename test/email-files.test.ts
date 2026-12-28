@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { emailPreparation } from "../data/deliveries/email-content";
 import { madeEmailFiles, restoreEmailFiles, storeEmailFiles } from "../data/deliveries/email-files";
 import type { Attachment } from "../utils/parsing/invoice/schemas";
 
@@ -90,5 +91,14 @@ describe("the files made for an email", () => {
       ...none, originalPayload: async () => { throw new Error("S3 unavailable"); },
     })).rejects.toMatchObject({ status: 503 });
     await expect(restoreEmailFiles({ attachments: [{ ...reference, storedIndex: 0 }] }, none)).rejects.toMatchObject({ status: 422 });
+  });
+});
+
+describe("what an email's files are made from", () => {
+  it("is only the options and source, and nothing for an email that carries the stored document", () => {
+    const source = { fields: {}, attachments: [] };
+    expect(emailPreparation({ to: ["a@example.com"], subject: "Hi", documentProfile: "factur-x-en16931", filename: "x.pdf", source } as any))
+      .toEqual({ documentProfile: "factur-x-en16931", filename: "x.pdf", source });
+    expect(emailPreparation({ to: ["a@example.com"] } as any)).toBeUndefined();
   });
 });

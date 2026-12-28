@@ -262,7 +262,12 @@ type OffloadedDocumentLocator = {
 };
 
 // Columns needed to compute the S3 keys of a document's offloaded payloads.
-export const emailSourceKey = sql<string | null>`${transmittedDocuments.emailFallback} #>> '{source,attachmentKey}'`;
+// The source of an email waits with its fallback, or stays with the email's content
+// when its files could not be made.
+export const emailSourceKey = sql<string | null>`coalesce(
+  ${transmittedDocuments.emailFallback} #>> '{source,attachmentKey}',
+  ${transmittedDocuments.emailContent} #>> '{preparation,source,attachmentKey}'
+)`;
 export const emailFilesKey = sql<string | null>`${transmittedDocuments.emailContent} #>> '{files,attachmentKey}'`;
 
 export const offloadedDocumentSelect = {
