@@ -1586,3 +1586,20 @@ The company was added a day ago\, but its verification was not started. Open the
 Companies that need verification,Entreprises à vérifier
 {0} companies need verification,{0} entreprises doivent être vérifiées
 Rejected checks\, and companies that are not verified a day after they were added,Contrôles refusés\, et entreprises non vérifiées un jour après leur ajout
+You get this email because you turned on "Registration problems" for {0}.,Vous recevez cet e-mail parce que vous avez activé « Problèmes d’enregistrement » pour {0}.
+Another recipient already uses this identifier,Un autre destinataire utilise déjà cet identifiant
+The organisation was deleted from its national register,L’organisation a été radiée de son registre national
+Another provider already publishes this identifier,Un autre fournisseur publie déjà cet identifiant
+The Peppol network refused this identifier,Le réseau Peppol a refusé cet identifiant
+Registration failed,Échec de l’enregistrement
+The Peppol registration of {0} could not be updated,L’enregistrement Peppol de {0} n’a pas pu être mis à jour
+{0} could not be registered on Peppol,{0} n’a pas pu être enregistrée sur Peppol
+The company can no longer receive documents on this identifier.,L’entreprise ne peut plus recevoir de documents avec cet identifiant.
+We removed the identifier from the company\, so that it does not hold up the rest of the registration.,Nous avons retiré l’identifiant de l’entreprise\, afin qu’il ne bloque pas le reste de l’enregistrement.
+The registration of {0} for {1} was removed,L’enregistrement de {0} pour {1} a été supprimé
+{0} was not registered for {1},{0} n’a pas été enregistré pour {1}
+Registration problems,Problèmes d’enregistrement
+{0} registration problems,{0} problèmes d’enregistrement
+Companies and identifiers that could not be registered\, and registrations that were removed,Entreprises et identifiants qui n’ont pas pu être enregistrés\, et enregistrements supprimés
+Identity verification succeeded\, but we could not activate your company on the Peppol network. Please contact support@recommand.eu for assistance.,La vérification d’identité a réussi\, mais nous n’avons pas pu activer votre entreprise sur le réseau Peppol. Contactez support@recommand.eu.
+We could not complete this verification because the company could not be updated on the Peppol network. Please contact support@recommand.eu for assistance.,Nous n’avons pas pu terminer cette vérification\, car l’entreprise n’a pas pu être mise à jour sur le réseau Peppol. Contactez support@recommand.eu.

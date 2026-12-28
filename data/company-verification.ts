@@ -16,6 +16,7 @@ import { assertCompanyIdentifiersAllowed, assertIdentifiersFreeForRecipient } fr
 import { registerReleasingDerivedIdentifiers } from "./derived-identifiers";
 import { lockCompanyRow, sameCompanyIdentity } from "./company-row-lock";
 import { getCurrentVerificationSession, VERIFICATION_REVOKED_MESSAGE } from "./current-verification-session";
+import { notifyCompanyRegistrationFailed } from "./notifications/registration-problems";
 import { notifyVerificationRejected } from "./notifications/verification-problems";
 import { sessionMatchesCompany } from "./at/kyc-onboarding-state";
 import { namesMatch } from "@peppol/utils/names-match";
@@ -98,22 +99,30 @@ function getCompanyVerificationErrorMessage({
 }
 
 async function setCompanyVerificationError({
+  company,
   companyVerificationLogId,
   verificationProofReference,
   errorMessage,
+  isUpdate,
 }: {
+  company: Company;
   companyVerificationLogId: string;
   verificationProofReference: string;
   errorMessage: string;
+  /** Whether a registration that was already there had to change. */
+  isUpdate: boolean;
 }): Promise<void> {
-  await db
-    .update(companyVerificationLog)
-    .set({
-      status: "error",
-      verificationProofReference,
-      errorMessage,
-    })
-    .where(eq(companyVerificationLog.id, companyVerificationLogId));
+  await db.transaction(async (tx) => {
+    await tx
+      .update(companyVerificationLog)
+      .set({
+        status: "error",
+        verificationProofReference,
+        errorMessage,
+      })
+      .where(eq(companyVerificationLog.id, companyVerificationLogId));
+    await notifyCompanyRegistrationFailed(company, { error: errorMessage, isUpdate, sessionId: companyVerificationLogId }, tx);
+  });
 }
 
 export async function finalizeCompanyVerification({
@@ -219,9 +228,11 @@ export async function finalizeCompanyVerification({
       console.error(`Failed to register company ${company.id} with SMP while finalizing verification:`, error);
       const errorMessage = getCompanyVerificationErrorMessage({ error, status });
       await setCompanyVerificationError({
+        company,
         companyVerificationLogId,
         verificationProofReference,
         errorMessage,
+        isUpdate: false,
       });
       await publishCompanyVerificationEvent({
         verificationEventId: companyVerificationLogId,
@@ -242,9 +253,11 @@ export async function finalizeCompanyVerification({
       console.error(`Failed to unregister company ${company.id} from SMP while finalizing verification:`, error);
       const errorMessage = getCompanyVerificationErrorMessage({ error, status });
       await setCompanyVerificationError({
+        company,
         companyVerificationLogId,
         verificationProofReference,
         errorMessage,
+        isUpdate: true,
       });
       await publishCompanyVerificationEvent({
         verificationEventId: companyVerificationLogId,

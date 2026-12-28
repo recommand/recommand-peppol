@@ -1586,3 +1586,20 @@ The company was added a day ago\, but its verification was not started. Open the
 Companies that need verification,Zu verifizierende Unternehmen
 {0} companies need verification,{0} Unternehmen müssen verifiziert werden
 Rejected checks\, and companies that are not verified a day after they were added,Abgelehnte Prüfungen und Unternehmen\, die einen Tag nach dem Hinzufügen nicht verifiziert sind
+You get this email because you turned on "Registration problems" for {0}.,Sie erhalten diese E-Mail\, weil Sie „Registrierungsprobleme“ für {0} eingeschaltet haben.
+Another recipient already uses this identifier,Ein anderer Empfänger verwendet diese Kennung bereits
+The organisation was deleted from its national register,Die Organisation wurde aus ihrem nationalen Register gelöscht
+Another provider already publishes this identifier,Ein anderer Anbieter veröffentlicht diese Kennung bereits
+The Peppol network refused this identifier,Das Peppol-Netzwerk hat diese Kennung abgelehnt
+Registration failed,Registrierung fehlgeschlagen
+The Peppol registration of {0} could not be updated,Die Peppol-Registrierung von {0} konnte nicht aktualisiert werden
+{0} could not be registered on Peppol,{0} konnte nicht bei Peppol registriert werden
+The company can no longer receive documents on this identifier.,Das Unternehmen kann unter dieser Kennung keine Dokumente mehr empfangen.
+We removed the identifier from the company\, so that it does not hold up the rest of the registration.,Wir haben die Kennung vom Unternehmen entfernt\, damit sie die übrige Registrierung nicht aufhält.
+The registration of {0} for {1} was removed,Die Registrierung von {0} für {1} wurde entfernt
+{0} was not registered for {1},{0} wurde für {1} nicht registriert
+Registration problems,Registrierungsprobleme
+{0} registration problems,{0} Registrierungsprobleme
+Companies and identifiers that could not be registered\, and registrations that were removed,Unternehmen und Kennungen\, die nicht registriert werden konnten\, und entfernte Registrierungen
+Identity verification succeeded\, but we could not activate your company on the Peppol network. Please contact support@recommand.eu for assistance.,Die Identitätsprüfung war erfolgreich\, aber wir konnten Ihr Unternehmen nicht im Peppol-Netzwerk aktivieren. Bitte wenden Sie sich an support@recommand.eu.
+We could not complete this verification because the company could not be updated on the Peppol network. Please contact support@recommand.eu for assistance.,Wir konnten diese Verifizierung nicht abschließen\, weil das Unternehmen im Peppol-Netzwerk nicht aktualisiert werden konnte. Bitte wenden Sie sich an support@recommand.eu.

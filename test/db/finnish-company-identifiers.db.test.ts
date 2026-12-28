@@ -108,6 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Finnish company identifiers against PostgreSQ
     }));
     // The event registry is set up when the app starts, which these tests do not do.
     mock.module("@peppol/data/company-verification-webhooks", () => ({ publishCompanyVerificationEvent: async () => {} }));
+    (await import("../../data/notifications/registration-problems")).registerRegistrationProblemNotifications();
     ({ createCompany } = await import("../../data/companies"));
     ({ createCompanyIdentifier } = await import("../../data/company-identifiers"));
     ({ finalizeCompanyVerification } = await import("../../data/company-verification"));

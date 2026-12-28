@@ -3,14 +3,17 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import { TEAM_ID, connectTestDatabase, testDatabaseUrl } from "./harness";
 
-// The problems of a team that are not about one document. The SMP and the SML are
-// replaced by scripted answers; everything else is real.
+// The problems of a team that are not about one document: verification and
+// registration. The SMP and the SML are replaced by scripted answers; everything
+// else is real.
 
 const VERIFICATION = "exchange.verification_problem";
+const REGISTRATION = "exchange.registration_problem";
 const COMPANY = "c_problem";
 const HOUR_MS = 60 * 60 * 1000;
 
 let pool: Pool;
+let deleteCompanyIdentifier: typeof import("../../data/company-identifiers").deleteCompanyIdentifier;
 let finalizeCompanyVerification: typeof import("../../data/company-verification").finalizeCompanyVerification;
 let getCompanyById: typeof import("../../data/companies").getCompanyById;
 let getTeamNotificationPreferences: typeof import("@core/data/notifications/preferences").getTeamNotificationPreferences;
@@ -21,6 +24,9 @@ let setTeamNotificationPreference: typeof import("@core/data/notifications/prefe
 
 const emails: { html: string; subject: string; to: string }[] = [];
 const subjects = () => emails.map((email) => email.subject);
+/** What the SMP answers a registration with, one per attempt. No entry is a success. */
+const smpErrors: Error[] = [];
+let isPublishedElsewhere = false;
 
 const turnOn = (kind: string, userId = "usr_anna") => setTeamNotificationPreference(userId, TEAM_ID, kind, ["email"]);
 const send = async () => {
@@ -28,6 +34,8 @@ const send = async () => {
   return subjects();
 };
 const updatedAt = async () => (await pool.query("SELECT updated_at FROM peppol_companies WHERE id = $1", [COMPANY])).rows[0].updated_at;
+const identifiers = async () =>
+  (await pool.query("SELECT scheme || ':' || identifier AS address FROM peppol_company_identifiers ORDER BY id")).rows.map((row) => row.address);
 
 async function addCompany({ ageHours = 0, id = COMPANY, name = "Esimerkki Oy", isVerified = false } = {}) {
   await pool.query(
@@ -61,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
     mock.module("@recommand/db", () => ({ db: drizzle(pool) }));
     mock.module("@peppol/utils/system-notifications/telegram", () => ({ sendSystemAlert: async () => {} }));
     mock.module("@peppol/utils/naptr", () => ({
-      resolveNaptr: async () => ({ status: "absent" }),
+      resolveNaptr: async () => (isPublishedElsewhere ? { smpUrl: "https://smp.example", status: "found" } : { status: "absent" }),
       smlResolver: {},
     }));
     const smp = { ...(await import("@peppol/data/smp-providers")) };
@@ -69,7 +77,10 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
       ...smp,
       unregisterCompanyIdentifier: async () => {},
       unregisterCompanyRegistrations: async () => {},
-      upsertCompanyRegistrations: async () => {},
+      upsertCompanyRegistrations: async () => {
+        const error = smpErrors.shift();
+        if (error) throw error;
+      },
     }));
 
     const { render } = await import("@react-email/render");
@@ -86,14 +97,16 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
     const verification = await import("@peppol/data/notifications/verification-problems");
     ({ notifyUnverifiedCompanies } = verification);
     verification.registerVerificationProblemNotifications();
+    (await import("@peppol/data/notifications/registration-problems")).registerRegistrationProblemNotifications();
     ({ finalizeCompanyVerification, revokeOpenCompanyVerificationSessions } = await import("@peppol/data/company-verification"));
+    ({ deleteCompanyIdentifier } = await import("@peppol/data/company-identifiers"));
     ({ getCompanyById } = await import("@peppol/data/companies"));
 
     await pool.query("INSERT INTO teams (id, name) VALUES ($1, 'Noordhaven Logistics')", [TEAM_ID]);
     await pool.query("INSERT INTO peppol_team_extensions (id, is_playground, use_test_network, verification_requirements) VALUES ($1, false, false, 'strict')", [TEAM_ID]);
     await pool.query("INSERT INTO users (id, email, password_hash, language) VALUES ('usr_anna', 'anna@example.com', 'unused', 'en'), ('usr_bert', 'bert@example.com', 'unused', 'en'), ('usr_carl', 'carl@example.com', 'unused', 'en')");
     await pool.query("INSERT INTO team_members (team_id, user_id) VALUES ($1, 'usr_anna'), ($1, 'usr_bert'), ($1, 'usr_carl')", [TEAM_ID]);
-    for (const permission of ["exchange.companies.read"]) {
+    for (const permission of ["exchange.companies.read", "exchange.identifiers.read"]) {
       await pool.query("INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('usr_anna', $1, $2), ('usr_bert', $1, $2)", [TEAM_ID, permission]);
     }
   }, 60_000);
@@ -101,6 +114,8 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
     await pool.query("TRUNCATE peppol_companies, notifications, notification_team_preferences CASCADE");
     await pool.query("UPDATE peppol_team_extensions SET verification_requirements = 'strict'");
     emails.length = 0;
+    smpErrors.length = 0;
+    isPublishedElsewhere = false;
   });
   afterAll(async () => {
     await pool?.end();
@@ -109,7 +124,7 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
   it("shows a topic only to members with its permission", async () => {
     const kindsOf = async (userId: string) =>
       (await getTeamNotificationPreferences(userId, TEAM_ID, ((text: string) => text) as never)).groups.flatMap((group) => group.kinds.map(({ kind }) => kind));
-    expect(await kindsOf("usr_anna")).toEqual([VERIFICATION]);
+    expect(await kindsOf("usr_anna")).toEqual([VERIFICATION, REGISTRATION]);
     expect(await kindsOf("usr_carl")).toEqual([]);
     await expect(turnOn(VERIFICATION, "usr_carl")).rejects.toThrow("Unknown notification kind");
   });
@@ -223,6 +238,58 @@ describe.skipIf(!testDatabaseUrl)("notifications about a team's problems against
       expect(first + second).toBe(150);
       expect(await send()).toEqual(["150 companies need verification"]);
       expect(emails[0]!.html).toContain("/companies?view=attention");
+    });
+  });
+
+  describe("a registration", () => {
+    it("is told when the company could not be registered after its check", async () => {
+      await Promise.all([turnOn(REGISTRATION), turnOn(VERIFICATION)]);
+      await addCompany({ ageHours: 25 });
+      const session = await addSession();
+      smpErrors.push(new Error("The SMP is down"));
+      expect(await finalize(session, "verified")).toMatchObject({ status: "error" });
+      expect(await finalize(session, "verified")).toMatchObject({ status: "error" });
+      expect(await notifyUnverifiedCompanies()).toBe(0);
+      expect(await send()).toEqual(["Esimerkki Oy could not be registered on Peppol"]);
+      expect(emails[0]!.html).toContain("we could not activate your company on the Peppol network");
+      expect(emails[0]!.html).not.toContain("The SMP is down");
+    });
+
+    it("is told when an identifier is left out of it", async () => {
+      await turnOn(REGISTRATION);
+      await addCompany();
+      await pool.query("INSERT INTO peppol_company_identifiers (id, company_id, scheme, identifier) VALUES ('ci_ovt', $1, '0216', '003702454583')", [COMPANY]);
+      isPublishedElsewhere = true;
+      await finalize(await addSession(), "verified");
+      expect(await identifiers()).toEqual([]);
+      expect(await send()).toEqual(["0216:003702454583 was not registered for Esimerkki Oy"]);
+      expect(emails[0]!.html).toContain("Another provider already publishes this identifier");
+    });
+
+    it("is told when the network refuses an identifier", async () => {
+      await turnOn(REGISTRATION);
+      await addCompany();
+      await pool.query("INSERT INTO peppol_company_identifiers (id, company_id, scheme, identifier) VALUES ('ci_ovt', $1, '0216', '003702454583')", [COMPANY]);
+      smpErrors.push(new Error("Could not register 0216:003702454583"));
+      expect(await finalize(await addSession(), "verified")).toMatchObject({ status: "verified" });
+      await send();
+      expect(emails[0]!.html).toContain("The Peppol network refused this identifier");
+    });
+
+    it("is told when it is removed for the team, not when the team removes it", async () => {
+      await turnOn(REGISTRATION);
+      await addCompany({ isVerified: true });
+      await pool.query("INSERT INTO peppol_company_identifiers (id, company_id, scheme, identifier) VALUES ('ci_1', $1, '0192', '923609016'), ('ci_2', $1, '0192', '974760673')", [COMPANY]);
+      const removal = { companyId: COMPANY, skipSmpRegistration: false, useTestNetwork: false };
+      await deleteCompanyIdentifier({ ...removal, identifierId: "ci_1" });
+      expect(await send()).toEqual([]);
+      await deleteCompanyIdentifier({
+        ...removal,
+        identifierId: "ci_2",
+        tellTeam: { companyName: "Esimerkki Oy", reason: "organisationDeleted", teamId: TEAM_ID },
+      });
+      expect(await identifiers()).toEqual([]);
+      expect(await send()).toEqual(["The registration of 0192:974760673 for Esimerkki Oy was removed"]);
     });
   });
 });

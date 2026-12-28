@@ -1586,3 +1586,20 @@ The company was added a day ago\, but its verification was not started. Open the
 Companies that need verification,Te verifiëren bedrijven
 {0} companies need verification,{0} bedrijven moeten worden geverifieerd
 Rejected checks\, and companies that are not verified a day after they were added,Geweigerde controles\, en bedrijven die een dag na toevoeging niet geverifieerd zijn
+You get this email because you turned on "Registration problems" for {0}.,Je krijgt deze e-mail omdat je "Registratieproblemen" hebt ingeschakeld voor {0}.
+Another recipient already uses this identifier,Een andere ontvanger gebruikt deze identificatie al
+The organisation was deleted from its national register,De organisatie is uit het nationale register geschrapt
+Another provider already publishes this identifier,Een andere provider publiceert deze identificatie al
+The Peppol network refused this identifier,Het Peppol-netwerk weigerde deze identificatie
+Registration failed,Registratie mislukt
+The Peppol registration of {0} could not be updated,De Peppol-registratie van {0} kon niet worden bijgewerkt
+{0} could not be registered on Peppol,{0} kon niet op Peppol worden geregistreerd
+The company can no longer receive documents on this identifier.,Het bedrijf kan geen documenten meer ontvangen op deze identificatie.
+We removed the identifier from the company\, so that it does not hold up the rest of the registration.,We hebben de identificatie van het bedrijf verwijderd\, zodat ze de rest van de registratie niet tegenhoudt.
+The registration of {0} for {1} was removed,De registratie van {0} voor {1} is verwijderd
+{0} was not registered for {1},{0} is niet geregistreerd voor {1}
+Registration problems,Registratieproblemen
+{0} registration problems,{0} registratieproblemen
+Companies and identifiers that could not be registered\, and registrations that were removed,Bedrijven en identificaties die niet geregistreerd konden worden\, en verwijderde registraties
+Identity verification succeeded\, but we could not activate your company on the Peppol network. Please contact support@recommand.eu for assistance.,De identiteitscontrole is geslaagd\, maar we konden je bedrijf niet activeren op het Peppol-netwerk. Neem contact op met support@recommand.eu.
+We could not complete this verification because the company could not be updated on the Peppol network. Please contact support@recommand.eu for assistance.,We konden deze verificatie niet afronden omdat het bedrijf niet kon worden bijgewerkt op het Peppol-netwerk. Neem contact op met support@recommand.eu.

@@ -13,6 +13,7 @@ import type { Company } from "./companies";
 import type { AccessPointProviderId } from "./peppol-providers";
 import { assertIdentifierSchemeAllowed, assertIdentifiersAllowed } from "./company-identifier-policy";
 import { lockCompanyRow, sameCompanyIdentity, type CompanyIdentitySnapshot } from "./company-row-lock";
+import { notifyIdentifierRemoved, type IdentifierRemovalReason } from "./notifications/registration-problems";
 import { assertNotMigratingOut, cancelPendingInboundMigration, createPendingInboundMigration } from "./participant-migrations";
 
 export type CompanyIdentifier = typeof companyIdentifiers.$inferSelect;
@@ -494,11 +495,14 @@ export async function deleteCompanyIdentifier({
   identifierId,
   skipSmpRegistration,
   useTestNetwork,
+  tellTeam,
 }:{
   companyId: string;
   identifierId: string;
   skipSmpRegistration: boolean;
   useTestNetwork: boolean;
+  /** For a removal the team did not ask for: what to tell its members. */
+  tellTeam?: { companyName: string; reason: IdentifierRemovalReason; teamId: string };
 }): Promise<void> {
   const identifier = await getCompanyIdentifier(companyId, identifierId);
   if (!identifier) {
@@ -514,15 +518,20 @@ export async function deleteCompanyIdentifier({
 
   await cancelPendingInboundMigration(participant);
 
-  await db
-    .delete(companyIdentifiers)
-    .where(
-      and(
-        eq(companyIdentifiers.companyId, companyId),
-        eq(companyIdentifiers.id, identifierId)
-      )
-    );
-
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(companyIdentifiers)
+      .where(
+        and(
+          eq(companyIdentifiers.companyId, companyId),
+          eq(companyIdentifiers.id, identifierId)
+        )
+      );
+    if (tellTeam) {
+      const company = { id: companyId, name: tellTeam.companyName, teamId: tellTeam.teamId };
+      await notifyIdentifierRemoved(company, identifier, tellTeam.reason, tx);
+    }
+  });
 }
 
 /**

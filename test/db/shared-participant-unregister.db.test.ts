@@ -101,6 +101,7 @@ describe.skipIf(!testDatabaseUrl)("unregistering an identifier another company p
     }));
     // The event registry is set up when the app starts, which these tests do not do.
     mock.module("@peppol/data/company-verification-webhooks", () => ({ publishCompanyVerificationEvent: async () => {} }));
+    (await import("../../data/notifications/registration-problems")).registerRegistrationProblemNotifications();
     ({ updateCompany } = await import("../../data/companies"));
     ({ finalizeCompanyVerification } = await import("../../data/company-verification"));
     ({ unregisterCompanyRegistrations, unregisterCompanyDocumentType, unregisterCompanyIdentifier } = await import("../../data/smp-providers"));
