@@ -1,4 +1,4 @@
-import { memberPermission, registerPermission } from "@core/lib/permissions";
+import { getRolePermissions, memberPermission, registerPermission, registerStartingRole } from "@core/lib/permissions";
 
 /** The kind of resource a permission's `ResourceScope` lists when a grant is limited to some of the team's companies. */
 export const COMPANY_RESOURCE_SCOPE_TYPE = "exchange.company";
@@ -68,3 +68,45 @@ const COMPANY_SCOPED_PERMISSION_GROUPS = ["companies", "document_types", "docume
     })
   )
 );
+
+// The roles a new team starts with, named after the job someone does. A team gets its own copies and
+// can change them, so a permission added here later reaches new teams only: an existing team's roles
+// stay as the team left them. The names and descriptions are translated in `translations/`.
+
+/** Every permission a role can hold, whichever package registers it. */
+const allPermissionIds = () => getRolePermissions().map((permission) => permission.id);
+
+registerStartingRole({
+  description: "Can do everything a role allows, including deleting and billing.",
+  id: "exchange.administrator",
+  isGivenToCreator: true,
+  name: "Administrator",
+  permissionIds: allPermissionIds,
+});
+registerStartingRole({
+  description: "Builds and runs the integration. Can do everything except see or change billing.",
+  id: "exchange.developer",
+  name: "Developer",
+  // An API key can't hold more than its creator does, so this includes what an integration needs, such as sending
+  permissionIds: () => allPermissionIds().filter((id) => !id.startsWith("admin.billing.")),
+});
+registerStartingRole({
+  description: "Follows up on documents. Sees documents and companies, labels documents and marks them as read, but can't send or change anything else.",
+  id: "exchange.support_agent",
+  name: "Support agent",
+  // Without webhooks, rules and integrations: reading those shows their secrets
+  permissionIds: [
+    "core.members.read",
+    "exchange.companies.read",
+    "exchange.customers.read",
+    "exchange.document_types.read",
+    "exchange.documents.mark_as_read",
+    "exchange.documents.read",
+    "exchange.documents.write",
+    "exchange.identifiers.read",
+    "exchange.labels.read",
+    "exchange.notification_email_addresses.read",
+    "exchange.reporting.read",
+    "exchange.suppliers.read",
+  ],
+});

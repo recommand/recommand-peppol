@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import type { Labels } from "@peppol/api/labels";
@@ -22,7 +23,7 @@ import { FilterTabs } from "@core/components/filter-tabs";
 import { InfoStrip } from "@core/components/info-strip";
 import { requestJson } from "@core/components/rules/rules-api";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
 import { formatNumber } from "@core/lib/number-format";
 import { cn } from "@core/lib/utils";
@@ -54,8 +55,21 @@ function ruleUsesLabel(rule: RuleResponse, label: Label) {
 }
 
 export default function Page() {
+  return (
+    <RequirePermission permission="exchange.labels.read">
+      <LabelsPage />
+    </RequirePermission>
+  );
+}
+
+function LabelsPage() {
   const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
+  const hasPermission = usePermissionChecker();
+  const canEdit = hasPermission("exchange.labels.write");
+  const canDelete = hasPermission("exchange.labels.delete");
+  const canReadDocuments = hasPermission("exchange.documents.read");
+  const canReadRules = hasPermission("core.rules.read");
   const presets = useLabelColorPresets();
   const defaultColorHex = presets[0]?.hex ?? defaultLabelFormData.colorHex;
   const { paginationState, onPaginationChange } = useDataTableState({
@@ -145,7 +159,7 @@ export default function Page() {
   const labelIds = useMemo(() => labels.map((label) => label.id).join(","), [labels]);
 
   useEffect(() => {
-    if (!activeTeam?.id || !labelIds) return;
+    if (!activeTeam?.id || !labelIds || !canReadDocuments) return;
     let cancelled = false;
     Promise.all(
       labelIds.split(",").map(async (labelId) => {
@@ -167,10 +181,10 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-  }, [activeTeam?.id, labelIds]);
+  }, [activeTeam?.id, labelIds, canReadDocuments]);
 
   useEffect(() => {
-    if (!activeTeam?.id) return;
+    if (!activeTeam?.id || !canReadRules) return;
     let cancelled = false;
     requestJson(`/${activeTeam.id}/rules`)
       .then((json) => {
@@ -180,7 +194,7 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-  }, [activeTeam?.id]);
+  }, [activeTeam?.id, canReadRules]);
 
   const handleSave = async (label: Label | null, data: LabelFormData) => {
     if (!activeTeam?.id) {
@@ -236,7 +250,7 @@ export default function Page() {
     setLabels((prev) => prev.filter((entry) => entry.id !== label.id));
   };
 
-  const columns: ColumnDef<Label>[] = [
+  const allColumns: ColumnDef<Label>[] = [
     {
       id: "name",
       header: t`Label`,
@@ -281,6 +295,8 @@ export default function Page() {
     },
   ];
 
+  const columns = allColumns.filter((column) => column.id !== "documents" || canReadDocuments);
+
   const table = useReactTable({
     data: visibleLabels,
     columns,
@@ -292,7 +308,7 @@ export default function Page() {
     state: { pagination: paginationState },
   });
 
-  const isCreating = openLabelId === "new";
+  const isCreating = canEdit && openLabelId === "new";
   const openLabel = isCreating ? null : (labels.find((label) => label.id === openLabelId) ?? null);
   const panelContent =
     isCreating || openLabel ? (
@@ -301,10 +317,12 @@ export default function Page() {
         label={openLabel}
         defaultColorHex={defaultColorHex}
         documentCount={openLabel ? documentCounts[openLabel.id] : undefined}
-        rules={openLabel ? rules.filter((rule) => ruleUsesLabel(rule, openLabel)) : []}
+        rules={!canReadRules ? null : openLabel ? rules.filter((rule) => ruleUsesLabel(rule, openLabel)) : []}
+        showsDocumentCount={canReadDocuments}
+        canEdit={canEdit}
         onClose={() => panel.close()}
         onSave={(data) => handleSave(openLabel, data)}
-        onDelete={() => (openLabel ? handleDelete(openLabel) : Promise.resolve())}
+        onDelete={canDelete && openLabel ? () => handleDelete(openLabel) : undefined}
         onDirtyChange={setIsPanelDirty}
       />
     ) : null;
@@ -327,7 +345,7 @@ export default function Page() {
     <PageTemplate
       breadcrumbs={[{ label: t`Automation` }, { label: t`Labels` }]}
       description={t`Tag documents for your own workflow · assign them in Console or through the API`}
-      controls={<Button onClick={() => panel.open("new")}>{t`New label`}</Button>}
+      controls={canEdit ? <Button onClick={() => panel.open("new")}>{t`New label`}</Button> : undefined}
       aside={<EntityPanel panel={panel}>{panelContent}</EntityPanel>}
     >
       <div className="flex flex-wrap items-center gap-2">

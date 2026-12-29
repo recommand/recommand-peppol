@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { CodeBlock } from "@core/components/code-block";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
 import { DataTable } from "@core/components/data-table";
@@ -39,7 +40,7 @@ import { StatusLabel } from "@core/components/ui/status-pixel";
 import { Switch } from "@core/components/ui/switch";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
 import { isInteractiveTarget } from "@core/lib/dom";
 import { cn } from "@core/lib/utils";
@@ -75,7 +76,18 @@ function deliveriesHref(ruleId: string) {
 }
 
 export default function Page() {
+  return (
+    <RequirePermission permission="core.rules.read">
+      <RulesPage />
+    </RequirePermission>
+  );
+}
+
+function RulesPage() {
   const { t } = useTranslation();
+  const hasPermission = usePermissionChecker();
+  const canEdit = hasPermission("core.rules.write");
+  const canDelete = hasPermission("core.rules.delete");
   const navigate = useNavigate();
   const activeTeam = useActiveTeam();
   const { eventTypes, conditionOptions, wildcardAvailable, loaded: ruleContextLoaded } = useRuleContext();
@@ -228,6 +240,7 @@ export default function Page() {
         cell: ({ row }) => (
           <Switch
             checked={row.original.enabled}
+            disabled={!canEdit}
             onCheckedChange={(checked) => setEnabled(row.original, checked)}
             aria-label={row.original.enabled ? t`Disable rule` : t`Enable rule`}
           />
@@ -363,7 +376,7 @@ export default function Page() {
               action?.();
             }}
           >
-            <DropdownMenuItem onClick={() => navigate(`/webhooks/${row.original.id}`)}>{t`Edit rule`}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => navigate(`/webhooks/${row.original.id}`)}>{canEdit ? t`Edit rule` : t`View rule`}</DropdownMenuItem>
             <DropdownMenuItem onClick={() => navigate(deliveriesHref(row.original.id))}>
               {t`View deliveries`}
             </DropdownMenuItem>
@@ -375,23 +388,27 @@ export default function Page() {
             >
               {t`Copy rule ID`}
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => {
-                afterMenuCloseRef.current = () => {
-                  setRuleToDelete(row.original);
-                  setIsDeleteOpen(true);
-                };
-              }}
-            >
-              {t`Delete rule`}
-            </DropdownMenuItem>
+            {canDelete && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => {
+                    afterMenuCloseRef.current = () => {
+                      setRuleToDelete(row.original);
+                      setIsDeleteOpen(true);
+                    };
+                  }}
+                >
+                  {t`Delete rule`}
+                </DropdownMenuItem>
+              </>
+            )}
           </RowMenu>
         ),
       },
     ],
-    [t, eventTypes, conditionOptions, lastDeliveries, navigate]
+    [t, eventTypes, conditionOptions, lastDeliveries, navigate, canEdit, canDelete]
   );
 
   const table = useReactTable({
@@ -449,7 +466,7 @@ export default function Page() {
             ? t`Send events to your systems by webhook or email · ${rules.length} rules, ${enabledCount} enabled`
             : t`Send events to your systems by webhook or email.`
       }
-      controls={<Button onClick={() => navigate("/webhooks/new")}>{t`New rule`}</Button>}
+      controls={canEdit ? <Button onClick={() => navigate("/webhooks/new")}>{t`New rule`}</Button> : undefined}
     >
       {/* Until the names of companies and other condition values are in, a condition would show raw IDs. */}
       {isLoading || !ruleContextLoaded ? (
@@ -463,16 +480,20 @@ export default function Page() {
               <Webhook />
             </EmptyMedia>
             <EmptyTitle>{t`No webhooks or rules yet`}</EmptyTitle>
-            <EmptyDescription>
-              {t`Create a rule to send webhooks or trigger email automations when supported events happen.`}
-            </EmptyDescription>
+            {canEdit && (
+              <EmptyDescription>
+                {t`Create a rule to send webhooks or trigger email automations when supported events happen.`}
+              </EmptyDescription>
+            )}
           </EmptyHeader>
-          <EmptyContent>
-            <Button onClick={() => navigate("/webhooks/new")}>
-              <Plus />
-              {t`New rule`}
-            </Button>
-          </EmptyContent>
+          {canEdit && (
+            <EmptyContent>
+              <Button onClick={() => navigate("/webhooks/new")}>
+                <Plus />
+                {t`New rule`}
+              </Button>
+            </EmptyContent>
+          )}
         </Empty>
       ) : (
         <>

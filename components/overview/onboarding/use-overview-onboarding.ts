@@ -1,5 +1,6 @@
 import type { ApiKeys } from "@core/api/api-keys";
-import { useOnboardingSteps, type OnboardingStep } from "@core/lib/onboarding-store";
+import { usePermissionChecker } from "@core/hooks/user";
+import { usePermittedOnboardingSteps, type OnboardingStep } from "@core/lib/onboarding-store";
 import { useUserStore } from "@core/lib/user-store";
 import type { Overview } from "@peppol/api/overview";
 import { getCompanyVerificationState, useTeamVerificationSettings } from "@peppol/components/companies/peppol-status";
@@ -52,9 +53,13 @@ export type OverviewOnboardingState = {
   verifiedCompany: OnboardingCompany | null;
   /** The companies that still have to be verified. */
   unverifiedCompanies: OnboardingCompany[];
-  /** The user's API keys in the team, or null when the user may not see them. */
+  /** Whether the user may add and verify companies. */
+  canEditCompanies: boolean;
+  /** Whether the user may send documents for the team. */
+  canSendDocuments: boolean;
+  /** The user's API keys in the team, or null when the user may not create any. */
   apiKeys: number | null;
-  /** Webhook endpoints in the team's enabled rules, or null when the user may not see the rules. */
+  /** Webhook endpoints in the team's enabled rules, or null when the user may not add rules. */
   webhooks: number | null;
   failingWebhooks: FailingWebhook[];
   /** The team sent or received a document: it is past onboarding. */
@@ -63,6 +68,7 @@ export type OverviewOnboardingState = {
   hasSentPlaygroundDocument: boolean;
   playgroundTeamId: string | null;
   skipped: Set<string>;
+  /** A step the user has no permission for counts as done: it is left to those who can. */
   done: { verification: boolean; apiKey: boolean; testDocument: boolean; webhookRule: boolean };
   /**
    * The overview shows the dashboard: the team has a document, or every step
@@ -85,10 +91,15 @@ export function useOverviewOnboarding(teamId: string): {
   state: OverviewOnboardingState | null;
   reload: () => void;
 } {
-  const signUpRegistry = useOnboardingSteps();
+  const signUpRegistry = usePermittedOnboardingSteps();
   const completedSteps = useUserStore((store) => store.completedOnboardingSteps);
   const verificationSettings = useTeamVerificationSettings();
   const webhookHealth = useWebhookHealth(teamId);
+  const hasPermission = usePermissionChecker();
+  const canEditCompanies = hasPermission("exchange.companies.write");
+  const canSendDocuments = hasPermission("exchange.documents.send") && hasPermission("exchange.companies.read");
+  const canCreateApiKeys = hasPermission("core.api_keys.read") && hasPermission("core.api_keys.write");
+  const canAddRules = hasPermission("core.rules.write");
   const [revision, setRevision] = useState(0);
   const [facts, setFacts] = useState<{
     teamId: string;
@@ -120,6 +131,7 @@ export function useOverviewOnboarding(teamId: string): {
           }
         })(),
         (async () => {
+          if (!canCreateApiKeys) return null;
           try {
             const response = await apiKeysClient[":teamId"]["api-keys"].$get({ param: { teamId } });
             const json = await response.json();
@@ -163,7 +175,7 @@ export function useOverviewOnboarding(teamId: string): {
     return () => {
       cancelled = true;
     };
-  }, [teamId, revision]);
+  }, [teamId, revision, canCreateApiKeys]);
 
   const state = useMemo((): OverviewOnboardingState | null => {
     if (!facts || facts.teamId !== teamId || !verificationSettings.isLoaded || webhookHealth.isLoading) return null;
@@ -186,13 +198,17 @@ export function useOverviewOnboarding(teamId: string): {
         unverifiedCompanies.find((company) => company.verification !== null) ??
         unverifiedCompanies[0] ??
         null);
-    const webhooks = webhookHealth.health?.webhooks ?? null;
+    const webhooks = canAddRules ? (webhookHealth.health?.webhooks ?? null) : null;
     const done = {
-      verification: companyToVerify === null || skipped.has(OVERVIEW_ONBOARDING_STEPS.VERIFICATION),
+      verification:
+        !canEditCompanies ||
+        companyToVerify === null ||
+        skipped.has(OVERVIEW_ONBOARDING_STEPS.VERIFICATION),
       apiKey: facts.apiKeys === null || facts.apiKeys > 0 || skipped.has(OVERVIEW_ONBOARDING_STEPS.API_KEY),
       // A production team tries sending in any of the user's playgrounds. A playground
       // is where that test happens, so only a document of its own counts there.
       testDocument:
+        !canSendDocuments ||
         facts.hasDocument ||
         (!facts.isPlayground && facts.hasSentPlaygroundDocument) ||
         skipped.has(OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT),
@@ -206,6 +222,8 @@ export function useOverviewOnboarding(teamId: string): {
       companyToVerify,
       verifiedCompany,
       unverifiedCompanies,
+      canEditCompanies,
+      canSendDocuments,
       apiKeys: facts.apiKeys,
       webhooks,
       failingWebhooks: webhookHealth.health?.failing ?? [],
@@ -217,11 +235,25 @@ export function useOverviewOnboarding(teamId: string): {
       isComplete:
         facts.failed ||
         facts.hasDocument ||
-        (facts.companies.length > 0 && done.verification && done.apiKey && done.testDocument && done.webhookRule),
+        ((facts.companies.length > 0 || !canEditCompanies) &&
+          done.verification &&
+          done.apiKey &&
+          done.testDocument &&
+          done.webhookRule),
       isDocumentAccessDenied: facts.isDocumentAccessDenied,
       hasFailed: facts.failed,
     };
-  }, [facts, teamId, verificationSettings, webhookHealth, completedSteps, signUpRegistry]);
+  }, [
+    facts,
+    teamId,
+    verificationSettings,
+    webhookHealth,
+    completedSteps,
+    signUpRegistry,
+    canEditCompanies,
+    canSendDocuments,
+    canAddRules,
+  ]);
 
   return { state, reload };
 }

@@ -1,3 +1,4 @@
+import { useHasPermission } from "@core/hooks/user";
 import { AsyncButton } from "@core/components/async-button";
 import { toast } from "@core/components/ui/sonner";
 import { useTranslation } from "@core/hooks/use-translation";
@@ -34,6 +35,7 @@ export function VerificationCallout({
   className?: string;
 }) {
   const { t } = useTranslation();
+  const canVerify = useHasPermission("exchange.companies.write");
 
   const handleStart = async () => {
     try {
@@ -62,14 +64,16 @@ export function VerificationCallout({
           ? t`Someone who represents ${company.name} has to confirm this registration before the company can send or receive documents on Peppol.`
           : t`Someone who represents ${company.name} has to confirm this registration. Without verification, the company will soon be deactivated.`}
       </p>
-      <div className="flex flex-wrap gap-2 pt-1">
-        <AsyncButton size="sm" onClick={handleStart}>
-          {t`Start verification`}
-        </AsyncButton>
-        <AsyncButton size="sm" variant="outline" onClick={handleCopy}>
-          {t`Copy link`}
-        </AsyncButton>
-      </div>
+      {canVerify && (
+        <div className="flex flex-wrap gap-2 pt-1">
+          <AsyncButton size="sm" onClick={handleStart}>
+            {t`Start verification`}
+          </AsyncButton>
+          <AsyncButton size="sm" variant="outline" onClick={handleCopy}>
+            {t`Copy link`}
+          </AsyncButton>
+        </div>
+      )}
     </div>
   );
 }

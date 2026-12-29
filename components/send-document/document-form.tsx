@@ -37,7 +37,7 @@ import {
   ensureFileExtension,
   getDocumentFilename,
 } from "@peppol/utils/document-filename";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import type { Customers } from "@peppol/api/customers";
 import type { Attachment, Party } from "@peppol/utils/parsing/invoice/schemas";
 import { Combobox } from "@core/components/ui/combobox";
@@ -140,6 +140,10 @@ export function DocumentForm({
   const lastAutoPdfFilenameRef = useRef<string | null>(null);
   const lastAutoRecipientRef = useRef<string | null>(null);
   const activeTeam = useActiveTeam();
+  const hasPermission = usePermissionChecker();
+  const canReadCustomers = hasPermission("exchange.customers.read");
+  const canGenerate = hasPermission("exchange.documents.generate");
+  const canVerifyCompany = hasPermission("exchange.companies.write");
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
 
@@ -207,7 +211,7 @@ export function DocumentForm({
 
   useEffect(() => {
     const fetchCustomers = async () => {
-      if (!activeTeam?.id) {
+      if (!activeTeam?.id || !canReadCustomers) {
         setCustomers([]);
         return;
       }
@@ -245,7 +249,7 @@ export function DocumentForm({
     };
 
     fetchCustomers();
-  }, [activeTeam?.id]);
+  }, [activeTeam?.id, canReadCustomers]);
 
   const selectedCustomer = useMemo(() => {
     if (!selectedCustomerId || customers.length === 0) {
@@ -762,7 +766,9 @@ export function DocumentForm({
           if (json.id) onSent(json.id);
         } else if (parsed.unverified) {
           toast.error(t`The document was not sent: the company has to be verified first.`, {
-            action: { label: t`Start verification`, onClick: () => void startVerification() },
+            action: canVerifyCompany
+              ? { label: t`Start verification`, onClick: () => void startVerification() }
+              : undefined,
           });
         } else {
           toast.error(
@@ -810,7 +816,7 @@ export function DocumentForm({
       partyKey={counterpartyKey}
       party={counterpartyParty}
       onChange={handleCounterpartyChange}
-      customers={customers}
+      customers={canReadCustomers ? customers : null}
       selectedCustomerId={selectedCustomerId}
       onCustomerChange={setSelectedCustomerId}
       disabled={!activeTeam?.id}
@@ -979,7 +985,7 @@ export function DocumentForm({
                 key={outcome.attempt}
                 problems={failureSummary}
                 action={
-                  needsVerification && activeTeam?.id ? (
+                  needsVerification && canVerifyCompany && activeTeam?.id ? (
                     <Button
                       type="button"
                       variant="link"
@@ -993,14 +999,14 @@ export function DocumentForm({
                 }
               />
             )}
-            {(!outcome || (outcome.kind === "failed" && failureSummary.length === 0)) && (
+            {canGenerate && (!outcome || (outcome.kind === "failed" && failureSummary.length === 0)) && (
               <span className="text-muted-foreground">
                 {t`Not validated yet`}
               </span>
             )}
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {billingType && (
+            {canGenerate && billingType && (
               <div className="flex items-center gap-2">
                 <label htmlFor="download-profile" className="sr-only">{t`Download format`}</label>
                 <div className="w-52">
@@ -1011,7 +1017,7 @@ export function DocumentForm({
                 </Button>
               </div>
             )}
-            {type !== "xml" && (!payload.documentProfile || downloadProfiles.some(p => p.id === payload.documentProfile)) && (
+            {canGenerate && type !== "xml" && (!payload.documentProfile || downloadProfiles.some(p => p.id === payload.documentProfile)) && (
               <Button
                 type="button"
                 variant="outline"
@@ -1046,7 +1052,8 @@ function CounterpartySection({
   partyKey: "buyer" | "seller";
   party: Party | undefined;
   onChange: (party: Partial<Party>) => void;
-  customers: Customer[];
+  /** The team's customers to fill the details in from, or null for who may not see them. */
+  customers: Customer[] | null;
   selectedCustomerId: string;
   onCustomerChange: (id: string) => void;
   disabled: boolean;
@@ -1063,21 +1070,23 @@ function CounterpartySection({
       {...section}
     >
       <SectionError>{sectionError}</SectionError>
-      <FormField label={t`Fill in from a customer`} htmlFor={`${partyKey}-customer`} optional>
-        <Combobox
-          id={`${partyKey}-customer`}
-          value={selectedCustomerId}
-          onValueChange={onCustomerChange}
-          options={customers.map((c) => ({
-            value: c.id,
-            label: c.vatNumber ? `${c.name} - ${c.vatNumber}` : c.name,
-          }))}
-          placeholder={t`Select a customer...`}
-          searchPlaceholder={t`Search customers...`}
-          emptyText={t`No customers found.`}
-          disabled={disabled}
-        />
-      </FormField>
+      {customers && (
+        <FormField label={t`Fill in from a customer`} htmlFor={`${partyKey}-customer`} optional>
+          <Combobox
+            id={`${partyKey}-customer`}
+            value={selectedCustomerId}
+            onValueChange={onCustomerChange}
+            options={customers.map((c) => ({
+              value: c.id,
+              label: c.vatNumber ? `${c.name} - ${c.vatNumber}` : c.name,
+            }))}
+            placeholder={t`Select a customer...`}
+            searchPlaceholder={t`Search customers...`}
+            emptyText={t`No customers found.`}
+            disabled={disabled}
+          />
+        </FormField>
+      )}
       <PartyForm party={party || {}} onChange={onChange} required path={path} />
     </FormSection>
   );

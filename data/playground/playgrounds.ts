@@ -1,4 +1,5 @@
 import { emitBackendEvent } from '@core/lib/backend-events';
+import { getCreatorLanguage } from '@core/data/teams';
 import { completedOnboardingSteps, teams } from '@core/db/schema';
 import { teamExtensions } from '@peppol/db/schema';
 import { db } from '@recommand/db';
@@ -29,8 +30,9 @@ export async function createPlayground(
   teamDescription: string = 'Playground',
   useTestNetwork: boolean = false,
 ): Promise<ExtendedTeam> {
+  const language = await getCreatorLanguage(userId);
   const res = await db.transaction(async (tx) => {
-    const playground = await createPlaygroundTeam(tx, userId, teamName, teamDescription, useTestNetwork);
+    const playground = await createPlaygroundTeam(tx, userId, teamName, teamDescription, useTestNetwork, language);
     // A playground is named when it is created. Completing the step in the same
     // transaction means a playground never exists that still asks for a name.
     await tx.insert(completedOnboardingSteps).values({

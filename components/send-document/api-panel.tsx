@@ -23,6 +23,8 @@ interface ApiPanelProps {
   previewHtml?: string | null;
   /** Whether the document can be previewed; raw XML cannot. */
   previewSupported?: boolean;
+  /** Whether the user may see a preview; without it there is only the request. */
+  canPreview?: boolean;
   /** Set when the panel sits in the page's flow instead of beside the form. */
   inline?: boolean;
 }
@@ -39,6 +41,7 @@ export function ApiPanel({
   response,
   previewHtml,
   previewSupported = true,
+  canPreview = true,
   inline = false,
 }: ApiPanelProps) {
   const { t } = useTranslation();
@@ -101,14 +104,16 @@ print(response.json())`,
         <TabsTrigger value="request" className={modeTriggerClassName}>
           {t`API request`}
         </TabsTrigger>
-        <TabsTrigger value="preview" className={modeTriggerClassName}>
-          {t`Preview`}
-        </TabsTrigger>
+        {canPreview && (
+          <TabsTrigger value="preview" className={modeTriggerClassName}>
+            {t`Preview`}
+          </TabsTrigger>
+        )}
       </TabsList>
     </Tabs>
   );
 
-  if (mode === "preview") {
+  if (mode === "preview" && canPreview) {
     return (
       <PreviewPanel
         modeSwitch={modeSwitch}
