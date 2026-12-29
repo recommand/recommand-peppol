@@ -1,5 +1,6 @@
 import { addCreatorAccess } from '@core/data/starting-roles';
 import { teamMembers, teams } from '@core/db/schema';
+import { createServerT } from '@core/lib/translations-server';
 import { teamExtensions } from '@peppol/db/schema';
 import type { ExtractTablesWithRelations } from 'drizzle-orm';
 import type { NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
@@ -18,10 +19,12 @@ export async function createPlaygroundTeam(
   teamName: string,
   teamDescription: string = 'Playground',
   useTestNetwork: boolean = false,
+  language: string = 'en',
 ): Promise<ExtendedTeam> {
   const [newTeam] = await tx
     .insert(teams)
     .values({
+      language,
       name: teamName,
       teamDescription,
     })
@@ -32,7 +35,7 @@ export async function createPlaygroundTeam(
     teamId: newTeam.id,
   });
 
-  await addCreatorAccess(tx, newTeam.id, userId);
+  await addCreatorAccess(tx, newTeam.id, userId, await createServerT(language));
 
   const [newExtension] = await tx
     .insert(teamExtensions)

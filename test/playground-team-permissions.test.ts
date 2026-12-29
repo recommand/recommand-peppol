@@ -58,6 +58,16 @@ const transaction = {
 };
 
 describe('playground team creation', () => {
+  it('writes the roles in the language it is given', async () => {
+    inserts.length = 0;
+
+    await createPlaygroundTeam(transaction as never, 'user_creator', 'Playground', 'Playground', false, 'nl');
+
+    expect(inserts.find((insert) => insert.table === teams)?.values).toMatchObject({ language: 'nl' });
+    const names = inserts.filter((insert) => insert.table === teamRoles).map((insert) => (insert.values as { name: string }).name);
+    expect(names).toContain('Ontwikkelaar');
+  });
+
   it('gives the creator the Administrator role and permission to manage the new team', async () => {
     inserts.length = 0;
 
