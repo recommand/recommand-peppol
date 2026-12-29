@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
@@ -19,7 +20,7 @@ import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, useHasPermission } from "@core/hooks/user";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ColumnHeader } from "@core/components/data-table/column-header";
 import type { Company } from "@peppol/types/company";
@@ -88,11 +89,22 @@ const companySearch: FilterFn<CompanyRow> = (row, _columnId, value) => {
 };
 
 export default function Page() {
+  return (
+    <RequirePermission permission="exchange.companies.read">
+      <CompaniesPage />
+    </RequirePermission>
+  );
+}
+
+function CompaniesPage() {
   const navigate = useNavigate();
   const { t, language } = useTranslation();
   const regionNames = createRegionNames(language);
   const modeLabel = useCompanyModeLabel();
   const settings = useTeamVerificationSettings();
+  const canAddCompanies = useHasPermission("exchange.companies.write");
+  const canReadIdentifiers = useHasPermission("exchange.identifiers.read");
+  const canReadDocuments = useHasPermission("exchange.documents.read");
 
   const {
     columnVisibility,
@@ -229,7 +241,7 @@ export default function Page() {
     }));
   }, [companies, language]);
 
-  const columns: ColumnDef<CompanyRow>[] = [
+  const allColumns: ColumnDef<CompanyRow>[] = [
     {
       accessorKey: "peppolStatus",
       header: ({ column }) => <ColumnHeader column={column} title={t`Peppol`} />,
@@ -330,6 +342,12 @@ export default function Page() {
     },
   ];
 
+  // A column of something the user has no permission for would stay empty
+  const columns = allColumns.filter(
+    (column) =>
+      (column.id !== "schemes" || canReadIdentifiers) && (column.id !== "documents" || canReadDocuments)
+  );
+
   const table = useReactTable({
     data: viewRows,
     columns,
@@ -369,12 +387,12 @@ export default function Page() {
   const teamId = activeTeam?.id ?? "";
   const { values: identifiersByCompany } = useKeyedLoader(
     (companyId) => getCompanyIdentifiers(teamId, companyId),
-    teamId ? visibleIds : [],
+    teamId && canReadIdentifiers ? visibleIds : [],
     teamId
   );
   const { values: documentCounts } = useKeyedLoader(
     (companyId) => countCompanyDocuments(teamId, companyId, { from: last30DaysStart().toISOString() }),
-    teamId ? visibleIds : [],
+    teamId && canReadDocuments ? visibleIds : [],
     teamId
   );
 
@@ -409,7 +427,9 @@ export default function Page() {
     <PageTemplate
       breadcrumbs={[{ label: t`Companies` }]}
       description={isLoading ? LOADING_DESCRIPTION : summary}
-      controls={<Button onClick={() => navigate("/companies/new")}>{t`Add company`}</Button>}
+      controls={
+        canAddCompanies ? <Button onClick={() => navigate("/companies/new")}>{t`Add company`}</Button> : undefined
+      }
       aside={
         <EntityPanel panel={panel}>
           {openCompany && activeTeam && (

@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import type { Integrations } from "@peppol/api/integrations";
@@ -6,7 +7,7 @@ import { useEffect, useState, useCallback, useId } from "react";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import { Loader2, RotateCcw } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Section } from "@core/components/section";
@@ -70,7 +71,15 @@ function MessageCell({ message }: { message: string }) {
   );
 }
 
-export default function IntegrationDetailPage() {
+export default function Page() {
+  return (
+    <RequirePermission permission="exchange.integrations.read">
+      <IntegrationDetailPage />
+    </RequirePermission>
+  );
+}
+
+function IntegrationDetailPage() {
   const { t } = useTranslation();
   const { companyId, id } = useParams<{ companyId: string; id: string }>();
   const navigate = useNavigate();
@@ -100,6 +109,9 @@ export default function IntegrationDetailPage() {
   const [savedConfiguration, setSavedConfiguration] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const activeTeam = useActiveTeam();
+  const hasPermission = usePermissionChecker();
+  const canEdit = hasPermission("exchange.integrations.write");
+  const canDelete = hasPermission("exchange.integrations.delete");
   const isDirty = integration !== null && savedConfiguration !== null && JSON.stringify(integration.configuration ?? null) !== savedConfiguration;
   // Paging through the task logs changes the query string; only leaving the page drops the changes.
   const { runUnguarded, prompt } = useUnsavedChanges(isDirty, {
@@ -420,34 +432,40 @@ export default function IntegrationDetailPage() {
       }
       controls={
         <>
-          <ConfirmDialog
-            title={t`Delete integration`}
-            description={t`${integrationName} stops processing documents for this company. Its configuration and state are deleted.`}
-            confirmButtonText={t`Delete integration`}
-            onConfirm={handleDeleteIntegration}
-            trigger={<Button variant="destructive">{t`Delete`}</Button>}
-          />
-          <Button onClick={handleSaveIntegration} disabled={isSaving}>
-            {isSaving && <Spinner aria-hidden />}
-            {t`Save integration`}
-          </Button>
+          {canDelete && (
+            <ConfirmDialog
+              title={t`Delete integration`}
+              description={t`${integrationName} stops processing documents for this company. Its configuration and state are deleted.`}
+              confirmButtonText={t`Delete integration`}
+              onConfirm={handleDeleteIntegration}
+              trigger={<Button variant="destructive">{t`Delete`}</Button>}
+            />
+          )}
+          {canEdit && (
+            <Button onClick={handleSaveIntegration} disabled={isSaving}>
+              {isSaving && <Spinner aria-hidden />}
+              {t`Save integration`}
+            </Button>
+          )}
         </>
       }
     >
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
-          <Section title={t`Authentication`} description={t`Configure authentication settings`}>
-            <BearerAuthentication integration={integration} onChange={setIntegration} />
-          </Section>
+          {canEdit && (
+            <Section title={t`Authentication`} description={t`Configure authentication settings`}>
+              <BearerAuthentication integration={integration} onChange={setIntegration} />
+            </Section>
+          )}
 
-          <Section title={t`Configuration`} description={t`Make configuration changes to the integration`}>
-            <div className="flex flex-col gap-4">
+          <Section title={t`Configuration`} description={canEdit ? t`Make configuration changes to the integration` : undefined}>
+            <fieldset className="flex min-w-0 flex-col gap-4" disabled={!canEdit}>
               <FieldsConfiguration integration={integration} onChange={setIntegration} />
-            </div>
+            </fieldset>
           </Section>
 
-          <Section title={t`Capabilities`} description={t`Enable or disable integration capabilities`}>
-            <CapabilitiesConfiguration integration={integration} onChange={setIntegration} />
+          <Section title={t`Capabilities`} description={canEdit ? t`Enable or disable integration capabilities` : undefined}>
+            <CapabilitiesConfiguration integration={integration} onChange={setIntegration} isReadOnly={!canEdit} />
           </Section>
         </div>
 
@@ -469,20 +487,22 @@ export default function IntegrationDetailPage() {
 
           <Section
             title={t`Integration state`}
-            description={t`View and manage integration state`}
+            description={canEdit ? t`View and manage integration state` : undefined}
             action={
-              <ConfirmDialog
-                title={t`Reset integration state`}
-                description={t`All state data the integration has stored is cleared. It starts again as if it were new.`}
-                confirmButtonText={t`Reset state`}
-                onConfirm={handleResetState}
-                trigger={
-                  <Button variant="outline" size="sm">
-                    <RotateCcw />
-                    {t`Reset state`}
-                  </Button>
-                }
-              />
+              canEdit && (
+                <ConfirmDialog
+                  title={t`Reset integration state`}
+                  description={t`All state data the integration has stored is cleared. It starts again as if it were new.`}
+                  confirmButtonText={t`Reset state`}
+                  onConfirm={handleResetState}
+                  trigger={
+                    <Button variant="outline" size="sm">
+                      <RotateCcw />
+                      {t`Reset state`}
+                    </Button>
+                  }
+                />
+              )
             }
           >
             {integration.state && typeof integration.state === "object" && Object.keys(integration.state as IntegrationState).length > 0 ? (

@@ -11,6 +11,7 @@ import {
 import { Link, useLocation } from "react-router-dom";
 import { useMenuItemActions } from "@core/lib/menu-store";
 import { useOnboardingActions } from "@core/lib/onboarding-store";
+import { usePermissionChecker } from "@core/hooks/user";
 import { useUIConfigActions } from "@core/lib/ui-config-store";
 import { ButtonLink } from "@core/components/ui/button";
 import CompanyOnboarding from "@peppol/components/onboarding/company";
@@ -42,8 +43,11 @@ function SendDocumentAction() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const isChecklistShown = useIsChecklistShown();
+  const hasPermission = usePermissionChecker();
+  // The same as the page it opens: sending starts with choosing the company.
+  const canSend = hasPermission("exchange.documents.send") && hasPermission("exchange.companies.read");
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (path !== "/" && path !== "/documents") return null;
+  if (!canSend || (path !== "/" && path !== "/documents")) return null;
   if (path === "/" && isChecklistShown) return null;
   return <ButtonLink render={<Link to="/send-document" />}>{t`Send document`}</ButtonLink>;
 }
@@ -105,6 +109,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Overview`,
       icon: LayoutDashboard,
       href: "/",
+      requiredPermission: "exchange.documents.read",
       order: -30,
     });
 
@@ -113,6 +118,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Documents`,
       icon: FileText,
       href: "/documents",
+      requiredPermission: "exchange.documents.read",
       order: -20,
     });
 
@@ -121,6 +127,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Companies`,
       icon: Building2,
       href: "/companies",
+      requiredPermission: "exchange.companies.read",
       order: -10,
     });
 
@@ -134,6 +141,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Rules and webhooks`,
       icon: Workflow,
       href: "/webhooks",
+      requiredPermission: "core.rules.read",
       order: 0,
     });
 
@@ -143,6 +151,7 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Labels`,
       icon: Tag,
       href: "/labels",
+      requiredPermission: "exchange.labels.read",
       order: 1,
     });
 
@@ -162,11 +171,13 @@ export default function Main({ children }: { children: React.ReactNode }) {
       title: t`Customers & suppliers`,
       icon: BookUser,
       href: "/customers",
+      requiredPermission: ["exchange.customers.read", "exchange.suppliers.read"],
     });
 
     registerOnboardingStep({
       id: "peppol.company",
       scope: "team",
+      requiredPermissions: ["exchange.companies.write"],
       title: t`Your first company`,
       description: t`The legal entity you send and receive Peppol documents for.`,
       summary: t`The legal entity you send and receive for`,

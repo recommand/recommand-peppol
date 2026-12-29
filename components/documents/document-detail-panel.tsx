@@ -41,12 +41,13 @@ type DocumentDetailPanelProps = {
   /** The team's labels, to pick from. */
   labels: Label[];
   onClose: () => void;
-  onToggleRead: () => Promise<void>;
+  /** Left out, like each action below, for who may not do it. */
+  onToggleRead?: () => Promise<void>;
   onDownload: () => Promise<void>;
   /** Deletes the document; throws when it is not deleted. */
-  onDelete: () => Promise<void>;
-  onAssignLabel: (label: Label) => Promise<void>;
-  onUnassignLabel: (label: Pick<Label, "id">) => Promise<void>;
+  onDelete?: () => Promise<void>;
+  onAssignLabel?: (label: Label) => Promise<void>;
+  onUnassignLabel?: (label: Pick<Label, "id">) => Promise<void>;
 };
 
 /**
@@ -123,52 +124,60 @@ export function DocumentDetailPanel({
           <AsyncButton variant="outline" size="sm" onClick={onDownload} title={t`Download package`}>
             {t`Download`}
           </AsyncButton>
-          <DropdownMenu
-            onOpenChange={(open) => {
-              if (open) afterMenuCloseRef.current = null;
-            }}
-            onOpenChangeComplete={(open) => {
-              if (open) return;
-              const action = afterMenuCloseRef.current;
-              afterMenuCloseRef.current = null;
-              action?.();
-            }}
-          >
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label={t`More actions`}
-                  title={t`More actions`}
-                />
-              }
+          {(onToggleRead || onDelete) && (
+            <DropdownMenu
+              onOpenChange={(open) => {
+                if (open) afterMenuCloseRef.current = null;
+              }}
+              onOpenChangeComplete={(open) => {
+                if (open) return;
+                const action = afterMenuCloseRef.current;
+                afterMenuCloseRef.current = null;
+                action?.();
+              }}
             >
-              <MoreHorizontal />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" side="top">
-              <DropdownMenuItem onClick={() => void onToggleRead().catch(() => undefined)}>
-                {document.readAt ? t`Mark as unread` : t`Mark as read`}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => {
-                  afterMenuCloseRef.current = () => setIsDeleteOpen(true);
-                }}
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={t`More actions`}
+                    title={t`More actions`}
+                  />
+                }
               >
-                {t`Delete document`}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <ConfirmDialog
-            title={t`Delete document`}
-            description={t`The document and its delivery history are removed from Recommand. This cannot be undone.`}
-            confirmButtonText={t`Delete document`}
-            onConfirm={onDelete}
-            open={isDeleteOpen}
-            onOpenChange={setIsDeleteOpen}
-          />
+                <MoreHorizontal />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" side="top">
+                {onToggleRead && (
+                  <DropdownMenuItem onClick={() => void onToggleRead().catch(() => undefined)}>
+                    {document.readAt ? t`Mark as unread` : t`Mark as read`}
+                  </DropdownMenuItem>
+                )}
+                {onToggleRead && onDelete && <DropdownMenuSeparator />}
+                {onDelete && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => {
+                      afterMenuCloseRef.current = () => setIsDeleteOpen(true);
+                    }}
+                  >
+                    {t`Delete document`}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {onDelete && (
+            <ConfirmDialog
+              title={t`Delete document`}
+              description={t`The document and its delivery history are removed from Recommand. This cannot be undone.`}
+              confirmButtonText={t`Delete document`}
+              onConfirm={onDelete}
+              open={isDeleteOpen}
+              onOpenChange={setIsDeleteOpen}
+            />
+          )}
         </>
       }
     >
@@ -215,34 +224,38 @@ export function DocumentDetailPanel({
         </ol>
       </DetailSection>
 
-      <DetailSection title={t`Labels`}>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {documentLabels.map((label) => (
-            <LabelBadge
-              key={label.id}
-              name={label.name}
-              colorHex={label.colorHex}
-              onRemove={() => onUnassignLabel(label)}
-            />
-          ))}
-          <DocumentLabelPicker
-            labels={labels}
-            assignedLabels={documentLabels}
-            onAssign={onAssignLabel}
-            onUnassign={onUnassignLabel}
-            showAssignedLabels
-            title={t`Document labels`}
-            trigger={
-              <button
-                type="button"
-                className="rounded-sm border border-dashed border-input px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-              >
-                {t`+ Label`}
-              </button>
-            }
-          />
-        </div>
-      </DetailSection>
+      {(documentLabels.length > 0 || onAssignLabel) && (
+        <DetailSection title={t`Labels`}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {documentLabels.map((label) => (
+              <LabelBadge
+                key={label.id}
+                name={label.name}
+                colorHex={label.colorHex}
+                onRemove={onUnassignLabel && (() => onUnassignLabel(label))}
+              />
+            ))}
+            {onAssignLabel && (
+              <DocumentLabelPicker
+                labels={labels}
+                assignedLabels={documentLabels}
+                onAssign={onAssignLabel}
+                onUnassign={onUnassignLabel}
+                showAssignedLabels
+                title={t`Document labels`}
+                trigger={
+                  <button
+                    type="button"
+                    className="rounded-sm border border-dashed border-input px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    {t`+ Label`}
+                  </button>
+                }
+              />
+            )}
+          </div>
+        </DetailSection>
+      )}
 
       <DetailSection title={t`Details`}>
         <DetailList>

@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
@@ -6,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import { Loader2, ArrowRight, Plug, Copy } from "lucide-react";
 import { FormDialog } from "@core/components/form-dialog";
 import { Section } from "@core/components/section";
@@ -63,6 +64,26 @@ type IntegrationsEntitlement = { allowed: boolean; message: string | null; actio
 const TABS = ["overview", "identifiers", "document-types", "integrations", "notifications"] as const;
 type Tab = (typeof TABS)[number];
 
+/** What a tab needs to be shown, and what the user needs one of to change something on it. The overview is part of the company. */
+const TAB_PERMISSIONS: Partial<Record<Tab, { read: string; change: string[] }>> = {
+  identifiers: {
+    read: "exchange.identifiers.read",
+    change: ["exchange.identifiers.write", "exchange.identifiers.delete", "exchange.identifiers.migrate"],
+  },
+  "document-types": {
+    read: "exchange.document_types.read",
+    change: ["exchange.document_types.write", "exchange.document_types.delete"],
+  },
+  integrations: {
+    read: "exchange.integrations.read",
+    change: ["exchange.integrations.write", "exchange.integrations.delete"],
+  },
+  notifications: {
+    read: "exchange.notification_email_addresses.read",
+    change: ["exchange.notification_email_addresses.write", "exchange.notification_email_addresses.delete"],
+  },
+};
+
 type Overview = {
   identifiers?: CompanyIdentifierSummary[];
   documentTypes?: CompanyDocumentTypeSummary[];
@@ -71,13 +92,33 @@ type Overview = {
   usage?: DocumentCounts;
 };
 
-export default function CompanyDetailPage() {
+export default function Page() {
+  return (
+    <RequirePermission permission="exchange.companies.read">
+      <CompanyDetailPage />
+    </RequirePermission>
+  );
+}
+
+function CompanyDetailPage() {
   const { t, language } = useTranslation();
   const regionNames = createRegionNames(language);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab: Tab = TABS.includes(searchParams.get("tab") as Tab) ? (searchParams.get("tab") as Tab) : "overview";
+  const hasPermission = usePermissionChecker();
+  const canEditCompany = hasPermission("exchange.companies.write");
+  const canReadDocuments = hasPermission("exchange.documents.read");
+  // The tabs whose contents the user may see
+  const visibleTabs = TABS.filter((candidate) => {
+    const permission = TAB_PERMISSIONS[candidate];
+    return !permission || hasPermission(permission.read);
+  });
+  const canReadIdentifiers = visibleTabs.includes("identifiers");
+  const canReadDocumentTypes = visibleTabs.includes("document-types");
+  const canReadIntegrations = visibleTabs.includes("integrations");
+  const canReadNotifications = visibleTabs.includes("notifications");
+  const tab: Tab = visibleTabs.includes(searchParams.get("tab") as Tab) ? (searchParams.get("tab") as Tab) : "overview";
   const [company, setCompany] = useState<Company | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [formData, setFormData] = useState<CompanyFormData>(defaultCompanyFormData);
@@ -130,12 +171,12 @@ export default function CompanyDetailPage() {
     const teamId = activeTeam.id;
     const set = <K extends keyof Overview>(key: K) => (value: Overview[K]) =>
       setOverview((prev) => ({ ...prev, [key]: value }));
-    getCompanyIdentifiers(teamId, id).then(set("identifiers")).catch(() => set("identifiers")([]));
-    getCompanyDocumentTypes(teamId, id).then(set("documentTypes")).catch(() => set("documentTypes")([]));
-    getCompanyNotifications(teamId, id).then(set("notifications")).catch(() => set("notifications")([]));
-    getCompanyIntegrations(teamId, id).then(set("integrations")).catch(() => set("integrations")([]));
-    getCompanyDocumentCounts(teamId, id, startOfMonth()).then(set("usage")).catch(() => undefined);
-  }, [id, activeTeam?.id]);
+    if (canReadIdentifiers) getCompanyIdentifiers(teamId, id).then(set("identifiers")).catch(() => set("identifiers")([]));
+    if (canReadDocumentTypes) getCompanyDocumentTypes(teamId, id).then(set("documentTypes")).catch(() => set("documentTypes")([]));
+    if (canReadNotifications) getCompanyNotifications(teamId, id).then(set("notifications")).catch(() => set("notifications")([]));
+    if (canReadIntegrations) getCompanyIntegrations(teamId, id).then(set("integrations")).catch(() => set("integrations")([]));
+    if (canReadDocuments) getCompanyDocumentCounts(teamId, id, startOfMonth()).then(set("usage")).catch(() => undefined);
+  }, [id, activeTeam?.id, canReadDocuments, canReadDocumentTypes, canReadIdentifiers, canReadIntegrations, canReadNotifications]);
 
   // The managers on the other tabs change what the overview and the tab counts show.
   useEffect(() => {
@@ -298,9 +339,9 @@ export default function CompanyDetailPage() {
       {count !== undefined && <span className="text-xs tabular-nums text-muted-foreground">{count}</span>}
     </>
   );
-  const manageLink = (target: Tab, label: string) => (
+  const manageLink = (target: Tab) => (
     <ButtonLink variant="link" size="sm" className="font-normal text-foreground" render={<Link to={`?tab=${target}`} replace />}>
-      {label}
+      {(TAB_PERMISSIONS[target]?.change ?? []).some(hasPermission) ? t`Manage` : t`Details`}
     </ButtonLink>
   );
 
@@ -309,25 +350,27 @@ export default function CompanyDetailPage() {
       breadcrumbs={[{ label: t`Companies`, href: "/companies" }, { label: company.name }]}
       description={subtitle}
       controls={
-        <FormDialog
-          open={isEditOpen}
-          onOpenChange={setIsEditOpen}
-          onClosed={() => setFormData(company)}
-          size="md"
-          title={t`Edit company`}
-          submitLabel={t`Save`}
-          canSubmit={hasRequiredCompanyDetails(formData) && Boolean(formData.country)}
-          onSubmit={handleCompanyUpdate}
-          trigger={<Button variant="outline">{t`Edit company`}</Button>}
-        >
-          <CompanyForm
-            company={formData}
-            onChange={(data) => setFormData(data as CompanyFormData)}
-            showEnterpriseNumberForBelgianCompanies={true}
-            showVerificationWarning={verificationIdentityChanged}
-            showCountryChangeWarning={countryChanged}
-          />
-        </FormDialog>
+        canEditCompany ? (
+          <FormDialog
+            open={isEditOpen}
+            onOpenChange={setIsEditOpen}
+            onClosed={() => setFormData(company)}
+            size="md"
+            title={t`Edit company`}
+            submitLabel={t`Save`}
+            canSubmit={hasRequiredCompanyDetails(formData) && Boolean(formData.country)}
+            onSubmit={handleCompanyUpdate}
+            trigger={<Button variant="outline">{t`Edit company`}</Button>}
+          >
+            <CompanyForm
+              company={formData}
+              onChange={(data) => setFormData(data as CompanyFormData)}
+              showEnterpriseNumberForBelgianCompanies={true}
+              showVerificationWarning={verificationIdentityChanged}
+              showCountryChangeWarning={countryChanged}
+            />
+          </FormDialog>
+        ) : undefined
       }
     >
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
@@ -335,18 +378,26 @@ export default function CompanyDetailPage() {
           <TabsTrigger value="overview" className="font-normal">
             {t`Overview`}
           </TabsTrigger>
-          <TabsTrigger value="identifiers" className="font-normal">
-            {tabLabel(t`Peppol identifiers`, overview.identifiers?.length)}
-          </TabsTrigger>
-          <TabsTrigger value="document-types" className="font-normal">
-            {tabLabel(t`Document types`, overview.documentTypes?.length)}
-          </TabsTrigger>
-          <TabsTrigger value="integrations" className="font-normal">
-            {tabLabel(t`Integrations`, integrationsAvailable ? overview.integrations?.length : undefined)}
-          </TabsTrigger>
-          <TabsTrigger value="notifications" className="font-normal">
-            {tabLabel(t`Notifications`, overview.notifications?.length)}
-          </TabsTrigger>
+          {canReadIdentifiers && (
+            <TabsTrigger value="identifiers" className="font-normal">
+              {tabLabel(t`Peppol identifiers`, overview.identifiers?.length)}
+            </TabsTrigger>
+          )}
+          {canReadDocumentTypes && (
+            <TabsTrigger value="document-types" className="font-normal">
+              {tabLabel(t`Document types`, overview.documentTypes?.length)}
+            </TabsTrigger>
+          )}
+          {canReadIntegrations && (
+            <TabsTrigger value="integrations" className="font-normal">
+              {tabLabel(t`Integrations`, integrationsAvailable ? overview.integrations?.length : undefined)}
+            </TabsTrigger>
+          )}
+          {canReadNotifications && (
+            <TabsTrigger value="notifications" className="font-normal">
+              {tabLabel(t`Notifications`, overview.notifications?.length)}
+            </TabsTrigger>
+          )}
         </TabsList>
       </Tabs>
 
@@ -363,97 +414,103 @@ export default function CompanyDetailPage() {
         {tab === "overview" && activeTeam && (
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
             <div className="flex min-w-0 flex-col gap-4">
-              <Section title={t`Usage this month`}>
-                <div className="flex flex-wrap gap-x-2 gap-y-4">
-                  {(
-                    [
-                      [t`Sent`, overview.usage?.sent],
-                      [t`Received`, overview.usage?.received],
-                      [t`Failed`, overview.usage?.failed],
-                    ] as const
-                  ).map(([label, value]) => (
-                    <div key={label} className="flex w-30 flex-col gap-1">
-                      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-                      <span className="text-2xl font-semibold tracking-tight tabular-nums">
-                        {value === undefined ? "–" : formatNumber(value, language)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </Section>
-
-              <Section title={t`Peppol identifiers`} action={manageLink("identifiers", t`Manage`)}>
-                {overview.identifiers === undefined ? (
-                  <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
-                ) : overview.identifiers.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t`No Peppol identifiers yet.`}</p>
-                ) : (
-                  <ul className="flex flex-col rounded-md border">
-                    {overview.identifiers.map((identifier) => (
-                      <li
-                        key={identifier.id}
-                        className="flex items-center justify-between gap-4 border-b px-4 py-3 last:border-b-0"
-                      >
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          <span className="truncate font-mono text-xs">
-                            {identifier.scheme}:{identifier.identifier}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            <IdentifierKindLabel company={company} identifier={identifier} withScheme />
-                          </span>
-                        </div>
-                        {company.isSmpRecipient ? (
-                          published ? (
-                            <StatusLabel shape="filled" tone="normal" className="shrink-0 font-normal">
-                              {t`In SMP`}
-                            </StatusLabel>
-                          ) : (
-                            <StatusLabel shape="half" tone="normal" className="shrink-0 font-normal">
-                              {t`SMP pending`}
-                            </StatusLabel>
-                          )
-                        ) : (
-                          <StatusLabel shape="unknown" className="shrink-0 font-normal text-muted-foreground">
-                            {t`Not in SMP`}
-                          </StatusLabel>
-                        )}
-                      </li>
+              {canReadDocuments && (
+                <Section title={t`Usage this month`}>
+                  <div className="flex flex-wrap gap-x-2 gap-y-4">
+                    {(
+                      [
+                        [t`Sent`, overview.usage?.sent],
+                        [t`Received`, overview.usage?.received],
+                        [t`Failed`, overview.usage?.failed],
+                      ] as const
+                    ).map(([label, value]) => (
+                      <div key={label} className="flex w-30 flex-col gap-1">
+                        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+                        <span className="text-2xl font-semibold tracking-tight tabular-nums">
+                          {value === undefined ? "–" : formatNumber(value, language)}
+                        </span>
+                      </div>
                     ))}
-                  </ul>
-                )}
-              </Section>
+                  </div>
+                </Section>
+              )}
 
-              <Section title={t`Accepted document types`} action={manageLink("document-types", t`Manage`)}>
-                {overview.documentTypes === undefined ? (
-                  <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
-                ) : overview.documentTypes.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t`No document types yet.`}</p>
-                ) : (
-                  <ul className="flex flex-wrap gap-x-6 gap-y-2">
-                    {overview.documentTypes.map((documentType) => {
-                      const capability = capabilities.find(
-                        (candidate) =>
-                          candidate.docTypeId === documentType.docTypeId && candidate.processId === documentType.processId
-                      );
-                      return (
-                        <li key={documentType.id} className="flex min-w-0 items-center gap-2 text-sm">
-                          <StatusPixel shape="filled" tone="normal" />
-                          <span className="truncate" title={documentType.docTypeId}>
-                            {capability ? t(capability.translatableTitle) : documentType.docTypeId}
-                          </span>
+              {canReadIdentifiers && (
+                <Section title={t`Peppol identifiers`} action={manageLink("identifiers")}>
+                  {overview.identifiers === undefined ? (
+                    <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
+                  ) : overview.identifiers.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t`No Peppol identifiers yet.`}</p>
+                  ) : (
+                    <ul className="flex flex-col rounded-md border">
+                      {overview.identifiers.map((identifier) => (
+                        <li
+                          key={identifier.id}
+                          className="flex items-center justify-between gap-4 border-b px-4 py-3 last:border-b-0"
+                        >
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <span className="truncate font-mono text-xs">
+                              {identifier.scheme}:{identifier.identifier}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              <IdentifierKindLabel company={company} identifier={identifier} withScheme />
+                            </span>
+                          </div>
+                          {company.isSmpRecipient ? (
+                            published ? (
+                              <StatusLabel shape="filled" tone="normal" className="shrink-0 font-normal">
+                                {t`In SMP`}
+                              </StatusLabel>
+                            ) : (
+                              <StatusLabel shape="half" tone="normal" className="shrink-0 font-normal">
+                                {t`SMP pending`}
+                              </StatusLabel>
+                            )
+                          ) : (
+                            <StatusLabel shape="unknown" className="shrink-0 font-normal text-muted-foreground">
+                              {t`Not in SMP`}
+                            </StatusLabel>
+                          )}
                         </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                {!company.isSmpRecipient && (
-                  <p className="text-xs text-muted-foreground">
-                    {t`The company only sends documents, so others cannot send these document types to it yet.`}
-                  </p>
-                )}
-              </Section>
+                      ))}
+                    </ul>
+                  )}
+                </Section>
+              )}
 
-              {company.country === "FR" && (
+              {canReadDocumentTypes && (
+                <Section title={t`Accepted document types`} action={manageLink("document-types")}>
+                  {overview.documentTypes === undefined ? (
+                    <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
+                  ) : overview.documentTypes.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t`No document types yet.`}</p>
+                  ) : (
+                    <ul className="flex flex-wrap gap-x-6 gap-y-2">
+                      {overview.documentTypes.map((documentType) => {
+                        const capability = capabilities.find(
+                          (candidate) =>
+                            candidate.docTypeId === documentType.docTypeId && candidate.processId === documentType.processId
+                        );
+                        return (
+                          <li key={documentType.id} className="flex min-w-0 items-center gap-2 text-sm">
+                            <StatusPixel shape="filled" tone="normal" />
+                            <span className="truncate" title={documentType.docTypeId}>
+                              {capability ? t(capability.translatableTitle) : documentType.docTypeId}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  {!company.isSmpRecipient && (
+                    <p className="text-xs text-muted-foreground">
+                      {t`The company only sends documents, so others cannot send these document types to it yet.`}
+                    </p>
+                  )}
+                </Section>
+              )}
+
+              {company.country === "FR" && hasPermission("exchange.reporting.read") && (
                 <CompanyFrenchReportingManager companyId={company.id} isVerified={currentCompany.isVerified} />
               )}
             </div>
@@ -499,89 +556,95 @@ export default function CompanyDetailPage() {
                 </DetailList>
               </Section>
 
-              <Section title={t`Integrations`} action={manageLink("integrations", t`Manage`)}>
-                {!integrationsAvailable ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t`Connect external services to automate document processing and workflows.`}
-                  </p>
-                ) : overview.integrations === undefined ? (
-                  <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
-                ) : overview.integrations.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t`No integrations yet.`}</p>
-                ) : (
-                  <ul className="flex flex-col rounded-md border">
-                    {overview.integrations.map((integration) => (
-                      <li key={integration.id} className="border-b last:border-b-0">
-                        <Link
-                          to={`/companies/${company.id}/integrations/${integration.id}`}
-                          className="flex items-center gap-3 px-4 py-3 hover:bg-accent"
-                        >
-                          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-semibold">
-                            {t(integration.manifest.name).charAt(0).toUpperCase()}
-                          </span>
-                          <span className="flex min-w-0 flex-col gap-0.5">
-                            <span className="truncate text-sm">{t(integration.manifest.name)}</span>
-                            {integration.manifest.description && (
-                              <span className="truncate text-xs text-muted-foreground">
-                                {t(
-                                  getBuiltInIntegration(integration.manifest.url)?.description ||
-                                    integration.manifest.description
-                                )}
-                              </span>
-                            )}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Section>
+              {canReadIntegrations && (
+                <Section title={t`Integrations`} action={manageLink("integrations")}>
+                  {!integrationsAvailable ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t`Connect external services to automate document processing and workflows.`}
+                    </p>
+                  ) : overview.integrations === undefined ? (
+                    <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
+                  ) : overview.integrations.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t`No integrations yet.`}</p>
+                  ) : (
+                    <ul className="flex flex-col rounded-md border">
+                      {overview.integrations.map((integration) => (
+                        <li key={integration.id} className="border-b last:border-b-0">
+                          <Link
+                            to={`/companies/${company.id}/integrations/${integration.id}`}
+                            className="flex items-center gap-3 px-4 py-3 hover:bg-accent"
+                          >
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-semibold">
+                              {t(integration.manifest.name).charAt(0).toUpperCase()}
+                            </span>
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                              <span className="truncate text-sm">{t(integration.manifest.name)}</span>
+                              {integration.manifest.description && (
+                                <span className="truncate text-xs text-muted-foreground">
+                                  {t(
+                                    getBuiltInIntegration(integration.manifest.url)?.description ||
+                                      integration.manifest.description
+                                  )}
+                                </span>
+                              )}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Section>
+              )}
 
-              <Section title={t`Email notifications`} action={manageLink("notifications", t`Manage`)}>
-                {overview.notifications === undefined ? (
-                  <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
-                ) : overview.notifications.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t`No email addresses yet.`}</p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {overview.notifications.map((notification) => (
-                      <li key={notification.id} className="flex items-baseline justify-between gap-3 text-xs">
-                        <span className="min-w-0 truncate">{notification.email}</span>
-                        <span
-                          className={
-                            notification.unreachableSince ? "shrink-0 text-warning-foreground" : "shrink-0 text-muted-foreground"
-                          }
-                        >
-                          {notification.unreachableSince
-                            ? t`unreachable`
-                            : notification.notifyIncoming && notification.notifyOutgoing
-                              ? t`incoming and outgoing documents`
-                              : notification.notifyIncoming
-                                ? t`incoming documents`
-                                : t`outgoing documents`}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Section>
+              {canReadNotifications && (
+                <Section title={t`Email notifications`} action={manageLink("notifications")}>
+                  {overview.notifications === undefined ? (
+                    <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
+                  ) : overview.notifications.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t`No email addresses yet.`}</p>
+                  ) : (
+                    <ul className="flex flex-col gap-2">
+                      {overview.notifications.map((notification) => (
+                        <li key={notification.id} className="flex items-baseline justify-between gap-3 text-xs">
+                          <span className="min-w-0 truncate">{notification.email}</span>
+                          <span
+                            className={
+                              notification.unreachableSince ? "shrink-0 text-warning-foreground" : "shrink-0 text-muted-foreground"
+                            }
+                          >
+                            {notification.unreachableSince
+                              ? t`unreachable`
+                              : notification.notifyIncoming && notification.notifyOutgoing
+                                ? t`incoming and outgoing documents`
+                                : notification.notifyIncoming
+                                  ? t`incoming documents`
+                                  : t`outgoing documents`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Section>
+              )}
 
-              <Section
-                title={t`Delete company`}
-                description={t`The company is taken off the Peppol network, and its Peppol identifiers, settings and documents are deleted.`}
-                className="border-destructive-soft"
-              >
-                <div>
-                  <ConfirmDialog
-                    title={t`Delete company`}
-                    description={t`${company.name} is taken off the Peppol network, and its Peppol identifiers, settings and documents are deleted. This cannot be undone.`}
-                    confirmButtonText={t`Delete company`}
-                    confirmText={company.name}
-                    onConfirm={handleDeleteCompany}
-                    trigger={<Button variant="destructive">{t`Delete company`}</Button>}
-                  />
-                </div>
-              </Section>
+              {hasPermission("exchange.companies.delete") && (
+                <Section
+                  title={t`Delete company`}
+                  description={t`The company is taken off the Peppol network, and its Peppol identifiers, settings and documents are deleted.`}
+                  className="border-destructive-soft"
+                >
+                  <div>
+                    <ConfirmDialog
+                      title={t`Delete company`}
+                      description={t`${company.name} is taken off the Peppol network, and its Peppol identifiers, settings and documents are deleted. This cannot be undone.`}
+                      confirmButtonText={t`Delete company`}
+                      confirmText={company.name}
+                      onConfirm={handleDeleteCompany}
+                      trigger={<Button variant="destructive">{t`Delete company`}</Button>}
+                    />
+                  </div>
+                </Section>
+              )}
             </div>
           </div>
         )}

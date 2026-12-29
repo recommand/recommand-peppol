@@ -1,3 +1,4 @@
+import { useHasPermission } from "@core/hooks/user";
 import { useEffect, useState } from "react";
 import { Badge } from "@core/components/ui/badge";
 import { Button } from "@core/components/ui/button";
@@ -47,6 +48,7 @@ type CompanyFrenchReportingManagerProps = {
  */
 export function CompanyFrenchReportingManager({ companyId, isVerified }: CompanyFrenchReportingManagerProps) {
   const { t } = useTranslation();
+  const canWrite = useHasPermission("exchange.reporting.write");
   const [declarant, setDeclarant] = useState<Declarant | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
@@ -201,7 +203,7 @@ export function CompanyFrenchReportingManager({ companyId, isVerified }: Company
       title={t`French e-reporting`}
       description={t`Daily B2C totals and cross-border invoices are reported to the French tax administration on the company's behalf. Register the company once, then submit reports through the API.`}
       action={
-        declarant && !isEditing && (
+        canWrite && declarant && !isEditing && (
           <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
             {t`Change VAT settings`}
           </Button>
@@ -212,12 +214,15 @@ export function CompanyFrenchReportingManager({ companyId, isVerified }: Company
           <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
         ) : !declarant || isEditing ? (
           <div className="space-y-4">
-            {!declarant && !isVerified && (
+            {!declarant && !canWrite && (
+              <p className="text-sm text-muted-foreground">{t`The company is not registered yet.`}</p>
+            )}
+            {!declarant && canWrite && !isVerified && (
               <p className="text-sm text-muted-foreground">
                 {t`Verify the company first. The signed French mandate is what allows us to report on its behalf.`}
               </p>
             )}
-            {form}
+            {canWrite && form}
           </div>
         ) : (
           <div className="space-y-4">

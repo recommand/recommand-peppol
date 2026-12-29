@@ -1564,3 +1564,6 @@ Developer,Entwickler
 Builds and runs the integration. Can do everything except see or change billing.,Entwickelt und betreibt die Integration. Darf alles\, außer die Abrechnung einsehen oder ändern.
 Support agent,Support-Mitarbeiter
 Follows up on documents. Sees documents and companies\, labels documents and marks them as read\, but can't send or change anything else.,Geht Fragen zu Dokumenten nach. Sieht Dokumente und Unternehmen\, versieht Dokumente mit Labels und markiert sie als gelesen\, kann aber nichts versenden oder sonst ändern.
+No labels,Keine Labels
+The company is not registered yet.,Das Unternehmen ist noch nicht registriert.
+View rule,Regel anzeigen
