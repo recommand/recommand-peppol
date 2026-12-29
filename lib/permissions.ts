@@ -89,33 +89,27 @@ const OPERATOR_PERMISSIONS = [
   "exchange.webhooks.write",
 ];
 
-/** Every permission that only lets its holder look, whichever package registers it. */
-const readPermissionIds = () => getRolePermissions().map((permission) => permission.id).filter((id) => id.endsWith(".read"));
+/** Every permission a role can hold, whichever package registers it. */
+const allPermissionIds = () => getRolePermissions().map((permission) => permission.id);
+/** The ones that only let their holder look. */
+const readPermissionIds = () => allPermissionIds().filter((id) => id.endsWith(".read"));
 
 registerStartingRole({
   description: "Can see everything in the team and change nothing.",
-  key: "reader",
-  position: 10,
+  id: "exchange.reader",
   name: "Reader",
-  get permissionIds() {
-    return readPermissionIds();
-  },
+  permissionIds: readPermissionIds,
 });
 registerStartingRole({
   description: "Does the daily work: sends and handles documents and keeps companies, customers and suppliers up to date. Can't delete anything.",
-  key: "operator",
-  position: 20,
+  id: "exchange.operator",
   name: "Operator",
-  get permissionIds() {
-    return [...readPermissionIds(), ...OPERATOR_PERMISSIONS];
-  },
+  permissionIds: () => [...readPermissionIds(), ...OPERATOR_PERMISSIONS],
 });
 registerStartingRole({
   description: "Can do everything a role allows, including deleting.",
-  hasEveryPermission: true,
+  id: "exchange.administrator",
   isGivenToCreator: true,
-  key: "administrator",
-  position: 30,
   name: "Administrator",
-  permissionIds: [],
+  permissionIds: allPermissionIds,
 });

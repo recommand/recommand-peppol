@@ -25,25 +25,25 @@ const ADMINISTRATOR_ONLY = [
 ];
 
 const everything = () => getRolePermissions().map((permission) => permission.id).toSorted();
-const role = (key: string) => getStartingRoles().find((candidate) => candidate.key === key)!;
+const role = (id: string) => getStartingRoles().find((candidate) => candidate.id === id)!;
 
 describe('the roles a team starts with', () => {
-  it('are Reader, Operator and Administrator, in that order', () => {
-    expect(getStartingRoles().map((candidate) => candidate.name)).toEqual(['Reader', 'Operator', 'Administrator']);
+  it('are Reader, Operator and Administrator', () => {
+    expect(getStartingRoles().map((candidate) => candidate.name).toSorted()).toEqual(['Administrator', 'Operator', 'Reader']);
   });
 
   it('place every permission a role can hold in Operator or leave it to Administrator', () => {
-    expect([...role('operator').permissionIds, ...ADMINISTRATOR_ONLY].toSorted()).toEqual(everything());
+    expect([...role('exchange.operator').permissionIds, ...ADMINISTRATOR_ONLY].toSorted()).toEqual(everything());
   });
 
   it('give Reader every permission that only reads, and Operator all of Reader', () => {
-    expect(role('reader').permissionIds.toSorted()).toEqual(everything().filter((id) => id.endsWith('.read')));
-    expect(role('operator').permissionIds).toEqual(expect.arrayContaining(role('reader').permissionIds));
+    expect(role('exchange.reader').permissionIds.toSorted()).toEqual(everything().filter((id) => id.endsWith('.read')));
+    expect(role('exchange.operator').permissionIds).toEqual(expect.arrayContaining(role('exchange.reader').permissionIds));
   });
 
   it('give Administrator everything a role can hold, and the creator that role', () => {
-    expect(role('administrator').permissionIds.toSorted()).toEqual(everything());
-    expect(getStartingRoles().filter((candidate) => candidate.isGivenToCreator).map((candidate) => candidate.key)).toEqual(['administrator']);
+    expect(role('exchange.administrator').permissionIds.toSorted()).toEqual(everything());
+    expect(getStartingRoles().filter((candidate) => candidate.isGivenToCreator).map((candidate) => candidate.id)).toEqual(['exchange.administrator']);
   });
 
   it('never hold the permission to manage the team', () => {
@@ -51,6 +51,6 @@ describe('the roles a team starts with', () => {
   });
 
   it('let Operator delete nothing', () => {
-    expect(role('operator').permissionIds.filter((id) => id.endsWith('.delete'))).toEqual([]);
+    expect(role('exchange.operator').permissionIds.filter((id) => id.endsWith('.delete'))).toEqual([]);
   });
 });
