@@ -61,7 +61,10 @@ const _deleteCompany = server.delete(
 async function _deleteCompanyImplementation(c: DeleteCompanyContext) {
     try {
         const companyId = c.req.valid("param").companyId;
-        await deleteCompany({teamId: c.var.team.id, companyId});
+        if (!(await deleteCompany({teamId: c.var.team.id, companyId}))) {
+            return c.json(actionFailure("Company not found"), 404);
+        }
+
         await audit(c, {
             action: "delete",
             subsystem: "peppol.companies",
