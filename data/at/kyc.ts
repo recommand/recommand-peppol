@@ -57,7 +57,7 @@ export async function buildMandateInput({
       firstName: signatory.firstName,
       lastName: signatory.lastName,
       role:
-        signatory.role ?? getMandateDocument(company.country).defaultSignatoryRole,
+        signatory.role ?? getMandateDocument(company).defaultSignatoryRole,
     },
     signedAt,
     proofReference,
@@ -133,6 +133,8 @@ export type ArratechKycFiling = {
   signatoryName: string;
   mandate: Buffer;
   mandateFileName: string;
+  /** Whether the signed mandate delegates French e-reporting as well. */
+  mandateCoversReporting: boolean;
 };
 
 /**
@@ -176,6 +178,7 @@ export async function buildArratechKycFiling({
     signatoryName: `${signatory.firstName} ${signatory.lastName}`.trim(),
     mandate,
     mandateFileName: `mandate-${reference}.pdf`,
+    mandateCoversReporting: getMandateDocument(company).coversReporting,
   };
 }
 

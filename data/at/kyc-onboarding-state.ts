@@ -26,6 +26,14 @@ export type ArratechOnboarding = {
     mandateBase64: string;
     fileName: string;
   };
+  /**
+   * What the signed mandate delegates, recorded when it is filed and kept after
+   * the filing itself is dropped. Absent on sessions filed before send-only
+   * companies got a mandate of their own; those signed the full one.
+   */
+  mandate?: {
+    coversReporting: boolean;
+  };
   /** The EXTERNAL participant a send-only company sends through, once created. */
   external?: {
     participantId: string;
