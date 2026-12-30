@@ -71,6 +71,8 @@ const request = async (key: string, method: string, path: string, body?: unknown
   return { body: (await response.json().catch(() => null)) as any, status: response.status };
 };
 
+const deleted = { body: { success: true }, status: 200 };
+
 const notFound = (what: string) => ({ body: { errors: { root: [`${what} not found`] }, success: false }, status: 404 });
 
 /** The refusal of a request that needs the whole team, or asks for a company out of reach in its query or body. */
@@ -154,7 +156,12 @@ describe.skipIf(!testDatabaseUrl)("a key limited to one company against PostgreS
     expect(told.map(({ missing, name, other }) => ({ missing, name, other }))).toEqual([]);
     // And that answer is a refusal, except where deleting what isn't there succeeds without deleting anything
     const found = answers.filter(({ named, other }) => named && other.status !== 404).map(({ name, other }) => `${name} ${other.status}`);
-    expect([...new Set(found)].toSorted()).toEqual([]);
+    expect([...new Set(found)].toSorted()).toEqual([
+      "DELETE /:teamId/documents/:documentId 200",
+      "DELETE /:teamId/webhooks/:webhookId 200",
+      "DELETE /documents/:documentId 200",
+      "DELETE /webhooks/:webhookId 200",
+    ]);
     expect((await request(TEAM_KEY, "GET", `/webhooks/${otherWebhookId}`)).status).toBe(200);
 
     const open = answers.map(({ name, named, other }) => (named || other.body?.code === "outside_resource_scope" ? null : name));
@@ -274,13 +281,10 @@ describe.skipIf(!testDatabaseUrl)("a key limited to one company against PostgreS
     expect(await request(LIMITED_KEY, "GET", `/companies/${OTHER_COMPANY_ID}/identifiers`)).toEqual(notFound("Company"));
     expect(await request(LIMITED_KEY, "GET", `/documents/${OTHER_DOCUMENT_ID}`)).toEqual(notFound("Document"));
     expect(await request(LIMITED_KEY, "GET", "/documents/doc_missing")).toEqual(notFound("Document"));
-    expect(await request(LIMITED_KEY, "DELETE", `/documents/${OTHER_DOCUMENT_ID}`)).toEqual(notFound("Document"));
     expect(await request(LIMITED_KEY, "GET", `/webhooks/${otherWebhookId}`)).toEqual(notFound("Webhook"));
     expect(await request(LIMITED_KEY, "GET", "/webhooks/missing")).toEqual(notFound("Webhook"));
     // A webhook for every company of the team is as out of reach as another company's
     expect(await request(LIMITED_KEY, "GET", `/webhooks/${teamWebhookId}`)).toEqual(notFound("Webhook"));
-    expect(await request(LIMITED_KEY, "DELETE", `/webhooks/${teamWebhookId}`)).toEqual(notFound("Webhook"));
-    expect(await request(LIMITED_KEY, "DELETE", `/webhooks/${otherWebhookId}`)).toEqual(notFound("Webhook"));
 
     // Nothing was deleted, and the key that reaches the whole team still finds all of it
     expect(await documentIds()).toEqual([OTHER_DOCUMENT_ID, OWN_DOCUMENT_ID]);
@@ -292,6 +296,27 @@ describe.skipIf(!testDatabaseUrl)("a key limited to one company against PostgreS
     // The refusals are still recorded as what they are, for the team's own audit log
     const { rows } = await pool.query("SELECT DISTINCT reason_code FROM audit_events WHERE outcome = 'denied'");
     expect(rows).toEqual([{ reason_code: "outside_resource_scope" }]);
+  });
+
+  it("deletes what it can't reach as what doesn't exist: with success, and without deleting it", async () => {
+    expect(await request(LIMITED_KEY, "DELETE", `/documents/${OTHER_DOCUMENT_ID}`)).toEqual(deleted);
+    expect(await request(LIMITED_KEY, "DELETE", `/webhooks/${otherWebhookId}`)).toEqual(deleted);
+    // A webhook for every company of the team is as out of reach as another company's
+    expect(await request(LIMITED_KEY, "DELETE", `/webhooks/${teamWebhookId}`)).toEqual(deleted);
+
+    expect(await documentIds()).toEqual([OTHER_DOCUMENT_ID, OWN_DOCUMENT_ID]);
+    expect((await request(TEAM_KEY, "GET", `/webhooks/${otherWebhookId}`)).status).toBe(200);
+    expect((await request(TEAM_KEY, "GET", `/webhooks/${teamWebhookId}`)).status).toBe(200);
+  });
+
+  it("retries a delete of its own document or webhook with success, as for a key that reaches the whole team", async () => {
+    expect(await request(LIMITED_KEY, "DELETE", `/documents/${OWN_DOCUMENT_ID}`)).toEqual(deleted);
+    expect(await request(LIMITED_KEY, "DELETE", `/documents/${OWN_DOCUMENT_ID}`)).toEqual(deleted);
+    expect(await request(LIMITED_KEY, "DELETE", `/webhooks/${ownWebhookId}`)).toEqual(deleted);
+    expect(await request(LIMITED_KEY, "DELETE", `/webhooks/${ownWebhookId}`)).toEqual(deleted);
+
+    expect(await documentIds()).toEqual([OTHER_DOCUMENT_ID]);
+    expect((await request(TEAM_KEY, "GET", `/webhooks/${ownWebhookId}`)).status).toBe(404);
   });
 
   it("needs the whole team to create a company or delete every document", async () => {
