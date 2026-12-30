@@ -28,7 +28,6 @@ export function CompanyForm({ company, onChange, showEnterpriseNumberForBelgianC
                 value={company}
                 onChange={(updates) => mergeCompany(updates)}
                 showEnterpriseNumberForBelgianCompanies={showEnterpriseNumberForBelgianCompanies}
-                showDutchEnterpriseNumberSchemeAlert={true}
             />
             <div className="flex flex-col gap-1.5">
                 <span id="company-mode-label" className={fieldLabelClassName}>
