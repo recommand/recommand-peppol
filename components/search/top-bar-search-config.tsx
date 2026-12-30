@@ -1,5 +1,6 @@
 import { StatusPixel } from "@core/components/ui/status-pixel";
 import { useTranslation } from "@core/hooks/use-translation";
+import { usePermissionChecker } from "@core/hooks/user";
 import { formatAmount } from "@core/lib/number-format";
 import type { SearchGroup, SearchResult, SearchUIConfig } from "@core/lib/search-ui-config";
 import { shortenId } from "@core/lib/shorten-id";
@@ -127,26 +128,34 @@ async function searchCompanies(
 }
 
 /**
- * The top bar search for this app: the team's companies and documents. Pass
- * the result to the `topbar.search` UI config.
+ * The top bar search for this app: the team's companies and documents, each for
+ * who may see them, or null for who may see neither. Pass the result to the
+ * `topbar.search` UI config.
  */
-export function useTopBarSearchConfig(): NonNullable<SearchUIConfig> {
+export function useTopBarSearchConfig(): SearchUIConfig {
   const { t } = useTranslation();
+  const hasPermission = usePermissionChecker();
+  const canReadDocuments = hasPermission("exchange.documents.read");
+  const canReadCompanies = hasPermission("exchange.companies.read");
   const settings = useTeamVerificationSettings();
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  return useMemo<NonNullable<SearchUIConfig>>(
-    () => ({
-      placeholder: t`Search documents and IDs`,
+  return useMemo<SearchUIConfig>(() => {
+    // One request the server refuses would fail the whole search, so what the
+    // user may not see is not asked for.
+    const canSearch: Record<string, boolean> = { documents: canReadDocuments, companies: canReadCompanies };
+    if (!canReadDocuments && !canReadCompanies) return null;
+    return {
+      placeholder: canReadDocuments ? t`Search documents and IDs` : t`Search companies and IDs`,
       hint: t`Searches IDs, numbers, names and VAT`,
       scopes: [
         { id: "documents", label: t`Documents`, icon: FileText },
         { id: "companies", label: t`Companies`, icon: Building2 },
-      ],
+      ].filter((scope) => canSearch[scope.id]),
       async search(query, { teamId, scope, signal }) {
         const exact = query.length < MIN_SEARCH_LENGTH;
-        const wants = (id: string) => scope === null || scope === id;
+        const wants = (id: string) => canSearch[id] && (scope === null || scope === id);
         const [companies, documents] = await Promise.all([
           wants("companies") && !exact
             ? searchCompanies(teamId, query, {
@@ -185,7 +194,7 @@ export function useTopBarSearchConfig(): NonNullable<SearchUIConfig> {
         const refreshed = await Promise.all(
           results.map(async (result) => {
             const id = (result.data as { id?: unknown } | null)?.id;
-            if (typeof id !== "string") return null;
+            if (typeof id !== "string" || !canSearch[result.scope]) return null;
             try {
               const found =
                 result.scope === "documents"
@@ -209,9 +218,8 @@ export function useTopBarSearchConfig(): NonNullable<SearchUIConfig> {
         ) : (
           <DocumentResult data={result.data as DocumentResultData} />
         ),
-    }),
-    [t]
-  );
+    };
+  }, [t, canReadDocuments, canReadCompanies]);
 }
 
 function DocumentResult({ data }: { data: DocumentResultData }) {
