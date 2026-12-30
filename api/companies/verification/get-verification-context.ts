@@ -110,7 +110,7 @@ async function _getVerificationContextImplementation(c: GetVerificationContextCo
             // The signatory reads the mandate under the name the document
             // itself carries, which differs per jurisdiction.
             mandateTitle: isMandateRequired
-                ? getMandateDocument(company.country).title
+                ? getMandateDocument(company).title
                 : null,
         }));
     } catch (error) {

@@ -12,7 +12,8 @@ import { assertIdentifiersFreeForRecipient, canUpsertCompanyIdentifier, createCo
 import { COUNTRIES, getCountrySupportLevel } from "@peppol/utils/countries";
 import { shouldRegisterWithSmp, shouldUnregisterOnDelete } from "@peppol/utils/playground";
 import { createVerificationSession, getDiditWorkflowId, type VerificationExpectedDetails } from "./didit/client";
-import { getCompanyVerificationLog, revokeOpenCompanyVerificationSessions } from "./company-verification";
+import { getCompanyVerificationLog, isFinalVerificationStatus, revokeOpenCompanyVerificationSessions } from "./company-verification";
+import { getCurrentVerificationSession } from "./current-verification-session";
 import { companyDocumentsS3Prefix } from "./offload/storage";
 import { enqueueS3PrefixDeletions } from "./s3-deletion";
 import { defaultVatNumberIdentifier, derivedDefaultIdentifiers, enterpriseNumberIdentifierScheme, validateCompanyNumbers } from "@peppol/utils/identifier-validation";
@@ -370,6 +371,14 @@ export async function updateCompany(company: Partial<InsertCompany> & { id: stri
   const isSmpRecipientChanged = (updatedFields.isSmpRecipient ?? oldCompany.isSmpRecipient) !== oldCompany.isSmpRecipient;
   if (isSmpRecipientChanged && oldCompany.isVerified && oldCompany.smpProvider === "at-shared-smp-fr" && !useTestNetwork && !isPlaygroundTeam) {
     throw new UserFacingError("Contact support@recommand.eu to change whether this French company receives documents through Recommand.");
+  }
+  // The mandate a French company signs depends on whether it receives through us,
+  // so the choice is fixed once the representative signed and until that session ends.
+  if (isSmpRecipientChanged && !oldCompany.isVerified && oldCompany.smpProvider === "at-shared-smp-fr" && !useTestNetwork && !isPlaygroundTeam) {
+    const session = await getCurrentVerificationSession(oldCompany.id);
+    if (session?.mandateAcceptedAt && !isFinalVerificationStatus(session.status)) {
+      throw new UserFacingError("The mandate signed for this company no longer matches whether it receives documents through Recommand. Wait for the verification to finish, or contact support@recommand.eu.");
+    }
   }
 
   const newCountry = company.country && company.country !== oldCompany.country ? company.country : null;

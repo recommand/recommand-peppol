@@ -320,6 +320,7 @@ export async function processArratechOnboarding(id: string, logger: OnboardingLo
           mandateBase64: filing.mandate.toString('base64'),
           fileName: filing.mandateFileName,
         };
+        state.mandate = { coversReporting: filing.mandateCoversReporting };
         await diagnostic.step('save-filing', () => saveState(id, state));
       }
       const filing = state.filing;
