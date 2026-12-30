@@ -103,7 +103,8 @@ describe.skipIf(!testDatabaseUrl)("OAuth grants for several teams on routes that
       [[TEAM_ID, OTHER_TEAM_ID, UNGRANTED_TEAM_ID], permissionIds]
     );
     await pool.query(`INSERT INTO oauth_clients (id, kind, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
-      ('dcr_app', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none')`);
+      ('dcr_app', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none'),
+      ('dcr_other_app', 'dynamic', '{authorization_code}', '{https://other.example.com/callback}', 'none')`);
 
     await import("../../lib/permissions");
     const { findClient } = await import("@core/data/oauth-clients");
@@ -117,7 +118,7 @@ describe.skipIf(!testDatabaseUrl)("OAuth grants for several teams on routes that
     });
     ({ accessToken } = (await issueTokens({ grantId: grant.id, resources: [], withRefreshToken: false }))!);
     const { grant: singleTeamGrant } = await createGrant({
-      client: (await findClient("dcr_app"))!,
+      client: (await findClient("dcr_other_app"))!,
       permissionIds,
       teamIds: [TEAM_ID],
       userId: "usr_member",
