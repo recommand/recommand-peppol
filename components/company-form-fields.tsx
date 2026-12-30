@@ -26,7 +26,6 @@ type CompanyIdentityFieldsProps = {
     value: Partial<CompanyIdentityFieldsValue>;
     onChange: (updates: Partial<CompanyIdentityFieldsValue>) => void;
     showEnterpriseNumberForBelgianCompanies?: boolean;
-    showDutchEnterpriseNumberSchemeAlert?: boolean;
     errors?: CompanyIdentityErrors;
     /** Called when the VAT or enterprise number field loses focus, to check what was typed. */
     onFieldBlur?: (field: keyof CompanyIdentityErrors) => void;
@@ -86,7 +85,6 @@ export function CompanyIdentityFields({
     value,
     onChange,
     showEnterpriseNumberForBelgianCompanies = false,
-    showDutchEnterpriseNumberSchemeAlert = false,
     errors,
     onFieldBlur,
 }: CompanyIdentityFieldsProps) {
@@ -204,14 +202,6 @@ export function CompanyIdentityFields({
                             aria-invalid={errors?.enterpriseNumber ? true : undefined}
                             autoComplete="off"
                         />
-                        {showDutchEnterpriseNumberSchemeAlert && country === "NL" && enterpriseNumberScheme !== "0106" && enterpriseNumberScheme !== "0190" && enterpriseNumber.trim() && (
-                            <StatusMessage
-                                tone="warning"
-                                icon={AlertTriangle}
-                                title={t`Enterprise number scheme 0106 or 0190 required`}
-                                description={t`For Dutch sellers, the scheme identifier is required to be able to send invoices and credit notes.`}
-                            />
-                        )}
                     </FormField>
                 </>
             )}
