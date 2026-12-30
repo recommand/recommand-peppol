@@ -76,25 +76,39 @@ function SendDocumentForm() {
   const [searchParams, setSearchParams] = useSearchParams();
   const kind = parseKind(searchParams.get("kind"));
   const [formData, setFormData] = useState<Partial<SendDocument>>(() => emptyForm(kind));
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
+  // A link can choose the company, such as "Send a document as" in the top bar search.
+  const linkedCompanyId = searchParams.get("company") ?? "";
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>(linkedCompanyId);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [lastResponse, setLastResponse] = useState<ApiResponse | null>(null);
-  // Counts the documents sent from here, to start the form over after each.
-  const [sentCount, setSentCount] = useState(0);
+  // Counts the times the form starts over, after a document is sent from here or a link opens it anew.
+  const [formCount, setFormCount] = useState(0);
 
   const client = useMemo(() => rc<PreviewDocumentApi>("peppol"), []);
 
-  // Start over when the team or the kind of document changes. This happens
+  // Start over when the team or the kind of document changes, or a link to
+  // another company is opened while the page is already shown. This happens
   // while rendering, not in an effect: the form's own effects run before the
   // page's and fill in the new document's defaults, which a reset in an
   // effect would then wipe.
-  const [formFor, setFormFor] = useState({ teamId: activeTeam?.id, kind });
-  if (formFor.teamId !== activeTeam?.id || formFor.kind !== kind) {
-    if (formFor.teamId !== activeTeam?.id) setSelectedCompanyId("");
-    setFormFor({ teamId: activeTeam?.id, kind });
-    setFormData(emptyForm(kind));
-    setPreviewHtml(null);
-    setLastResponse(null);
+  const [formFor, setFormFor] = useState({ teamId: activeTeam?.id, kind, linkedCompanyId });
+  const isNewTeam = formFor.teamId !== activeTeam?.id;
+  const isNewLink = formFor.linkedCompanyId !== linkedCompanyId;
+  if (isNewTeam || isNewLink || formFor.kind !== kind) {
+    setFormFor({ teamId: activeTeam?.id, kind, linkedCompanyId });
+    const opensLink = isNewLink && linkedCompanyId !== "";
+    if (opensLink) {
+      setSelectedCompanyId(linkedCompanyId);
+      setFormCount((count) => count + 1);
+    } else if (isNewTeam) {
+      setSelectedCompanyId("");
+    }
+    // Choosing another company takes the link's out of the URL, which keeps the form as it is.
+    if (isNewTeam || opensLink || formFor.kind !== kind) {
+      setFormData(emptyForm(kind));
+      setPreviewHtml(null);
+      setLastResponse(null);
+    }
   }
 
   const isSelfBilling = kind === "self-billing-invoice" || kind === "self-billing-credit-note";
@@ -102,6 +116,21 @@ function SendDocumentForm() {
   const { guard, runUnguarded, prompt } = useUnsavedChanges(isDirty);
 
   const payload = useMemo(() => toSendPayload(formData), [formData]);
+
+  const handleCompanyChange = (companyId: string) => {
+    setSelectedCompanyId(companyId);
+    if (!linkedCompanyId || companyId === linkedCompanyId) return;
+    runUnguarded(() =>
+      setSearchParams(
+        (params) => {
+          const updated = new URLSearchParams(params);
+          updated.delete("company");
+          return updated;
+        },
+        { replace: true }
+      )
+    );
+  };
 
   const handleKindChange = (next: Kind) => {
     if (next === kind) return;
@@ -227,19 +256,19 @@ function SendDocumentForm() {
       aside={isLargeScreen ? apiPanel(false) : undefined}
     >
       <DocumentForm
-        key={`${activeTeam?.id ?? "no-team"}-${kind}-${sentCount}`}
+        key={`${activeTeam?.id ?? "no-team"}-${kind}-${formCount}`}
         type={getFormType(kind)}
         formData={formData}
         onFormChange={setFormData}
         selectedCompanyId={selectedCompanyId}
-        onCompanyChange={setSelectedCompanyId}
+        onCompanyChange={handleCompanyChange}
         onResponse={setLastResponse}
         onSent={(documentId) => {
           // Who may not see the documents stays here, with an empty form for the next one.
           if (!canReadDocuments) {
             setFormData(emptyForm(kind));
             setPreviewHtml(null);
-            setSentCount((count) => count + 1);
+            setFormCount((count) => count + 1);
             return;
           }
           runUnguarded(() =>
