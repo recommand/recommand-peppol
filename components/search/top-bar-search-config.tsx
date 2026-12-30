@@ -2,7 +2,7 @@ import { StatusPixel } from "@core/components/ui/status-pixel";
 import { useTranslation } from "@core/hooks/use-translation";
 import { usePermissionChecker } from "@core/hooks/user";
 import { formatAmount } from "@core/lib/number-format";
-import type { SearchGroup, SearchResult, SearchUIConfig } from "@core/lib/search-ui-config";
+import type { SearchActionGroup, SearchGroup, SearchResult, SearchUIConfig } from "@core/lib/search-ui-config";
 import { shortenId } from "@core/lib/shorten-id";
 import { rc } from "@recommand/lib/client";
 import type { Companies } from "@peppol/api/companies";
@@ -20,9 +20,10 @@ import {
   type DocumentStatus,
 } from "@peppol/lib/client/document-status";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
+import { recipientInSearch } from "@peppol/lib/client/recipient-in-search";
 import type { TransmittedDocumentWithoutBody } from "@peppol/data/transmitted-documents";
 import type { Company } from "@peppol/types/company";
-import { Building2, FileText } from "lucide-react";
+import { Activity, BadgeCheck, Building2, FileText, Send } from "lucide-react";
 import { useMemo, useRef } from "react";
 
 const documentsClient = rc<TransmittedDocuments>("peppol");
@@ -137,6 +138,9 @@ export function useTopBarSearchConfig(): SearchUIConfig {
   const hasPermission = usePermissionChecker();
   const canReadDocuments = hasPermission("exchange.documents.read");
   const canReadCompanies = hasPermission("exchange.companies.read");
+  const canSend = hasPermission("exchange.documents.send");
+  // The API request log asks for the same permission as the API keys themselves.
+  const canReadApiRequests = hasPermission("core.api_keys.read");
   const settings = useTeamVerificationSettings();
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -212,6 +216,55 @@ export function useTopBarSearchConfig(): SearchUIConfig {
         );
         return refreshed.filter((result): result is SearchResult => result !== null);
       },
+      actions(query, groups) {
+        const first = (scope: string) => groups.find((group) => group.scope === scope)?.results[0]?.data;
+        const company = first("companies") as CompanyResultData | undefined;
+        const document = first("documents") as DocumentResultData | undefined;
+        const recipient = recipientInSearch(query);
+        const actionGroups: SearchActionGroup[] = [
+          {
+            id: "actions",
+            heading: t`Actions`,
+            actions: [
+              ...(company && canSend
+                ? [
+                    {
+                      key: `send:${company.id}`,
+                      label: t`Send a document as ${company.name}`,
+                      icon: Send,
+                      href: `/send-document?company=${encodeURIComponent(company.id)}`,
+                    },
+                  ]
+                : []),
+              ...(document && canReadApiRequests
+                ? [
+                    {
+                      key: `api-requests:${document.id}`,
+                      label: t`Show API requests for ${document.number ?? shortenId(document.id)}`,
+                      icon: Activity,
+                      href: `/api-activity?documentId=${encodeURIComponent(document.id)}`,
+                    },
+                  ]
+                : []),
+            ],
+          },
+          {
+            id: "network",
+            heading: t`Peppol network`,
+            actions: recipient
+              ? [
+                  {
+                    key: `verify:${recipient}`,
+                    label: t`Verify recipient ${recipient}`,
+                    icon: BadgeCheck,
+                    href: `/network-tools?recipient=${encodeURIComponent(recipient)}`,
+                  },
+                ]
+              : [],
+          },
+        ];
+        return actionGroups;
+      },
       renderResult: (result) =>
         result.scope === "companies" ? (
           <CompanyResult data={result.data as CompanyResultData} />
@@ -219,7 +272,7 @@ export function useTopBarSearchConfig(): SearchUIConfig {
           <DocumentResult data={result.data as DocumentResultData} />
         ),
     };
-  }, [t, canReadDocuments, canReadCompanies]);
+  }, [t, canReadDocuments, canReadCompanies, canSend, canReadApiRequests]);
 }
 
 function DocumentResult({ data }: { data: DocumentResultData }) {

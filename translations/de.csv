@@ -1571,3 +1571,7 @@ Search documents and IDs,Dokumente und IDs suchen
 Searches IDs\, numbers\, names and VAT,Sucht nach IDs\, Nummern\, Namen und USt-IdNr.
 Show all {0} documents matching “{1}”,Alle {0} Dokumente zu „{1}“ anzeigen
 Search companies and IDs,Unternehmen und IDs suchen
+Send a document as {0},Ein Dokument als {0} senden
+Show API requests for {0},API-Anfragen für {0} anzeigen
+Peppol network,Peppol-Netzwerk
+Verify recipient {0},Empfänger {0} prüfen

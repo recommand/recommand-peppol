@@ -1571,3 +1571,7 @@ Search documents and IDs,Rechercher des documents et des identifiants
 Searches IDs\, numbers\, names and VAT,Recherche par identifiants\, numéros\, noms et numéros de TVA
 Show all {0} documents matching “{1}”,Afficher les {0} documents pour « {1} »
 Search companies and IDs,Rechercher des entreprises et des identifiants
+Send a document as {0},Envoyer un document en tant que {0}
+Show API requests for {0},Afficher les requêtes API pour {0}
+Peppol network,Réseau Peppol
+Verify recipient {0},Vérifier le destinataire {0}
