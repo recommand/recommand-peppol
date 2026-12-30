@@ -84,8 +84,9 @@ export function CompanySelector({ value, onChange, id, onProfilesChange }: Compa
     return () => { cancelled = true; };
   }, [activeTeam?.id]);
 
+  // The first company, unless a link already chose one of the team's.
   useEffect(() => {
-    if (!hasAutoSelected && !value && companies.length > 0) {
+    if (!hasAutoSelected && companies.length > 0 && !companies.some((company) => company.id === value)) {
       onChange(companies[0].id);
       setHasAutoSelected(true);
     }
