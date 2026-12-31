@@ -1,5 +1,6 @@
 import "zod-openapi/extend";
 import { Server } from "@recommand/lib/api";
+import { tagDocumentRequests } from "@peppol/lib/api-request-objects";
 import listDocumentsServer, { type ListTransmittedDocuments } from "./list-documents";
 import getDocumentServer, { type GetTransmittedDocument } from "./get-document";
 import deleteDocumentServer, { type DeleteTransmittedDocument } from "./delete-document";
@@ -20,6 +21,7 @@ import bulkDeleteServer, { type BulkDelete } from "./bulk-delete";
 export type TransmittedDocuments = ListTransmittedDocuments | GetTransmittedDocument | DeleteTransmittedDocument | DeleteAllTransmittedDocuments | GetInbox | MarkAsRead | DownloadPackage | DownloadPdf | AssignLabel | UnassignLabel | RenderDocument | ExportDocuments | BulkMarkAsRead | BulkAssignLabel | BulkExport | BulkDelete;
 
 const server = new Server();
+server.use("*", tagDocumentRequests);
 server.route("/", listDocumentsServer);
 server.route("/", getDocumentServer);
 server.route("/", bulkDeleteServer);

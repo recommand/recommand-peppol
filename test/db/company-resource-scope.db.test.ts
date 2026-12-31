@@ -37,10 +37,10 @@ const seedDocument = async (id: string, companyId: string) => {
 const documentIds = async () =>
   (await pool.query("SELECT id FROM peppol_transmitted_documents ORDER BY id")).rows.map((row) => row.id as string);
 
-/** A key that holds every exchange permission: the ones about a company for `companyIds` only, or for the whole team without them. */
+/** A key that holds every exchange permission, and the one to read API keys: the ones about a company for `companyIds` only, or for the whole team without them. */
 const seedKey = async (id: string, companyIds?: string[]) => {
   const { getRegisteredPermissionsByScope } = await import("@core/lib/permissions");
-  const permissions = getRegisteredPermissionsByScope("team").filter((permission) => permission.id.startsWith("exchange."));
+  const permissions = getRegisteredPermissionsByScope("team").filter((permission) => permission.id.startsWith("exchange.") || permission.id === "core.api_keys.read");
   const secretHash = await Bun.password.hash(`secret_${id}`, { algorithm: "bcrypt", cost: 4 });
   await pool.query(
     `INSERT INTO api_keys (id, name, user_id, team_id, type, secret_hash) VALUES ($1, $1, 'usr_owner', $2, 'basic', $3)`,
@@ -211,6 +211,9 @@ describe.skipIf(!testDatabaseUrl)("a key limited to one company against PostgreS
       "DELETE /labels/:labelId",
       "DELETE /suppliers/:supplierId",
       "DELETE /suppliers/:supplierId/labels/:labelId",
+      "GET /:teamId/api-activity",
+      "GET /:teamId/api-activity/:requestId",
+      "GET /:teamId/api-activity/summary",
       "GET /:teamId/customers",
       "GET /:teamId/customers/:customerId",
       "GET /:teamId/integrations",
@@ -328,6 +331,17 @@ describe.skipIf(!testDatabaseUrl)("a key limited to one company against PostgreS
     expect(await request(LIMITED_KEY, "POST", "/companies", {})).toEqual(outside("exchange.companies.write"));
     expect(await request(LIMITED_KEY, "DELETE", "/documents/all")).toEqual(outside("exchange.documents.delete"));
     expect(await documentIds()).toEqual([OTHER_DOCUMENT_ID, OWN_DOCUMENT_ID]);
+  });
+
+  it("reads a failed API request without its body, which can hold another company's document", async () => {
+    await pool.query(
+      `INSERT INTO api_requests (id, team_id, api_key_id, occurred_at, method, route, path, status, duration_ms, request_body, request_body_size)
+       VALUES ('req_failed', $1, $2, now(), 'POST', '/api/v1/:companyId/send', $3, 400, 12, '{"document":{}}', 15)`,
+      [TEAM_ID, TEAM_KEY, `/api/v1/${OTHER_COMPANY_ID}/send`]
+    );
+    const path = `/${TEAM_ID}/api-activity/req_failed`;
+    expect((await request(LIMITED_KEY, "GET", path)).body.request).toMatchObject({ id: "req_failed", requestBody: null, requestBodySize: null });
+    expect((await request(TEAM_KEY, "GET", path)).body.request).toMatchObject({ requestBody: '{"document":{}}', requestBodySize: 15 });
   });
 
   it("lists its own company only", async () => {

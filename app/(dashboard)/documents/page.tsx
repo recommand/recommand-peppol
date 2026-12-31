@@ -1928,6 +1928,7 @@ function DocumentsPage() {
             enableGlobalSearch
             throttleGlobalSearch
             filterColumns={filterConfigs}
+            wrap={false}
           />
           {/* Outside the bar and the menu, which both open it and may be gone by the time it confirms */}
           <ConfirmDialog
