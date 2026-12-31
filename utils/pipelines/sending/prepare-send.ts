@@ -6,7 +6,7 @@ import { resolveDocumentLanguage } from "@peppol/data/document-language";
 import type { ExtendedTeam } from "@peppol/data/teams";
 import { isRegulatedFrenchBilling } from "@peppol/utils/parsing/country-specific/france";
 import { selectOutput, invalidSelection } from "./profile-selection";
-import { planEmailAttachments, prepareEmailAttachments } from "@peppol/utils/pipelines/sending/email-attachments";
+import { planEmailAttachments, prepareEmailAttachments, type EmailAttachmentOptions } from "@peppol/utils/pipelines/sending/email-attachments";
 import { normalizePeppolAddress } from "@peppol/utils/parsing/peppol-address";
 import { resolveTechnicalPair } from "@peppol/utils/type-repository/peppol";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
@@ -161,12 +161,12 @@ export const prepareSend = async ({
     });
   }
 
-  const emailOptions = {
+  const emailOptions: EmailAttachmentOptions = {
     format: emailFormat,
     documentProfile: emailProfile,
     generatedPdfAttached: !!(emailFormat && input.pdfGeneration?.enabled),
     filename: emailFormat || hybridEmail ? input.pdfGeneration?.filename?.trim() : undefined,
-    hasTemplate: hybridEmail && !!input.pdfGeneration?.template,
+    template: hybridEmail ? input.pdfGeneration?.template : undefined,
   };
   const emailContext = {
     senderAddress, recipientAddress, documentId, type: input.documentType, emailAddress: input.email?.to[0], language,
@@ -257,11 +257,23 @@ export const prepareSend = async ({
     !recipientAddress && (emailOnly || emailOutput.kind === "structured") ? {} : emailOptions,
     input.email?.when === "always" ? "emailCopy" : "emailFallback",
   );
-  const prepareBeforeDispatch = !recipientAddress || input.email?.when === "always";
+  // An email that only goes out when the transmission fails is made up front too when it has the
+  // sender's template: a template that can't be used is refused before anything is sent.
+  const prepareBeforeDispatch =
+    !recipientAddress || input.email?.when === "always" || emailOptions.template !== undefined;
   const immediateEmail = emailOnly ?? (input.email && prepareBeforeDispatch ? await prepareEmail() : undefined);
   if (!recipientAddress && emailFormat === "pdf" && immediateEmail?.attachmentOverride) {
     prepared.parsed = { ...prepared.parsed, attachments: immediateEmail.attachmentOverride };
     prepared.generatedPdf ??= immediateEmail.generatedPdf;
+  }
+  // The template isn't stored, so an email that goes out after the send takes the PDF made from it.
+  const templatePdf = immediateEmail?.hybrid?.templatePdf;
+  if (prepared.emailSource && templatePdf) {
+    prepared.emailSource = {
+      ...prepared.emailSource,
+      attachments: [templatePdf, ...immediateEmail.hybrid!.attachments],
+    };
+    emailOptions.layoutFromTemplate = true;
   }
 
   return {

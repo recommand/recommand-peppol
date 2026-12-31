@@ -626,7 +626,7 @@ export function DocumentForm({
 
   const layoutWarning = (warnings: string) =>
     warnings.includes(TEMPLATE_NOT_USED_WARNING)
-      ? t`The custom template was not used for the Factur-X / ZUGFeRD PDF.`
+      ? t`The Factur-X / ZUGFeRD PDF has the layout of the PDF you attached, not of your custom template.`
       : t`The supplied PDF could not be used. The generated layout was used instead.`;
 
   const generateFile = async (choice: OutputChoice, download: boolean) => {
@@ -651,9 +651,11 @@ export function DocumentForm({
     }
     if (!response.headers.get("content-type")?.startsWith(pdf ? "application/pdf" : "application/xml")) throw new Error();
     if (response.headers.get("X-Recommand-Warning")) {
-      const warning = layoutWarning(response.headers.get("X-Recommand-Warning") ?? "");
-      if (download && !window.confirm(warning + " " + t`Download the replacement?`)) return false;
-      if (!download) toast.warning(warning);
+      const header = response.headers.get("X-Recommand-Warning") ?? "";
+      const warning = layoutWarning(header);
+      const isReplaced = !header.includes(TEMPLATE_NOT_USED_WARNING);
+      if (download && isReplaced && !window.confirm(warning + " " + t`Download the replacement?`)) return false;
+      if (!download || !isReplaced) toast.warning(warning);
     }
     if (download) {
       const url = URL.createObjectURL(await response.blob());

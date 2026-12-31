@@ -49,7 +49,7 @@ export function TemplateField({
       error={error}
       help={
         <>
-          {t`Used for this document only. Factur-X / ZUGFeRD PDFs keep the built-in layout.`}{" "}
+          {t`Used for this document only. If you attach a PDF, a Factur-X / ZUGFeRD file uses the layout of that PDF.`}{" "}
           <a href={customPdfTemplatesGuide} target="_blank" rel="noreferrer" className="underline underline-offset-2">
             {t`How to write a template`}
           </a>

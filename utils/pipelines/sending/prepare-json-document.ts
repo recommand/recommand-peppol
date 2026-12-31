@@ -2,7 +2,6 @@ import { documentRenderContext } from "@peppol/utils/document-render-context";
 import { isHybridProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import { generateAndAttachRepositoryPdf, pdfAttachment, pdfFilename } from "@peppol/utils/pdf-attachment-helper";
-import { TEMPLATE_NOT_USED_WARNING } from "@peppol/utils/parsing/send-document";
 import { UserFacingError } from "@peppol/utils/util";
 import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-codecs/types";
@@ -210,14 +209,13 @@ export async function prepareJsonDocument(options: {
     const hybrid = await container.wrap({
       xmlDocument: xml,
       layout,
+      template: input.pdfGeneration?.template,
       context: await documentRenderContext(documentId, language),
       type: documentType,
       parsed,
     });
     const { pdf } = hybrid;
-    warnings = input.pdfGeneration?.template
-      ? [...hybrid.warnings, TEMPLATE_NOT_USED_WARNING]
-      : hybrid.warnings;
+    warnings = hybrid.warnings;
     const filename = input.pdfGeneration?.filename || layout?.filename || documentType.generateFilename(parsed);
     containerFilename = pdfFilename(filename);
     if (layout || input.pdfGeneration?.enabled) {

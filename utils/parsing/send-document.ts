@@ -153,9 +153,9 @@ export const customPdfTemplatesGuide = "https://docs.recommand.eu/docs/custom-pd
 /** Leaves room for an embedded logo and fonts, which make up most of a template. */
 export const MAX_PDF_TEMPLATE_LENGTH = 2_000_000;
 
-/** Says that a file kept the built-in layout although the request brought a template. */
+/** Says that a file has the layout of the PDF the sender supplied, although the request also brought a template. */
 export const TEMPLATE_NOT_USED_WARNING =
-  "The custom template was not used for the Factur-X / ZUGFeRD PDF.";
+  "The custom template was not used for the Factur-X / ZUGFeRD PDF, which has the layout of the PDF you supplied.";
 
 export const documentProfilesGuide = "https://docs.recommand.eu/docs/document-profiles";
 
@@ -187,7 +187,7 @@ export const pdfGenerationSchema = z.object({
     .optional()
     .openapi({
       description:
-        `Your own layout for the generated PDF: an HTML page with Mustache tags, given the same data as the built-in layout. Embed images and fonts as data: URLs. A template with scripts, event handlers or anything it would have to load is refused, as is one that can't be rendered, and nothing is sent. It is not used for Factur-X / ZUGFeRD PDFs, which keep the built-in layout and return a warning. The template itself is not stored. See ${customPdfTemplatesGuide}.`,
+        `Your own layout for the generated PDF: an HTML page with Mustache tags, given the same data as the built-in layout. Embed images and fonts as data: URLs. A template with scripts, event handlers or anything it would have to load is refused, as is one that can't be rendered, and nothing is sent. It is also the layout of a Factur-X / ZUGFeRD PDF, unless the document has a PDF attachment: that is then the layout, and the response has a warning. The template itself is not stored. See ${customPdfTemplatesGuide}.`,
       examples: ["<html><body><h1>{{documentTypeLabel}} {{documentNumber}}</h1></body></html>"],
     }),
 });

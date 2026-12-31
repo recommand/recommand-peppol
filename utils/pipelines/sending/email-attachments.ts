@@ -17,8 +17,13 @@ export type EmailAttachmentOptions = {
   documentProfile?: DocumentProfileId;
   filename?: string;
   generatedPdfAttached?: boolean;
-  /** Whether the request brought a layout of its own, which a hybrid invoice doesn't use. */
-  hasTemplate?: boolean;
+  /** The sender's own layout for a hybrid invoice. It is never stored. */
+  template?: string;
+  /**
+   * Whether the document's first PDF was made from the sender's template. It stands in for the
+   * template in an email that goes out later, and no other layout may replace it.
+   */
+  layoutFromTemplate?: boolean;
 };
 
 export type EmailSource = {
@@ -44,7 +49,7 @@ export async function planEmailAttachments(
   options: EmailAttachmentOptions,
   operation: "emailCopy" | "emailFallback" = "emailFallback",
 ): Promise<() => Promise<EmailAttachments>> {
-  const { format, filename, hasTemplate, documentProfile: profile } = options;
+  const { format, filename, template, layoutFromTemplate, documentProfile: profile } = options;
   if (!profile && format !== "pdf") return async () => ({});
 
   const type = getDocumentType(source.type);
@@ -54,7 +59,7 @@ export async function planEmailAttachments(
   }
   const parsed = type.documentSchema.parse(source.parsed);
   if (isHybridProfile(profile)) {
-    const render = await prepareHybridInvoice({ ...source, parsed, filename, hasTemplate });
+    const render = await prepareHybridInvoice({ ...source, parsed, filename, template, layoutFromTemplate });
     return async () => {
       const hybrid = await render();
       return {

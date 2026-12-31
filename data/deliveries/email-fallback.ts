@@ -89,6 +89,7 @@ export function emailFallbackRequest(
     ...(options?.documentProfile && { documentProfile: options.documentProfile }),
     ...(options?.filename && { filename: options.filename }),
     ...(options?.generatedPdfAttached && { generatedPdfAttached: true }),
+    ...(options?.layoutFromTemplate && { layoutFromTemplate: true }),
     ...(prepared?.emailSource && { source: fallbackSource(prepared) }),
     ...(email.subject !== undefined ? { subject: email.subject } : {}),
     ...(email.htmlBody !== undefined ? { htmlBody: email.htmlBody } : {}),

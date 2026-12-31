@@ -2,8 +2,7 @@ import { documentRenderContext } from "@peppol/utils/document-render-context";
 import type { Company } from "@peppol/data/companies";
 import { groupValidationErrors, validateXmlDocument } from "@peppol/data/validation/client";
 import { partyElectronicAddress } from "@peppol/utils/identifiers/electronic-address";
-import { pdfFilename } from "@peppol/utils/pdf-attachment-helper";
-import { TEMPLATE_NOT_USED_WARNING } from "@peppol/utils/parsing/send-document";
+import { pdfAttachment, pdfFilename } from "@peppol/utils/pdf-attachment-helper";
 import { ciiD22bEn16931Codec as cii } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
 import { facturXEn16931Codec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-en16931";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
@@ -38,10 +37,11 @@ export async function prepareHybridInvoice(options: {
   emailAddress?: string;
   filename?: string;
   language: DocumentLanguage;
-  /** Whether the request brought a layout of its own, which a hybrid invoice doesn't use. */
-  hasTemplate?: boolean;
+  template?: string;
+  /** Whether the document's first PDF was made from the request's template (see EmailAttachmentOptions). */
+  layoutFromTemplate?: boolean;
 }) {
-  const { documentId, language, senderAddress, recipientAddress, parsed: document } = options;
+  const { documentId, language, senderAddress, recipientAddress, parsed: document, template, layoutFromTemplate } = options;
   const type = getDocumentType(options.type);
   if (!type || !supportsHybridInvoice(type.key)) {
     throw new SendingFailure("A hybrid invoice requires an invoice or credit note in JSON.", 400);
@@ -69,19 +69,23 @@ export async function prepareHybridInvoice(options: {
 
   const parsed = type.documentSchema.parse(facturXEn16931Codec.decode(xml));
   return async () => {
-    const { pdf, warnings: layoutWarnings } = await container.wrap({
+    const { pdf, warnings, rendered } = await container.wrap({
       xmlDocument: xml,
       layout,
+      layoutFromTemplate,
+      template,
       context: await documentRenderContext(documentId, language),
       type,
       parsed,
     });
 
-    const warnings = options.hasTemplate ? [...layoutWarnings, TEMPLATE_NOT_USED_WARNING] : layoutWarnings;
     const filename = pdfFilename(options.filename || layout?.filename || type.generateFilename(parsed));
+    // Kept with the document: the template isn't, so this is the only copy in the sender's layout.
+    const templatePdf = template !== undefined && rendered ? pdfAttachment(filename, rendered) : undefined;
     const prepared: PreparedDocument = {
       type: type.key,
-      parsed,
+      parsed: templatePdf ? { ...parsed, attachments: [templatePdf, ...(parsed.attachments ?? [])] } : parsed,
+      generatedPdf: templatePdf && rendered,
       xml,
       docTypeId: cii.peppol.docTypeId,
       processId,
@@ -89,7 +93,7 @@ export async function prepareHybridInvoice(options: {
       contentType: "application/xml",
       originalPayload: { content: pdf, containerFormat: container.containerFormat },
     };
-    return { prepared, validation, pdf, filename, warnings, attachments };
+    return { prepared, validation, pdf, filename, warnings, attachments, templatePdf };
   };
 }
 

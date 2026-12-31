@@ -1764,7 +1764,7 @@ Document language,Dokumentsprache
 {0} (team default),{0} (Teamstandard)
 Used for the PDF and the default email. Text you enter is not translated.,Wird für das PDF und die Standard-E-Mail verwendet. Von Ihnen eingegebener Text wird nicht übersetzt.
 Custom template,Eigene Vorlage
-Used for this document only. Factur-X / ZUGFeRD PDFs keep the built-in layout.,Wird nur für dieses Dokument verwendet. Factur-X-/ZUGFeRD-PDFs behalten das Standardlayout.
+Used for this document only. If you attach a PDF\, a Factur-X / ZUGFeRD file uses the layout of that PDF.,Wird nur für dieses Dokument verwendet. Wenn Sie ein PDF anhängen\, übernimmt eine Factur-X-/ZUGFeRD-Datei das Layout dieses PDFs.
 How to write a template,Vorlage erstellen
 Drop an HTML file here to use your own layout,HTML-Datei hier ablegen\, um Ihr eigenes Layout zu verwenden
 Replace,Ersetzen
@@ -1772,6 +1772,6 @@ Remove template,Vorlage entfernen
 Choose an HTML file.,Wählen Sie eine HTML-Datei aus.
 The template is empty.,Die Vorlage ist leer.
 The template is larger than {0} characters.,Die Vorlage ist größer als {0} Zeichen.
-The custom template was not used for the Factur-X / ZUGFeRD PDF.,Die eigene Vorlage wurde für das Factur-X-/ZUGFeRD-PDF nicht verwendet.
+The Factur-X / ZUGFeRD PDF has the layout of the PDF you attached\, not of your custom template.,Das Factur-X-/ZUGFeRD-PDF hat das Layout des von Ihnen angehängten PDFs\, nicht das Ihrer eigenen Vorlage.
 The PDF can't be made with this template.,Das PDF kann mit dieser Vorlage nicht erstellt werden.
 Your custom template\, without page breaks. Updates as you type.,Ihre eigene Vorlage\, ohne Seitenumbrüche. Wird während der Eingabe aktualisiert.
