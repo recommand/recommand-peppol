@@ -171,13 +171,15 @@ export type SeedDelivery = {
   provider?: string | null;
   providerTransactionId?: string | null;
   failureCategory?: string | null;
+  /** Defaults to now. */
+  createdAt?: Date;
 };
 
 export async function seedDelivery(pool: Pool, delivery: SeedDelivery) {
   await pool.query(
     `INSERT INTO peppol_document_deliveries
-       (id, transmitted_document_id, team_id, company_id, channel, address, status, provider, provider_transaction_id, failure_category)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       (id, transmitted_document_id, team_id, company_id, channel, address, status, provider, provider_transaction_id, failure_category, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, coalesce($11, now()))`,
     [
       delivery.id,
       delivery.documentId,
@@ -189,6 +191,7 @@ export async function seedDelivery(pool: Pool, delivery: SeedDelivery) {
       delivery.provider ?? null,
       delivery.providerTransactionId ?? null,
       delivery.failureCategory ?? null,
+      delivery.createdAt ?? null,
     ]
   );
 }

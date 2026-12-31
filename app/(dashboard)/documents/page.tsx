@@ -244,6 +244,7 @@ function DocumentsPage() {
   const canReadLabels = hasPermission("exchange.labels.read");
   const canMarkAsRead = hasPermission("exchange.documents.mark_as_read");
   const canDelete = hasPermission("exchange.documents.delete");
+  const canRetry = hasPermission("exchange.documents.send");
   const canExport = hasPermission("exchange.documents.export");
   // Taking a label off needs no list to choose from, adding one does.
   const canRemoveLabels = hasPermission("exchange.documents.write");
@@ -735,6 +736,30 @@ function DocumentsPage() {
     fetchCounts();
     fetchPlaygroundTotal();
   }, [fetchCounts, fetchPlaygroundTotal]);
+
+  // After a retry the document has one more delivery and may stand differently: it
+  // is read again, and the counts follow it.
+  const reloadDocument = useCallback(
+    async (documentId: string) => {
+      if (!activeTeam?.id) return;
+      try {
+        const response = await client[":teamId"]["documents"][":documentId"].$get({
+          param: { teamId: activeTeam.id, documentId },
+        });
+        const json = (await response.json()) as any;
+        if (!json.success) return;
+        const [fresh] = deserializeDocuments([json.document]);
+        if (!fresh) return;
+        setDocuments((prev) =>
+          prev.map((doc) => (doc.id === documentId ? { ...doc, ...fresh, labels: doc.labels } : doc))
+        );
+        refreshCounts();
+      } catch (error) {
+        console.error("Failed to reload document:", error);
+      }
+    },
+    [activeTeam?.id, deserializeDocuments, refreshCounts]
+  );
 
   const removeLoadedDocuments = useCallback((ids: readonly string[]) => {
     if (ids.length === 0) return;
@@ -1881,6 +1906,7 @@ function DocumentsPage() {
               }
               onAssignLabel={canAddLabels ? (label) => handleAssignLabel(openDocument.id, label.id) : undefined}
               onUnassignLabel={canRemoveLabels ? (label) => handleUnassignLabel(openDocument.id, label.id) : undefined}
+              onDeliveryRetried={canRetry ? () => reloadDocument(openDocument.id) : undefined}
             />
           )}
         </EntityPanel>

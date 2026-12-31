@@ -918,6 +918,27 @@
       "when": 1797591603630,
       "tag": "20261218110003_transmitted_documents_direction_company_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798543279643,
+      "tag": "20261229112119_delivery_transport_references",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798543290895,
+      "tag": "20261229112130_delivery_retries",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1798543306077,
+      "tag": "20261229112146_document_email_content",
+      "breakpoints": true
     }
   ]
 }

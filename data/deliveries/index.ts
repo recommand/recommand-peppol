@@ -11,6 +11,7 @@ import {
   transmittedDocuments,
 } from "@peppol/db/schema";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
+import { apiKeys, users } from "@core/db/schema";
 import { db } from "@recommand/db";
 import type { Logger } from "@recommand/lib/logger";
 import { buildOutgoingTransferEvents } from "@peppol/data/outgoing-document-row";
@@ -63,8 +64,37 @@ const deliveryRowSelect = {
   failureCategory: documentDeliveries.failureCategory,
   failureMessage: documentDeliveries.failureMessage,
   failureProviderCode: documentDeliveries.failureProviderCode,
+  provider: documentDeliveries.provider,
   providerTransactionId: documentDeliveries.providerTransactionId,
+  lastCheckedAt: documentDeliveries.lastCheckedAt,
+  reconciliationEndedAt: documentDeliveries.reconciliationEndedAt,
+  peppolMessageId: documentDeliveries.peppolMessageId,
+  peppolConversationId: documentDeliveries.peppolConversationId,
+  envelopeId: documentDeliveries.envelopeId,
+  receivedPeppolSignalMessage: documentDeliveries.receivedPeppolSignalMessage,
+  retryOfDeliveryId: documentDeliveries.retryOfDeliveryId,
+  startedByUserId: documentDeliveries.startedByUserId,
+  startedByApiKeyId: documentDeliveries.startedByApiKeyId,
+  startedBySupport: documentDeliveries.startedBySupport,
+  createdAt: documentDeliveries.createdAt,
+  startedByUserEmail: users.email,
+  startedByApiKeyName: apiKeys.name,
 };
+
+/**
+ * The deliveries of some documents in the shape their summaries are built from,
+ * oldest first, with the member or API key that started a retry.
+ */
+export async function selectDeliveryRows(transmittedDocumentIds: string[]): Promise<DeliveryRow[]> {
+  if (transmittedDocumentIds.length === 0) return [];
+  return await db
+    .select(deliveryRowSelect)
+    .from(documentDeliveries)
+    .leftJoin(users, eq(users.id, documentDeliveries.startedByUserId))
+    .leftJoin(apiKeys, eq(apiKeys.id, documentDeliveries.startedByApiKeyId))
+    .where(inArray(documentDeliveries.transmittedDocumentId, transmittedDocumentIds))
+    .orderBy(documentDeliveries.createdAt, documentDeliveries.id);
+}
 
 /**
  * Writes the deliveries of a freshly recorded document. Runs inside the transaction
@@ -106,13 +136,7 @@ export async function withDocumentDeliveries<
   const outgoingIds = documents
     .filter((document) => document.direction === "outgoing")
     .map((document) => document.id);
-  const rows: DeliveryRow[] = outgoingIds.length
-    ? await db
-        .select(deliveryRowSelect)
-        .from(documentDeliveries)
-        .where(inArray(documentDeliveries.transmittedDocumentId, outgoingIds))
-        .orderBy(documentDeliveries.createdAt, documentDeliveries.id)
-    : [];
+  const rows = await selectDeliveryRows(outgoingIds);
   return attachDeliveries(documents, rows);
 }
 

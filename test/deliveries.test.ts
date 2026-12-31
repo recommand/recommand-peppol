@@ -2,6 +2,11 @@ import { describe, expect, it } from "bun:test";
 import {
   attachDeliveries,
   categorizeArratechServiceError,
+  currentDeliveries,
+  deliveryReferences,
+  deliveryRetryability,
+  deliveryStarterOf,
+  isDeliveryBeingChecked,
   categorizePostmarkBounce,
   deliveryIdFromEmailMetadata,
   deliveryStatusMoves,
@@ -16,6 +21,7 @@ import {
   toDeliverySummary,
 } from "../data/deliveries/model";
 import { deliveryResponse, transmittedDocumentResponse } from "../api/documents/shared";
+import { usageEventId } from "../data/usage-event-id";
 
 describe("delivery failure categories", () => {
   it("maps the access point's categories onto ours and leaves the code alongside", () => {
@@ -103,6 +109,33 @@ describe("reconciling a transaction with the access point", () => {
   });
 });
 
+// The columns of a delivery of the document's own send that the tests here leave alone.
+const sendDefaults = {
+  provider: null,
+  lastCheckedAt: null,
+  reconciliationEndedAt: null,
+  peppolMessageId: null,
+  peppolConversationId: null,
+  envelopeId: null,
+  receivedPeppolSignalMessage: null,
+  retryOfDeliveryId: null,
+  startedByUserId: null,
+  startedByApiKeyId: null,
+  startedBySupport: false,
+  createdAt: new Date("2026-09-09T10:00:00Z"),
+} as const;
+
+// The summary fields of a delivery of the document's own send that is no longer checked.
+const summaryDefaults = {
+  createdAt: "2026-09-09T10:00:00.000Z",
+  beingChecked: false,
+  lastCheckedAt: null,
+  retryOfDeliveryId: null,
+  startedBy: null,
+  retryable: true,
+  notRetryableReason: null,
+} as const;
+
 describe("deliveries on documents", () => {
   const changedAt = new Date("2026-09-09T10:00:00Z");
   const documents = [
@@ -111,9 +144,9 @@ describe("deliveries on documents", () => {
     { id: "doc_3", direction: "incoming", peppolMessageId: "msg-3", peppolConversationId: null, envelopeId: null },
   ] as const;
   const rows = [
-    { id: "dlv_1", transmittedDocumentId: "doc_1", channel: "peppol", address: "0208:1", status: "delivered", statusChangedAt: changedAt, failureCategory: null, failureMessage: null, failureProviderCode: null, providerTransactionId: "tx-1" },
-    { id: "dlv_2", transmittedDocumentId: "doc_1", channel: "email", address: "a@example.com", status: "pending", statusChangedAt: changedAt, failureCategory: null, failureMessage: null, failureProviderCode: null, providerTransactionId: "883953f4-6105-42a2-a16a-77a8eac79483" },
-    { id: "dlv_3", transmittedDocumentId: "doc_2", channel: "peppol", address: "0208:2", status: "failed", statusChangedAt: changedAt, failureCategory: "validation", failureMessage: "Schematron failed", failureProviderCode: "TXE-1005", providerTransactionId: null },
+    { ...sendDefaults, id: "dlv_1", transmittedDocumentId: "doc_1", channel: "peppol", address: "0208:1", status: "delivered", statusChangedAt: changedAt, failureCategory: null, failureMessage: null, failureProviderCode: null, providerTransactionId: "tx-1" },
+    { ...sendDefaults, id: "dlv_2", transmittedDocumentId: "doc_1", channel: "email", address: "a@example.com", status: "pending", statusChangedAt: changedAt, failureCategory: null, failureMessage: null, failureProviderCode: null, providerTransactionId: "883953f4-6105-42a2-a16a-77a8eac79483" },
+    { ...sendDefaults, id: "dlv_3", transmittedDocumentId: "doc_2", channel: "peppol", address: "0208:2", status: "failed", statusChangedAt: changedAt, failureCategory: "validation", failureMessage: "Schematron failed", failureProviderCode: "TXE-1005", providerTransactionId: null },
   ] as const;
 
   it("groups deliveries under their document with the document's transport references", () => {
@@ -129,6 +162,7 @@ describe("deliveries on documents", () => {
         statusChangedAt: "2026-09-09T10:00:00.000Z",
         failure: null,
         references: { peppolMessageId: "msg-1", peppolConversationId: "conv-1", envelopeId: "env-1" },
+        ...summaryDefaults,
       },
       {
         id: "dlv_2",
@@ -139,6 +173,7 @@ describe("deliveries on documents", () => {
         failure: null,
         // The email delivery's reference is its own message, not the document's transmission.
         references: { messageId: "883953f4-6105-42a2-a16a-77a8eac79483" },
+        ...summaryDefaults,
       },
     ]);
 
@@ -155,7 +190,7 @@ describe("deliveries on documents", () => {
 
   it("only reports a failure on a failed delivery, defaulting an unclassified one to other", () => {
     const summary = toDeliverySummary(
-      { id: "dlv_4", channel: "peppol", address: "0208:4", status: "failed", statusChangedAt: changedAt, failureCategory: null, failureMessage: null, failureProviderCode: null, providerTransactionId: null },
+      { ...sendDefaults, id: "dlv_4", channel: "peppol", address: "0208:4", status: "failed", statusChangedAt: changedAt, failureCategory: null, failureMessage: null, failureProviderCode: null, providerTransactionId: null },
       {}
     );
     expect(summary.failure).toEqual({ category: "other", message: null, providerCode: null });
@@ -164,7 +199,7 @@ describe("deliveries on documents", () => {
 
   it("gives an email delivery recorded before message tracking a null message id", () => {
     const summary = toDeliverySummary(
-      { id: "dlv_5", channel: "email", address: "a@example.com", status: "pending", statusChangedAt: changedAt, failureCategory: null, failureMessage: null, failureProviderCode: null, providerTransactionId: null },
+      { ...sendDefaults, id: "dlv_5", channel: "email", address: "a@example.com", status: "pending", statusChangedAt: changedAt, failureCategory: null, failureMessage: null, failureProviderCode: null, providerTransactionId: null },
       { peppolMessageId: "msg-1", envelopeId: "env-1" }
     );
     expect(summary.references).toEqual({ messageId: null });
@@ -185,6 +220,7 @@ describe("deliveries on documents", () => {
       statusChangedAt: "2026-09-09T10:00:00.000Z",
       failure: { category: "transport", message: null, providerCode: null },
       references: { peppolMessageId: null, peppolConversationId: null, envelopeId: "env-1" },
+      ...summaryDefaults,
     });
     expect(parsed.status).toBe("failed");
     expect(() => deliveryResponse.parse({ ...parsed, status: "not_sent" })).toThrow();
@@ -348,5 +384,94 @@ describe("Postmark reports", () => {
     expect(deliveryIdFromEmailMetadata({ example: "value" })).toBeNull();
     expect(deliveryIdFromEmailMetadata({ deliveryId: "" })).toBeNull();
     expect(deliveryIdFromEmailMetadata(undefined)).toBeNull();
+  });
+});
+
+describe("retrying a delivery", () => {
+  const now = new Date("2026-12-16T12:00:00Z");
+  const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000);
+  const delivery = (overrides: Partial<Parameters<typeof deliveryRetryability>[0]> = {}) => ({
+    id: "dlv_1",
+    channel: "peppol" as const,
+    address: "0208:1",
+    status: "pending" as const,
+    statusChangedAt: hoursAgo(2),
+    createdAt: hoursAgo(2),
+    provider: "at-shared-ap-fr",
+    providerTransactionId: "tx-1",
+    reconciliationEndedAt: null as Date | null,
+    ...overrides,
+  });
+
+  it("checks a pending delivery while its provider can still be asked about it", () => {
+    expect(isDeliveryBeingChecked(delivery(), now)).toBe(true);
+    // Asking stopped, so its outcome is unknown.
+    expect(isDeliveryBeingChecked(delivery({ reconciliationEndedAt: hoursAgo(1) }), now)).toBe(false);
+    // Nothing to ask with.
+    expect(isDeliveryBeingChecked(delivery({ providerTransactionId: null }), now)).toBe(false);
+    // Past the channel's window: three days for Peppol, a day for email.
+    expect(isDeliveryBeingChecked(delivery({ statusChangedAt: hoursAgo(73) }), now)).toBe(false);
+    expect(isDeliveryBeingChecked(delivery({ channel: "email", statusChangedAt: hoursAgo(23) }), now)).toBe(true);
+    expect(isDeliveryBeingChecked(delivery({ channel: "email", statusChangedAt: hoursAgo(25) }), now)).toBe(false);
+    expect(isDeliveryBeingChecked(delivery({ status: "delivered" }), now)).toBe(false);
+  });
+
+  it("retries delivered, failed and unknown-outcome deliveries, but not one still being checked", () => {
+    const retry = (target: ReturnType<typeof delivery>) => deliveryRetryability(target, [target], now);
+    expect(retry(delivery({ status: "delivered" }))).toEqual({ retryable: true, reason: null });
+    expect(retry(delivery({ status: "failed" }))).toEqual({ retryable: true, reason: null });
+    expect(retry(delivery({ reconciliationEndedAt: hoursAgo(1) }))).toEqual({ retryable: true, reason: null });
+    expect(retry(delivery())).toEqual({ retryable: false, reason: "being_checked" });
+  });
+
+  it("does not let a retry overlap a later delivery to the same address that is still being checked", () => {
+    const failed = delivery({ status: "failed", createdAt: hoursAgo(5) });
+    const retried = delivery({ id: "dlv_2", createdAt: hoursAgo(1), statusChangedAt: hoursAgo(1) });
+    const elsewhere = delivery({ id: "dlv_3", address: "0208:9", createdAt: hoursAgo(1) });
+    expect(deliveryRetryability(failed, [failed, retried], now)).toEqual({ retryable: false, reason: "retry_in_progress" });
+    expect(deliveryRetryability(failed, [failed, elsewhere], now)).toEqual({ retryable: true, reason: null });
+    const settled = { ...retried, status: "delivered" as const };
+    expect(deliveryRetryability(failed, [failed, settled], now)).toEqual({ retryable: true, reason: null });
+  });
+
+  it("counts only the latest delivery to each address", () => {
+    const list = [
+      { id: "dlv_1", channel: "peppol" as const, address: "0208:1", createdAt: "2026-12-16T10:00:00.000Z", status: "failed" },
+      { id: "dlv_2", channel: "email" as const, address: "A@example.com", createdAt: "2026-12-16T10:00:01.000Z", status: "delivered" },
+      { id: "dlv_3", channel: "peppol" as const, address: "0208:1", createdAt: "2026-12-16T11:00:00.000Z", status: "delivered" },
+      { id: "dlv_4", channel: "email" as const, address: "a@example.com", createdAt: "2026-12-16T11:00:00.000Z", status: "pending" },
+    ];
+    expect(currentDeliveries(list).map((entry) => entry.id)).toEqual(["dlv_3", "dlv_4"]);
+  });
+
+  it("gives a retried Peppol delivery its own references, never the document's", () => {
+    const document = { peppolMessageId: "msg-1", peppolConversationId: "conv-1", envelopeId: "env-1" };
+    // Recorded before deliveries kept them: the document's own send.
+    expect(deliveryReferences("peppol", document, {})).toEqual(document);
+    expect(
+      deliveryReferences("peppol", document, { peppolMessageId: "msg-2", peppolConversationId: "conv-2", envelopeId: "env-2" })
+    ).toEqual({ peppolMessageId: "msg-2", peppolConversationId: "conv-2", envelopeId: "env-2" });
+    // A retry refused before it left has none.
+    expect(deliveryReferences("peppol", document, { retryOfDeliveryId: "dlv_1" })).toEqual({
+      peppolMessageId: null,
+      peppolConversationId: null,
+      envelopeId: null,
+    });
+  });
+
+  it("says who started a retry, and nothing for the document's own send", () => {
+    const base = { retryOfDeliveryId: "dlv_1", startedBySupport: false, startedByApiKeyId: null, startedByUserId: null };
+    expect(deliveryStarterOf({ ...base, retryOfDeliveryId: null })).toBeNull();
+    expect(deliveryStarterOf({ ...base, startedByUserId: "usr_1", startedByUserEmail: "els@example.com" })).toEqual({ type: "member", name: "els@example.com" });
+    expect(deliveryStarterOf({ ...base, startedByApiKeyId: "key_1", startedByApiKeyName: "erp-prod" })).toEqual({ type: "apiKey", name: "erp-prod" });
+    expect(deliveryStarterOf({ ...base, startedBySupport: true, startedByUserId: "usr_9" })).toEqual({ type: "support", name: null });
+  });
+
+  it("keys a retry's usage by its delivery, leaving a send's key as it was", () => {
+    const send = usageEventId({ transmittedDocumentId: "doc_1", direction: "outgoing", channel: "peppol" });
+    expect(send).toBe("te_doc_1_outgoing_peppol");
+    expect(usageEventId({ transmittedDocumentId: "doc_1", direction: "outgoing", channel: "peppol", deliveryId: "dlv_2" })).toBe(
+      "te_doc_1_outgoing_peppol_dlv_2"
+    );
   });
 });

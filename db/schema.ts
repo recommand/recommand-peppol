@@ -34,6 +34,7 @@ import type { DocumentFileFormat } from "@peppol/utils/document-files";
 import { zodValidIsoIcdSchemeIdentifiers } from "@peppol/utils/iso-icd-scheme-identifiers";
 import type { Representative } from "@peppol/data/cbe-public-search/types";
 import type { EmailFallbackRequest } from "@peppol/data/deliveries/email-fallback";
+import type { DocumentEmailContent } from "@peppol/data/deliveries/email-content";
 
 export const zodValidCountryCodes = z.enum(
   COUNTRIES.map((c) => c.code) as [string, ...string[]]
@@ -545,6 +546,11 @@ export const transmittedDocuments = pgTable(
     // reported twice sends it once and a run that stops can be resumed (see
     // data/deliveries/email-fallback).
     emailFallback: jsonb("email_fallback").$type<EmailFallbackRequest>(),
+    // The subject, HTML body and reply-to the send asked for, whenever it asked for
+    // an email, and the files made for that email, so retrying an email delivery sends
+    // the same message. Null for a document sent without email, or before these were
+    // kept. Not returned by the API.
+    emailContent: jsonb("email_content").$type<DocumentEmailContent>(),
 
     type: supportedDocumentTypeEnum("type").notNull().default("unknown"),
     parsed: jsonb("parsed").$type<ParsedDocument>(),
@@ -790,8 +796,10 @@ export const deliveryFailureCategoryEnum = pgEnum(
 // One row per delivery of an outgoing document (see data/deliveries). Written with
 // the document, and moved on by what the channel reports afterwards: an access point
 // that only confirms or fails a transmission later does so through its webhook or
-// the reconciliation poll. Incoming documents and filed reports have none. The
-// transport references (message, conversation and envelope ids) stay on the document.
+// the reconciliation poll. Incoming documents and filed reports have none. A Peppol
+// delivery keeps its own transport references (message, conversation and envelope
+// ids, and the receipt), because a retried delivery is a transmission of its own;
+// the document keeps those of its first transmission.
 export const documentDeliveries = pgTable(
   "peppol_document_deliveries",
   {
@@ -833,6 +841,21 @@ export const documentDeliveries = pgTable(
     // chance to settle it is left as it is, and reported once, instead of being asked
     // about forever. Null while it is still asked about.
     reconciliationEndedAt: timestamp("reconciliation_ended_at", { withTimezone: true }),
+    // The AS4 and SBDH identifiers of a Peppol transmission, and the signal message
+    // the receiving access point returned. Null for email and for a transmission
+    // that was refused before it left.
+    peppolMessageId: text("peppol_message_id"),
+    peppolConversationId: text("peppol_conversation_id"),
+    envelopeId: text("envelope_id"),
+    receivedPeppolSignalMessage: text("received_peppol_signal_message"),
+    // The delivery this one retries, sent again over the same channel to the same
+    // address. Null for a delivery of the document's own send.
+    retryOfDeliveryId: text("retry_of_delivery_id"),
+    // Who started a retry: a member, an API key, or Recommand support. Null for a
+    // delivery of the document's own send.
+    startedByUserId: text("started_by_user_id"),
+    startedByApiKeyId: text("started_by_api_key_id"),
+    startedBySupport: boolean("started_by_support").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -840,6 +863,9 @@ export const documentDeliveries = pgTable(
   },
   (table) => [
     index("peppol_document_deliveries_document_idx").on(table.transmittedDocumentId),
+    index("peppol_document_deliveries_envelope_idx")
+      .on(table.envelopeId)
+      .where(isNotNull(table.envelopeId)),
     uniqueIndex("peppol_document_deliveries_provider_reference_idx")
       .on(table.provider, table.providerTransactionId)
       .where(isNotNull(table.providerTransactionId)),

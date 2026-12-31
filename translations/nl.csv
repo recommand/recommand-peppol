@@ -1558,6 +1558,45 @@ Open verification,Verificatie openen
 The company register does not list enterprise number {0} as an active company\, so we cannot check who represents it. A new company is listed from its start date: open this page again once it has started. If it has already started\, check that the enterprise number is correct.,Het ondernemingsregister vermeldt ondernemingsnummer {0} niet als actief bedrijf\, waardoor we niet kunnen nagaan wie het vertegenwoordigt. Een nieuw bedrijf wordt vermeld vanaf zijn startdatum: open deze pagina opnieuw zodra het gestart is. Is het al gestart\, controleer dan of het ondernemingsnummer klopt.
 Choose which companies' documents and settings can be accessed. Labels\, customers and suppliers are shared by the whole team\, so this choice doesn't limit them.,Kies van welke bedrijven de documenten en instellingen toegankelijk zijn. Labels\, klanten en leveranciers zijn van het hele team en worden door deze keuze niet beperkt.
 Not restricted by the company selection,Niet beperkt door de bedrijfsselectie
+A later delivery to this address is still being checked,Een latere levering aan dit adres wordt nog gecontroleerd
+API key {0},API-sleutel {0}
+Again by email\, to the same address,Opnieuw per e-mail\, naar hetzelfde adres
+Again over Peppol\, to the same recipient,Opnieuw via Peppol\, naar dezelfde ontvanger
+Billed as a new transmission\, unless the mail service refuses it.,Gefactureerd als nieuwe verzending\, tenzij de mailservice ze weigert.
+Billed as a new transmission\, unless the recipient's access point refuses it.,Gefactureerd als nieuwe verzending\, tenzij het access point van de ontvanger ze weigert.
+Earlier delivery,Eerdere levering
+Email retried by {0},E-mail opnieuw geprobeerd door {0}
+Email sent again,E-mail opnieuw verzonden
+Email {0} again?,{0} opnieuw e-mailen?
+It is unknown whether the earlier delivery arrived: the channel stopped answering.,Het is niet bekend of de eerdere levering is aangekomen: het kanaal antwoordt niet meer.
+Last checked,Laatst gecontroleerd
+Let them know\, so it is not booked again.,Laat het hen weten\, zodat het niet opnieuw wordt geboekt.
+Peppol retried by {0},Peppol opnieuw geprobeerd door {0}
+Recommand support,Recommand-support
+Retry anyway,Toch opnieuw proberen
+Retry becomes available when the access point reports back\, or after 3 days of checking.,Opnieuw proberen kan zodra het access point antwoordt\, of na 3 dagen controleren.
+Retry becomes available when the mail server reports back\, or after a day of checking.,Opnieuw proberen kan zodra de mailserver antwoordt\, of na een dag controleren.
+Retried by {0},Opnieuw geprobeerd door {0}
+Retry Peppol delivery · {0},Peppol-levering opnieuw proberen · {0}
+Retry email delivery · {0},E-maillevering opnieuw proberen · {0}
+Retry email,E-mail opnieuw proberen
+Send to {0} again?,Opnieuw naar {0} verzenden?
+Sent again over Peppol,Opnieuw verzonden via Peppol
+Something went wrong. Try again.,Er ging iets mis. Probeer het opnieuw.
+Still being checked,Wordt nog gecontroleerd
+The earlier delivery failed\, so the recipient does not have this document yet.,De eerdere levering is mislukt\, dus de ontvanger heeft dit document nog niet.
+The retry was refused: {0},Het opnieuw verzenden werd geweigerd: {0}
+They also have the document by email. Let them know\, so it is not booked again.,Ze hebben het document ook per e-mail. Laat het hen weten\, zodat het niet opnieuw wordt geboekt.
+They also have the document over Peppol. Let them know\, so it is not booked again.,Ze hebben het document ook via Peppol. Laat het hen weten\, zodat het niet opnieuw wordt geboekt.
+This document already arrived over Peppol. It is sent again over Peppol\, to the same recipient.,Dit document is al via Peppol aangekomen. Het wordt opnieuw via Peppol verzonden\, naar dezelfde ontvanger.
+This email already arrived. Only the email is sent again; the other deliveries are left as they are.,Deze e-mail is al aangekomen. Alleen de e-mail wordt opnieuw verzonden; de andere leveringen blijven zoals ze zijn.
+a team member,een teamlid
+an API key,een API-sleutel
+no reason given,geen reden opgegeven
+{0} may receive this document twice,{0} ontvangt dit document mogelijk twee keer
+{0} will receive this document twice,{0} ontvangt dit document twee keer
+{0} will receive this email twice,{0} ontvangt deze e-mail twee keer
+This document was sent before its email's own subject\, text and attachments were kept\, so the email is sent again with the default ones.,Dit document is verzonden voordat het eigen onderwerp\, de tekst en de bijlagen van de e-mail werden bewaard\, dus de e-mail wordt opnieuw verzonden met de standaardversies.
 Administrator,Administrator
 Can do everything a role allows\, including deleting and billing.,Kan alles wat een rol toelaat\, ook verwijderen en de facturatie beheren.
 Developer,Ontwikkelaar

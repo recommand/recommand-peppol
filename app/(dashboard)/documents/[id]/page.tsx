@@ -41,7 +41,12 @@ import { shortenId } from "@core/lib/shorten-id";
 import { getDocumentSummary } from "@peppol/lib/client/document-summary";
 import { formatAmount } from "@core/lib/number-format";
 import { buildDocumentTimeline } from "@peppol/components/documents/document-timeline";
-import { DeliveryFailureCallout } from "@peppol/components/documents/delivery-failure-callout";
+import {
+  DeliveryCheckingNote,
+  DeliveryFailureCallout,
+} from "@peppol/components/documents/delivery-failure-callout";
+import { RetryDeliveryDialog } from "@peppol/components/documents/retry-delivery-dialog";
+import { currentDeliveries } from "@peppol/data/deliveries/model";
 import { DOCUMENTS_LIST_ID } from "@peppol/lib/client/documents-feed";
 import { useInfiniteListStore } from "@core/lib/infinite-list-store";
 
@@ -97,6 +102,7 @@ function DocumentPage() {
   const canReadLabels = hasPermission("exchange.labels.read");
   const canMarkAsRead = hasPermission("exchange.documents.mark_as_read");
   const canDelete = hasPermission("exchange.documents.delete");
+  const canRetry = hasPermission("exchange.documents.send");
   const canEditLabels = hasPermission("exchange.documents.write") && canReadLabels;
   const rawReturnHref = (location.state as { from?: unknown } | null)?.from;
   const hasReturnHref =
@@ -111,6 +117,14 @@ function DocumentPage() {
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [relatedDocuments, setRelatedDocuments] = useState<TransmittedDocumentWithoutBody[]>([]);
   const [labels, setLabels] = useState<Label[]>([]);
+  // Bumped after a retry, so the document is read again without the loading state.
+  const [reloadCount, setReloadCount] = useState(0);
+  const [retrying, setRetrying] = useState<DeliverySummary | null>(null);
+  const [isRetryOpen, setIsRetryOpen] = useState(false);
+  const startRetry = (delivery: DeliverySummary) => {
+    setRetrying(delivery);
+    setIsRetryOpen(true);
+  };
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedView = searchParams.get("view") as View | null;
   const setView = (next: View) => {
@@ -130,7 +144,7 @@ function DocumentPage() {
       if (!id || !activeTeam?.id) return;
 
       try {
-        setIsLoading(true);
+        if (reloadCount === 0) setIsLoading(true);
         const response = await client[":teamId"]["documents"][":documentId"].$get({
           param: { teamId: activeTeam.id, documentId: id },
         });
@@ -163,7 +177,7 @@ function DocumentPage() {
     };
 
     fetchDocument();
-  }, [id, activeTeam?.id, navigate]);
+  }, [id, activeTeam?.id, navigate, reloadCount]);
 
   useEffect(() => {
     const fetchLabels = async () => {
@@ -399,7 +413,10 @@ function DocumentPage() {
     summary.number ?? parsed?.selfBillingInvoiceNumber ?? parsed?.selfBillingCreditNoteNumber ?? null;
   const hasStructuredData = !!parsed && doc.type !== "unknown";
   const hasXml = Boolean(doc.xml);
-  const failures = (doc.deliveries ?? []).filter((delivery) => delivery.status === "failed");
+  // A failure that a later retry to the same address replaced is history only.
+  const current = currentDeliveries(doc.deliveries ?? []);
+  const failures = current.filter((delivery) => delivery.status === "failed");
+  const onlyDelivery = current.length === 1 ? current[0]! : null;
   const timeline = buildDocumentTimeline(doc, t);
 
   const isSelfBilling = doc.type === "selfBillingInvoice" || doc.type === "selfBillingCreditNote";
@@ -487,8 +504,22 @@ function DocumentPage() {
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
         <div className="flex min-w-0 flex-col gap-4">
           {failures.map((delivery) => (
-            <DeliveryFailureCallout key={delivery.id} delivery={delivery} />
+            <DeliveryFailureCallout
+              key={delivery.id}
+              delivery={delivery}
+              onRetry={canRetry && failures.length === 1 ? () => startRetry(delivery) : undefined}
+            />
           ))}
+          {onlyDelivery?.beingChecked && <DeliveryCheckingNote delivery={onlyDelivery} canRetry={canRetry} />}
+          {retrying && canRetry && (
+            <RetryDeliveryDialog
+              document={doc}
+              delivery={retrying}
+              open={isRetryOpen}
+              onOpenChange={setIsRetryOpen}
+              onRetried={() => setReloadCount((count) => count + 1)}
+            />
+          )}
 
           {timeline.length > 0 && (
             <ol className="flex flex-col gap-4 rounded-lg border p-5 sm:flex-row sm:gap-1">
@@ -504,6 +535,11 @@ function DocumentPage() {
                   <div className="flex min-w-0 flex-col gap-0.5 pr-3">
                     <span className="text-sm font-semibold">{event.label}</span>
                     <DateTime value={event.at} format="eventTime" className="text-xs text-muted-foreground" />
+                    {event.address && (
+                      <span className="truncate font-mono text-xs text-muted-foreground" title={event.address}>
+                        {event.address}
+                      </span>
+                    )}
                     {event.detail && (
                       <span
                         className={cn(
@@ -514,6 +550,23 @@ function DocumentPage() {
                       >
                         {event.detail}
                       </span>
+                    )}
+                    {event.delivery && outgoing && canRetry && (
+                      <button
+                        type="button"
+                        className="mt-0.5 self-start text-xs font-medium underline underline-offset-2 hover:text-muted-foreground disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+                        disabled={!event.delivery.retryable}
+                        title={
+                          event.delivery.retryable
+                            ? undefined
+                            : event.delivery.notRetryableReason === "retry_in_progress"
+                              ? t`A later delivery to this address is still being checked`
+                              : t`Still being checked`
+                        }
+                        onClick={() => startRetry(event.delivery!)}
+                      >
+                        {t`Retry`}
+                      </button>
                     )}
                   </div>
                 </li>

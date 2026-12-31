@@ -16,8 +16,9 @@ import bulkMarkAsReadServer, { type BulkMarkAsRead } from "./bulk-mark-as-read";
 import bulkAssignLabelServer, { type BulkAssignLabel } from "./bulk-assign-label";
 import bulkExportServer, { type BulkExport } from "./bulk-export";
 import bulkDeleteServer, { type BulkDelete } from "./bulk-delete";
+import retryDeliveryServer, { type RetryDelivery } from "./retry-delivery";
 
-export type TransmittedDocuments = ListTransmittedDocuments | GetTransmittedDocument | DeleteTransmittedDocument | DeleteAllTransmittedDocuments | GetInbox | MarkAsRead | DownloadPackage | DownloadPdf | AssignLabel | UnassignLabel | RenderDocument | ExportDocuments | BulkMarkAsRead | BulkAssignLabel | BulkExport | BulkDelete;
+export type TransmittedDocuments = ListTransmittedDocuments | GetTransmittedDocument | DeleteTransmittedDocument | DeleteAllTransmittedDocuments | GetInbox | MarkAsRead | DownloadPackage | DownloadPdf | AssignLabel | UnassignLabel | RenderDocument | ExportDocuments | BulkMarkAsRead | BulkAssignLabel | BulkExport | BulkDelete | RetryDelivery;
 
 const server = new Server();
 server.route("/", listDocumentsServer);
@@ -36,4 +37,5 @@ server.route("/", exportDocumentsServer);
 server.route("/", bulkMarkAsReadServer);
 server.route("/", bulkAssignLabelServer);
 server.route("/", bulkExportServer);
+server.route("/", retryDeliveryServer);
 export default server;

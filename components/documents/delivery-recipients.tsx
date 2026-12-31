@@ -1,6 +1,7 @@
 import { StatusPixel } from "@core/components/ui/status-pixel";
 import { useTranslation } from "@core/hooks/use-translation";
 import { cn } from "@core/lib/utils";
+import { currentDeliveries } from "@peppol/data/deliveries/model";
 import type { TransmittedDocumentWithoutBody } from "@peppol/data/transmitted-documents";
 import {
   getDeliveryFailureText,
@@ -35,7 +36,8 @@ export function getDocumentChannelLabel(
   t: ReturnType<typeof useTranslation>["t"]
 ): string | null {
   if (document.direction === "incoming") return "Peppol";
-  const deliveries = document.deliveries ?? [];
+  // A retry to an address is not another recipient.
+  const deliveries = currentDeliveries(document.deliveries ?? []);
   const peppol =
     deliveries.length > 0 ? deliveries.some((delivery) => delivery.channel === "peppol") : document.sentOverPeppol;
   const emails =
@@ -82,7 +84,8 @@ export function DeliveryRecipients({ document, className }: { document: Recipien
 }
 
 function getRecipients(document: RecipientsInput, t: ReturnType<typeof useTranslation>["t"]): Recipient[] {
-  const deliveries = document.deliveries ?? [];
+  // Where it stands with each address: the latest delivery to it. The timeline has the rest.
+  const deliveries = currentDeliveries(document.deliveries ?? []);
   if (deliveries.length > 0) {
     return deliveries.map((delivery) => {
       const status = getDocumentStatus({

@@ -70,13 +70,17 @@ export function documentOriginalPayloadKey(s3KeyPrefix: string): string {
   return `${s3KeyPrefix}.original`;
 }
 
+// The attachments a parsed document carries itself, empty when it has none.
+export function parsedAttachments(parsed: unknown): Attachment[] {
+  if (!parsed || typeof parsed !== "object" || !("attachments" in parsed)) {
+    return [];
+  }
+  return Array.isArray(parsed.attachments) ? parsed.attachments : [];
+}
+
 // Whether a parsed document carries any embedded attachments.
 export function parsedHasAttachments(parsed: unknown): boolean {
-  if (!parsed || typeof parsed !== "object" || !("attachments" in parsed)) {
-    return false;
-  }
-  const attachments = (parsed as { attachments?: unknown }).attachments;
-  return Array.isArray(attachments) && attachments.length > 0;
+  return parsedAttachments(parsed).length > 0;
 }
 
 // An offloaded payload must always have a stored prefix; this guards the invariant.
@@ -250,6 +254,7 @@ export async function resolveDocumentParsedWithAttachments<T>(
 
 type OffloadedDocumentLocator = {
   emailSourceKey?: string | null;
+  emailFilesKey?: string | null;
   xmlLocation: PayloadLocation;
   attachmentsLocation: PayloadLocation;
   originalPayloadLocation: PayloadLocation;
@@ -257,10 +262,17 @@ type OffloadedDocumentLocator = {
 };
 
 // Columns needed to compute the S3 keys of a document's offloaded payloads.
-export const emailSourceKey = sql<string | null>`${transmittedDocuments.emailFallback} #>> '{source,attachmentKey}'`;
+// The source of an email waits with its fallback, or stays with the email's content
+// when its files could not be made.
+export const emailSourceKey = sql<string | null>`coalesce(
+  ${transmittedDocuments.emailFallback} #>> '{source,attachmentKey}',
+  ${transmittedDocuments.emailContent} #>> '{preparation,source,attachmentKey}'
+)`;
+export const emailFilesKey = sql<string | null>`${transmittedDocuments.emailContent} #>> '{files,attachmentKey}'`;
 
 export const offloadedDocumentSelect = {
   emailSourceKey,
+  emailFilesKey,
   xmlLocation: transmittedDocuments.xmlLocation,
   attachmentsLocation: transmittedDocuments.attachmentsLocation,
   originalPayloadLocation: transmittedDocuments.originalPayloadLocation,
@@ -276,6 +288,7 @@ export function offloadedDocumentS3Prefixes(
   const prefixes: string[] = [];
   for (const doc of docs) {
     if (doc.emailSourceKey) prefixes.push(doc.emailSourceKey);
+    if (doc.emailFilesKey) prefixes.push(doc.emailFilesKey);
     if (!doc.s3KeyPrefix) continue;
     if (
       doc.xmlLocation === "s3" ||

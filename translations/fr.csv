@@ -1558,6 +1558,45 @@ Open verification,Ouvrir la vérification
 The company register does not list enterprise number {0} as an active company\, so we cannot check who represents it. A new company is listed from its start date: open this page again once it has started. If it has already started\, check that the enterprise number is correct.,Le registre des entreprises ne mentionne pas le numéro d'entreprise {0} comme entreprise active\, nous ne pouvons donc pas vérifier qui la représente. Une nouvelle entreprise y figure à partir de sa date de début : ouvrez à nouveau cette page une fois qu'elle a démarré. Si elle a déjà démarré\, vérifiez que le numéro d'entreprise est correct.
 Choose which companies' documents and settings can be accessed. Labels\, customers and suppliers are shared by the whole team\, so this choice doesn't limit them.,Choisissez les entreprises dont les documents et les paramètres sont accessibles. Les libellés\, les clients et les fournisseurs sont communs à toute l'équipe et ne sont pas limités par ce choix.
 Not restricted by the company selection,Non limitée par la sélection d'entreprises
+A later delivery to this address is still being checked,Une livraison ultérieure à cette adresse est encore en cours de vérification
+API key {0},Clé API {0}
+Again by email\, to the same address,À nouveau par e-mail\, à la même adresse
+Again over Peppol\, to the same recipient,À nouveau via Peppol\, au même destinataire
+Billed as a new transmission\, unless the mail service refuses it.,Facturé comme un nouvel envoi\, sauf si le service de messagerie le refuse.
+Billed as a new transmission\, unless the recipient's access point refuses it.,Facturé comme un nouvel envoi\, sauf si le point d'accès du destinataire le refuse.
+Earlier delivery,Livraison précédente
+Email retried by {0},E-mail relancé par {0}
+Email sent again,E-mail renvoyé
+Email {0} again?,Envoyer à nouveau l'e-mail à {0} ?
+It is unknown whether the earlier delivery arrived: the channel stopped answering.,On ne sait pas si la livraison précédente est arrivée : le canal ne répond plus.
+Last checked,Dernière vérification
+Let them know\, so it is not booked again.,Prévenez-les\, pour qu'il ne soit pas comptabilisé une seconde fois.
+Peppol retried by {0},Peppol relancé par {0}
+Recommand support,Support Recommand
+Retry anyway,Relancer quand même
+Retry becomes available when the access point reports back\, or after 3 days of checking.,La relance devient possible lorsque le point d'accès répond\, ou après 3 jours de vérification.
+Retry becomes available when the mail server reports back\, or after a day of checking.,La relance devient possible lorsque le serveur de messagerie répond\, ou après un jour de vérification.
+Retried by {0},Relancé par {0}
+Retry Peppol delivery · {0},Relancer la livraison Peppol · {0}
+Retry email delivery · {0},Relancer la livraison par e-mail · {0}
+Retry email,Relancer l'e-mail
+Send to {0} again?,Envoyer à nouveau à {0} ?
+Sent again over Peppol,Renvoyé via Peppol
+Something went wrong. Try again.,Une erreur s'est produite. Réessayez.
+Still being checked,Vérification en cours
+The earlier delivery failed\, so the recipient does not have this document yet.,La livraison précédente a échoué\, le destinataire n'a donc pas encore ce document.
+The retry was refused: {0},Le renvoi a été refusé : {0}
+They also have the document by email. Let them know\, so it is not booked again.,Ils ont aussi reçu le document par e-mail. Prévenez-les\, pour qu'il ne soit pas comptabilisé une seconde fois.
+They also have the document over Peppol. Let them know\, so it is not booked again.,Ils ont aussi reçu le document via Peppol. Prévenez-les\, pour qu'il ne soit pas comptabilisé une seconde fois.
+This document already arrived over Peppol. It is sent again over Peppol\, to the same recipient.,Ce document est déjà arrivé via Peppol. Il est renvoyé via Peppol\, au même destinataire.
+This email already arrived. Only the email is sent again; the other deliveries are left as they are.,Cet e-mail est déjà arrivé. Seul l'e-mail est renvoyé ; les autres livraisons restent inchangées.
+a team member,un membre de l'équipe
+an API key,une clé API
+no reason given,aucune raison indiquée
+{0} may receive this document twice,{0} pourrait recevoir ce document deux fois
+{0} will receive this document twice,{0} recevra ce document deux fois
+{0} will receive this email twice,{0} recevra cet e-mail deux fois
+This document was sent before its email's own subject\, text and attachments were kept\, so the email is sent again with the default ones.,Ce document a été envoyé avant que l'objet\, le texte et les pièces jointes propres de l'e-mail ne soient conservés\, l'e-mail est donc renvoyé avec ceux par défaut.
 Administrator,Administrateur
 Can do everything a role allows\, including deleting and billing.,Peut faire tout ce qu'un rôle permet\, y compris supprimer et gérer la facturation.
 Developer,Développeur

@@ -34,6 +34,7 @@ mock.module("@peppol/data/offload/storage", () => ({
   S3_OPERATION_TIMEOUT_MS: 60000,
   documentS3KeyPrefix: () => "prefix",
   uploadDocumentOriginalPayload: async () => "prefix",
+  parsedAttachments: () => [],
   parsedHasAttachments: () => false,
   resolveDocumentParsedWithAttachments: async () => null,
   resolveDocumentXml: async () => null,

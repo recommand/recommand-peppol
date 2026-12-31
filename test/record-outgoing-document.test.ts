@@ -154,6 +154,21 @@ describe("outgoing document recording", () => {
     expect(row.emailRecipients).toEqual([]);
   });
 
+  it("keeps the email's subject, body and reply-to with the document, for a retry of it", () => {
+    const build = (emailContent?: { subject?: string; replyTo?: string } | null) =>
+      buildOutgoingDocumentRow({
+        id: "doc_invoice",
+        teamId: "team_1",
+        company,
+        document: peppolDocument,
+        delivery: { ...peppolDelivery, emailContent },
+        storage,
+      }).emailContent;
+    expect(build({ subject: "Invoice 1", replyTo: "books@acme.example" })).toEqual({ subject: "Invoice 1", replyTo: "books@acme.example" });
+    expect(build({})).toEqual({});
+    expect(build()).toBeNull();
+  });
+
   it("bills a report exactly once, like a transmission", () => {
     const base = {
       teamId: "team_1",
@@ -264,6 +279,10 @@ describe("outgoing document deliveries", () => {
         failureProviderCode: null,
         provider: "recommand-ap1",
         providerTransactionId: "tx-1",
+        // Its own transport references, so a retry's can be told apart from the document's.
+        peppolMessageId: "msg-1",
+        peppolConversationId: "conv-1",
+        envelopeId: "env-1",
       },
     ]);
   });

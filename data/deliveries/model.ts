@@ -27,8 +27,24 @@ export type DeliveryRow = Pick<
   | "failureCategory"
   | "failureMessage"
   | "failureProviderCode"
+  | "provider"
   | "providerTransactionId"
->;
+  | "lastCheckedAt"
+  | "reconciliationEndedAt"
+  | "peppolMessageId"
+  | "peppolConversationId"
+  | "envelopeId"
+  | "receivedPeppolSignalMessage"
+  | "retryOfDeliveryId"
+  | "startedByUserId"
+  | "startedByApiKeyId"
+  | "startedBySupport"
+  | "createdAt"
+> & {
+  /** The member's email or the API key's name, for a retry; looked up with the row. */
+  startedByUserEmail?: string | null;
+  startedByApiKeyName?: string | null;
+};
 
 export type DeliveryFailure = {
   category: DeliveryFailureCategory;
@@ -46,6 +62,20 @@ export type DeliveryReferences = {
   messageId?: string | null;
 };
 
+/** Who started a retry. */
+export type DeliveryStarter =
+  | { type: "member"; name: string | null }
+  | { type: "apiKey"; name: string | null }
+  | { type: "support"; name: null };
+
+/**
+ * Why a delivery cannot be retried right now. `being_checked`: it is still pending
+ * and its channel is still asked whether it arrived, so a retry could overlap a
+ * transmission that is about to be confirmed. `retry_in_progress`: a later retry to
+ * the same address is still being checked.
+ */
+export type DeliveryNotRetryableReason = "being_checked" | "retry_in_progress";
+
 /** A delivery as the API and the dashboard see it. */
 export type DeliverySummary = {
   id: string;
@@ -55,6 +85,17 @@ export type DeliverySummary = {
   statusChangedAt: string;
   failure: DeliveryFailure | null;
   references: DeliveryReferences;
+  createdAt: string;
+  /** Whether the channel is still asked whether a pending delivery arrived. */
+  beingChecked: boolean;
+  /** When the channel was last asked about it, while it was pending. */
+  lastCheckedAt: string | null;
+  /** The delivery this one retried; null for a delivery of the document's own send. */
+  retryOfDeliveryId: string | null;
+  /** Who started this delivery when it is a retry; null otherwise. */
+  startedBy: DeliveryStarter | null;
+  retryable: boolean;
+  notRetryableReason: DeliveryNotRetryableReason | null;
 };
 
 /**
@@ -135,37 +176,154 @@ export function deliveryFailureOf(
   };
 }
 
+type PeppolReferenceFields = {
+  peppolMessageId?: string | null;
+  peppolConversationId?: string | null;
+  envelopeId?: string | null;
+};
+
 /**
- * The references a delivery is known by on its channel. A Peppol transmission's
- * live on the document, which records them for the transmission as a whole; an
+ * The references a delivery is known by on its channel. A Peppol delivery keeps
+ * those of its own transmission. One recorded before deliveries kept them is a
+ * delivery of the document's own send, whose references are the document's; a
+ * retry never falls back to them, because it was a transmission of its own. An
  * email delivery's is the message id the mail service gave that one message, which
  * the delivery itself keeps as its provider reference.
  */
 export function deliveryReferences(
   channel: DeliveryChannel,
-  document: {
-    peppolMessageId?: string | null;
-    peppolConversationId?: string | null;
-    envelopeId?: string | null;
-  },
-  delivery: { providerTransactionId?: string | null } = {}
+  document: PeppolReferenceFields,
+  delivery: PeppolReferenceFields & {
+    providerTransactionId?: string | null;
+    retryOfDeliveryId?: string | null;
+  } = {}
 ): DeliveryReferences {
   switch (channel) {
-    case "peppol":
+    case "peppol": {
+      const own = !!(delivery.peppolMessageId || delivery.envelopeId || delivery.retryOfDeliveryId);
+      const source = own ? delivery : document;
       return {
-        peppolMessageId: document.peppolMessageId ?? null,
-        peppolConversationId: document.peppolConversationId ?? null,
-        envelopeId: document.envelopeId ?? null,
+        peppolMessageId: source.peppolMessageId ?? null,
+        peppolConversationId: source.peppolConversationId ?? null,
+        envelopeId: source.envelopeId ?? null,
       };
+    }
     case "email":
       return { messageId: delivery.providerTransactionId ?? null };
   }
 }
 
+// --- Retrying a delivery -------------------------------------------------------
+
+/**
+ * How long the channel is asked whether a pending delivery arrived. The Peppol
+ * reconciliation stops after three days and records that it did; the mail service
+ * reports a message within minutes and nothing stops asking about it, so an email
+ * still pending after a day is taken to have an unknown outcome.
+ */
+export const DELIVERY_CHECK_WINDOW_MS: Record<DeliveryChannel, number> = {
+  peppol: 3 * 24 * 60 * 60 * 1000,
+  email: 24 * 60 * 60 * 1000,
+};
+
+type CheckFields = Pick<
+  DeliveryRow,
+  "channel" | "status" | "statusChangedAt" | "provider" | "providerTransactionId" | "reconciliationEndedAt"
+>;
+
+/**
+ * Whether the channel is still asked whether a pending delivery arrived: it is
+ * pending, the provider gave it a reference to ask about, asking has not stopped,
+ * and it is within its channel's window. A pending delivery that is no longer asked
+ * about has an unknown outcome.
+ */
+export function isDeliveryBeingChecked(delivery: CheckFields, now: Date = new Date()): boolean {
+  if (delivery.status !== "pending") return false;
+  if (delivery.reconciliationEndedAt) return false;
+  if (!delivery.provider || !delivery.providerTransactionId) return false;
+  return now.getTime() - delivery.statusChangedAt.getTime() < DELIVERY_CHECK_WINDOW_MS[delivery.channel];
+}
+
+type RetryFields = CheckFields & Pick<DeliveryRow, "id" | "address" | "createdAt">;
+
+function sameDestination(left: Pick<DeliveryRow, "channel" | "address">, right: Pick<DeliveryRow, "channel" | "address">) {
+  return left.channel === right.channel && left.address.trim().toLowerCase() === right.address.trim().toLowerCase();
+}
+
+function isLater(left: Pick<DeliveryRow, "id" | "createdAt">, right: Pick<DeliveryRow, "id" | "createdAt">) {
+  const byTime = left.createdAt.getTime() - right.createdAt.getTime();
+  return byTime !== 0 ? byTime > 0 : left.id > right.id;
+}
+
+/**
+ * Whether a delivery can be retried, among the deliveries of its document. A
+ * delivered, failed or unknown-outcome delivery can; one still being checked cannot,
+ * and neither can one with a later delivery to the same address that is still
+ * being checked, so two transmissions to one address never overlap.
+ */
+export function deliveryRetryability(
+  delivery: RetryFields,
+  siblings: readonly RetryFields[],
+  now: Date = new Date()
+): { retryable: true; reason: null } | { retryable: false; reason: DeliveryNotRetryableReason } {
+  if (isDeliveryBeingChecked(delivery, now)) {
+    return { retryable: false, reason: "being_checked" };
+  }
+  const laterInProgress = siblings.some(
+    (other) =>
+      other.id !== delivery.id &&
+      sameDestination(other, delivery) &&
+      isLater(other, delivery) &&
+      isDeliveryBeingChecked(other, now)
+  );
+  if (laterInProgress) {
+    return { retryable: false, reason: "retry_in_progress" };
+  }
+  return { retryable: true, reason: null };
+}
+
+/**
+ * The deliveries that say where a document stands with each address: the latest
+ * per channel and address. An earlier one, such as a failure that a retry
+ * replaced, stays in the history but no longer counts.
+ */
+export function currentDeliveries<T extends Pick<DeliverySummary, "id" | "channel" | "address" | "createdAt">>(
+  deliveries: readonly T[]
+): T[] {
+  const latest = new Map<string, T>();
+  for (const delivery of deliveries) {
+    const key = `${delivery.channel}:${delivery.address.trim().toLowerCase()}`;
+    const known = latest.get(key);
+    if (
+      !known ||
+      new Date(delivery.createdAt).getTime() > new Date(known.createdAt).getTime() ||
+      (new Date(delivery.createdAt).getTime() === new Date(known.createdAt).getTime() && delivery.id > known.id)
+    ) {
+      latest.set(key, delivery);
+    }
+  }
+  return deliveries.filter((delivery) => latest.get(`${delivery.channel}:${delivery.address.trim().toLowerCase()}`) === delivery);
+}
+
+export function deliveryStarterOf(
+  delivery: Pick<
+    DeliveryRow,
+    "retryOfDeliveryId" | "startedBySupport" | "startedByApiKeyId" | "startedByUserId" | "startedByUserEmail" | "startedByApiKeyName"
+  >
+): DeliveryStarter | null {
+  if (!delivery.retryOfDeliveryId) return null;
+  if (delivery.startedBySupport) return { type: "support", name: null };
+  if (delivery.startedByApiKeyId) return { type: "apiKey", name: delivery.startedByApiKeyName ?? null };
+  return { type: "member", name: delivery.startedByUserEmail ?? null };
+}
+
 export function toDeliverySummary(
   delivery: Omit<DeliveryRow, "transmittedDocumentId">,
-  document: Parameters<typeof deliveryReferences>[1]
+  document: Parameters<typeof deliveryReferences>[1],
+  siblings: readonly Omit<DeliveryRow, "transmittedDocumentId">[] = [delivery],
+  now: Date = new Date()
 ): DeliverySummary {
+  const retry = deliveryRetryability(delivery, siblings, now);
   return {
     id: delivery.id,
     channel: delivery.channel,
@@ -174,6 +332,13 @@ export function toDeliverySummary(
     statusChangedAt: delivery.statusChangedAt.toISOString(),
     failure: deliveryFailureOf(delivery),
     references: deliveryReferences(delivery.channel, document, delivery),
+    createdAt: delivery.createdAt.toISOString(),
+    beingChecked: isDeliveryBeingChecked(delivery, now),
+    lastCheckedAt: delivery.status === "pending" ? delivery.lastCheckedAt?.toISOString() ?? null : null,
+    retryOfDeliveryId: delivery.retryOfDeliveryId,
+    startedBy: deliveryStarterOf(delivery),
+    retryable: retry.retryable,
+    notRetryableReason: retry.reason,
   };
 }
 
@@ -195,13 +360,21 @@ export function attachDeliveries<
   },
 >(documents: T[], deliveries: DeliveryRow[]): WithDeliveries<T>[] {
   const byDocument = new Map<string, DeliverySummary[]>();
+  const rowsByDocument = new Map<string, DeliveryRow[]>();
   const documentsById = new Map(documents.map((document) => [document.id, document]));
   for (const delivery of deliveries) {
-    const document = documentsById.get(delivery.transmittedDocumentId);
-    if (!document) continue;
-    const list = byDocument.get(document.id) ?? [];
-    list.push(toDeliverySummary(delivery, document));
-    byDocument.set(document.id, list);
+    if (!documentsById.has(delivery.transmittedDocumentId)) continue;
+    const rows = rowsByDocument.get(delivery.transmittedDocumentId) ?? [];
+    rows.push(delivery);
+    rowsByDocument.set(delivery.transmittedDocumentId, rows);
+  }
+  const now = new Date();
+  for (const [documentId, rows] of rowsByDocument) {
+    const document = documentsById.get(documentId)!;
+    byDocument.set(
+      documentId,
+      rows.map((delivery) => toDeliverySummary(delivery, document, rows, now))
+    );
   }
   return documents.map((document) => {
     const list = byDocument.get(document.id) ?? [];

@@ -1,6 +1,6 @@
 import { documentDeliveries, labels, supportedDocumentTypeEnum, transmittedDocuments, transmittedDocumentLabels } from "@peppol/db/schema";
 import { db } from "@recommand/db";
-import { eq, and, or, sql, desc, asc, isNull, isNotNull, inArray, ilike, gte, lt, count, type SQL } from "drizzle-orm";
+import { eq, and, or, sql, desc, asc, exists, isNull, isNotNull, inArray, ilike, gte, lt, count, type SQL } from "drizzle-orm";
 import type { Label } from "@peppol/data/labels";
 import type { FrenchReportingStatusSummary } from "./fr-reporting-submissions";
 import type { DeliveryStatus, DeliverySummary } from "./deliveries/model";
@@ -37,7 +37,7 @@ export type TransmittedDocument = typeof transmittedDocuments.$inferSelect;
 export type InsertTransmittedDocument = typeof transmittedDocuments.$inferInsert;
 type TransmittedDocumentSearchField = "senderName" | "receiverName" | "documentNumber" | "searchText";
 type TransmittedDocumentLabel = Omit<Label, "teamId" | "createdAt" | "updatedAt">;
-type InternalProviderField = "accessPointProvider" | "smpProvider" | "apTransactionId" | "externalReferenceId" | "emailFallback";
+type InternalProviderField = "accessPointProvider" | "smpProvider" | "apTransactionId" | "externalReferenceId" | "emailFallback" | "emailContent";
 export type PublicTransmittedDocument = Omit<
   TransmittedDocument,
   TransmittedDocumentSearchField | InternalProviderField | "offloadClaimedAt"
@@ -366,7 +366,24 @@ async function buildTransmittedDocumentWhereClause(
     }
   }
   if (envelopeId !== undefined && envelopeId !== null) {
-    whereClause.push(eq(transmittedDocuments.envelopeId, envelopeId));
+    // A response refers to the envelope of the transmission it answers, which for a
+    // retried delivery is that delivery's own rather than the document's first.
+    whereClause.push(
+      or(
+        eq(transmittedDocuments.envelopeId, envelopeId),
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(documentDeliveries)
+            .where(
+              and(
+                eq(documentDeliveries.transmittedDocumentId, transmittedDocuments.id),
+                eq(documentDeliveries.envelopeId, envelopeId)
+              )
+            )
+        )
+      )!
+    );
   } else if (envelopeId === null) {
     whereClause.push(isNull(transmittedDocuments.envelopeId));
   }
@@ -386,6 +403,10 @@ async function buildTransmittedDocumentWhereClause(
     sql`exists (select 1 from ${documentDeliveries} where ${documentDeliveries.transmittedDocumentId} = ${transmittedDocuments.id} and ${documentDeliveries.status} = ${status})`;
   const hasDeliveryNotInStatus = (status: DeliveryStatus) =>
     sql`exists (select 1 from ${documentDeliveries} where ${documentDeliveries.transmittedDocumentId} = ${transmittedDocuments.id} and ${documentDeliveries.status} <> ${status})`;
+  // A failure counts while it is the latest delivery to its address: once a retry
+  // to the same address followed it, the document's standing there is the retry's,
+  // the same rule as currentDeliveries.
+  const hasCurrentFailedDelivery = sql`exists (select 1 from ${documentDeliveries} failed where failed.transmitted_document_id = ${transmittedDocuments.id} and failed.status = 'failed' and not exists (select 1 from ${documentDeliveries} later where later.transmitted_document_id = failed.transmitted_document_id and later.channel = failed.channel and lower(later.address) = lower(failed.address) and (later.created_at, later.id) > (failed.created_at, failed.id)))`;
   if (deliveryStatus === "delivered") {
     whereClause.push(hasDeliveryWithStatus("delivered"));
   } else if (deliveryStatus === "failed") {
@@ -394,14 +415,15 @@ async function buildTransmittedDocumentWhereClause(
     whereClause.push(hasDeliveryWithStatus("pending"), sql`not ${hasDeliveryWithStatus("delivered")}`);
   }
   if (deliveryFailed === true) {
-    whereClause.push(hasDeliveryWithStatus("failed"));
+    whereClause.push(hasCurrentFailedDelivery);
   } else if (deliveryFailed === false) {
-    whereClause.push(sql`not ${hasDeliveryWithStatus("failed")}`);
+    whereClause.push(sql`not ${hasCurrentFailedDelivery}`);
   }
   if (validation) {
     whereClause.push(sql`${transmittedDocuments.validation} ->> 'result' = ${validation}`);
   }
   if (outcome) {
+    const unknownOutcomeCutoff = new Date(Date.now() - UNKNOWN_OUTCOME_AFTER_MS);
     const hasNoDeliveries = sql`not exists (select 1 from ${documentDeliveries} where ${documentDeliveries.transmittedDocumentId} = ${transmittedDocuments.id})`;
     const wasHandedToChannel = or(
       eq(transmittedDocuments.sentOverPeppol, true),
@@ -413,7 +435,7 @@ async function buildTransmittedDocumentWhereClause(
     } else if (outcome === "delivered") {
       whereClause.push(
         or(
-          and(hasDeliveryWithStatus("delivered"), sql`not ${hasDeliveryWithStatus("failed")}`),
+          and(hasDeliveryWithStatus("delivered"), sql`not ${hasCurrentFailedDelivery}`),
           and(hasNoDeliveries, wasHandedToChannel)
         )!
       );
@@ -421,8 +443,10 @@ async function buildTransmittedDocumentWhereClause(
       whereClause.push(
         hasDeliveryWithStatus("pending"),
         sql`not ${hasDeliveryWithStatus("delivered")}`,
-        sql`not ${hasDeliveryWithStatus("failed")}`,
-        lt(transmittedDocuments.createdAt, new Date(Date.now() - UNKNOWN_OUTCOME_AFTER_MS))
+        sql`not ${hasCurrentFailedDelivery}`,
+        // Aged from the document, and from a retry since, as `getDocumentStatus` does.
+        lt(transmittedDocuments.createdAt, unknownOutcomeCutoff),
+        sql`not exists (select 1 from ${documentDeliveries} recent where recent.transmitted_document_id = ${transmittedDocuments.id} and recent.status = 'pending' and recent.created_at >= ${unknownOutcomeCutoff})`
       );
     }
   }

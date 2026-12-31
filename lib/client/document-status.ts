@@ -1,5 +1,9 @@
 import type { TranslationFunction } from "@core/lib/translations";
-import type { DeliveryFailureCategory, DeliverySummary } from "@peppol/data/deliveries/model";
+import {
+  currentDeliveries,
+  type DeliveryFailureCategory,
+  type DeliverySummary,
+} from "@peppol/data/deliveries/model";
 
 /**
  * Where a document stands, as the documents view shows it:
@@ -32,11 +36,18 @@ type StatusInput = {
 export function getDocumentStatus(document: StatusInput, now = Date.now()): DocumentStatus {
   if (document.direction === "incoming") return "received";
   const deliveries = document.deliveries ?? [];
-  if (deliveries.some((delivery) => delivery.status === "failed")) return "failed";
+  // A failure that a later retry to the same address replaced no longer counts.
+  const latest = currentDeliveries(deliveries);
+  if (latest.some((delivery) => delivery.status === "failed")) return "failed";
   if (document.deliveryStatus === "delivered") return "delivered";
   if (document.deliveryStatus === "pending") {
-    const age = now - new Date(document.createdAt).getTime();
-    return age > UNKNOWN_OUTCOME_AFTER_MS ? "unknown" : "sending";
+    // Counted from the latest transmission, so a retry starts its own wait.
+    const pending = latest.filter((delivery) => delivery.status === "pending");
+    const since = Math.max(
+      new Date(document.createdAt).getTime(),
+      ...pending.map((delivery) => new Date(delivery.createdAt).getTime())
+    );
+    return now - since > UNKNOWN_OUTCOME_AFTER_MS ? "unknown" : "sending";
   }
   if (deliveries.length === 0) {
     // Before deliveries were recorded, a send only succeeded once the channel

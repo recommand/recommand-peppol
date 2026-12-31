@@ -58,9 +58,11 @@ describe.skipIf(!testDatabaseUrl)("the documents view's tabs and order against P
       statuses: ("pending" | "delivered" | "failed")[],
       document: Partial<SeedDocument> = {}
     ) => {
-      await seedDocument(pool, { id, createdAt: new Date(now - 5 * HOUR), ...document });
+      const createdAt = document.createdAt ?? new Date(now - 5 * HOUR);
+      await seedDocument(pool, { id, ...document, createdAt });
+      // Delivered when the document was sent, as a send records them.
       for (const [index, status] of statuses.entries()) {
-        await seedDelivery(pool, { id: `dlv_${id}_${index}`, documentId: id, status });
+        await seedDelivery(pool, { id: `dlv_${id}_${index}`, documentId: id, status, createdAt });
       }
     };
     await seed("delivered", ["delivered"]);
@@ -68,6 +70,9 @@ describe.skipIf(!testDatabaseUrl)("the documents view's tabs and order against P
     await seed("failed", ["failed"]);
     await seed("pending_old", ["pending"]);
     await seed("pending_new", ["pending"], { createdAt: new Date(now - HOUR) });
+    // Unknown once, but retried an hour ago: sending again, under that tab and status alike.
+    await seed("pending_retried", ["pending"]);
+    await seedDelivery(pool, { id: "dlv_pending_retried_retry", documentId: "pending_retried", status: "pending", createdAt: new Date(now - HOUR) });
     await seed("sent_before_tracking", []);
     await seed("emailed_before_tracking", [], { sentOverPeppol: false, sentOverEmail: true });
     await seed("never_sent", [], { sentOverPeppol: false, sentOverEmail: false });
@@ -91,6 +96,7 @@ describe.skipIf(!testDatabaseUrl)("the documents view's tabs and order against P
       failed: "failed",
       pending_old: "unknown",
       pending_new: "sending",
+      pending_retried: "sending",
       sent_before_tracking: "delivered",
       emailed_before_tracking: "delivered",
       never_sent: "notSent",
