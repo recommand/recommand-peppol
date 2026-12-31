@@ -2,6 +2,7 @@ import { documentRenderContext } from "@peppol/utils/document-render-context";
 import { isHybridProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import { generateAndAttachRepositoryPdf, pdfAttachment, pdfFilename } from "@peppol/utils/pdf-attachment-helper";
+import { TEMPLATE_NOT_USED_WARNING } from "@peppol/utils/parsing/send-document";
 import { UserFacingError } from "@peppol/utils/util";
 import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-codecs/types";
@@ -35,6 +36,7 @@ async function addGeneratedPdf(
     documentToAttachTo,
     {
       customPdfFilename: input.pdfGeneration?.filename?.trim(),
+      template: input.pdfGeneration?.template,
     },
   );
 }
@@ -212,7 +214,9 @@ export async function prepareJsonDocument(options: {
       parsed,
     });
     const { pdf } = hybrid;
-    warnings = hybrid.warnings;
+    warnings = input.pdfGeneration?.template
+      ? [...hybrid.warnings, TEMPLATE_NOT_USED_WARNING]
+      : hybrid.warnings;
     const filename = input.pdfGeneration?.filename || layout?.filename || documentType.generateFilename(parsed);
     containerFilename = pdfFilename(filename);
     if (layout || input.pdfGeneration?.enabled) {

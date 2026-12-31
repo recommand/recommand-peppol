@@ -1761,3 +1761,15 @@ year,jaar
 Document language,Documenttaal
 {0} (team default),{0} (standaard van het team)
 Used for the PDF and the default email. Text you enter is not translated.,Gebruikt voor de pdf en de standaard-e-mail. Tekst die je zelf invult\, wordt niet vertaald.
+Custom template,Eigen sjabloon
+Used for this document only. Factur-X / ZUGFeRD PDFs keep the built-in layout.,Alleen gebruikt voor dit document. Factur-X- en ZUGFeRD-pdf's houden de standaardlay-out.
+How to write a template,Een sjabloon maken
+Drop an HTML file here to use your own layout,Sleep een HTML-bestand hierheen om je eigen lay-out te gebruiken
+Replace,Vervangen
+Remove template,Sjabloon verwijderen
+Choose an HTML file.,Kies een HTML-bestand.
+The template is empty.,Het sjabloon is leeg.
+The template is larger than {0} characters.,Het sjabloon is groter dan {0} tekens.
+The custom template was not used for the Factur-X / ZUGFeRD PDF.,Je eigen sjabloon is niet gebruikt voor de Factur-X- of ZUGFeRD-pdf.
+The PDF can't be made with this template.,De pdf kan niet worden gemaakt met dit sjabloon.
+Your custom template\, without page breaks. Updates as you type.,Je eigen sjabloon\, zonder pagina-einden. Wordt bijgewerkt terwijl je typt.

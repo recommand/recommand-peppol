@@ -7,12 +7,14 @@ import { useTranslation } from "@core/hooks/use-translation";
 import { cn } from "@core/lib/utils";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
 import { Maximize2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { ApiResponse } from "./document-form";
 import { DocumentSheet } from "./document-sheet";
 import { SyntaxHighlighter } from "./syntax-highlighter";
 
 type Mode = "request" | "preview";
+/** The document as HTML, in the built-in layout or a custom one, or why the custom template can't be used. */
+export type DocumentPreview = { html: string; isCustom: boolean } | { templateProblems: string[] };
 type View = "json" | "curl" | "javascript" | "python";
 
 interface ApiPanelProps {
@@ -20,7 +22,7 @@ interface ApiPanelProps {
   companyId: string;
   response: ApiResponse | null;
   /** The document rendered as the recipient would see it, when it can be. */
-  previewHtml?: string | null;
+  preview?: DocumentPreview | null;
   /** Whether the document can be previewed; raw XML cannot. */
   previewSupported?: boolean;
   /** Whether the user may see a preview; without it there is only the request. */
@@ -39,7 +41,7 @@ export function ApiPanel({
   formData,
   companyId,
   response,
-  previewHtml,
+  preview,
   previewSupported = true,
   canPreview = true,
   inline = false,
@@ -117,7 +119,7 @@ print(response.json())`,
     return (
       <PreviewPanel
         modeSwitch={modeSwitch}
-        html={previewSupported ? (previewHtml ?? null) : null}
+        preview={previewSupported ? (preview ?? null) : null}
         previewSupported={previewSupported}
         pdfAttached={!!formData.pdfGeneration?.enabled}
         inline={inline}
@@ -190,19 +192,21 @@ const modeTriggerClassName =
  */
 function PreviewPanel({
   modeSwitch,
-  html,
+  preview,
   previewSupported,
   pdfAttached,
   inline,
 }: {
   modeSwitch: ReactNode;
-  html: string | null;
+  preview: DocumentPreview | null;
   previewSupported: boolean;
   pdfAttached: boolean;
   inline: boolean;
 }) {
   const { t } = useTranslation();
   const [fullSize, setFullSize] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const rendered = preview && "html" in preview ? preview : null;
 
   return (
     <div
@@ -217,7 +221,7 @@ function PreviewPanel({
           variant="outline"
           size="sm"
           className="h-6.5! gap-1.5 px-2 text-micro font-medium has-[>svg]:px-2"
-          disabled={!html}
+          disabled={!rendered}
           onClick={() => setFullSize(true)}
         >
           <Maximize2 className="size-3" />
@@ -225,9 +229,18 @@ function PreviewPanel({
         </Button>
       </div>
 
-      {html ? (
+      {rendered ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-          <DocumentSheet html={html} title={t`Document preview`} />
+          <DocumentSheet {...rendered} title={t`Document preview`} />
+        </div>
+      ) : preview && "templateProblems" in preview ? (
+        <div role="alert" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-6 text-sm sm:px-6">
+          <p>{t`The PDF can't be made with this template.`}</p>
+          <ul className="flex list-disc flex-col gap-1 pl-4 break-words text-destructive">
+            {preview.templateProblems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
         </div>
       ) : (
         <p className="min-h-0 flex-1 px-4 pt-6 text-sm text-muted-foreground sm:px-6">
@@ -237,22 +250,29 @@ function PreviewPanel({
         </p>
       )}
 
-      {html && (
+      {rendered && (
         <p className="shrink-0 border-t px-4 py-3 text-micro text-muted-foreground sm:px-6">
-          {pdfAttached
+          {rendered.isCustom
+            ? t`Your custom template, without page breaks. Updates as you type.`
+            : pdfAttached
             ? t`Generated PDF, attached to the Peppol document. Updates as you type.`
             : t`The document as rendered; no PDF is attached. Updates as you type.`}
         </p>
       )}
 
-      <Dialog open={fullSize && !!html} onOpenChange={setFullSize}>
-        <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden bg-muted p-0 sm:max-w-4xl">
+      <Dialog open={fullSize && !!rendered} onOpenChange={setFullSize}>
+        {/* Focus starts on the dialog, not in the document's frame, which would keep Escape to itself. */}
+        <DialogContent
+          ref={dialogRef}
+          initialFocus={dialogRef}
+          className="flex max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden bg-muted p-0 sm:max-w-4xl"
+        >
           <DialogHeader className="shrink-0 border-b bg-background px-6 py-4 pr-14">
             <DialogTitle>{t`Document preview`}</DialogTitle>
           </DialogHeader>
-          {html && (
+          {rendered && (
             <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-              <DocumentSheet html={html} title={t`Document preview`} />
+              <DocumentSheet {...rendered} title={t`Document preview`} />
             </div>
           )}
         </DialogContent>

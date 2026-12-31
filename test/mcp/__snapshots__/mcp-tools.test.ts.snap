@@ -472,24 +472,6 @@ exports[`the MCP tools stay as models know them 1`] = `
           ],
           "type": "string",
         },
-        "PDFGeneration": {
-          "description": "Optionally generate a PDF of the document and include it as an embedded attachment (also included in email attachments when email sending is enabled). Not supported for message level responses, French Invoicing CDAR messages, or raw XML documents.",
-          "properties": {
-            "enabled": {
-              "default": false,
-              "description": "Whether to generate a PDF of the document and include it as an embedded attachment.",
-              "type": "boolean",
-            },
-            "filename": {
-              "description": "Optional filename to use for the generated PDF attachment. Defaults to a filename derived from the document number (e.g. invoice-001.pdf).",
-              "examples": [
-                "INV-2024-001.pdf",
-              ],
-              "type": "string",
-            },
-          },
-          "type": "object",
-        },
       },
       "properties": {
         "companyId": {
@@ -580,7 +562,21 @@ exports[`the MCP tools stay as models know them 1`] = `
           ],
         },
         "pdfGeneration": {
-          "$ref": "#/$defs/PDFGeneration",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Whether to generate a PDF of the document and include it as an embedded attachment.",
+              "type": "boolean",
+            },
+            "filename": {
+              "description": "Optional filename to use for the generated PDF attachment. Defaults to a filename derived from the document number (e.g. invoice-001.pdf).",
+              "examples": [
+                "INV-2024-001.pdf",
+              ],
+              "type": "string",
+            },
+          },
+          "type": "object",
         },
         "processId": {
           "description": "The Peppol process identifier. Leave it out to use the one the document type and recipient call for.",

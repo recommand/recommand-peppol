@@ -1761,3 +1761,15 @@ year,an
 Document language,Langue du document
 {0} (team default),{0} (langue de l'équipe)
 Used for the PDF and the default email. Text you enter is not translated.,Utilisée pour le PDF et l'e-mail par défaut. Le texte que vous saisissez n'est pas traduit.
+Custom template,Modèle personnalisé
+Used for this document only. Factur-X / ZUGFeRD PDFs keep the built-in layout.,Utilisé uniquement pour ce document. Les PDF Factur-X / ZUGFeRD conservent la mise en page standard.
+How to write a template,Créer un modèle
+Drop an HTML file here to use your own layout,Déposez un fichier HTML ici pour utiliser votre propre mise en page
+Replace,Remplacer
+Remove template,Supprimer le modèle
+Choose an HTML file.,Choisissez un fichier HTML.
+The template is empty.,Le modèle est vide.
+The template is larger than {0} characters.,Le modèle dépasse {0} caractères.
+The custom template was not used for the Factur-X / ZUGFeRD PDF.,Le modèle personnalisé n'a pas été utilisé pour le PDF Factur-X / ZUGFeRD.
+The PDF can't be made with this template.,Le PDF ne peut pas être créé avec ce modèle.
+Your custom template\, without page breaks. Updates as you type.,Votre modèle personnalisé\, sans sauts de page. Se met à jour pendant la saisie.

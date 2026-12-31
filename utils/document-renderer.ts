@@ -724,17 +724,20 @@ export function isRenderableDocumentType(type: StoredDocumentType): boolean {
 /**
  * Renders a billing document straight from its parsed form, for callers that
  * hold a document rather than a stored row (the type repository). The
- * entry points for a stored row are in stored-document-renderer.
+ * entry points for a stored row are in stored-document-renderer. A `template` replaces the
+ * built-in layout and is given the same data; one with anything in it that can't be rendered
+ * is refused with an `InvalidTemplateError`.
  */
 export async function renderBillingDocument<F extends "html" | "pdf">(
   parsed: ParsedBillingDocument,
-  options: { format: F; pdfa?: boolean },
+  options: { format: F; pdfa?: boolean; template?: string },
   context: DocumentTemplateContext,
 ): Promise<F extends "pdf" ? Buffer : string> {
+  const { template, ...format } = options;
   return renderTemplate(
-    BILLING_DOCUMENT_TEMPLATE,
+    template ?? BILLING_DOCUMENT_TEMPLATE,
     buildBillingTemplateData(parsed, context),
-    options,
+    { ...format, strict: template !== undefined },
   );
 }
 
@@ -903,12 +906,13 @@ export async function renderFranceB2BiReport<F extends "html" | "pdf">(
 async function renderTemplate<F extends "html" | "pdf">(
   template: string,
   data: object,
-  options: { format: F; pdfa?: boolean },
+  options: { format: F; pdfa?: boolean; strict?: boolean },
 ): Promise<F extends "pdf" ? Buffer : string> {
   const isPdf = options.format === "pdf";
   const rendered = await renderTailwindTemplate(template, data, {
     preview: !isPdf,
     pdfa: isPdf ? options.pdfa : undefined,
+    strict: options.strict,
   });
   return (isPdf ? rendered : rendered.toString()) as F extends "pdf"
     ? Buffer

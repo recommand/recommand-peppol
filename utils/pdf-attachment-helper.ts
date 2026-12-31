@@ -2,10 +2,12 @@ import { sanitizeAttachmentFilename } from "@peppol/utils/attachment-filenames";
 import { ensureFileExtension } from "@peppol/utils/document-filename";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
+import { InvalidTemplateError } from "@peppol/utils/tailwind-pdf";
 import type { AnyDocumentType, RenderContext } from "@peppol/utils/type-repository/document-types/types";
 
 type RepositoryPdfOptions = {
   customPdfFilename?: string;
+  template?: string;
 };
 
 export async function generateAndAttachRepositoryPdf(
@@ -20,8 +22,8 @@ export async function generateAndAttachRepositoryPdf(
   }
 
   const filename = ensureFileExtension(options.customPdfFilename || documentType.generateFilename(documentToRender), "pdf");
-  const pdf = await documentType.render(documentToRender, { format: "pdf" }, context);
-  const attachment = pdfAttachment(filename, Buffer.from(pdf));
+  const pdf = await renderPdfBytes(context, documentType, documentToRender, options.template);
+  const attachment = pdfAttachment(filename, pdf);
   return documentType.pdfGeneration.attachGeneratedPdf(documentToAttachTo, attachment);
 }
 
@@ -33,11 +35,16 @@ export async function renderPdfBytes(
   context: RenderContext,
   type: AnyDocumentType,
   document: unknown,
+  template?: string,
 ) {
   try {
-    const bytes = await type.render(document, { format: "pdf" }, context);
+    const bytes = await type.render(document, { format: "pdf", template }, context);
     return Buffer.from(bytes);
-  } catch {
+  } catch (error) {
+    if (template !== undefined && error instanceof InvalidTemplateError) {
+      throw new SendingFailure({ "pdfGeneration.template": error.problems }, 400);
+    }
+    console.error("Failed to render a PDF:", error);
     throw new SendingFailure("PDF rendering unavailable. Try again later.", 503);
   }
 }

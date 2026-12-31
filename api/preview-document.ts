@@ -17,6 +17,7 @@ import {
 } from "@peppol/utils/parsing/send-document";
 import { documentHtmlResponse } from "@peppol/utils/document-renderer";
 import { prepareJsonDocument } from "@peppol/utils/pipelines/sending/prepare-json-document";
+import { InvalidTemplateError } from "@peppol/utils/tailwind-pdf";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 import { Server, type Context } from "@recommand/lib/api";
 import { actionFailure } from "@recommand/lib/utils";
@@ -102,15 +103,23 @@ async function _previewDocumentImplementation(c: PreviewDocumentContext) {
       );
     }
 
+    // The layout the generated PDF would get, as HTML
+    const template = input.pdfGeneration?.enabled && documentType.pdfGeneration
+      ? input.pdfGeneration.template
+      : undefined;
+
     return documentHtmlResponse(
       c,
       await documentType.render(
         prepared.parsed,
-        { format: "html" },
+        { format: "html", template },
         await documentRenderContext(documentId, language),
       ),
     );
   } catch (error) {
+    if (error instanceof InvalidTemplateError) {
+      return c.json(actionFailure({ "pdfGeneration.template": error.problems }), 400);
+    }
     return c.json(
       actionFailure(
         error instanceof Error ? error.message : "Failed to render preview",

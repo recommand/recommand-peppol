@@ -22,6 +22,7 @@ import type { SendDocument } from "@peppol/utils/parsing/send-document";
 import {
   documentSendSchema,
   documentTypeSchema,
+  pdfGenerationSchema,
   sendDocumentBaseShape,
   sendDocumentSchema,
 } from "@peppol/utils/parsing/send-document";
@@ -226,7 +227,8 @@ registerTool({
         description: "Send the document by email too. Required, with `to`, when `recipient` is null.",
       }),
     language: sendDocumentBaseShape.language,
-    pdfGeneration: sendDocumentBaseShape.pdfGeneration,
+    // Without a template: a prepared send is stored until it's sent, and templates aren't kept
+    pdfGeneration: pdfGenerationSchema.omit({ template: true }).optional(),
     processId: sendDocumentBaseShape.processId.openapi({
       description: "The Peppol process identifier. Leave it out to use the one the document type and recipient call for.",
     }),

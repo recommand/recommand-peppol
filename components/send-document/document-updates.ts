@@ -127,6 +127,16 @@ export const releaseCompanyDetails = ({
   };
 };
 
+/** Changes the options of the generated PDF, and nothing once it's turned off. */
+export function updatePdfGeneration(
+  change: Partial<NonNullable<SendDocument["pdfGeneration"]>>
+): Updater<Partial<SendDocument>> {
+  return (prev) =>
+    prev.pdfGeneration?.enabled
+      ? { ...prev, pdfGeneration: { ...prev.pdfGeneration, ...change } }
+      : prev;
+}
+
 /** The request the form adds up to: what is sent, and what the API panel shows. */
 export function toSendPayload(form: Partial<SendDocument>): Partial<SendDocument> {
   return {

@@ -3,6 +3,7 @@ import type { Company } from "@peppol/data/companies";
 import { groupValidationErrors, validateXmlDocument } from "@peppol/data/validation/client";
 import { partyElectronicAddress } from "@peppol/utils/identifiers/electronic-address";
 import { pdfFilename } from "@peppol/utils/pdf-attachment-helper";
+import { TEMPLATE_NOT_USED_WARNING } from "@peppol/utils/parsing/send-document";
 import { ciiD22bEn16931Codec as cii } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
 import { facturXEn16931Codec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-en16931";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
@@ -37,6 +38,8 @@ export async function prepareHybridInvoice(options: {
   emailAddress?: string;
   filename?: string;
   language: DocumentLanguage;
+  /** Whether the request brought a layout of its own, which a hybrid invoice doesn't use. */
+  hasTemplate?: boolean;
 }) {
   const { documentId, language, senderAddress, recipientAddress, parsed: document } = options;
   const type = getDocumentType(options.type);
@@ -66,7 +69,7 @@ export async function prepareHybridInvoice(options: {
 
   const parsed = type.documentSchema.parse(facturXEn16931Codec.decode(xml));
   return async () => {
-    const { pdf, warnings } = await container.wrap({
+    const { pdf, warnings: layoutWarnings } = await container.wrap({
       xmlDocument: xml,
       layout,
       context: await documentRenderContext(documentId, language),
@@ -74,6 +77,7 @@ export async function prepareHybridInvoice(options: {
       parsed,
     });
 
+    const warnings = options.hasTemplate ? [...layoutWarnings, TEMPLATE_NOT_USED_WARNING] : layoutWarnings;
     const filename = pdfFilename(options.filename || layout?.filename || type.generateFilename(parsed));
     const prepared: PreparedDocument = {
       type: type.key,

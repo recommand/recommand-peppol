@@ -230,6 +230,7 @@ async function generatePdf(options: {
       type: input.documentType,
       parsed: hybridInvoiceSource(input, options.company),
       filename: input.pdfGeneration?.filename,
+      hasTemplate: !!input.pdfGeneration?.template,
     });
     return { bytes: pdf, filename, xml: prepared.xml, warnings, network: undefined };
   }
@@ -249,6 +250,7 @@ async function generatePdf(options: {
     await documentRenderContext(documentId, options.language),
     type,
     prepared.parsed,
+    input.pdfGeneration?.template,
   );
   const filename = pdfFilename(input.pdfGeneration?.filename || type.generateFilename(prepared.parsed));
   return { bytes, filename, xml: undefined, warnings: [], network: undefined };

@@ -108,6 +108,10 @@ export const prepareSend = async ({
     );
   }
 
+  if (input.pdfGeneration?.template && !input.pdfGeneration.enabled) {
+    invalidSelection("pdfGeneration.template", "Set pdfGeneration.enabled to true to send a PDF in this layout.");
+  }
+
   // A raw XML invoice or credit note names its own sender and receiver, which a
   // receiving access point may hold against the envelope. The sender it names decides
   // which of the company's identifiers it goes out under, and both are checked below.
@@ -162,6 +166,7 @@ export const prepareSend = async ({
     documentProfile: emailProfile,
     generatedPdfAttached: !!(emailFormat && input.pdfGeneration?.enabled),
     filename: emailFormat || hybridEmail ? input.pdfGeneration?.filename?.trim() : undefined,
+    hasTemplate: hybridEmail && !!input.pdfGeneration?.template,
   };
   const emailContext = {
     senderAddress, recipientAddress, documentId, type: input.documentType, emailAddress: input.email?.to[0], language,

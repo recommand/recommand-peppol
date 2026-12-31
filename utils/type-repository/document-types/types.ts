@@ -76,7 +76,12 @@ export type DocumentType<SendSchema extends z.ZodSchema, DocumentSchema extends 
   ) => z.output<SendSchema>;
   render: <F extends RenderFormat>(
     document: ParsedDocument<DocumentSchema>,
-    options: { format: F; pdfa?: boolean },
+    options: {
+      format: F;
+      pdfa?: boolean;
+      /** A layout to use instead of the built-in one, for the types with `pdfGeneration`. */
+      template?: string;
+    },
     context: RenderContext
   ) => Promise<RenderResult<F>>;
   generateFilename: (document: ParsedDocument<DocumentSchema>) => string;

@@ -73,6 +73,14 @@ export type SendDocumentRecording = {
 export const SEND_DOCUMENT_RECORDINGS_S3_ROOT =
   "peppol-send-document-recordings";
 
+/** The request without its PDF template, which is only used to render and never kept. */
+function withoutPdfTemplate(request: any): unknown {
+  if (request?.pdfGeneration && typeof request.pdfGeneration === "object") {
+    delete request.pdfGeneration.template;
+  }
+  return request;
+}
+
 export const captureSendDocumentRecording =
   createMiddleware<SendDocumentRecordingContext>(async (c, next) => {
     c.set("sendDocumentRecordingXml", null);
@@ -85,7 +93,7 @@ export const captureSendDocumentRecording =
 
     let request: unknown;
     try {
-      request = structuredClone(await c.req.json());
+      request = withoutPdfTemplate(structuredClone(await c.req.json()));
     } catch {
       // A body that is not JSON is the request validator's to refuse, with a 400.
       // There is no send to record.

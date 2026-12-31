@@ -10,6 +10,7 @@ import {
   releaseCompanyDetails,
   setDocumentField,
   updateFormDocument,
+  updatePdfGeneration,
   type Updater,
 } from "../components/send-document/document-updates";
 
@@ -208,5 +209,27 @@ describe("send-document updates", () => {
         "failed"
       );
     });
+  });
+});
+
+describe("the options of the generated PDF", () => {
+  it("keep each other when one changes", () => {
+    const form = formState({ pdfGeneration: { enabled: true, filename: "invoice.pdf" } });
+    form.dispatch(updatePdfGeneration({ template: "<p>{{documentNumber}}</p>" }));
+    form.dispatch(updatePdfGeneration({ filename: "INV-1.pdf" }));
+    expect(form.get().pdfGeneration).toEqual({
+      enabled: true,
+      filename: "INV-1.pdf",
+      template: "<p>{{documentNumber}}</p>",
+    });
+
+    form.dispatch(updatePdfGeneration({ template: undefined }));
+    expect(JSON.parse(JSON.stringify(form.get().pdfGeneration))).toEqual({ enabled: true, filename: "INV-1.pdf" });
+  });
+
+  it("stay away once the PDF is turned off", () => {
+    const form = formState({ pdfGeneration: undefined });
+    form.dispatch(updatePdfGeneration({ template: "<p></p>" }));
+    expect(form.get().pdfGeneration).toBeUndefined();
   });
 });

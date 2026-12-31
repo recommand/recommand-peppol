@@ -22,9 +22,10 @@ import type { GenerateDocument } from "@peppol/api/generate-document";
 import { LanguageSelector, useTeamDocumentLanguage } from "./language-selector";
 import { languageOptionLabel } from "@core/lib/languages";
 import type { DocumentLanguage } from "@peppol/utils/document-language";
+import { TemplateField } from "./template-field";
 import { ProfileSelector, type OutputChoice } from "./profile-selector";
 import { getDocumentProfilesFor, getDocumentProfile, isHybridProfile, type DocumentProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
-import { DocumentType } from "@peppol/utils/parsing/send-document";
+import { DocumentType, TEMPLATE_NOT_USED_WARNING } from "@peppol/utils/parsing/send-document";
 import { downloadFilename } from "@peppol/utils/attachment-filenames";
 import { InvoiceForm } from "./invoice-form";
 import { CreditNoteForm } from "./credit-note-form";
@@ -50,6 +51,7 @@ import {
   setDocumentField,
   toSendPayload,
   updateFormDocument,
+  updatePdfGeneration,
   type DocumentDraft,
   type Updater,
 } from "./document-updates";
@@ -198,11 +200,7 @@ export function DocumentForm({
       return;
     }
     lastAutoPdfFilenameRef.current = auto;
-    onFormChange((prev) =>
-      prev.pdfGeneration?.enabled
-        ? { ...prev, pdfGeneration: { enabled: true, filename: auto } }
-        : prev
-    );
+    onFormChange(updatePdfGeneration({ filename: auto }));
   }, [
     formData,
     formData.documentType,
@@ -360,14 +358,7 @@ export function DocumentForm({
   };
 
   const handlePdfFilenameChange = (filename: string) => {
-    const nextFilename = filename.trim().length > 0 ? filename : undefined;
-    onFormChange((prev) => ({
-      ...prev,
-      pdfGeneration: {
-        enabled: true,
-        ...(nextFilename ? { filename: nextFilename } : {}),
-      },
-    }));
+    onFormChange(updatePdfGeneration({ filename: filename.trim() ? filename : undefined }));
   };
 
   const [isValidating, setIsValidating] = useState(false);
@@ -633,6 +624,11 @@ export function DocumentForm({
     }
   }, [billingType, availableProfiles, payload.recipient, payload.documentProfile, payload.email, downloadChoice]);
 
+  const layoutWarning = (warnings: string) =>
+    warnings.includes(TEMPLATE_NOT_USED_WARNING)
+      ? t`The custom template was not used for the Factur-X / ZUGFeRD PDF.`
+      : t`The supplied PDF could not be used. The generated layout was used instead.`;
+
   const generateFile = async (choice: OutputChoice, download: boolean) => {
     if (!billingType || !selectedCompanyId) return false;
     const profile = choice && choice !== "pdf" ? getDocumentProfile(choice) : undefined;
@@ -655,7 +651,7 @@ export function DocumentForm({
     }
     if (!response.headers.get("content-type")?.startsWith(pdf ? "application/pdf" : "application/xml")) throw new Error();
     if (response.headers.get("X-Recommand-Warning")) {
-      const warning = t`The supplied PDF could not be used. The generated layout was used instead.`;
+      const warning = layoutWarning(response.headers.get("X-Recommand-Warning") ?? "");
       if (download && !window.confirm(warning + " " + t`Download the replacement?`)) return false;
       if (!download) toast.warning(warning);
     }
@@ -797,7 +793,7 @@ export function DocumentForm({
           </div>
         );
         if (json.warnings?.length) {
-          toast.warning(t`The supplied PDF could not be used. The generated layout was used instead.`);
+          toast.warning(layoutWarning(json.warnings.join(" ")));
         }
         onSent(json.id ?? null);
       }
@@ -842,6 +838,8 @@ export function DocumentForm({
       pdfFilename={formData.pdfGeneration?.filename ?? ""}
       pdfFilenamePlaceholder={getAutoPdfFilename() ?? "document.pdf"}
       onPdfFilenameChange={handlePdfFilenameChange}
+      template={formData.pdfGeneration?.template}
+      onTemplateChange={(template) => onFormChange(updatePdfGeneration({ template }))}
     />
   );
 
@@ -1107,6 +1105,8 @@ function AttachmentsSection({
   pdfFilename,
   pdfFilenamePlaceholder,
   onPdfFilenameChange,
+  template,
+  onTemplateChange,
 }: {
   attachments: Attachment[];
   onChange: (update: Updater<Attachment[]>) => void;
@@ -1115,6 +1115,8 @@ function AttachmentsSection({
   pdfFilename: string;
   pdfFilenamePlaceholder: string;
   onPdfFilenameChange: (filename: string) => void;
+  template: string | undefined;
+  onTemplateChange: (template: string | undefined) => void;
 }) {
   const { t } = useTranslation();
   const summary =
@@ -1160,6 +1162,7 @@ function AttachmentsSection({
           />
         </FormField>
       )}
+      {pdfEnabled && <TemplateField template={template} onChange={onTemplateChange} />}
       <AttachmentsEditor attachments={attachments} onChange={onChange} />
     </FormSection>
   );
