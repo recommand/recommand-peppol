@@ -38,6 +38,80 @@ export type SendAs4Response = {
 // point took the document.
 const REFUSED_STATUSES = new Set([400, 401, 403, 404, 405, 413, 415, 422, 429]);
 
+// An ebMS error the receiving access point answered with, as the access point reports
+// it in `as4ResponseErrors`.
+type As4ResponseError = {
+  errorCode?: string;
+  severity?: string;
+  category?: string;
+  shortDescription?: string;
+  description?: string;
+  errorDetails?: string;
+};
+
+// A receiving access point can list every rule a document breaks; the sender gets the
+// start of that list.
+const MAX_FAILURE_MESSAGE_LENGTH = 2000;
+
+function collapseWhitespace(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function truncate(text: string): string {
+  return text.length > MAX_FAILURE_MESSAGE_LENGTH
+    ? `${text.slice(0, MAX_FAILURE_MESSAGE_LENGTH - 1)}…`
+    : text;
+}
+
+function describeAs4Error(error: As4ResponseError): string {
+  const code = [error.errorCode, error.shortDescription && `(${error.shortDescription})`]
+    .filter(Boolean)
+    .join(" ");
+  const detail = error.errorDetails || error.description;
+  return collapseWhitespace([code, detail].filter(Boolean).join(": ")) || "unspecified error";
+}
+
+/**
+ * Why a send the access point answered failed, in words for the sender, and whether
+ * the failure says for certain that the document was not delivered.
+ *
+ * The access point reports what the receiving access point answered as the ebMS errors
+ * it received back, not as an exception, so those are read first. An error of severity
+ * `failure` means the receiving access point did not process the message: the document
+ * was refused rather than possibly delivered. An error in the `Content` category is the
+ * document breaking one of the receiver's rules. Without such errors the access point's
+ * exception, or else its result code, is all there is to tell.
+ */
+function describeFailedSend(result: {
+  as4ResponseErrors?: As4ResponseError[];
+  sendingException?: { message?: string };
+  sendingResult?: string;
+}): { exception?: NonNullable<SendAs4Response["sendingException"]>; refused: boolean } {
+  const errors = Array.isArray(result.as4ResponseErrors) ? result.as4ResponseErrors : [];
+  if (errors.length > 0) {
+    const refused = errors.some((error) => error.severity?.toLowerCase() === "failure");
+    const described = errors.map(describeAs4Error).join("; ");
+    if (!refused) {
+      return {
+        exception: { message: truncate(`The receiving access point answered with: ${described}`) },
+        refused,
+      };
+    }
+    return {
+      exception: {
+        message: truncate(`The receiving access point refused the document: ${described}`),
+        category: errors.some((error) => error.category?.toLowerCase() === "content")
+          ? "validation"
+          : "recipient_rejected",
+      },
+      refused,
+    };
+  }
+  const message = result.sendingException?.message
+    || (result.sendingResult && `The access point reported ${result.sendingResult}.`);
+  return { exception: message ? { message: truncate(collapseWhitespace(message)) } : undefined, refused: false };
+}
+
 export async function sendAs4(options: {
   senderId: string;
   receiverId: string;
@@ -71,25 +145,30 @@ export async function sendAs4(options: {
     });
 
     if (!result.ok) {
+      console.error(
+        `Access point answered HTTP ${result.status}:`,
+        (await result.text().catch(() => "")).slice(0, 2000),
+      );
       return {
         ok: false,
         peppolMessageId: null,
         peppolConversationId: null,
         receivedPeppolSignalMessage: null,
         sbdhInstanceIdentifier: null,
+        sendingException: { message: `The access point answered HTTP ${result.status}.` },
         ...(REFUSED_STATUSES.has(result.status) ? {} : { outcomeUnknown: true as const }),
       }
     }
 
     const resultJson = await result.json();
+    const failure = resultJson.overallSuccess ? null : describeFailedSend(resultJson);
 
     return {
       ok: resultJson.overallSuccess,
-      sendingException: resultJson.sendingException,
-      // A failed send it answered is reported the same way whether it was refused or
-      // timed out waiting for the receiving access point's receipt, so it may have
-      // been delivered
-      ...(resultJson.overallSuccess ? {} : { outcomeUnknown: true as const }),
+      ...(failure?.exception ? { sendingException: failure.exception } : {}),
+      // Unless the receiving access point refused it, a failed send it answered may
+      // have timed out waiting for the receipt after the document was delivered
+      ...(failure && !failure.refused ? { outcomeUnknown: true as const } : {}),
       peppolMessageId: resultJson.as4MessageId ?? null,
       peppolConversationId: resultJson.as4ConversationId ?? null,
       receivedPeppolSignalMessage: resultJson.as4ReceivedSignalMsg ?? null,
@@ -104,6 +183,7 @@ export async function sendAs4(options: {
       peppolConversationId: null,
       receivedPeppolSignalMessage: null,
       sbdhInstanceIdentifier: null,
+      sendingException: { message: "The access point could not be reached, or its answer could not be read." },
       outcomeUnknown: true,
     }
   }
