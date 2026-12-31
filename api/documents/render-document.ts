@@ -22,7 +22,7 @@ const server = new Server();
 
 const renderDocumentRouteDescription = describeRoute({
   operationId: "renderDocument",
-  description: "Render a stored document as a human-readable page. Ask for `html` to embed the preview in your own interface, or `pdf` to hand the recipient something to file or print. The rendering is generated from the document's contents, so it is a readable presentation of the data rather than the sender's own layout; a document the sender attached a PDF to carries that PDF as an attachment instead. Document types that have no rendering, and documents whose contents could not be parsed, fail with a 500.",
+  description: "Render a stored document as a human-readable page. Ask for `html` to embed the preview in your own interface, or `pdf` to hand the recipient something to file or print. The rendering is generated from the document's contents in the built-in layout, so it is a readable presentation of the data rather than the sender's own layout; a document the sender attached a PDF to carries that PDF as an attachment instead. A document sent with `pdfGeneration` keeps the PDF that was generated then: `pdf` returns it, in the custom template it was sent with if there was one, while `html` always uses the built-in layout. Its labels, code names, dates and amounts are in `language`. Document types that have no rendering, and documents whose contents could not be parsed, fail with a 500.",
   summary: "Render Document Preview",
   tags: ["Documents"],
   responses: {
@@ -79,17 +79,22 @@ const renderDocumentQuerySchema = z.object({
   language: renderLanguageSchema,
 });
 
+const renderDocumentQuerySchemaWithLayout = renderDocumentQuerySchema.extend({
+  // What the preview shows, also for a document that keeps the PDF generated when it was sent
+  layout: z.enum(["built-in"]).optional(),
+});
+
 type RenderDocumentContext = Context<
   AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext,
   string,
   {
     in: {
       param: z.input<typeof renderDocumentParamSchemaWithTeamId>;
-      query: z.input<typeof renderDocumentQuerySchema>;
+      query: z.input<typeof renderDocumentQuerySchemaWithLayout>;
     };
     out: {
       param: z.infer<typeof renderDocumentParamSchemaWithTeamId>;
-      query: z.infer<typeof renderDocumentQuerySchema>;
+      query: z.infer<typeof renderDocumentQuerySchemaWithLayout>;
     };
   }
 >;
@@ -112,14 +117,14 @@ const _renderDocument = server.get(
   requirePermission("exchange.documents.read", { company: documentCompany }),
   describeRoute({ hide: true }),
   zodValidator("param", renderDocumentParamSchemaWithTeamId),
-  zodValidator("query", renderDocumentQuerySchema),
+  zodValidator("query", renderDocumentQuerySchemaWithLayout),
   _renderDocumentImplementation,
 );
 
 async function _renderDocumentImplementation(c: RenderDocumentContext) {
   try {
     const { documentId, type } = c.req.valid("param");
-    const { language } = c.req.valid("query");
+    const { language, layout } = c.req.valid("query");
     const document = await getTransmittedDocument(c.var.team.id, documentId);
 
     if (!document) {
@@ -130,7 +135,7 @@ async function _renderDocumentImplementation(c: RenderDocumentContext) {
       const html = await renderDocumentHtml(document, { language });
       return documentHtmlResponse(c, html);
     } else if (type === "pdf") {
-      const pdf = await renderDocumentPdf(document, { language });
+      const pdf = await renderDocumentPdf(document, { language, builtInLayout: layout === "built-in" });
       c.header("Content-Type", "application/pdf");
       c.header("Content-Disposition", `attachment; filename="${documentId}.pdf"`);
       return c.body(new Uint8Array(pdf));

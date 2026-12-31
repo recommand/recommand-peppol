@@ -88,6 +88,7 @@ const publicTransmittedDocumentSelect = {
   parsed: transmittedDocuments.parsed,
   validation: transmittedDocuments.validation,
   language: transmittedDocuments.language,
+  generatedPdfAttachment: transmittedDocuments.generatedPdfAttachment,
   peppolMessageId: transmittedDocuments.peppolMessageId,
   peppolConversationId: transmittedDocuments.peppolConversationId,
   receivedPeppolSignalMessage: transmittedDocuments.receivedPeppolSignalMessage,
@@ -289,6 +290,7 @@ const listTransmittedDocumentSelect = {
   s3KeyPrefix: transmittedDocuments.s3KeyPrefix,
   validation: transmittedDocuments.validation,
   language: transmittedDocuments.language,
+  generatedPdfAttachment: transmittedDocuments.generatedPdfAttachment,
   peppolMessageId: transmittedDocuments.peppolMessageId,
   peppolConversationId: transmittedDocuments.peppolConversationId,
   receivedPeppolSignalMessage: transmittedDocuments.receivedPeppolSignalMessage,
@@ -456,6 +458,7 @@ type ListedDocumentRow = {
   s3KeyPrefix: string | null;
   validation: TransmittedDocument["validation"];
   language: TransmittedDocument["language"];
+  generatedPdfAttachment: TransmittedDocument["generatedPdfAttachment"];
   peppolMessageId: string | null;
   peppolConversationId: string | null;
   receivedPeppolSignalMessage: string | null;
@@ -801,6 +804,7 @@ export async function getInbox(
       emailRecipients: transmittedDocuments.emailRecipients,
       validation: transmittedDocuments.validation,
       language: transmittedDocuments.language,
+      generatedPdfAttachment: transmittedDocuments.generatedPdfAttachment,
       peppolMessageId: transmittedDocuments.peppolMessageId,
       peppolConversationId: transmittedDocuments.peppolConversationId,
       receivedPeppolSignalMessage: transmittedDocuments.receivedPeppolSignalMessage,

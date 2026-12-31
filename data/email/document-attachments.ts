@@ -37,6 +37,11 @@ export function extractDocumentAttachments(
   );
 }
 
+/** `attachments` without the one that is the same file as `other`, for an email that carries both. */
+export function withoutCopyOf(attachments: Attachment[], other: Pick<Attachment, "Content"> | null): Attachment[] {
+  return other ? attachments.filter(({ Content }) => Content !== other.Content) : attachments;
+}
+
 /**
  * The name of the document's XML in an email. The base comes from the
  * document number, which the sender chooses.

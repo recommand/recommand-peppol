@@ -36,7 +36,7 @@ export const pdfGenerationModeSchema = z
     .enum(["never", "always", "when_no_pdf_attachment"])
     .openapi({
         description:
-            "When a download package includes a generated PDF: `never`, `always`, or `when_no_pdf_attachment` to add one only when the document carries no PDF of its own.",
+            "When a download package includes a generated PDF: `never`, `always`, or `when_no_pdf_attachment` to add one only when the document carries no PDF of its own. For a document sent with `pdfGeneration`, it is the PDF that was generated then, and `always` holds it once, as `auto-generated.pdf`.",
         examples: ["never"],
         ref: "PDFGenerationMode",
     });
@@ -239,6 +239,10 @@ export const transmittedDocumentResponse = z.object({
     language: z.string().nullable().openapi({
         description: "The language the document was sent in: the one its generated PDF and email use, and the one it renders in unless you ask for another. Null for incoming documents, filed reports and documents sent before this was recorded, which render in the team's language.",
         examples: ["nl"],
+    }),
+    generatedPdfAttachment: z.number().int().nullable().openapi({
+        description: "The position in `parsed.attachments`, from 0, of the PDF that was generated when the document was sent. Downloads and PDF renderings return that PDF. Null when none was generated, and for documents sent before this was recorded.",
+        examples: [0],
     }),
     sentOverPeppol: z.boolean().openapi({
         description: "Whether the document was handed over to the Peppol network. False for a document that was only delivered by email. Whether it reached the recipient is what `deliveryStatus` and `deliveries` say.",

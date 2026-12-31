@@ -261,6 +261,7 @@ export const prepareSend = async ({
   const immediateEmail = emailOnly ?? (input.email && prepareBeforeDispatch ? await prepareEmail() : undefined);
   if (!recipientAddress && emailFormat === "pdf" && immediateEmail?.attachmentOverride) {
     prepared.parsed = { ...prepared.parsed, attachments: immediateEmail.attachmentOverride };
+    prepared.generatedPdf ??= immediateEmail.generatedPdf;
   }
 
   return {

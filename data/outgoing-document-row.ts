@@ -82,6 +82,8 @@ export type OutgoingDocumentPayload = {
   validation?: ValidationResponse;
   /** The language it was rendered and emailed in. Absent for a document we did not write, or filed as data. */
   language?: DocumentLanguage;
+  /** The position among the attachments of the PDF generated for it, when one was. */
+  generatedPdfAttachment?: number | null;
 };
 
 export type OutgoingDocumentStorage = {
@@ -185,6 +187,7 @@ export function buildOutgoingDocumentRow(options: {
     parsed: document.parsed,
     validation: document.validation,
     language: document.language ?? null,
+    generatedPdfAttachment: document.generatedPdfAttachment ?? null,
     ...counterparties,
     documentNumber,
     searchText,

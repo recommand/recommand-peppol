@@ -16,7 +16,7 @@ export async function generateAndAttachRepositoryPdf(
   documentToRender: any,
   documentToAttachTo: any,
   options: RepositoryPdfOptions = {},
-): Promise<any> {
+): Promise<{ document: any; pdf: Buffer }> {
   if (!documentType.pdfGeneration) {
     throw new Error(`PDF generation is not supported for ${documentType.key}.`);
   }
@@ -24,7 +24,7 @@ export async function generateAndAttachRepositoryPdf(
   const filename = ensureFileExtension(options.customPdfFilename || documentType.generateFilename(documentToRender), "pdf");
   const pdf = await renderPdfBytes(context, documentType, documentToRender, options.template);
   const attachment = pdfAttachment(filename, pdf);
-  return documentType.pdfGeneration.attachGeneratedPdf(documentToAttachTo, attachment);
+  return { document: documentType.pdfGeneration.attachGeneratedPdf(documentToAttachTo, attachment), pdf };
 }
 
 export function pdfFilename(name: string) {

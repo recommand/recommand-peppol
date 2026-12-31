@@ -32,25 +32,30 @@ export async function resolveDocumentLanguage(options: {
 }
 
 /**
- * How a stored document of which only the id is at hand is rendered: in which language.
+ * How a stored document of which only the id is at hand is rendered: in which language, and which of its
+ * attachments is the PDF generated when it was sent, if one was.
  */
 export async function resolveStoredRendering(
   documentId: string,
-): Promise<{ language: DocumentLanguage }> {
+): Promise<{ language: DocumentLanguage; generatedPdfAttachment: number | null }> {
   try {
     const [document] = await db
       .select({
         stored: transmittedDocuments.language,
+        generatedPdfAttachment: transmittedDocuments.generatedPdfAttachment,
         teamId: transmittedDocuments.teamId,
       })
       .from(transmittedDocuments)
       .where(eq(transmittedDocuments.id, documentId))
       .limit(1);
     if (document) {
-      return { language: await resolveDocumentLanguage(document) };
+      return {
+        language: await resolveDocumentLanguage(document),
+        generatedPdfAttachment: document.generatedPdfAttachment,
+      };
     }
   } catch (error) {
     console.error(`Failed to resolve how document ${documentId} is rendered:`, error);
   }
-  return { language: DEFAULT_DOCUMENT_LANGUAGE };
+  return { language: DEFAULT_DOCUMENT_LANGUAGE, generatedPdfAttachment: null };
 }

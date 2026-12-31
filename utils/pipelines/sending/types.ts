@@ -34,6 +34,8 @@ export type PreparedDocument = {
   body: BodyInit;
   contentType: string;
   originalPayload: { content: Buffer; containerFormat: "pdf" } | null;
+  /** The PDF generated for the document, when one of its attachments is. */
+  generatedPdf?: Buffer;
   /** The file name for the container, when the document travels in one. */
   containerFilename?: string;
   /**

@@ -16,7 +16,7 @@ const server = new Server();
 
 const downloadPackageRouteDescription = describeRoute({
     operationId: "downloadPackage",
-    description: "Download everything stored for one document as a zip: `document.json` with its metadata and parsed contents, `document.xml` with the document as it went over the network, the original payload it was sent as when there was one, and one file per binary attachment. Attachments get safe, unique file names in the zip; their original names, chosen by the sender, stay in `document.json`. Never use those as a path. Use `generatePdf` to add a rendered `auto-generated.pdf`, either always or only when the document carries no PDF attachment of its own. The response is `application/zip`, not JSON.",
+    description: "Download everything stored for one document as a zip: `document.json` with its metadata and parsed contents, `document.xml` with the document as it went over the network, the original payload it was sent as when there was one, and one file per binary attachment. Attachments get safe, unique file names in the zip; their original names, chosen by the sender, stay in `document.json`. Never use those as a path. Use `generatePdf` to add an `auto-generated.pdf`, either always or only when the document carries no PDF attachment of its own: the PDF generated when the document was sent, or else a new rendering. The response is `application/zip`, not JSON.",
     summary: "Download Document Package",
     tags: ["Documents"],
     responses: {

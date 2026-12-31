@@ -13,6 +13,7 @@ import type { PublicTransmittedDocumentWithLabels } from "@peppol/data/transmitt
 import { createAttachmentFilenameAllocator, extensionForMimeCode, sanitizeAttachmentFilename } from "@peppol/utils/attachment-filenames";
 import { canRenderStoredDocument, renderDocumentPdf } from "@peppol/utils/stored-document-renderer";
 import { addDocumentAttachments, type PdfGenerationMode } from "@peppol/utils/document-archive-files";
+import { generatedPdfAttachment } from "@peppol/utils/generated-pdf";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 
@@ -132,14 +133,15 @@ const invoiceMatch = (text: string, number: string | null): "contains" | "exact"
 
 const onlyOne = (matches: IndexedAttachment[]) => (matches.length === 1 ? matches[0] : undefined);
 
-/** How the attached PDF was picked: named or described as the invoice, the only PDF attached, or the first of several. */
-export type PdfMatch = "first" | "named" | "only";
+/** How the attached PDF was picked: generated from the document when it was sent, named or described as the invoice, the only PDF attached, or the first of several. */
+export type PdfMatch = "first" | "generated" | "named" | "only";
 
 export type InvoicePdfAttachment = IndexedAttachment & { match: PdfMatch };
 
 /**
  * The attached PDF to serve as the invoice or credit note: the sender's own PDF is the invoice as it was
- * issued, so one is served whenever there is one. In this order: the first PDF whose description or file
+ * issued, so one is served whenever there is one. In this order: the PDF we generated when the document was
+ * sent; the first PDF whose description or file
  * name calls it the invoice exactly, or whose file name is the document number, or the only one whose
  * reference ID is, since some senders give every attachment the document number as its ID; the only PDF
  * whose description or file name holds the word for it among others, since annexes are described that way
@@ -149,9 +151,14 @@ export type InvoicePdfAttachment = IndexedAttachment & { match: PdfMatch };
  * attached, and the PDF is rendered from the document's data instead.
  */
 export const invoicePdfAttachment = (
-  document: Pick<PublicTransmittedDocumentWithLabels, "parsed" | "type">,
+  document: Pick<PublicTransmittedDocumentWithLabels, "generatedPdfAttachment" | "language" | "parsed" | "type">,
   attachments: Attachment[]
 ): InvoicePdfAttachment | null => {
+  const generated = generatedPdfAttachment(document, attachments);
+  if (generated) {
+    return { ...generated, match: "generated" };
+  }
+
   const pdfs = attachments.map((attachment, index) => ({ attachment, index })).filter(({ attachment }) => isPdf(attachment));
   if (pdfs.length === 0) {
     return null;
@@ -213,7 +220,8 @@ export const documentDownloadName = (document: Pick<PublicTransmittedDocumentWit
 };
 
 /**
- * A document's PDF as one file to download: the PDF its sender attached; when the sender attached several,
+ * A document's PDF as one file to download: the PDF generated when it was sent, or a new rendering when that
+ * one isn't in the `language` asked for; else the PDF its sender attached; when the sender attached several,
  * all of them in a zip, as none of them is certain to be the invoice; and when none is attached, a rendering
  * of the document. Null when no PDF is attached and the document's type has no rendering or its contents
  * couldn't be read. The file is named by `documentDownloadName`.
@@ -224,8 +232,12 @@ export async function documentPdfDownload(
 ): Promise<DocumentFile | null> {
   signal?.throwIfAborted();
   const name = documentDownloadName(document);
-  const pdfs = (await resolveDocumentAttachments(document, { signal })).filter(isPdf);
+  const attachments = await resolveDocumentAttachments(document, { signal });
   signal?.throwIfAborted();
+  const generated = generatedPdfAttachment(document, attachments);
+  const pdfs = generated
+    ? [generatedPdfAttachment(document, attachments, language)?.attachment].filter((pdf) => pdf !== undefined)
+    : attachments.filter(isPdf);
 
   if (pdfs.length === 1) {
     return {

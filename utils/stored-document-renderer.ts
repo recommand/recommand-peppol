@@ -2,6 +2,7 @@ import { documentRenderContext } from "@peppol/utils/document-render-context";
 import { resolveDocumentLanguage } from "@peppol/data/document-language";
 import type { PublicTransmittedDocument } from "@peppol/data/transmitted-documents";
 import type { DocumentLanguage } from "@peppol/utils/document-language";
+import { storedGeneratedPdf } from "@peppol/utils/generated-pdf";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
 
 /**
@@ -67,12 +68,17 @@ export async function renderDocumentHtml(
   return renderStoredDocument(document, { format: "html", language: options.language });
 }
 
-/** The same as `renderDocumentHtml`, as a PDF. */
+/**
+ * A stored row as a PDF: the one generated when it was sent, or else a new rendering, as
+ * `renderDocumentHtml` makes. It is also rendered anew in a `language` the generated one isn't in, and
+ * for `builtInLayout`, since the generated one can have a layout of the sender's own.
+ */
 export async function renderDocumentPdf(
   document: PublicTransmittedDocument,
-  options: { pdfa?: boolean; language?: DocumentLanguage } = {},
+  options: { pdfa?: boolean; language?: DocumentLanguage; builtInLayout?: boolean } = {},
 ): Promise<Buffer> {
-  return renderStoredDocument(document, {
+  const generated = options.pdfa || options.builtInLayout ? null : await storedGeneratedPdf(document, options.language);
+  return generated ?? renderStoredDocument(document, {
     format: "pdf",
     language: options.language,
     pdfa: options.pdfa,

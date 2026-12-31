@@ -27,6 +27,7 @@ import { isParticipantUnregistered } from "@peppol/data/recipient";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
 import { recordSendDocumentDelivery } from "@peppol/utils/metrics";
+import { attachmentIndexOfPdf } from "@peppol/utils/generated-pdf";
 import { UserFacingError } from "@peppol/utils/util";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
 import { SendingFailure } from "./errors";
@@ -232,6 +233,9 @@ export async function sendingPipeline(c: SendingContext) {
         xml: xmlDocument,
         validation,
         language,
+        generatedPdfAttachment: prepared.generatedPdf
+          ? attachmentIndexOfPdf(prepared.parsed.attachments, prepared.generatedPdf)
+          : null,
       },
       delivery: {
         kind: "peppol",

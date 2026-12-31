@@ -554,6 +554,9 @@ export const transmittedDocuments = pgTable(
     // received or filed document, and for one sent before this was kept: those render in
     // the team's language (see data/document-language).
     language: text("language"),
+    // The position among parsed.attachments of the PDF we generated when the document was
+    // sent, which later downloads return instead of rendering it again. Null when none was.
+    generatedPdfAttachment: integer("generated_pdf_attachment"),
 
     senderName: text("sender_name"),
     receiverName: text("receiver_name"),

@@ -35,6 +35,8 @@ type EmailAttachments = {
   hybrid?: Awaited<ReturnType<typeof buildHybridInvoice>>;
   structured?: { xml: string; parsed: ParsedDocument };
   attachmentOverride?: Attachment[];
+  /** The PDF rendered for the email, when none was attached to the document. */
+  generatedPdf?: Buffer;
 };
 
 export async function planEmailAttachments(
@@ -89,7 +91,7 @@ export async function planEmailAttachments(
     for (let i = 1; names.has(name.toLowerCase()); i++) {
       name = requested.slice(0, -4) + "-" + i + ".pdf";
     }
-    return { attachmentOverride: [pdfAttachment(name, bytes), ...attachments] };
+    return { attachmentOverride: [pdfAttachment(name, bytes), ...attachments], generatedPdf: bytes };
   };
 }
 
