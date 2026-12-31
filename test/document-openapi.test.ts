@@ -104,6 +104,18 @@ test("a response publishes the enums the API may add to as open, while a request
   );
 });
 
+test("parse publishes the code of an upload error as open", async () => {
+  const { default: parse } = await import("../api/parse-document");
+  const { components } = await generateSpecs(parse);
+
+  expect(components?.schemas?.FileTooLargeErrorResponse?.properties?.code).toEqual({
+    anyOf: [{ enum: ["file_too_large"], type: "string" }, { type: "string" }],
+  });
+  expect(components?.schemas?.InvalidUploadErrorResponse?.properties?.code).toEqual({
+    anyOf: [{ enum: ["invalid_upload"], type: "string" }, { type: "string" }],
+  });
+});
+
 test("send leaves the profile out of raw XML, which keeps its doc type id", async () => {
   const { default: api } = await import("../api/send-document");
   const { components } = await generateSpecs(api);
