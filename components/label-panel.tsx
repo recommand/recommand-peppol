@@ -23,11 +23,15 @@ type LabelPanelProps = {
   label: Label | null;
   defaultColorHex: string;
   documentCount: number | undefined;
-  rules: LabelRuleUsage[];
+  /** The rules that use the label, or null for who may not see the rules. */
+  rules: LabelRuleUsage[] | null;
+  showsDocumentCount: boolean;
+  /** Whether the user can change the label; without it the panel only shows it. */
+  canEdit: boolean;
   onClose: () => void;
   onSave: (data: LabelFormData) => Promise<boolean>;
-  /** Deletes the label; throws when it is not deleted. */
-  onDelete: () => Promise<void>;
+  /** Deletes the label; throws when it is not deleted. Left out for who can't. */
+  onDelete?: () => Promise<void>;
   /** Reports whether the form has unsaved changes, so the page can ask before they are lost. */
   onDirtyChange?: (isDirty: boolean) => void;
 };
@@ -40,7 +44,9 @@ export function LabelPanel({
   label,
   defaultColorHex,
   documentCount,
+  showsDocumentCount,
   rules,
+  canEdit,
   onClose,
   onSave,
   onDelete,
@@ -131,20 +137,23 @@ export function LabelPanel({
       }
       onClose={onClose}
       footer={
-        <>
-          <Button type="submit" form="label-panel-form" size="sm" disabled={!canSave}>
-            {isSaving && <Spinner aria-hidden />}
-            {label ? t`Save` : t`Create label`}
-          </Button>
-          {!label && (
-            <Button variant="outline" size="sm" onClick={onClose}>
-              {t`Cancel`}
+        canEdit && (
+          <>
+            <Button type="submit" form="label-panel-form" size="sm" disabled={!canSave}>
+              {isSaving && <Spinner aria-hidden />}
+              {label ? t`Save` : t`Create label`}
             </Button>
-          )}
-        </>
+            {!label && (
+              <Button variant="outline" size="sm" onClick={onClose}>
+                {t`Cancel`}
+              </Button>
+            )}
+          </>
+        )
       }
       footerEnd={
-        label && (
+        label &&
+        onDelete && (
           <ConfirmDialog
             title={t`Delete label`}
             description={t`The label is removed from every document and supplier it is on. This cannot be undone.`}
@@ -159,8 +168,10 @@ export function LabelPanel({
         )
       }
     >
-      <form id="label-panel-form" onSubmit={handleSubmit} className="flex flex-col gap-6">
-        <LabelForm value={value} onChange={setValue} focusName={!label} />
+      <form id="label-panel-form" onSubmit={handleSubmit}>
+        <fieldset className="flex min-w-0 flex-col gap-6" disabled={!canEdit}>
+          <LabelForm value={value} onChange={setValue} focusName={!label} />
+        </fieldset>
       </form>
 
       {label && (
@@ -171,32 +182,36 @@ export function LabelPanel({
             <p className="text-xs text-muted-foreground">{t`DELETE on the same path removes it again.`}</p>
           </DetailSection>
 
-          <DetailSection title={t`Used by`}>
-            <DetailList>
-              <DetailItem label={t`Documents`}>
-                {documentCount === undefined ? "—" : formatNumber(documentCount, language)}
-              </DetailItem>
-              {rules.length === 0 ? (
-                <DetailItem label={t`Rules`}>
-                  <Link to="/webhooks" className="text-muted-foreground hover:text-foreground hover:underline">
-                    {t`None`}
-                  </Link>
-                </DetailItem>
-              ) : (
-                rules.map((rule) => {
-                  const event = ruleEvent(rule.eventType);
-                  return (
-                    <DetailItem key={rule.id} label={t`Rule`}>
-                      <Link to={`/webhooks/${rule.id}`} className="hover:underline">
-                        {event ? `${rule.name} · ${event}` : rule.name}
-                      </Link>
-                      {!rule.enabled && <span className="text-muted-foreground"> · {t`disabled`}</span>}
-                    </DetailItem>
-                  );
-                })
-              )}
-            </DetailList>
-          </DetailSection>
+          {(showsDocumentCount || rules !== null) && (
+            <DetailSection title={t`Used by`}>
+              <DetailList>
+                {showsDocumentCount && (
+                  <DetailItem label={t`Documents`}>
+                    {documentCount === undefined ? "—" : formatNumber(documentCount, language)}
+                  </DetailItem>
+                )}
+                {rules === null ? null : rules.length === 0 ? (
+                  <DetailItem label={t`Rules`}>
+                    <Link to="/webhooks" className="text-muted-foreground hover:text-foreground hover:underline">
+                      {t`None`}
+                    </Link>
+                  </DetailItem>
+                ) : (
+                  rules.map((rule) => {
+                    const event = ruleEvent(rule.eventType);
+                    return (
+                      <DetailItem key={rule.id} label={t`Rule`}>
+                        <Link to={`/webhooks/${rule.id}`} className="hover:underline">
+                          {event ? `${rule.name} · ${event}` : rule.name}
+                        </Link>
+                        {!rule.enabled && <span className="text-muted-foreground"> · {t`disabled`}</span>}
+                      </DetailItem>
+                    );
+                  })
+                )}
+              </DetailList>
+            </DetailSection>
+          )}
         </>
       )}
     </SidePanel>

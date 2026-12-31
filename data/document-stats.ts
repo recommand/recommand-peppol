@@ -113,9 +113,8 @@ export async function getDocumentStats(
     .where(
       and(
         eq(transmittedDocuments.teamId, teamId),
-        companyIds && companyIds.length > 0
-          ? inArray(transmittedDocuments.companyId, companyIds)
-          : undefined,
+        // An empty list is a credential that reaches no company, which counts nothing, not the whole team
+        companyIds ? inArray(transmittedDocuments.companyId, companyIds) : undefined,
         gte(transmittedDocuments.createdAt, previousPeriod.from),
         lt(transmittedDocuments.createdAt, to)
       )

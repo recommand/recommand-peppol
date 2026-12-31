@@ -1,4 +1,4 @@
-import { requireDocumentAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { requireDocumentAccess, requirePermission, reachableCompanyIds } from "@peppol/utils/auth-middleware";
 import { requireTeamAccess, type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { audit } from "@core/lib/audit";
 import { deleteTransmittedDocuments } from "@peppol/data/transmitted-documents";
@@ -37,14 +37,14 @@ const _bulkDelete = server.delete(
   "/:teamId/documents/bulk-delete",
   requireTeamAccess(),
   requireDocumentAccess(),
-  requirePermission("exchange.documents.delete"),
+  requirePermission("exchange.documents.delete", { company: "filtered" }),
   describeRoute({ hide: true }),
   zodValidator("param", bulkDeleteParamSchema),
   zodValidator("json", bulkDeleteJsonBodySchema),
   async (c: BulkDeleteContext) => {
     try {
       const { documentIds } = c.req.valid("json");
-      await deleteTransmittedDocuments(c.var.team.id, documentIds);
+      await deleteTransmittedDocuments(c.var.team.id, documentIds, reachableCompanyIds(c) ?? undefined);
       await audit(c, {
         action: "delete",
         subsystem: "peppol.documents",

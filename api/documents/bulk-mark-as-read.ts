@@ -1,6 +1,6 @@
 import { type AuthenticatedTeamContext, type AuthenticatedUserContext } from "@core/lib/auth-middleware";
 import { markDocumentsAsRead } from "@peppol/data/transmitted-documents";
-import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, reachableCompanyIds } from "@peppol/utils/auth-middleware";
 import { Server, type Context } from "@recommand/lib/api";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { actionFailure, actionSuccess } from "@recommand/lib/utils";
@@ -37,14 +37,14 @@ const _bulkMarkAsRead = server.post(
   "/:teamId/documents/bulk-mark-as-read",
   requireIntegrationSupportedTeamAccess(),
   requireDocumentAccess(),
-  requirePermission("exchange.documents.mark_as_read"),
+  requirePermission("exchange.documents.mark_as_read", { company: "filtered" }),
   describeRoute({ hide: true }),
   zodValidator("param", bulkMarkAsReadParamSchema),
   zodValidator("json", bulkMarkAsReadJsonBodySchema),
   async (c: BulkMarkAsReadContext) => {
     try {
       const { documentIds, read = true } = c.req.valid("json");
-      await markDocumentsAsRead(c.var.team.id, documentIds, read);
+      await markDocumentsAsRead(c.var.team.id, documentIds, read, reachableCompanyIds(c) ?? undefined);
       return c.json(actionSuccess());
     } catch (error) {
       if (error instanceof Error && error.message === "Document not found") {

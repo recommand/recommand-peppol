@@ -1,4 +1,5 @@
 import type { RulesApi } from "@core/api/rules";
+import { useHasPermission } from "@core/hooks/user";
 import { rc } from "@recommand/lib/client";
 import { useEffect, useState } from "react";
 
@@ -18,14 +19,21 @@ export type WebhookHealth = { webhooks: number; failing: FailingWebhook[] };
 
 /**
  * Whether the team's webhooks reach their endpoints. They belong to the team, so
- * no company filter applies. Null while loading or when it could not be loaded.
+ * no company filter applies. Null while loading or when it could not be loaded,
+ * and for who may not see the team's rules.
  */
 export function useWebhookHealth(teamId: string): { health: WebhookHealth | null; isLoading: boolean } {
   const [health, setHealth] = useState<WebhookHealth | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const canRead = useHasPermission("core.rules.read");
 
   useEffect(() => {
     if (!teamId) return;
+    if (!canRead) {
+      setHealth(null);
+      setIsLoading(false);
+      return;
+    }
     let cancelled = false;
     setIsLoading(true);
     (async () => {
@@ -42,7 +50,7 @@ export function useWebhookHealth(teamId: string): { health: WebhookHealth | null
     return () => {
       cancelled = true;
     };
-  }, [teamId]);
+  }, [teamId, canRead]);
 
   return { health, isLoading };
 }

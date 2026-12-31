@@ -9,7 +9,7 @@ import { describeRoute } from "hono-openapi";
 import { pdfGenerationModeSchema } from "./shared";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
 import { describeErrorResponse } from "@core/lib/api-docs";
-import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, documentCompany } from "@peppol/utils/auth-middleware";
 import { buildDocumentPackage } from "@peppol/utils/document-files";
 
 const server = new Server();
@@ -67,7 +67,7 @@ const _downloadPackageMinimal = server.get(
     "/documents/:documentId/download-package",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: documentCompany }),
     downloadPackageRouteDescription,
     zodValidator("param", downloadPackageParamSchema),
     zodValidator("query", downloadPackageQuerySchema),
@@ -78,7 +78,7 @@ const _downloadPackage = server.get(
     "/:teamId/documents/:documentId/downloadPackage",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: documentCompany }),
     describeRoute({hide: true}),
     zodValidator("param", downloadPackageParamSchemaWithTeamId),
     zodValidator("query", downloadPackageQuerySchema),

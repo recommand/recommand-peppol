@@ -7,9 +7,11 @@ import { useTranslation } from "@core/hooks/use-translation";
 export default function CapabilitiesConfiguration({
     integration,
     onChange,
+    isReadOnly = false,
 }: {
     integration: Integration;
     onChange: (integration: Integration) => void;
+    isReadOnly?: boolean;
 }) {
     const { t } = useTranslation();
     const manifest = integration.manifest as IntegrationManifest;
@@ -69,7 +71,7 @@ export default function CapabilitiesConfiguration({
                         <Checkbox
                             id={capability.event}
                             checked={isEnabled || isRequired && !isEnabled}
-                            disabled={isRequired}
+                            disabled={isRequired || isReadOnly}
                             onCheckedChange={(checked) =>
                                 handleCapabilityToggle(capability.event, checked === true)
                             }

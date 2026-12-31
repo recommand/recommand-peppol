@@ -75,7 +75,8 @@ export async function assignLabelToDocument(
 export async function assignLabelToDocuments(
   teamId: string,
   documentIds: string[],
-  labelId: string
+  labelId: string,
+  companyIds?: string[]
 ): Promise<void> {
   const uniqueDocumentIds = [...new Set(documentIds)];
 
@@ -92,7 +93,14 @@ export async function assignLabelToDocuments(
       receiverId: transmittedDocuments.receiverId,
     })
     .from(transmittedDocuments)
-    .where(and(eq(transmittedDocuments.teamId, teamId), inArray(transmittedDocuments.id, uniqueDocumentIds)));
+    .where(
+      and(
+        eq(transmittedDocuments.teamId, teamId),
+        inArray(transmittedDocuments.id, uniqueDocumentIds),
+        // A document of a company the credential doesn't reach counts as not found
+        ...(companyIds ? [inArray(transmittedDocuments.companyId, companyIds)] : [])
+      )
+    );
 
   if (teamDocuments.length !== uniqueDocumentIds.length) {
     throw new UserFacingError("Document not found");
@@ -218,7 +226,8 @@ export async function unassignLabelFromDocument(
 export async function unassignLabelFromDocuments(
   teamId: string,
   documentIds: string[],
-  labelId: string
+  labelId: string,
+  companyIds?: string[]
 ): Promise<void> {
   const uniqueDocumentIds = [...new Set(documentIds)];
 
@@ -235,7 +244,14 @@ export async function unassignLabelFromDocuments(
       receiverId: transmittedDocuments.receiverId,
     })
     .from(transmittedDocuments)
-    .where(and(eq(transmittedDocuments.teamId, teamId), inArray(transmittedDocuments.id, uniqueDocumentIds)));
+    .where(
+      and(
+        eq(transmittedDocuments.teamId, teamId),
+        inArray(transmittedDocuments.id, uniqueDocumentIds),
+        // A document of a company the credential doesn't reach counts as not found
+        ...(companyIds ? [inArray(transmittedDocuments.companyId, companyIds)] : [])
+      )
+    );
 
   if (teamDocuments.length !== uniqueDocumentIds.length) {
     throw new UserFacingError("Document not found");

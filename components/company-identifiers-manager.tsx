@@ -1,3 +1,4 @@
+import { usePermissionChecker } from "@core/hooks/user";
 import { useState, useEffect } from "react";
 import { Button } from "@core/components/ui/button";
 import { Input } from "@core/components/ui/input";
@@ -64,6 +65,8 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
     const { t } = useTranslation();
     const { format } = useDateFormat();
     const schemeName = useSchemeName();
+    const hasPermission = usePermissionChecker();
+    const canWrite = hasPermission("exchange.identifiers.write");
     const [identifiers, setIdentifiers] = useState<CompanyIdentifier[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isAdding, setIsAdding] = useState(false);
@@ -85,7 +88,7 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
     const [playground, setPlayground] = useState<PlaygroundType | null | undefined>(undefined);
     // A restricted scheme list means a partner SMP publishes this company, and partner SMPs have no migration keys.
     // A playground off the test network registers nothing, so there is nothing to take over either.
-    const canMigrate = !restricted && playground !== undefined && shouldInteractWithPeppolNetwork({ isPlayground: playground?.isPlayground, useTestNetwork: playground?.useTestNetwork });
+    const canMigrate = hasPermission("exchange.identifiers.migrate") && !restricted && playground !== undefined && shouldInteractWithPeppolNetwork({ isPlayground: playground?.isPlayground, useTestNetwork: playground?.useTestNetwork });
     // A new identifier is never ours yet; an existing one only needs a key while the company is not published.
     const canMigrateExisting = canMigrate && !publishedOnSmp;
 
@@ -528,35 +531,39 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
                                         <ArrowRightLeft />
                                     </Button>
                                 )}
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    onClick={() => startEdit(identifier)}
-                                    aria-label={t`Edit ${peppolId}`}
-                                    title={t`Edit`}
-                                >
-                                    <Pencil />
-                                </Button>
-                                <ConfirmDialog
-                                    title={t`Delete Peppol ID`}
-                                    description={
-                                        isSmpRecipient
-                                            ? t`${peppolId} is removed from the Peppol registration of this company in the SMP. Documents sent to it no longer reach the company through Recommand.`
-                                            : t`${peppolId} is removed from this company.`
-                                    }
-                                    confirmButtonText={t`Delete Peppol ID`}
-                                    onConfirm={() => handleDelete(identifier.id)}
-                                    trigger={
-                                        <Button
-                                            variant="ghost-destructive"
-                                            size="icon-sm"
-                                            aria-label={t`Delete ${peppolId}`}
-                                            title={t`Delete`}
-                                        >
-                                            <Trash2 />
-                                        </Button>
-                                    }
-                                />
+                                {canWrite && (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        onClick={() => startEdit(identifier)}
+                                        aria-label={t`Edit ${peppolId}`}
+                                        title={t`Edit`}
+                                    >
+                                        <Pencil />
+                                    </Button>
+                                )}
+                                {hasPermission("exchange.identifiers.delete") && (
+                                    <ConfirmDialog
+                                        title={t`Delete Peppol ID`}
+                                        description={
+                                            isSmpRecipient
+                                                ? t`${peppolId} is removed from the Peppol registration of this company in the SMP. Documents sent to it no longer reach the company through Recommand.`
+                                                : t`${peppolId} is removed from this company.`
+                                        }
+                                        confirmButtonText={t`Delete Peppol ID`}
+                                        onConfirm={() => handleDelete(identifier.id)}
+                                        trigger={
+                                            <Button
+                                                variant="ghost-destructive"
+                                                size="icon-sm"
+                                                aria-label={t`Delete ${peppolId}`}
+                                                title={t`Delete`}
+                                            >
+                                                <Trash2 />
+                                            </Button>
+                                        }
+                                    />
+                                )}
                             </div>
                         </div>
                     </InlineListItem>
@@ -565,7 +572,7 @@ export function CompanyIdentifiersManager({ teamId, companyId, isSmpRecipient = 
         </InlineList>
     );
 
-    const addButton = !isAdding && (
+    const addButton = canWrite && !isAdding && (
         <Button variant="outline" size="sm" onClick={startAdd} disabled={isLoading}>
             {t`Add Peppol ID`}
         </Button>

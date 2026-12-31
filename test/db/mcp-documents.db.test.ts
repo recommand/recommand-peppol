@@ -75,8 +75,6 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
         ('usr_member', $1, 'exchange.documents.write'), ('usr_member', $1, 'exchange.labels.read')`,
       [TEAM_ID]
     );
-    await pool.query(`INSERT INTO oauth_clients (id, kind, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
-      ('dcr_app', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none')`);
     await pool.query(`INSERT INTO teams (id, name) VALUES ('team_other', 'Other team')`);
     await pool.query(`INSERT INTO peppol_labels (id, team_id, name, color_hex) VALUES
       ('lbl_paid', $1, 'Paid', '#00aa00'), ('lbl_disputed', $1, 'Disputed', '#aa0000'), ('lbl_other', 'team_other', 'Other', '#000000')`, [
@@ -102,9 +100,15 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
     const { findClient } = await import("@core/data/oauth-clients");
     const { createGrant } = await import("@core/data/oauth-grants");
     const { issueTokens } = await import("@core/data/oauth-tokens");
-    const client = (await findClient("dcr_app"))!;
+    // Each grant goes to an app of its own, since consenting again to an app replaces what it was granted before
     authorize = async (permissionIds: string[]) => {
-      const { grant } = await createGrant({ client, permissionIds, teamIds: [TEAM_ID], userId: "usr_member" });
+      const clientId = `dcr_${crypto.randomUUID()}`;
+      await pool.query(
+        `INSERT INTO oauth_clients (id, kind, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
+          ($1, 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none')`,
+        [clientId]
+      );
+      const { grant } = await createGrant({ client: (await findClient(clientId))!, permissionIds, teamIds: [TEAM_ID], userId: "usr_member" });
       const { accessToken } = (await issueTokens({
         grantId: grant.id,
         resources: [`${BASE_URL}/mcp`],
@@ -474,6 +478,57 @@ describe.skipIf(!testDatabaseUrl)("the MCP tools for a document's files, read st
       expect((await open(structuredContent.url)).status).toBe(403);
     } finally {
       await pool.query(`INSERT INTO team_members (team_id, user_id) VALUES ($1, 'usr_member')`, [TEAM_ID]);
+    }
+  });
+
+  it("refuses an app's link while its user lacks the two-factor authentication the team requires", async () => {
+    const { structuredContent } = await callTool("download_document", { documentId: "doc_xml", format: "xml" });
+    await pool.query(`UPDATE teams SET require_two_factor = true WHERE id = $1`, [TEAM_ID]);
+    try {
+      expect((await open(structuredContent.url)).status).toBe(403);
+      await pool.query(
+        `INSERT INTO totp_authenticators (id, user_id, name, secret_encrypted, last_used_step) VALUES ('totp_member', 'usr_member', 'Phone', 'x', 1)`
+      );
+      expect((await open(structuredContent.url)).status).toBe(200);
+    } finally {
+      await pool.query(`DELETE FROM totp_authenticators WHERE id = 'totp_member'`);
+      await pool.query(`UPDATE teams SET require_two_factor = false WHERE id = $1`, [TEAM_ID]);
+    }
+  });
+
+  it("opens a link made with a token of a team's signed assertion only for that team, for an admin too", async () => {
+    const { CLIENT_ASSERTION_KEY_NAME } = await import("@core/lib/oauth/client-assertion-key");
+    const { holdsDownloadLinkAccess } = await import("@peppol/data/document-download-links");
+    await pool.query(`INSERT INTO teams (id, name) VALUES ('team_elsewhere', 'Elsewhere')`);
+    await pool.query(`UPDATE users SET is_admin = true WHERE id = 'usr_member'`);
+    await pool.query(
+      `INSERT INTO api_keys (id, name, team_id, type, user_id, secret_hash) VALUES
+        ('key_assertion', $2, $1, 'jwt', 'usr_member', ''), ('key_own', 'Own', $1, 'jwt', 'usr_member', '')`,
+      [TEAM_ID, CLIENT_ASSERTION_KEY_NAME]
+    );
+    await pool.query(
+      `INSERT INTO principal_permissions (principal_type, principal_id, team_id, permission_id)
+        SELECT 'api_key', id, $1, 'exchange.documents.read' FROM api_keys WHERE id IN ('key_assertion', 'key_own')`,
+      [TEAM_ID]
+    );
+    const link = {
+      attachmentIndex: null,
+      createdByUserId: "usr_member",
+      documentId: "doc_xml",
+      expiresAt: new Date(Date.now() + 60_000),
+      format: "xml" as const,
+      grantId: null,
+      id: "link",
+    };
+    try {
+      expect(await holdsDownloadLinkAccess({ ...link, apiKeyId: "key_assertion", teamId: TEAM_ID })).toBe(true);
+      expect(await holdsDownloadLinkAccess({ ...link, apiKeyId: "key_assertion", teamId: "team_elsewhere" })).toBe(false);
+      expect(await holdsDownloadLinkAccess({ ...link, apiKeyId: "key_own", teamId: "team_elsewhere" })).toBe(true);
+    } finally {
+      await pool.query(`DELETE FROM principal_permissions WHERE principal_id IN ('key_assertion', 'key_own')`);
+      await pool.query(`DELETE FROM api_keys WHERE id IN ('key_assertion', 'key_own')`);
+      await pool.query(`UPDATE users SET is_admin = false WHERE id = 'usr_member'`);
+      await pool.query(`DELETE FROM teams WHERE id = 'team_elsewhere'`);
     }
   });
 

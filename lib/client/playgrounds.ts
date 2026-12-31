@@ -47,7 +47,10 @@ export async function getPlayground(teamId: string): Promise<PlaygroundType | nu
       });
       const response = await res.json();
       const result = response.success ? response.playground as PlaygroundType : null;
-      getPlaygroundCache.set(teamId, result);
+      // Asked again after a refusal, such as before the user set up what the team requires to log in
+      if (response.success || res.status === 404) {
+        getPlaygroundCache.set(teamId, result);
+      }
       return result;
     } catch (error) {
       getPlaygroundCache.set(teamId, null);

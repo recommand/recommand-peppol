@@ -436,6 +436,12 @@ describe("a company's own numbers", () => {
     expect(() => validateCompanyNumbers({ country: "AT", enterpriseNumber: "4000001000005", enterpriseNumberScheme: null })).toThrow(
       "Austrian company register number"
     );
+    // The Dutch establishment number scheme takes 12 digits, not the KVK number.
+    expect(() => validateCompanyNumbers({ country: "NL", enterpriseNumber: "000012345678", enterpriseNumberScheme: "0217" })).not.toThrow();
+    expect(() => validateCompanyNumbers({ country: "NL", enterpriseNumber: "12345678", enterpriseNumberScheme: "0217" })).toThrow(
+      "A KVK number of 8 digits belongs under scheme 0106"
+    );
+    expect(() => validateIdentifier("0217", "1234567")).toThrow("must be exactly 12 digits");
     // A French company's number is its SIREN, whichever French scheme it names.
     expect(() => validateCompanyNumbers({ country: "FR", enterpriseNumber: "30326504500011", enterpriseNumberScheme: "0002" })).toThrow(
       "French SIREN"

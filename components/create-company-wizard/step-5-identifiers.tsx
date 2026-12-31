@@ -5,6 +5,7 @@ import { StatusMessage } from "@recommand/components/status-feedback";
 import { CompanyIdentifiersManager } from "@peppol/components/company-identifiers-manager";
 import type { Company } from "@peppol/types/company";
 import { useTranslation } from "@core/hooks/use-translation";
+import { useHasPermission } from "@core/hooks/user";
 import { isVerificationEnforced } from "@peppol/utils/playground";
 
 type Step5Props = {
@@ -17,6 +18,7 @@ type Step5Props = {
 
 export function Step5Identifiers({ teamId, company, verificationRequirements, useTestNetwork, onNext }: Step5Props) {
     const { t } = useTranslation();
+    const canReadIdentifiers = useHasPermission("exchange.identifiers.read");
     // Unknown until the list has loaded, so the warning does not flash.
     const [identifierCount, setIdentifierCount] = useState<number | null>(null);
 
@@ -35,14 +37,16 @@ export function Step5Identifiers({ teamId, company, verificationRequirements, us
                     </p>
                 )}
             </div>
-            <CompanyIdentifiersManager
-                teamId={teamId}
-                companyId={company.id}
-                isSmpRecipient={company.isSmpRecipient}
-                publishedOnSmp={company.isSmpRecipient && (!isVerificationEnforced({ verificationRequirements, country: company.country, useTestNetwork }) || company.isVerified)}
-                embedded
-                onLoad={(identifiers) => setIdentifierCount(identifiers.length)}
-            />
+            {canReadIdentifiers && (
+                <CompanyIdentifiersManager
+                    teamId={teamId}
+                    companyId={company.id}
+                    isSmpRecipient={company.isSmpRecipient}
+                    publishedOnSmp={company.isSmpRecipient && (!isVerificationEnforced({ verificationRequirements, country: company.country, useTestNetwork }) || company.isVerified)}
+                    embedded
+                    onLoad={(identifiers) => setIdentifierCount(identifiers.length)}
+                />
+            )}
             {identifierCount === 0 && (
                 <StatusMessage
                     tone="warning"

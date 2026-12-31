@@ -1,3 +1,4 @@
+import { usePermissionChecker } from "@core/hooks/user";
 import { useState, useEffect, type ReactNode } from "react";
 import { Button } from "@core/components/ui/button";
 import { Input } from "@core/components/ui/input";
@@ -150,6 +151,9 @@ function NotificationFields({
 export function CompanyNotificationsManager({ teamId, companyId, onChange }: CompanyNotificationsManagerProps) {
   const { t } = useTranslation();
   const { format } = useDateFormat();
+  const hasPermission = usePermissionChecker();
+  const canWrite = hasPermission("exchange.notification_email_addresses.write");
+  const canDelete = hasPermission("exchange.notification_email_addresses.delete");
   const [notificationEmails, setNotificationEmails] = useState<CompanyNotificationEmailAddress[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
@@ -323,7 +327,7 @@ export function CompanyNotificationsManager({ teamId, companyId, onChange }: Com
       title={t`Email notifications`}
       description={t`Configure email addresses to receive notifications when documents are sent or received.`}
       action={
-        !isAdding && (
+        canWrite && !isAdding && (
           <Button variant="outline" size="sm" onClick={startAdd} disabled={isLoading}>
             {t`Add email address`}
           </Button>
@@ -393,31 +397,35 @@ export function CompanyNotificationsManager({ teamId, companyId, onChange }: Com
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => startEdit(notificationEmail)}
-                    aria-label={t`Edit ${notificationEmail.email}`}
-                    title={t`Edit`}
-                  >
-                    <Pencil />
-                  </Button>
-                  <ConfirmDialog
-                    title={t`Delete email address`}
-                    description={t`${notificationEmail.email} no longer receives notifications for this company.`}
-                    confirmButtonText={t`Delete email address`}
-                    onConfirm={() => handleDelete(notificationEmail.id)}
-                    trigger={
-                      <Button
-                        variant="ghost-destructive"
-                        size="icon-sm"
-                        aria-label={t`Delete ${notificationEmail.email}`}
-                        title={t`Delete`}
-                      >
-                        <Trash2 />
-                      </Button>
-                    }
-                  />
+                  {canWrite && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => startEdit(notificationEmail)}
+                      aria-label={t`Edit ${notificationEmail.email}`}
+                      title={t`Edit`}
+                    >
+                      <Pencil />
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <ConfirmDialog
+                      title={t`Delete email address`}
+                      description={t`${notificationEmail.email} no longer receives notifications for this company.`}
+                      confirmButtonText={t`Delete email address`}
+                      onConfirm={() => handleDelete(notificationEmail.id)}
+                      trigger={
+                        <Button
+                          variant="ghost-destructive"
+                          size="icon-sm"
+                          aria-label={t`Delete ${notificationEmail.email}`}
+                          title={t`Delete`}
+                        >
+                          <Trash2 />
+                        </Button>
+                      }
+                    />
+                  )}
                 </div>
               </InlineListItem>
             );

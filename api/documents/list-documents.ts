@@ -22,8 +22,9 @@ import {
   describeSuccessResponse,
   paginationQuery,
   paginationResponse,
+  outsideResourceScope,
 } from "@core/lib/api-docs";
-import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, narrowToReachableCompanies } from "@peppol/utils/auth-middleware";
 import {
   transmittedDocumentFilters,
   transmittedDocumentResponse,
@@ -191,7 +192,7 @@ const _transmittedDocumentsMinimal = server.get(
     "/documents",
     requireIntegrationSupportedTeamAccess({ documentTeamHeader: true }),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: "filtered" }),
     getTransmittedDocumentsRouteDescription,
     zodValidator("query", getTransmittedDocumentsQuerySchema),
     (c: ListContext<typeof getTransmittedDocumentsQuerySchema>) =>
@@ -202,7 +203,7 @@ const _transmittedDocumentsFeed = server.get(
     "/:teamId/documents/feed",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: "filtered" }),
     getDocumentsFeedRouteDescription,
     zodValidator("query", getDocumentsFeedQuerySchema),
     (c: ListContext<typeof getDocumentsFeedQuerySchema>) =>
@@ -213,15 +214,20 @@ const _transmittedDocumentsCount = server.get(
     "/:teamId/documents/count",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: "filtered" }),
     getDocumentsCountRouteDescription,
     zodValidator("query", getDocumentsCountQuerySchema),
     async (c: ListContext<typeof getDocumentsCountQuerySchema>) => {
       try {
         const { companyId, labelId, ...filters } = c.req.valid("query");
+        const companies = narrowToReachableCompanies(c, toList(companyId));
+        if (!companies.allowed) {
+          return c.json(outsideResourceScope("exchange.documents.read"), 403);
+        }
+
         const { count, isCapped } = await countTransmittedDocuments(c.var.team.id, {
           ...filters,
-          companyId: toList(companyId),
+          companyId: companies.companyIds,
           labelId: toList(labelId),
         });
         return c.json(actionSuccess({ count, isCapped }));
@@ -235,7 +241,7 @@ const _transmittedDocuments = server.get(
     "/:teamId/documents",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: "filtered" }),
     describeRoute({hide: true}),
     zodValidator("query", getConsoleDocumentsQuerySchema),
     (c: ListContext<typeof getConsoleDocumentsQuerySchema>) =>
@@ -271,17 +277,17 @@ async function _getTransmittedDocumentsFeedImplementation(
       validation,
       includeTotal,
     } = query;
+    const companies = narrowToReachableCompanies(c, toList(companyId));
+    if (!companies.allowed) {
+      return c.json(outsideResourceScope("exchange.documents.read"), 403);
+    }
 
     const { documents, nextCursor, hasMore, total, isTotalCapped } = await getTransmittedDocumentsFeed(
       (c as ListContext<typeof getDocumentsFeedQuerySchema>).var.team.id,
       {
         limit,
         cursor,
-        companyId: Array.isArray(companyId)
-          ? companyId
-          : companyId
-            ? [companyId]
-            : undefined,
+        companyId: companies.companyIds,
         labelId: Array.isArray(labelId)
           ? labelId
           : labelId
@@ -334,16 +340,17 @@ async function _getTransmittedDocumentsImplementation(
 ) {
   try {
     const { page, limit, companyId, labelId, direction, search, type, from, to, isUnread, envelopeId, deliveryStatus, deliveryFailed, excludeAttachments, sort, outcome, validation } = query;
+    const companies = narrowToReachableCompanies(c, toList(companyId));
+    if (!companies.allowed) {
+      return c.json(outsideResourceScope("exchange.documents.read"), 403);
+    }
+
     const { documents, total } = await getTransmittedDocuments(
       (c as ListContext<typeof getTransmittedDocumentsQuerySchema>).var.team.id,
       {
         page,
         limit,
-        companyId: Array.isArray(companyId)
-          ? companyId
-          : companyId
-            ? [companyId]
-            : undefined,
+        companyId: companies.companyIds,
         labelId: Array.isArray(labelId)
           ? labelId
           : labelId

@@ -6,12 +6,8 @@ import { z } from "zod";
 import "zod-openapi/extend";
 import { getDocumentStats } from "@peppol/data/document-stats";
 import { documentStatsResponse, getOverviewStatsQuerySchema } from "./shared";
-import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import {
-  requireDocumentAccess,
-  requireIntegrationSupportedTeamAccess,
-  requirePermission,
-} from "@peppol/utils/auth-middleware";
+import { describeErrorResponse, describeSuccessResponse, outsideResourceScope } from "@core/lib/api-docs";
+import { requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, narrowToReachableCompanies } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -19,7 +15,7 @@ const _getOverviewStats = server.get(
   "/:teamId/overview/stats",
   requireIntegrationSupportedTeamAccess(),
   requireDocumentAccess(),
-  requirePermission("exchange.documents.read"),
+  requirePermission("exchange.documents.read", { company: "filtered" }),
   describeRoute({
     hide: true,
     operationId: "getDocumentStats",
@@ -41,7 +37,13 @@ const _getOverviewStats = server.get(
   zodValidator("query", getOverviewStatsQuerySchema),
   async (c) => {
     try {
-      const stats = await getDocumentStats(c.var.team.id, c.req.valid("query"));
+      const query = c.req.valid("query");
+      const companies = narrowToReachableCompanies(c, query.companyIds);
+      if (!companies.allowed) {
+        return c.json(outsideResourceScope("exchange.documents.read"), 403);
+      }
+
+      const stats = await getDocumentStats(c.var.team.id, { ...query, companyIds: companies.companyIds });
       return c.json(
         actionSuccess({
           stats: {

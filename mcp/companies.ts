@@ -5,17 +5,22 @@ import { companyFilters } from "@peppol/api/companies/shared";
 import { getCompanies } from "@peppol/data/companies";
 import { getCompaniesIdentifiers } from "@peppol/data/company-identifiers";
 import { getTeamExtension } from "@peppol/data/teams";
+import { reachableCompanyIds } from "@peppol/mcp/resource-scope";
 import { shouldRegisterWithSmp } from "@peppol/utils/playground";
 
 registerTool({
   annotations: { openWorldHint: false, readOnlyHint: true },
   description:
     "List the companies the team sends and receives documents for, with their Peppol IDs, whether they're verified and whether they're registered to receive over Peppol. Use it to find the company a document is for.",
-  handler: async ({ team }, { enterpriseNumber, limit, page, vatNumber }) => {
-    const [companies, teamExtension] = await Promise.all([
+  handler: async (context, { enterpriseNumber, limit, page, vatNumber }) => {
+    const { team } = context;
+    const [teamCompanies, teamExtension] = await Promise.all([
       getCompanies(team.id, { enterpriseNumber, vatNumber }),
       getTeamExtension(team.id),
     ]);
+    // Only the companies both permissions reach, as a company is listed with its identifiers
+    const reachable = ["exchange.companies.read", "exchange.identifiers.read"].map((permissionId) => reachableCompanyIds(context, permissionId));
+    const companies = teamCompanies.filter(({ id }) => reachable.every((companyIds) => !companyIds || companyIds.includes(id)));
     const pageCompanies = companies.slice((page - 1) * limit, page * limit);
     const identifiers = await getCompaniesIdentifiers(pageCompanies.map(({ id }) => id));
 
@@ -59,5 +64,6 @@ registerTool({
   }),
   name: "list_companies",
   permissions: ["exchange.companies.read", "exchange.identifiers.read"],
+  resourceScoped: true,
   title: "List companies",
 });

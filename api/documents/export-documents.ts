@@ -11,7 +11,7 @@ import {
 import {
     describeErrorResponse,
 } from "@core/lib/api-docs";
-import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, reachableCompanyIds } from "@peppol/utils/auth-middleware";
 import { isExportRangeWithinLimit } from "@peppol/utils/export-range";
 import { buildDocumentsArchive } from "./archive";
 import { documentDirectionSchema, exportOutputTypeSchema, pdfGenerationModeSchema } from "./shared";
@@ -79,7 +79,7 @@ const _exportDocuments = server.post(
     "/:teamId/documents/export",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.export"),
+    requirePermission("exchange.documents.export", { company: "filtered" }),
     describeRoute({ hide: true }),
     zodValidator("param", exportDocumentsParamSchemaWithTeamId),
     zodValidator("json", exportDocumentsBodySchema),
@@ -90,7 +90,7 @@ const _exportDocumentsMinimal = server.post(
     "/documents/export",
     requireIntegrationSupportedTeamAccess({ documentTeamHeader: true }),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.export"),
+    requirePermission("exchange.documents.export", { company: "filtered" }),
     exportDocumentsRouteDescription,
     zodValidator("json", exportDocumentsBodySchema),
     _exportDocumentsImplementation,
@@ -101,7 +101,8 @@ async function _exportDocumentsImplementation(c: ExportDocumentsContext) {
     const teamId = c.var.team.id;
 
     try {
-        const documents = await getAllTransmittedDocumentsInRange(teamId, from, to, direction);
+        // An export has no company filter, so a credential limited to some companies gets their documents only
+        const documents = await getAllTransmittedDocumentsInRange(teamId, from, to, direction, reachableCompanyIds(c) ?? undefined);
 
         if (documents.length === 0) {
             return c.json(actionFailure("No documents found in the specified date range"), 400);

@@ -10,6 +10,7 @@ import type { Company } from "@peppol/data/companies";
 import { getCompanyById } from "@peppol/data/companies";
 import type { PreparedSend, SendOutcome } from "@peppol/data/prepared-sends";
 import { createPreparedSend, getPreparedSend, getSendOutcome } from "@peppol/data/prepared-sends";
+import { reachesCompany, requireCompanyReach } from "@peppol/mcp/resource-scope";
 import { captureSendDocumentRecording } from "@peppol/data/send-document-recording";
 import type { ExtendedTeam } from "@peppol/data/teams";
 import { getExtendedTeam } from "@peppol/data/teams";
@@ -112,9 +113,11 @@ registerTool({
   annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: true, readOnlyHint: false },
   description:
     "Check a document before sending it, without sending it: it's written, routed to the recipient and validated the way a send would. Call describe_document first for the fields `document` takes. Returns a summary to show the user, and a `handle` that send_document sends exactly this document with, for 15 minutes. Ask the user to approve the summary before calling send_document.",
-  handler: async ({ request: c, team }, { companyId, ...fields }) => {
+  handler: async (context, { companyId, ...fields }) => {
+    const { request: c, team } = context;
     const [company, extendedTeam] = await Promise.all([getCompanyById(companyId), getExtendedTeam(team.id)]);
-    if (!company || company.teamId !== team.id || !extendedTeam) {
+    // A company out of reach answers as one that doesn't exist
+    if (!company || company.teamId !== team.id || !extendedTeam || !reachesCompany(context, "exchange.documents.send", companyId)) {
       throw new McpToolError(`There's no company ${companyId} in this team.`, "not_found");
     }
 
@@ -233,6 +236,7 @@ registerTool({
   }),
   name: "prepare_send",
   permissions: ["exchange.documents.send"],
+  resourceScoped: true,
   title: "Prepare a send",
 });
 
@@ -362,13 +366,15 @@ registerTool({
   annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: true, readOnlyHint: false },
   description:
     "Send a document prepare_send prepared, exactly as it was prepared, once the user approved its summary, within 15 minutes. A repeat with the same handle doesn't send it again, but returns the first send's answer. Its `appUrl` opens the sent document in the app.",
-  handler: async ({ request, team }, { handle }) => {
+  handler: async (context, { handle }) => {
+    const { request, team } = context;
     // Only the credential that prepared the document sends it, and any other is told there's no such
     // document, as for a handle that doesn't exist, so a handle can't be probed
     const preparedSend = await getPreparedSend(team.id, handle, requestPrincipal(request, request.var.user, team.id));
     if (!preparedSend) {
       throw new McpToolError(`There's no prepared document ${handle} in this team.`, "not_found");
     }
+    requireCompanyReach(context, "exchange.documents.send", preparedSend.companyId);
 
     // Once it expired, a handle only hands back what its send came to, and never sends again: it's read from
     // the key rather than asked of the send, so nothing is sent, also when that key is freed or expires meanwhile
@@ -423,5 +429,6 @@ registerTool({
   }),
   name: "send_document",
   permissions: ["exchange.documents.send"],
+  resourceScoped: true,
   title: "Send a document",
 });

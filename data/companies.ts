@@ -1,6 +1,8 @@
 import { companies, companyIdentifiers, companyVerificationLog, teamExtensions } from "@peppol/db/schema";
 import { db } from "@recommand/db";
 import { eq, and, or, isNull, asc, inArray, ilike, sql } from "drizzle-orm";
+import { removeResourceFromResourceScopes } from "@core/data/principal-permissions";
+import { COMPANY_RESOURCE_SCOPE_TYPE } from "@peppol/lib/permissions";
 import { unregisterCompanyRegistrations, upsertCompanyRegistrations } from "./smp-providers";
 import { cleanEnterpriseNumber, cleanVatNumber, UserFacingError } from "@peppol/utils/util";
 import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
@@ -10,7 +12,8 @@ import { assertIdentifiersFreeForRecipient, canUpsertCompanyIdentifier, createCo
 import { COUNTRIES, getCountrySupportLevel } from "@peppol/utils/countries";
 import { shouldRegisterWithSmp, shouldUnregisterOnDelete } from "@peppol/utils/playground";
 import { createVerificationSession, getDiditWorkflowId, type VerificationExpectedDetails } from "./didit/client";
-import { getCompanyVerificationLog, revokeOpenCompanyVerificationSessions } from "./company-verification";
+import { getCompanyVerificationLog, isFinalVerificationStatus, revokeOpenCompanyVerificationSessions } from "./company-verification";
+import { getCurrentVerificationSession } from "./current-verification-session";
 import { companyDocumentsS3Prefix } from "./offload/storage";
 import { enqueueS3PrefixDeletions } from "./s3-deletion";
 import { defaultVatNumberIdentifier, derivedDefaultIdentifiers, enterpriseNumberIdentifierScheme, validateCompanyNumbers } from "@peppol/utils/identifier-validation";
@@ -369,6 +372,14 @@ export async function updateCompany(company: Partial<InsertCompany> & { id: stri
   if (isSmpRecipientChanged && oldCompany.isVerified && oldCompany.smpProvider === "at-shared-smp-fr" && !useTestNetwork && !isPlaygroundTeam) {
     throw new UserFacingError("Contact support@recommand.eu to change whether this French company receives documents through Recommand.");
   }
+  // The mandate a French company signs depends on whether it receives through us,
+  // so the choice is fixed once the representative signed and until that session ends.
+  if (isSmpRecipientChanged && !oldCompany.isVerified && oldCompany.smpProvider === "at-shared-smp-fr" && !useTestNetwork && !isPlaygroundTeam) {
+    const session = await getCurrentVerificationSession(oldCompany.id);
+    if (session?.mandateAcceptedAt && !isFinalVerificationStatus(session.status)) {
+      throw new UserFacingError("The mandate signed for this company no longer matches whether it receives documents through Recommand. Wait for the verification to finish, or contact support@recommand.eu.");
+    }
+  }
 
   const newCountry = company.country && company.country !== oldCompany.country ? company.country : null;
   if (newCountry) {
@@ -654,14 +665,14 @@ export async function deleteCompany({
 }: {
   teamId: string;
   companyId: string;
-}): Promise<void> {
+}): Promise<boolean> {
   const company = await db
     .select()
     .from(companies)
     .where(and(eq(companies.teamId, teamId), eq(companies.id, companyId)))
     .then((rows) => rows[0]);
   if (!company) {
-    throw new Error("Company not found");
+    return false;
   }
 
   const teamExtension = await getTeamExtension(teamId);
@@ -720,6 +731,8 @@ export async function deleteCompany({
     await tx
       .delete(companies)
       .where(and(eq(companies.teamId, teamId), eq(companies.id, companyId)));
+    // An API key or OAuth grant limited to this company keeps its other companies, and reaches nothing when it had no other
+    await removeResourceFromResourceScopes({ id: companyId, type: COMPANY_RESOURCE_SCOPE_TYPE }, tx);
   });
 
   if (declarants.length > 0) {
@@ -731,6 +744,8 @@ export async function deleteCompany({
       "warning"
     );
   }
+
+  return true;
 }
 
 export async function verifyCompany({

@@ -3,6 +3,7 @@ import "zod-openapi/extend";
 import { McpToolError, registerTool } from "@core/lib/mcp/tools";
 import { assignLabelToDocuments, unassignLabelFromDocuments } from "@peppol/data/document-labels";
 import { getLabels } from "@peppol/data/labels";
+import { reachableCompanyIds } from "@peppol/mcp/resource-scope";
 import { UserFacingError } from "@peppol/utils/util";
 
 /** The data functions refuse a document or label that isn't the team's before they change anything. */
@@ -13,7 +14,10 @@ const notTheTeams = (error: unknown) => {
 
   return error.message === "Label not found"
     ? new McpToolError("There's no such label in this team. list_labels lists them.", "not_found")
-    : new McpToolError("Not every one of these documents is in this team, so none was changed. Check their IDs with search_documents.", "not_found");
+    : new McpToolError(
+        "Not every one of these documents is in this team and within this connection's reach, so none was changed. Check their IDs with search_documents.",
+        "not_found"
+      );
 };
 
 const labelDocumentsInput = z.object({
@@ -47,9 +51,9 @@ registerTool({
   annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false, readOnlyHint: false },
   description:
     "Add one of the team's labels to documents. A document that already has it keeps it. The team's rules and integrations can act on a label being added.",
-  handler: async ({ team }, { documentIds, labelId }) => {
+  handler: async (context, { documentIds, labelId }) => {
     try {
-      await assignLabelToDocuments(team.id, documentIds, labelId);
+      await assignLabelToDocuments(context.team.id, documentIds, labelId, reachableCompanyIds(context, "exchange.documents.write") ?? undefined);
     } catch (error) {
       throw notTheTeams(error);
     }
@@ -59,6 +63,7 @@ registerTool({
   input: labelDocumentsInput,
   name: "add_label",
   permissions: ["exchange.documents.write"],
+  resourceScoped: true,
   title: "Add a label to documents",
 });
 
@@ -66,9 +71,9 @@ registerTool({
   annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false, readOnlyHint: false },
   description:
     "Remove a label from documents. The label itself stays, for other documents; a document without it is left as it is. The team's rules and integrations can act on a label being removed.",
-  handler: async ({ team }, { documentIds, labelId }) => {
+  handler: async (context, { documentIds, labelId }) => {
     try {
-      await unassignLabelFromDocuments(team.id, documentIds, labelId);
+      await unassignLabelFromDocuments(context.team.id, documentIds, labelId, reachableCompanyIds(context, "exchange.documents.write") ?? undefined);
     } catch (error) {
       throw notTheTeams(error);
     }
@@ -78,5 +83,6 @@ registerTool({
   input: labelDocumentsInput,
   name: "remove_label",
   permissions: ["exchange.documents.write"],
+  resourceScoped: true,
   title: "Remove a label from documents",
 });

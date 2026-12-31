@@ -148,7 +148,8 @@ async function registerCompanyIdentifier({company, identifier, documentTypes, us
       if(smpHostnames.length > 0){
         throw new UserFacingError(`Failed to register company identifier ${identifier.scheme}:${identifier.identifier}, it might already be registered with another SMP (${smpHostnames.join(", ")}). Please revoke your registration with the other SMP and try again. ${migrationHint} Feel free to contact support@recommand.eu if you are unsure about how to proceed.`);
       }else{
-        throw new UserFacingError(`Failed to register company identifier ${identifier.scheme}:${identifier.identifier}, it might already be registered with another SMP. Please ensure this is not the case. ${migrationHint} Feel free to contact support@recommand.eu if you are unsure about how to proceed.`);
+        // No other SMP publishes the identifier, so nothing points to a registration elsewhere.
+        throw new UserFacingError(`Failed to register company identifier ${identifier.scheme}:${identifier.identifier} on the Peppol network. Please check that the identifier is correct for its scheme. Feel free to contact support@recommand.eu if you are unsure about how to proceed.`);
       }
     }
   }

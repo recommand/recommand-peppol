@@ -3,8 +3,8 @@ import { z } from "zod";
 import "zod-openapi/extend";
 import { zodValidator } from "@recommand/lib/zod-validator";
 import { describeRoute } from "hono-openapi";
-import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
-import { type CompanyAccessContext, requirePermission, requireTeamAccess } from "@peppol/utils/auth-middleware";
+import { describeErrorResponse, describeSuccessResponse, outsideResourceScope } from "@core/lib/api-docs";
+import { type CompanyAccessContext, requirePermission, requireTeamAccess, webhookCompany, reachesCompany } from "@peppol/utils/auth-middleware";
 import { webhookResponse } from "./shared";
 import { type AuthenticatedUserContext, type AuthenticatedTeamContext } from "@core/lib/auth-middleware";
 import { updateWebhook } from "@peppol/data/webhooks";
@@ -60,7 +60,7 @@ type UpdateWebhookContext = Context<AuthenticatedUserContext & AuthenticatedTeam
 const _updateWebhookMinimal = server.put(
     "/webhooks/:webhookId",
     requireTeamAccess(),
-    requirePermission("exchange.webhooks.write"),
+    requirePermission("exchange.webhooks.write", { company: webhookCompany }),
     updateWebhookRouteDescription,
     zodValidator("param", updateWebhookParamSchema),
     zodValidator("json", updateWebhookJsonBodySchema),
@@ -70,7 +70,7 @@ const _updateWebhookMinimal = server.put(
 const _updateWebhook = server.put(
     "/:teamId/webhooks/:webhookId",
     requireTeamAccess(),
-    requirePermission("exchange.webhooks.write"),
+    requirePermission("exchange.webhooks.write", { company: webhookCompany }),
     describeRoute({hide: true}),
     zodValidator("param", updateWebhookParamSchema.extend({ teamId: z.string() })),
     zodValidator("json", updateWebhookJsonBodySchema),
@@ -79,6 +79,12 @@ const _updateWebhook = server.put(
 
 async function _updateWebhookImplementation(c: UpdateWebhookContext) {
     try {
+        // The webhook itself is in reach, as its route checked. The company it is moved to has to be as well,
+        // and leaving the company out would make it a webhook for every company of the team
+        if (!reachesCompany(c, c.req.valid("json").companyId)) {
+            return c.json(outsideResourceScope("exchange.webhooks.write"), 403);
+        }
+
         const webhook = await updateWebhook({
             ...c.req.valid("json"),
             teamId: c.var.team.id,

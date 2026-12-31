@@ -102,7 +102,7 @@ export function OnboardingOverview({ teamId, teamName, state }: { teamId: string
             skipId: OVERVIEW_ONBOARDING_STEPS.VERIFICATION,
           },
         ]
-      : state.companies.length > 0
+      : state.canEditCompanies && state.companies.length > 0
         ? [
             {
               id: "verify",
@@ -142,42 +142,46 @@ export function OnboardingOverview({ teamId, teamName, state }: { teamId: string
             skipId: OVERVIEW_ONBOARDING_STEPS.API_KEY,
           },
         ]),
-    {
-      id: OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT,
-      title: state.isPlayground ? t`Send a test document` : t`Send a test document in the playground`,
-      description: state.isPlayground
-        ? t`Nothing leaves Recommand: the playground simulates the network, including failures.`
-        : t`A playground team simulates the network, including failures.`,
-      detail: state.hasSentPlaygroundDocument ? t`Sent from a playground` : t`Skipped`,
-      done: state.done.testDocument,
-      action: (isCurrent: boolean) => {
-        const variant = isCurrent ? "default" : "outline";
-        if (state.isPlayground) {
-          return (
-            <ButtonLink size="sm" variant={variant} render={<Link to="/send-document" />}>
-              {t`Send document`}
-            </ButtonLink>
-          );
-        }
-        if (state.playgroundTeamId) {
-          const playgroundTeamId = state.playgroundTeamId;
-          return (
-            <Button
-              size="sm"
-              variant={variant}
-              onClick={() => {
-                setActiveTeam(playgroundTeamId);
-                navigate("/send-document");
-              }}
-            >
-              {t`Open playground`}
-            </Button>
-          );
-        }
-        return <CreatePlaygroundDialog trigger={<Button size="sm" variant={variant}>{t`Create playground`}</Button>} />;
-      },
-      skipId: OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT,
-    },
+    ...(!state.canSendDocuments
+      ? []
+      : [
+          {
+            id: OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT,
+            title: state.isPlayground ? t`Send a test document` : t`Send a test document in the playground`,
+            description: state.isPlayground
+              ? t`Nothing leaves Recommand: the playground simulates the network, including failures.`
+              : t`A playground team simulates the network, including failures.`,
+            detail: state.hasSentPlaygroundDocument ? t`Sent from a playground` : t`Skipped`,
+            done: state.done.testDocument,
+            action: (isCurrent: boolean) => {
+              const variant = isCurrent ? "default" : "outline";
+              if (state.isPlayground) {
+                return (
+                  <ButtonLink size="sm" variant={variant} render={<Link to="/send-document" />}>
+                    {t`Send document`}
+                  </ButtonLink>
+                );
+              }
+              if (state.playgroundTeamId) {
+                const playgroundTeamId = state.playgroundTeamId;
+                return (
+                  <Button
+                    size="sm"
+                    variant={variant}
+                    onClick={() => {
+                      setActiveTeam(playgroundTeamId);
+                      navigate("/send-document");
+                    }}
+                  >
+                    {t`Open playground`}
+                  </Button>
+                );
+              }
+              return <CreatePlaygroundDialog trigger={<Button size="sm" variant={variant}>{t`Create playground`}</Button>} />;
+            },
+            skipId: OVERVIEW_ONBOARDING_STEPS.TEST_DOCUMENT,
+          },
+        ]),
     ...(state.webhooks === null
       ? []
       : [

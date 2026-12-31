@@ -1,8 +1,9 @@
+import { RequirePermission } from "@core/components/no-access";
 import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import type { TransmittedDocuments } from "@peppol/api/documents";
 import type { Labels } from "@peppol/api/labels";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "@core/components/ui/sonner";
@@ -78,12 +79,25 @@ function downloadBlob(blob: Blob, filename: string) {
   window.URL.revokeObjectURL(url);
 }
 
-export default function DocumentDetailPage() {
+export default function Page() {
+  return (
+    <RequirePermission permission="exchange.documents.read">
+      <DocumentPage />
+    </RequirePermission>
+  );
+}
+
+function DocumentPage() {
   const { t, language } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const activeTeam = useActiveTeam();
+  const hasPermission = usePermissionChecker();
+  const canReadLabels = hasPermission("exchange.labels.read");
+  const canMarkAsRead = hasPermission("exchange.documents.mark_as_read");
+  const canDelete = hasPermission("exchange.documents.delete");
+  const canEditLabels = hasPermission("exchange.documents.write") && canReadLabels;
   const rawReturnHref = (location.state as { from?: unknown } | null)?.from;
   const hasReturnHref =
     typeof rawReturnHref === "string" &&
@@ -153,7 +167,7 @@ export default function DocumentDetailPage() {
 
   useEffect(() => {
     const fetchLabels = async () => {
-      if (!activeTeam?.id) {
+      if (!activeTeam?.id || !canReadLabels) {
         setLabels([]);
         return;
       }
@@ -177,7 +191,7 @@ export default function DocumentDetailPage() {
     };
 
     fetchLabels();
-  }, [activeTeam?.id]);
+  }, [activeTeam?.id, canReadLabels]);
 
   useEffect(() => {
     if (!activeTeam?.id || !doc?.id) {
@@ -452,16 +466,20 @@ export default function DocumentDetailPage() {
       description={subtitle}
       controls={
         <>
-          <AsyncButton variant="outline" onClick={handleToggleMarkAsRead}>
-            {doc.readAt ? t`Mark as unread` : t`Mark as read`}
-          </AsyncButton>
-          <ConfirmDialog
-            title={t`Delete document`}
-            description={t`The document and its delivery history are removed from Recommand. This cannot be undone.`}
-            confirmButtonText={t`Delete document`}
-            onConfirm={handleDelete}
-            trigger={<Button variant="destructive">{t`Delete`}</Button>}
-          />
+          {canMarkAsRead && (
+            <AsyncButton variant="outline" onClick={handleToggleMarkAsRead}>
+              {doc.readAt ? t`Mark as unread` : t`Mark as read`}
+            </AsyncButton>
+          )}
+          {canDelete && (
+            <ConfirmDialog
+              title={t`Delete document`}
+              description={t`The document and its delivery history are removed from Recommand. This cannot be undone.`}
+              confirmButtonText={t`Delete document`}
+              onConfirm={handleDelete}
+              trigger={<Button variant="destructive">{t`Delete`}</Button>}
+            />
+          )}
         </>
       }
       mainClassName="pt-6"
@@ -641,34 +659,38 @@ export default function DocumentDetailPage() {
             </CollapsibleContent>
           </Collapsible>
 
-          <DetailSection title={t`Labels`}>
-            <div className="flex flex-wrap gap-1.5">
-              {(doc.labels ?? []).map((label) => (
-                <span key={label.id} className="inline-flex items-center gap-1.5 rounded-sm bg-accent px-2 py-1 text-xs">
-                  <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: label.colorHex }} />
-                  {label.name}
-                </span>
-              ))}
-              <DocumentLabelPicker
-                labels={labels}
-                assignedLabels={doc.labels || []}
-                onAssign={(label) => handleUpdateLabel(label, false)}
-                onUnassign={(label) => handleUpdateLabel(label, true)}
-                showAssignedLabels
-                title={t`Document labels`}
-                emptyText={t`No labels available`}
-                align="start"
-                trigger={
-                  <button
-                    type="button"
-                    className="rounded-sm border border-dashed border-input px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    {t`+ Label`}
-                  </button>
-                }
-              />
-            </div>
-          </DetailSection>
+          {((doc.labels ?? []).length > 0 || canEditLabels) && (
+            <DetailSection title={t`Labels`}>
+              <div className="flex flex-wrap gap-1.5">
+                {(doc.labels ?? []).map((label) => (
+                  <span key={label.id} className="inline-flex items-center gap-1.5 rounded-sm bg-accent px-2 py-1 text-xs">
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: label.colorHex }} />
+                    {label.name}
+                  </span>
+                ))}
+                {canEditLabels && (
+                  <DocumentLabelPicker
+                    labels={labels}
+                    assignedLabels={doc.labels || []}
+                    onAssign={(label) => handleUpdateLabel(label, false)}
+                    onUnassign={(label) => handleUpdateLabel(label, true)}
+                    showAssignedLabels
+                    title={t`Document labels`}
+                    emptyText={t`No labels available`}
+                    align="start"
+                    trigger={
+                      <button
+                        type="button"
+                        className="rounded-sm border border-dashed border-input px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        {t`+ Label`}
+                      </button>
+                    }
+                  />
+                )}
+              </div>
+            </DetailSection>
+          )}
 
           <DetailSection title={t`Transport evidence`}>
             <ul className="flex flex-col rounded-lg border">

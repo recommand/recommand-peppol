@@ -4,7 +4,7 @@ import { flattenCondition, sortConditionRows } from "@core/components/rules/rule
 import { requestJson } from "@core/components/rules/rules-api";
 import type { EventTypeDto, RuleDeliveryDto, RuleDto } from "@core/components/rules/types";
 import { toast } from "@core/components/ui/sonner";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
 import type { TranslationFunction } from "@core/lib/translations";
 import type { VersionedAction } from "@core/lib/rules/types";
@@ -49,6 +49,20 @@ export function localizeEventTypes(eventTypes: EventTypeDto[], t: TranslationFun
   }));
 }
 
+async function fetchCompanies(teamId: string) {
+  const response = await companiesClient[":teamId"].companies.$get({ param: { teamId }, query: {} });
+  const json = await response.json();
+  if (!json.success || !Array.isArray(json.companies)) throw new Error("Invalid companies response");
+  return json.companies;
+}
+
+async function fetchLabels(teamId: string) {
+  const response = await labelsClient[":teamId"].labels.$get({ param: { teamId } });
+  const json = await response.json();
+  if (!json.success || !Array.isArray(json.labels)) throw new Error("Invalid labels response");
+  return json.labels;
+}
+
 /**
  * What a rule can be written about: the event types, and the companies and
  * labels its conditions can pick from.
@@ -59,6 +73,9 @@ export function useRuleContext() {
   const [rawEventTypes, setRawEventTypes] = useState<EventTypeDto[]>([]);
   const [conditionOptions, setConditionOptions] = useState<ConditionPickerOptions>({});
   const [loaded, setLoaded] = useState(false);
+  const hasPermission = usePermissionChecker();
+  const canReadCompanies = hasPermission("exchange.companies.read");
+  const canReadLabels = hasPermission("exchange.labels.read");
 
   useEffect(() => {
     let cancelled = false;
@@ -81,27 +98,18 @@ export function useRuleContext() {
 
       const optionsRequest = (async () => {
         try {
-          const [companiesResponse, labelsResponse] = await Promise.all([
-            companiesClient[":teamId"].companies.$get({ param: { teamId }, query: {} }),
-            labelsClient[":teamId"].labels.$get({ param: { teamId } }),
+          // What the user may not read has no names to pick from, or to show a condition with.
+          const [companies, labels] = await Promise.all([
+            canReadCompanies ? fetchCompanies(teamId) : [],
+            canReadLabels ? fetchLabels(teamId) : [],
           ]);
-          const [companiesJson, labelsJson] = await Promise.all([
-            companiesResponse.json(),
-            labelsResponse.json(),
-          ]);
-          if (!companiesJson.success || !Array.isArray(companiesJson.companies)) {
-            throw new Error("Invalid companies response");
-          }
-          if (!labelsJson.success || !Array.isArray(labelsJson.labels)) {
-            throw new Error("Invalid labels response");
-          }
           if (cancelled) return;
           setConditionOptions({
-            company: companiesJson.companies.map((company) => ({
+            company: companies.map((company) => ({
               value: company.id,
               label: company.name,
             })),
-            label: labelsJson.labels.map((label) => ({
+            label: labels.map((label) => ({
               value: label.id,
               label: label.externalId ? `${label.name} (${label.externalId})` : label.name,
             })),
@@ -123,7 +131,7 @@ export function useRuleContext() {
     return () => {
       cancelled = true;
     };
-  }, [activeTeam?.id]);
+  }, [activeTeam?.id, canReadCompanies, canReadLabels]);
 
   const eventTypes = useMemo(() => localizeEventTypes(rawEventTypes, t), [rawEventTypes, t]);
   const wildcardAvailable = eventTypes.some((eventType) => Boolean(eventType.webhook));

@@ -108,9 +108,18 @@ export async function getReadyFrenchReportingDeclarant(
   return declarant;
 }
 
-async function hasSignedFrenchMandate(companyId: string): Promise<boolean> {
+/**
+ * What the mandate of the company's latest verification says about e-reporting:
+ * "none" without a signed mandate, "sending-only" when it mandates sending alone.
+ */
+async function getFrenchReportingMandate(
+  companyId: string,
+): Promise<"covered" | "sending-only" | "none"> {
   const log = await db
-    .select({ id: companyVerificationLog.id })
+    .select({
+      id: companyVerificationLog.id,
+      arratechOnboarding: companyVerificationLog.arratechOnboarding,
+    })
     .from(companyVerificationLog)
     .where(
       and(
@@ -122,7 +131,12 @@ async function hasSignedFrenchMandate(companyId: string): Promise<boolean> {
     .orderBy(desc(companyVerificationLog.createdAt))
     .limit(1)
     .then((rows) => rows[0]);
-  return Boolean(log);
+  if (!log) {
+    return "none";
+  }
+  return log.arratechOnboarding?.mandate?.coversReporting === false
+    ? "sending-only"
+    : "covered";
 }
 
 /**
@@ -170,9 +184,15 @@ export async function requestFrenchReportingDeclarant({
     }
     // The signed French mandate is what entitles us to report for the SIREN; its
     // annex names the e-reporting delegation explicitly.
-    if (!(await hasSignedFrenchMandate(company.id))) {
+    const mandate = await getFrenchReportingMandate(company.id);
+    if (mandate === "none") {
       throw new UserFacingError(
         "The company was verified without a signed French mandate. Contact support@recommand.eu to enable e-reporting.",
+      );
+    }
+    if (mandate === "sending-only") {
+      throw new UserFacingError(
+        "The mandate this company signed covers sending only. Contact support@recommand.eu to enable e-reporting.",
       );
     }
   }

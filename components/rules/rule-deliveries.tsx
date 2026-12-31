@@ -46,8 +46,8 @@ export function RuleDeliveries({
   rule: RuleDto;
   eventTypes: EventTypeDto[];
   fetchPage: (page: number, limit: number) => Promise<RuleDeliveriesPageDto | null>;
-  /** Queues the delivery again; the list then reloads its page. */
-  onRetry: (deliveryId: string) => Promise<void>;
+  /** Queues the delivery again; the list then reloads its page. Left out for who can't. */
+  onRetry?: (deliveryId: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const { page, paginationState, onPaginationChange } = useDataTableState({
@@ -167,7 +167,7 @@ export function RuleDeliveries({
         header: () => null,
         size: 110,
         cell: ({ row }) =>
-          canRedeliver(row.original) ? (
+          onRetry && canRedeliver(row.original) ? (
             <div className="flex justify-end">
               <AsyncButton
                 variant="ghost"

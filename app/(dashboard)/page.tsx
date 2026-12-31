@@ -1,9 +1,10 @@
+import { GoToPermittedPage, RequirePermission } from "@core/components/no-access";
 import { PageTemplate } from "@core/components/page-template";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
 import { Skeleton } from "@core/components/ui/skeleton";
 import { toast } from "@core/components/ui/sonner";
 import { useTranslation } from "@core/hooks/use-translation";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, useHasPermission } from "@core/hooks/user";
 import { useUIConfig } from "@core/lib/ui-config-store";
 import { formatNumber } from "@core/lib/number-format";
 import type { Overview } from "@peppol/api/overview";
@@ -62,6 +63,14 @@ const KPI_GRID_CLASS_NAME =
  * document, a checklist of what is left; after that, the dashboard.
  */
 export default function Page() {
+  return (
+    <RequirePermission permission="exchange.documents.read" fallback={<GoToPermittedPage />}>
+      <OverviewPage />
+    </RequirePermission>
+  );
+}
+
+function OverviewPage() {
   const { t } = useTranslation();
   const activeTeam = useActiveTeam();
   const { state } = useOverviewOnboarding(activeTeam?.id ?? "");
@@ -92,6 +101,7 @@ function Dashboard({ state }: { state: OverviewOnboardingState | null }) {
   const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
   const teamId = activeTeam?.id ?? "";
+  const canReadCompanies = useHasPermission("exchange.companies.read");
   const [searchParams, setSearchParams] = useSearchParams();
 
   const period: OverviewPeriod = isOverviewPeriod(searchParams.get("period"))
@@ -185,12 +195,14 @@ function Dashboard({ state }: { state: OverviewOnboardingState | null }) {
   );
   const unverifiedCompanies = useMemo(() => {
     if (!companies || !state) return null;
+    // Its link goes to the companies
+    if (!canReadCompanies) return [];
     const unverifiedIds = new Set(state.unverifiedCompanies.map((company) => company.id));
     return companies
       .filter((company) => !selectedCompany || company.id === selectedCompany.id)
       .filter((company) => unverifiedIds.has(company.id))
       .map((company) => company.name);
-  }, [companies, selectedCompany, state?.unverifiedCompanies]);
+  }, [companies, selectedCompany, state?.unverifiedCompanies, canReadCompanies]);
 
   const periodLabels: Record<string, string> = Object.fromEntries(
     OVERVIEW_PERIODS.map((days) => [String(days), t`Last ${days} days`])
@@ -302,7 +314,7 @@ function Dashboard({ state }: { state: OverviewOnboardingState | null }) {
         />
         {/* Until the team is known to be a playground or not; the quota card loads behind the same skeleton. */}
         {state === null ? (
-          <QuotaCardSkeleton />
+          QuotaCard && <QuotaCardSkeleton />
         ) : state.isPlayground ? (
           <PlaygroundQuotaCard />
         ) : (

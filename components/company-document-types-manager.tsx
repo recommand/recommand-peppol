@@ -1,3 +1,4 @@
+import { usePermissionChecker } from "@core/hooks/user";
 import { useState, useEffect } from "react";
 import { Button } from "@core/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@core/components/ui/select";
@@ -124,6 +125,9 @@ function DocumentTypeFields({
 export function CompanyDocumentTypesManager({ teamId, companyId, onChange }: CompanyDocumentTypesManagerProps) {
     const { t } = useTranslation();
     const { format } = useDateFormat();
+    const hasPermission = usePermissionChecker();
+    const canWrite = hasPermission("exchange.document_types.write");
+    const canDelete = hasPermission("exchange.document_types.delete");
     const [documentTypes, setDocumentTypes] = useState<CompanyDocumentType[]>([]);
     const [receivingCapabilities, setReceivingCapabilities] = useState<readonly ReceivingCapability[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -306,7 +310,7 @@ export function CompanyDocumentTypesManager({ teamId, companyId, onChange }: Com
             title={t`Document types`}
             description={t`Document types define what types of documents your company can receive over the Peppol network. This does not limit the types of documents you can send.`}
             action={
-                !isAdding && (
+                canWrite && !isAdding && (
                     <Button variant="outline" size="sm" onClick={startAdd} disabled={isLoading}>
                         {t`Add document type`}
                     </Button>
@@ -357,31 +361,35 @@ export function CompanyDocumentTypesManager({ teamId, companyId, onChange }: Com
                                     </span>
                                 </div>
                                 <div className="flex shrink-0 items-center gap-1">
-                                    <Button
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        onClick={() => startEdit(documentType)}
-                                        aria-label={t`Edit ${title}`}
-                                        title={t`Edit`}
-                                    >
-                                        <Pencil />
-                                    </Button>
-                                    <ConfirmDialog
-                                        title={t`Delete document type`}
-                                        description={t`${title} is removed from this company. Others can no longer send this document type to it on Peppol.`}
-                                        confirmButtonText={t`Delete document type`}
-                                        onConfirm={() => handleDelete(documentType.id)}
-                                        trigger={
-                                            <Button
-                                                variant="ghost-destructive"
-                                                size="icon-sm"
-                                                aria-label={t`Delete ${title}`}
-                                                title={t`Delete`}
-                                            >
-                                                <Trash2 />
-                                            </Button>
-                                        }
-                                    />
+                                    {canWrite && (
+                                        <Button
+                                            variant="ghost"
+                                            size="icon-sm"
+                                            onClick={() => startEdit(documentType)}
+                                            aria-label={t`Edit ${title}`}
+                                            title={t`Edit`}
+                                        >
+                                            <Pencil />
+                                        </Button>
+                                    )}
+                                    {canDelete && (
+                                        <ConfirmDialog
+                                            title={t`Delete document type`}
+                                            description={t`${title} is removed from this company. Others can no longer send this document type to it on Peppol.`}
+                                            confirmButtonText={t`Delete document type`}
+                                            onConfirm={() => handleDelete(documentType.id)}
+                                            trigger={
+                                                <Button
+                                                    variant="ghost-destructive"
+                                                    size="icon-sm"
+                                                    aria-label={t`Delete ${title}`}
+                                                    title={t`Delete`}
+                                                >
+                                                    <Trash2 />
+                                                </Button>
+                                            }
+                                        />
+                                    )}
                                 </div>
                             </InlineListItem>
                         );

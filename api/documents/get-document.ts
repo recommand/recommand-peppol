@@ -14,7 +14,7 @@ import {
   describeErrorResponse,
   describeSuccessResponse,
 } from "@core/lib/api-docs";
-import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission } from "@peppol/utils/auth-middleware";
+import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, documentCompany } from "@peppol/utils/auth-middleware";
 import { transmittedDocumentResponse } from "./shared";
 import { withFrenchReportingStatus } from "@peppol/data/fr-reporting-submissions";
 import { withDocumentDeliveries } from "@peppol/data/deliveries";
@@ -49,7 +49,7 @@ const _getTransmittedDocumentMinimal = server.get(
     "/documents/:documentId",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: documentCompany }),
     getTransmittedDocumentRouteDescription,
     zodValidator("param", getTransmittedDocumentParamSchema),
     _getTransmittedDocumentImplementation,
@@ -59,7 +59,7 @@ const _getTransmittedDocument = server.get(
     "/:teamId/documents/:documentId",
     requireIntegrationSupportedTeamAccess(),
     requireDocumentAccess(),
-    requirePermission("exchange.documents.read"),
+    requirePermission("exchange.documents.read", { company: documentCompany }),
     describeRoute({hide: true}),
     zodValidator("param", getTransmittedDocumentParamSchemaWithTeamId),
     _getTransmittedDocumentImplementation,

@@ -355,6 +355,7 @@ export function ConditionsStep({
   conditionOptions,
   setDraft,
   showIncomplete = false,
+  isReadOnly = false,
 }: {
   draft: RuleEditorDraft;
   eventType: EventTypeDto | undefined;
@@ -362,6 +363,8 @@ export function ConditionsStep({
   setDraft: SetDraft;
   /** Marks the conditions that still need a value, once saving was tried. */
   showIncomplete?: boolean;
+  /** For who may see the rule and not change it: no way to add or remove a condition. */
+  isReadOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const [openSelectId, setOpenSelectId] = useState<string | null>(null);
@@ -493,21 +496,23 @@ export function ConditionsStep({
                     />
                   )}
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground"
-                  aria-label={t`Remove condition`}
-                  title={t`Remove condition`}
-                  onClick={() =>
-                    setDraft((current) => ({
-                      ...current,
-                      conditionRows: current.conditionRows.filter((entry) => entry.id !== row.id),
-                    }))
-                  }
-                >
-                  <X />
-                </Button>
+                {!isReadOnly && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground"
+                    aria-label={t`Remove condition`}
+                    title={t`Remove condition`}
+                    onClick={() =>
+                      setDraft((current) => ({
+                        ...current,
+                        conditionRows: current.conditionRows.filter((entry) => entry.id !== row.id),
+                      }))
+                    }
+                  >
+                    <X />
+                  </Button>
+                )}
               </div>
               {isIncomplete && (
                 <p role="alert" className="text-xs text-destructive sm:pl-14">
@@ -517,7 +522,7 @@ export function ConditionsStep({
               </div>
             );
           })}
-          {fields.length > 0 && (
+          {!isReadOnly && fields.length > 0 && (
             <div className={cn(draft.conditionRows.length > 0 && "sm:pl-14")}>
               <Button variant="link" className="font-semibold" onClick={addRow}>
                 {t`+ Add condition`}
@@ -573,12 +578,15 @@ export function ActionsStep({
   eventType,
   setDraft,
   errors,
+  isReadOnly = false,
 }: {
   draft: RuleEditorDraft;
   eventType: EventTypeDto | undefined;
   setDraft: SetDraft;
   /** Problems to show at their fields, once the user tried to save. */
   errors?: RuleDraftErrors;
+  /** For who may see the rule and not change it: no way to add or remove an action. */
+  isReadOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const idPrefix = useId();
@@ -597,7 +605,7 @@ export function ActionsStep({
     setDraft((current) => ({ ...current, actions: [...current.actions, structuredClone(action)] }));
   }
 
-  const canRemove = draft.actions.length > 1 || !isWildcard;
+  const canRemove = !isReadOnly && (draft.actions.length > 1 || !isWildcard);
 
   return (
     <StepCard step={3} title={t`Then`}>
@@ -696,6 +704,7 @@ export function ActionsStep({
                     >
                       <Checkbox
                         id={id}
+                        disabled={isReadOnly}
                         checked={Boolean(action.config.attach?.[attachment.key])}
                         onCheckedChange={(checked) =>
                           updateAction(index, (current) =>
@@ -720,7 +729,8 @@ export function ActionsStep({
           </ActionCard>
         );
       })}
-      {!isWildcard &&
+      {!isReadOnly &&
+        !isWildcard &&
         (canEmail ? (
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="link" className="self-start font-semibold" />}>
