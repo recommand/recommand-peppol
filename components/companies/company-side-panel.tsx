@@ -1,3 +1,4 @@
+import { usePermissionChecker } from "@core/hooks/user";
 import { DetailItem, DetailList, DetailSection } from "@core/components/detail-list";
 import { SidePanel } from "@core/components/side-panel";
 import { ButtonLink } from "@core/components/ui/button";
@@ -57,6 +58,12 @@ export function CompanySidePanel({
   const modeLabel = useCompanyModeLabel();
   const capabilities = useReceivingCapabilities();
   const [data, setData] = useState<PanelData>({});
+  const hasPermission = usePermissionChecker();
+  const canReadDocuments = hasPermission("exchange.documents.read");
+  const canReadIdentifiers = hasPermission("exchange.identifiers.read");
+  const canReadDocumentTypes = hasPermission("exchange.document_types.read");
+  const canReadNotifications = hasPermission("exchange.notification_email_addresses.read");
+  const canReadWebhooks = hasPermission("exchange.webhooks.read");
 
   useEffect(() => {
     let cancelled = false;
@@ -64,15 +71,33 @@ export function CompanySidePanel({
     const set = <K extends keyof PanelData>(key: K) => (value: PanelData[K]) => {
       if (!cancelled) setData((prev) => ({ ...prev, [key]: value }));
     };
-    getCompanyIdentifiers(teamId, company.id).then(set("identifiers")).catch(() => set("identifiers")([]));
-    getCompanyDocumentTypes(teamId, company.id).then(set("documentTypes")).catch(() => set("documentTypes")([]));
-    getCompanyNotifications(teamId, company.id).then(set("notifications")).catch(() => set("notifications")([]));
-    getCompanyWebhookCount(teamId, company.id).then(set("webhookCount")).catch(() => undefined);
-    getCompanyDocumentCounts(teamId, company.id, last30DaysStart()).then(set("counts")).catch(() => undefined);
+    if (canReadIdentifiers) {
+      getCompanyIdentifiers(teamId, company.id).then(set("identifiers")).catch(() => set("identifiers")([]));
+    }
+    if (canReadDocumentTypes) {
+      getCompanyDocumentTypes(teamId, company.id).then(set("documentTypes")).catch(() => set("documentTypes")([]));
+    }
+    if (canReadNotifications) {
+      getCompanyNotifications(teamId, company.id).then(set("notifications")).catch(() => set("notifications")([]));
+    }
+    if (canReadWebhooks) {
+      getCompanyWebhookCount(teamId, company.id).then(set("webhookCount")).catch(() => undefined);
+    }
+    if (canReadDocuments) {
+      getCompanyDocumentCounts(teamId, company.id, last30DaysStart()).then(set("counts")).catch(() => undefined);
+    }
     return () => {
       cancelled = true;
     };
-  }, [teamId, company.id]);
+  }, [
+    teamId,
+    company.id,
+    canReadDocuments,
+    canReadIdentifiers,
+    canReadDocumentTypes,
+    canReadNotifications,
+    canReadWebhooks,
+  ]);
 
   const status = getCompanyPeppolStatus(company, settings);
   const verification = getCompanyVerificationState(company, settings);
@@ -101,9 +126,11 @@ export function CompanySidePanel({
           <ButtonLink size="sm" render={<Link to={`/companies/${company.id}`} />}>
             {t`Open company`}
           </ButtonLink>
-          <ButtonLink variant="outline" size="sm" render={<Link to={`/documents?company=${encodeURIComponent(company.id)}`} />}>
-            {t`View documents`}
-          </ButtonLink>
+          {canReadDocuments && (
+            <ButtonLink variant="outline" size="sm" render={<Link to={`/documents?company=${encodeURIComponent(company.id)}`} />}>
+              {t`View documents`}
+            </ButtonLink>
+          )}
         </>
       }
     >
@@ -111,40 +138,42 @@ export function CompanySidePanel({
         <VerificationCallout teamId={teamId} company={company} enforced={verification.enforced} />
       )}
 
-      <DetailSection title={t`Peppol identifiers`}>
-        {data.identifiers === undefined ? (
-          <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
-        ) : data.identifiers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t`No Peppol identifiers yet.`}</p>
-        ) : (
-          <ul className="flex flex-col rounded-lg border">
-            {data.identifiers.map((identifier) => (
-              <li key={identifier.id} className="flex items-center justify-between gap-3 border-b px-4 py-3 last:border-b-0">
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate font-mono text-xs">
-                    {identifier.scheme}:{identifier.identifier}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    <IdentifierKindLabel company={company} identifier={identifier} />
-                  </span>
-                </div>
-                {company.isSmpRecipient &&
-                  (published ? (
-                    <StatusLabel shape="filled" tone="normal" className="shrink-0 font-normal text-foreground/80">
-                      {t`In SMP`}
-                    </StatusLabel>
-                  ) : (
-                    <StatusLabel shape="half" tone="normal" className="shrink-0 font-normal text-foreground/80">
-                      {t`SMP pending`}
-                    </StatusLabel>
-                  ))}
-              </li>
-            ))}
-          </ul>
-        )}
-      </DetailSection>
+      {canReadIdentifiers && (
+        <DetailSection title={t`Peppol identifiers`}>
+          {data.identifiers === undefined ? (
+            <p className="text-sm text-muted-foreground">{t`Loading...`}</p>
+          ) : data.identifiers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t`No Peppol identifiers yet.`}</p>
+          ) : (
+            <ul className="flex flex-col rounded-lg border">
+              {data.identifiers.map((identifier) => (
+                <li key={identifier.id} className="flex items-center justify-between gap-3 border-b px-4 py-3 last:border-b-0">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-mono text-xs">
+                      {identifier.scheme}:{identifier.identifier}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      <IdentifierKindLabel company={company} identifier={identifier} />
+                    </span>
+                  </div>
+                  {company.isSmpRecipient &&
+                    (published ? (
+                      <StatusLabel shape="filled" tone="normal" className="shrink-0 font-normal text-foreground/80">
+                        {t`In SMP`}
+                      </StatusLabel>
+                    ) : (
+                      <StatusLabel shape="half" tone="normal" className="shrink-0 font-normal text-foreground/80">
+                        {t`SMP pending`}
+                      </StatusLabel>
+                    ))}
+                </li>
+              ))}
+            </ul>
+          )}
+        </DetailSection>
+      )}
 
-      {company.isSmpRecipient && (
+      {company.isSmpRecipient && canReadDocumentTypes && (
         <DetailSection title={t`Accepts`}>
           <div className="flex flex-wrap gap-1.5">
             {(data.documentTypes ?? []).map((documentType) => {
@@ -161,12 +190,14 @@ export function CompanySidePanel({
                 </span>
               );
             })}
-            <Link
-              to={`/companies/${company.id}?tab=document-types`}
-              className="rounded-sm border border-dashed border-input px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              {t`+ Add`}
-            </Link>
+            {hasPermission("exchange.document_types.write") && (
+              <Link
+                to={`/companies/${company.id}?tab=document-types`}
+                className="rounded-sm border border-dashed border-input px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+              >
+                {t`+ Add`}
+              </Link>
+            )}
           </div>
         </DetailSection>
       )}
@@ -174,25 +205,29 @@ export function CompanySidePanel({
       <DetailSection title={t`Settings`}>
         <DetailList>
           <DetailItem label={t`Sending and receiving`}>{modeLabel(company)}</DetailItem>
-          <DetailItem label={t`Email notifications`}>
-            {data.notifications === undefined ? (
-              "…"
-            ) : !incomingRecipients && !outgoingRecipients ? (
-              t`None`
-            ) : (
-              <span className="flex min-w-0 flex-col">
-                {incomingRecipients && <span className="truncate">{t`Incoming: ${incomingRecipients}`}</span>}
-                {outgoingRecipients && <span className="truncate">{t`Outgoing: ${outgoingRecipients}`}</span>}
-              </span>
-            )}
-          </DetailItem>
-          <DetailItem label={t`Webhooks`}>
-            {data.webhookCount === undefined
-              ? "…"
-              : data.webhookCount === 1
-                ? t`1 endpoint`
-                : t`${data.webhookCount} endpoints`}
-          </DetailItem>
+          {canReadNotifications && (
+            <DetailItem label={t`Email notifications`}>
+              {data.notifications === undefined ? (
+                "…"
+              ) : !incomingRecipients && !outgoingRecipients ? (
+                t`None`
+              ) : (
+                <span className="flex min-w-0 flex-col">
+                  {incomingRecipients && <span className="truncate">{t`Incoming: ${incomingRecipients}`}</span>}
+                  {outgoingRecipients && <span className="truncate">{t`Outgoing: ${outgoingRecipients}`}</span>}
+                </span>
+              )}
+            </DetailItem>
+          )}
+          {canReadWebhooks && (
+            <DetailItem label={t`Webhooks`}>
+              {data.webhookCount === undefined
+                ? "…"
+                : data.webhookCount === 1
+                  ? t`1 endpoint`
+                  : t`${data.webhookCount} endpoints`}
+            </DetailItem>
+          )}
           <DetailItem label={t`Company ID`} mono>
             <button
               type="button"
@@ -210,26 +245,28 @@ export function CompanySidePanel({
         </DetailList>
       </DetailSection>
 
-      <DetailSection title={t`Last 30 days`}>
-        <div className="flex gap-6">
-          {(
-            [
-              [t`sent`, data.counts?.sent],
-              [t`received`, data.counts?.received],
-              [t`failed`, data.counts?.failed],
-            ] as const
-          ).map(([label, value]) => (
-            // Every block is as wide as four digits and a thousands separator
-            // in the figure's size, so the three line up whatever their values.
-            <div key={label} className="flex w-[5.5ch] shrink-0 flex-col gap-0.5 text-3xl">
-              <span className="font-semibold tracking-tight tabular-nums">
-                {value === undefined ? "–" : formatNumber(value, language)}
-              </span>
-              <span className="text-xs text-muted-foreground">{label}</span>
-            </div>
-          ))}
-        </div>
-      </DetailSection>
+      {canReadDocuments && (
+        <DetailSection title={t`Last 30 days`}>
+          <div className="flex gap-6">
+            {(
+              [
+                [t`sent`, data.counts?.sent],
+                [t`received`, data.counts?.received],
+                [t`failed`, data.counts?.failed],
+              ] as const
+            ).map(([label, value]) => (
+              // Every block is as wide as four digits and a thousands separator
+              // in the figure's size, so the three line up whatever their values.
+              <div key={label} className="flex w-[5.5ch] shrink-0 flex-col gap-0.5 text-3xl">
+                <span className="font-semibold tracking-tight tabular-nums">
+                  {value === undefined ? "–" : formatNumber(value, language)}
+                </span>
+                <span className="text-xs text-muted-foreground">{label}</span>
+              </div>
+            ))}
+          </div>
+        </DetailSection>
+      )}
     </SidePanel>
   );
 }

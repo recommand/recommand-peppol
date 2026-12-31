@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { PageTemplate } from "@core/components/page-template";
 import { rc } from "@recommand/lib/client";
 import { useEffect, useState, useCallback, useMemo, useRef, type MouseEvent } from "react";
@@ -12,7 +13,7 @@ import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { CopyIdCell } from "@core/components/data-table/copy-id-cell";
 import { Button } from "@core/components/ui/button";
 import { toast } from "@core/components/ui/sonner";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import { Loader2, FolderArchive, Tag, CheckCheck, Mail, MailOpen, Download, ChevronDown, Copy, Trash2, X, FileDown } from "lucide-react";
 import { useIsPlayground } from "@peppol/lib/client/playgrounds";
 import { stringifyActionFailure } from "@recommand/lib/utils";
@@ -200,6 +201,14 @@ function dateRangeQuery(range: string | undefined): DocumentsQuery {
 }
 
 export default function Page() {
+  return (
+    <RequirePermission permission="exchange.documents.read">
+      <DocumentsPage />
+    </RequirePermission>
+  );
+}
+
+function DocumentsPage() {
   const { t, language } = useTranslation();
   const {
     columnFilters,
@@ -230,6 +239,16 @@ export default function Page() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const activeTeam = useActiveTeam();
+  const hasPermission = usePermissionChecker();
+  const canReadCompanies = hasPermission("exchange.companies.read");
+  const canReadLabels = hasPermission("exchange.labels.read");
+  const canMarkAsRead = hasPermission("exchange.documents.mark_as_read");
+  const canDelete = hasPermission("exchange.documents.delete");
+  const canRetry = hasPermission("exchange.documents.send");
+  const canExport = hasPermission("exchange.documents.export");
+  // Taking a label off needs no list to choose from, adding one does.
+  const canRemoveLabels = hasPermission("exchange.documents.write");
+  const canAddLabels = canRemoveLabels && canReadLabels;
   const view: View = VIEWS.includes(searchParams.get("view") as View) ? (searchParams.get("view") as View) : "all";
   const [counts, setCounts] = useState<Partial<Record<View, { count: number; isCapped: boolean }>>>({});
 
@@ -371,7 +390,7 @@ export default function Page() {
   const [bulkAssigningLabelId, setBulkAssigningLabelId] = useState<string | null>(null);
 
   const fetchCompanies = useCallback(async () => {
-    if (!activeTeam?.id) {
+    if (!activeTeam?.id || !canReadCompanies) {
       setCompanies([]);
       return;
     }
@@ -398,7 +417,7 @@ export default function Page() {
       toast.error(t`Failed to load companies`);
       setCompanies([]);
     }
-  }, [activeTeam?.id]);
+  }, [activeTeam?.id, canReadCompanies]);
 
   // The filters that narrow every tab: the search, the companies, the type, the
   // read status and the labels. A filter only applies with one value chosen, as
@@ -630,7 +649,7 @@ export default function Page() {
   }, [activeTeam?.id, baseQuery, filterQuery]);
 
   const fetchLabels = useCallback(async () => {
-    if (!activeTeam?.id) {
+    if (!activeTeam?.id || !canReadLabels) {
       setLabels([]);
       return;
     }
@@ -652,7 +671,7 @@ export default function Page() {
       toast.error(t`Failed to load labels`);
       setLabels([]);
     }
-  }, [activeTeam?.id]);
+  }, [activeTeam?.id, canReadLabels]);
 
   useEffect(() => {
     fetchCompanies();
@@ -1661,19 +1680,21 @@ export default function Page() {
                 key={label.id}
                 name={label.name}
                 colorHex={label.colorHex}
-                onRemove={() => handleUnassignLabel(documentId, label.id)}
+                onRemove={canRemoveLabels ? () => handleUnassignLabel(documentId, label.id) : undefined}
               />
             ))}
-            <DocumentLabelPicker
-              labels={labels}
-              assignedLabels={documentLabels}
-              onAssign={(label) => handleAssignLabel(documentId, label.id)}
-              trigger={
-                <Button variant="ghost" size="icon-sm" title={t`Add label`} aria-label={t`Add label`}>
-                  <Tag className="h-4 w-4" />
-                </Button>
-              }
-            />
+            {canAddLabels && (
+              <DocumentLabelPicker
+                labels={labels}
+                assignedLabels={documentLabels}
+                onAssign={(label) => handleAssignLabel(documentId, label.id)}
+                trigger={
+                  <Button variant="ghost" size="icon-sm" title={t`Add label`} aria-label={t`Add label`}>
+                    <Tag className="h-4 w-4" />
+                  </Button>
+                }
+              />
+            )}
           </div>
         );
       },
@@ -1701,6 +1722,8 @@ export default function Page() {
       enableHiding: false,
     },
   ], [
+    canAddLabels,
+    canRemoveLabels,
     companiesById,
     handleAssignLabel,
     handleRowSelectionChange,
@@ -1764,14 +1787,16 @@ export default function Page() {
         { label: t`Validation unavailable`, value: "error" },
       ],
     },
-    {
-      id: "companyId",
-      title: t`Company`,
-      options: companies.map((company) => ({
-        label: company.name,
-        value: company.id,
-      })),
-    },
+    ...(canReadCompanies
+      ? [{
+          id: "companyId",
+          title: t`Company`,
+          options: companies.map((company) => ({
+            label: company.name,
+            value: company.id,
+          })),
+        }]
+      : []),
     {
       id: "createdAt",
       title: t`Date`,
@@ -1802,7 +1827,7 @@ export default function Page() {
           })),
         }]
       : []),
-  ], [companies, labels, t, view]);
+  ], [canReadCompanies, companies, labels, t, view]);
 
   const openDocument = useMemo(
     () => documents.find((document) => document.id === openDocumentId) ?? null,
@@ -1830,15 +1855,19 @@ export default function Page() {
           : t`Everything your company sent and received over Peppol and email.`
       }
       controls={[
-        <Button
-          key="export"
-          variant="outline"
-          onClick={() => setIsExportDialogOpen(true)}
-        >
-          <Download className="h-4 w-4 mr-2" />
-          {t`Export`}
-        </Button>,
-        ...(isPlayground
+        ...(canExport
+          ? [
+              <Button
+                key="export"
+                variant="outline"
+                onClick={() => setIsExportDialogOpen(true)}
+              >
+                <Download className="h-4 w-4 mr-2" />
+                {t`Export`}
+              </Button>,
+            ]
+          : []),
+        ...(isPlayground && canDelete
           ? [
               <ConfirmDialog
                 key="delete-all"
@@ -1863,15 +1892,21 @@ export default function Page() {
               companyName={companiesById.get(openDocument.companyId)}
               labels={labels}
               onClose={() => panel.close()}
-              onToggleRead={() => handleToggleMarkAsRead(openDocument.id, openDocument.readAt)}
+              onToggleRead={
+                canMarkAsRead ? () => handleToggleMarkAsRead(openDocument.id, openDocument.readAt) : undefined
+              }
               onDownload={() => handleDownloadDocument(openDocument.id)}
-              onDelete={async () => {
-                await handleDeleteDocument(openDocument.id);
-                panel.close({ force: true });
-              }}
-              onAssignLabel={(label) => handleAssignLabel(openDocument.id, label.id)}
-              onUnassignLabel={(label) => handleUnassignLabel(openDocument.id, label.id)}
-              onDeliveryRetried={() => reloadDocument(openDocument.id)}
+              onDelete={
+                canDelete
+                  ? async () => {
+                      await handleDeleteDocument(openDocument.id);
+                      panel.close({ force: true });
+                    }
+                  : undefined
+              }
+              onAssignLabel={canAddLabels ? (label) => handleAssignLabel(openDocument.id, label.id) : undefined}
+              onUnassignLabel={canRemoveLabels ? (label) => handleUnassignLabel(openDocument.id, label.id) : undefined}
+              onDeliveryRetried={canRetry ? () => reloadDocument(openDocument.id) : undefined}
             />
           )}
         </EntityPanel>
@@ -1970,13 +2005,15 @@ export default function Page() {
                   };
                 }}
                 keyboardNavigation={{
-                  shortcuts: [
-                    {
-                      key: "u",
-                      label: t`Mark as read or unread`,
-                      run: (row) => void handleToggleMarkAsRead(row.original.id, row.original.readAt),
-                    },
-                  ],
+                  shortcuts: canMarkAsRead
+                    ? [
+                        {
+                          key: "u",
+                          label: t`Mark as read or unread`,
+                          run: (row) => void handleToggleMarkAsRead(row.original.id, row.original.readAt),
+                        },
+                      ]
+                    : [],
                 }}
                 isLoading={isLoading}
                 virtualize={{
@@ -1999,67 +2036,79 @@ export default function Page() {
             <ContextMenuContent className="min-w-48">
               <DropdownMenuGroup>
                 <DropdownMenuLabel>{t`${selectedDocumentIds.length} selected`}</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleBulkMarkAsRead(true)} disabled={isBulkBusy}>
-                  <MailOpen />
-                  {t`Mark as read`}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleBulkMarkAsRead(false)} disabled={isBulkBusy}>
-                  <Mail />
-                  {t`Mark as unread`}
-                </DropdownMenuItem>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger disabled={isBulkBusy}>
-                    <Tag />
-                    {t`Add label`}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    {labels.length === 0 ? (
-                      <DropdownMenuItem disabled>{t`No labels available`}</DropdownMenuItem>
-                    ) : (
-                      labels.map((label) => (
-                        <DropdownMenuItem key={label.id} onClick={() => handleBulkAssignLabel(label.id)}>
-                          <span aria-hidden className="size-2 shrink-0" style={{ backgroundColor: label.colorHex }} />
-                          <span className="truncate">{label.name}</span>
-                        </DropdownMenuItem>
-                      ))
-                    )}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
+                {canMarkAsRead && (
+                  <>
+                    <DropdownMenuItem onClick={() => handleBulkMarkAsRead(true)} disabled={isBulkBusy}>
+                      <MailOpen />
+                      {t`Mark as read`}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleBulkMarkAsRead(false)} disabled={isBulkBusy}>
+                      <Mail />
+                      {t`Mark as unread`}
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {canAddLabels && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger disabled={isBulkBusy}>
+                      <Tag />
+                      {t`Add label`}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      {labels.length === 0 ? (
+                        <DropdownMenuItem disabled>{t`No labels available`}</DropdownMenuItem>
+                      ) : (
+                        labels.map((label) => (
+                          <DropdownMenuItem key={label.id} onClick={() => handleBulkAssignLabel(label.id)}>
+                            <span aria-hidden className="size-2 shrink-0" style={{ backgroundColor: label.colorHex }} />
+                            <span className="truncate">{label.name}</span>
+                          </DropdownMenuItem>
+                        ))
+                      )}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
                 <DropdownMenuItem onClick={handleBulkDownloadPdfs} disabled={isBulkBusy}>
                   <FileDown />
                   {selectedDocumentIds.length === 1 ? t`Download PDF` : t`Download PDFs`}
                 </DropdownMenuItem>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger disabled={isBulkBusy}>
-                    <Download />
-                    {t`Download ZIP`}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuItem onClick={() => handleBulkExport("flat")}>
-                      <FolderArchive />
-                      {t`Flat UBL ZIP`}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleBulkExport("nested")}>
-                      <FolderArchive />
-                      {t`Nested ZIP`}
-                    </DropdownMenuItem>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
+                {canExport && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger disabled={isBulkBusy}>
+                      <Download />
+                      {t`Download ZIP`}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuItem onClick={() => handleBulkExport("flat")}>
+                        <FolderArchive />
+                        {t`Flat UBL ZIP`}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleBulkExport("nested")}>
+                        <FolderArchive />
+                        {t`Nested ZIP`}
+                      </DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleCopyDocumentIds}>
                 <Copy />
                 {selectedDocumentIds.length === 1 ? t`Copy document ID` : t`Copy document IDs`}
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => setIsBulkDeleteDialogOpen(true)}
-                disabled={isBulkBusy}
-              >
-                <Trash2 />
-                {t`Delete`}
-              </DropdownMenuItem>
+              {canDelete && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => setIsBulkDeleteDialogOpen(true)}
+                    disabled={isBulkBusy}
+                  >
+                    <Trash2 />
+                    {t`Delete`}
+                  </DropdownMenuItem>
+                </>
+              )}
             </ContextMenuContent>
           </ContextMenu>
           {/* Floats over the list at the bottom of the screen, so a selection, made
@@ -2074,50 +2123,58 @@ export default function Page() {
                 <span className="mr-1 text-sm whitespace-nowrap tabular-nums text-muted-foreground">
                   {t`${selectedDocumentIds.length} selected`}
                 </span>
-                <Button variant="ghost" size="sm" onClick={() => handleBulkMarkAsRead(true)} disabled={isBulkBusy}>
-                  {isBulkMarkingAsRead ? <Loader2 className="animate-spin" /> : <CheckCheck />}
-                  {t`Mark as read`}
-                </Button>
-                <DocumentLabelPicker
-                  labels={labels}
-                  assignedLabels={[]}
-                  onAssign={(label) => handleBulkAssignLabel(label.id)}
-                  title={t`Add label`}
-                  emptyText={t`No labels available`}
-                  align="center"
-                  trigger={
-                    <Button variant="ghost" size="sm" disabled={isBulkBusy}>
-                      {bulkAssigningLabelId ? <Loader2 className="animate-spin" /> : <Tag />}
-                      {t`Add label`}
-                    </Button>
-                  }
-                />
-                <DropdownMenu>
-                  <DropdownMenuTrigger render={<Button variant="ghost" size="sm" disabled={isBulkBusy} />}>
-                    {isBulkExporting ? <Loader2 className="animate-spin" /> : <Download />}
-                    {t`Download ZIP`}
-                    <ChevronDown className="text-muted-foreground" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent side="top" align="center">
-                    <DropdownMenuItem onClick={() => handleBulkExport("flat")}>
-                      <FolderArchive />
-                      {t`Flat UBL ZIP`}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleBulkExport("nested")}>
-                      <FolderArchive />
-                      {t`Nested ZIP`}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button
-                  variant="ghost-destructive"
-                  size="sm"
-                  disabled={isBulkBusy}
-                  onClick={() => setIsBulkDeleteDialogOpen(true)}
-                >
-                  <Trash2 />
-                  {t`Delete`}
-                </Button>
+                {canMarkAsRead && (
+                  <Button variant="ghost" size="sm" onClick={() => handleBulkMarkAsRead(true)} disabled={isBulkBusy}>
+                    {isBulkMarkingAsRead ? <Loader2 className="animate-spin" /> : <CheckCheck />}
+                    {t`Mark as read`}
+                  </Button>
+                )}
+                {canAddLabels && (
+                  <DocumentLabelPicker
+                    labels={labels}
+                    assignedLabels={[]}
+                    onAssign={(label) => handleBulkAssignLabel(label.id)}
+                    title={t`Add label`}
+                    emptyText={t`No labels available`}
+                    align="center"
+                    trigger={
+                      <Button variant="ghost" size="sm" disabled={isBulkBusy}>
+                        {bulkAssigningLabelId ? <Loader2 className="animate-spin" /> : <Tag />}
+                        {t`Add label`}
+                      </Button>
+                    }
+                  />
+                )}
+                {canExport && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger render={<Button variant="ghost" size="sm" disabled={isBulkBusy} />}>
+                      {isBulkExporting ? <Loader2 className="animate-spin" /> : <Download />}
+                      {t`Download ZIP`}
+                      <ChevronDown className="text-muted-foreground" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent side="top" align="center">
+                      <DropdownMenuItem onClick={() => handleBulkExport("flat")}>
+                        <FolderArchive />
+                        {t`Flat UBL ZIP`}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleBulkExport("nested")}>
+                        <FolderArchive />
+                        {t`Nested ZIP`}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+                {canDelete && (
+                  <Button
+                    variant="ghost-destructive"
+                    size="sm"
+                    disabled={isBulkBusy}
+                    onClick={() => setIsBulkDeleteDialogOpen(true)}
+                  >
+                    <Trash2 />
+                    {t`Delete`}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon-sm"

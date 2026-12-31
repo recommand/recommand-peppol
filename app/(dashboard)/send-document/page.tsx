@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { PageTemplate } from "@core/components/page-template";
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { useEffect, useMemo, useState } from "react";
@@ -9,7 +10,7 @@ import { DocumentType } from "@peppol/utils/parsing/send-document";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
 import { rc } from "@recommand/lib/client";
 import type { PreviewDocument as PreviewDocumentApi } from "@peppol/api/preview-document";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
 import { useIsLargeScreen } from "@core/hooks/use-media-query";
@@ -54,7 +55,21 @@ function emptyForm(kind: Kind): Partial<SendDocument> {
 }
 
 export default function SendDocumentPage() {
+  // Sending starts with choosing the company, so it takes seeing the companies too.
+  return (
+    <RequirePermission permission="exchange.documents.send">
+      <RequirePermission permission="exchange.companies.read">
+        <SendDocumentForm />
+      </RequirePermission>
+    </RequirePermission>
+  );
+}
+
+function SendDocumentForm() {
   const activeTeam = useActiveTeam();
+  const hasPermission = usePermissionChecker();
+  const canReadDocuments = hasPermission("exchange.documents.read");
+  const canGenerate = hasPermission("exchange.documents.generate");
   const { t } = useTranslation();
   const navigate = useNavigate();
   const isLargeScreen = useIsLargeScreen();
@@ -64,6 +79,8 @@ export default function SendDocumentPage() {
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [lastResponse, setLastResponse] = useState<ApiResponse | null>(null);
+  // Counts the documents sent from here, to start the form over after each.
+  const [sentCount, setSentCount] = useState(0);
 
   const client = useMemo(() => rc<PreviewDocumentApi>("peppol"), []);
 
@@ -102,7 +119,7 @@ export default function SendDocumentPage() {
   };
 
   useEffect(() => {
-    if (!selectedCompanyId || kind === "xml") {
+    if (!selectedCompanyId || kind === "xml" || !canGenerate) {
       setPreviewHtml(null);
       return;
     }
@@ -173,7 +190,7 @@ export default function SendDocumentPage() {
     return () => {
       window.clearTimeout(handle);
     };
-  }, [client, payload, selectedCompanyId, kind, isSelfBilling]);
+  }, [client, payload, selectedCompanyId, kind, isSelfBilling, canGenerate]);
 
   const apiPanel = (inline: boolean) => (
     <ApiPanel
@@ -182,6 +199,7 @@ export default function SendDocumentPage() {
       response={lastResponse}
       previewHtml={previewHtml}
       previewSupported={kind !== "xml"}
+      canPreview={canGenerate}
       inline={inline}
     />
   );
@@ -189,7 +207,7 @@ export default function SendDocumentPage() {
   return (
     <PageTemplate
       breadcrumbs={[
-        { label: t`Documents`, href: "/documents" },
+        { label: t`Documents`, href: canReadDocuments ? "/documents" : undefined },
         { label: t`Send document` },
       ]}
       description={t`Fields map 1:1 to the API request.`}
@@ -209,18 +227,25 @@ export default function SendDocumentPage() {
       aside={isLargeScreen ? apiPanel(false) : undefined}
     >
       <DocumentForm
-        key={`${activeTeam?.id ?? "no-team"}-${kind}`}
+        key={`${activeTeam?.id ?? "no-team"}-${kind}-${sentCount}`}
         type={getFormType(kind)}
         formData={formData}
         onFormChange={setFormData}
         selectedCompanyId={selectedCompanyId}
         onCompanyChange={setSelectedCompanyId}
         onResponse={setLastResponse}
-        onSent={(documentId) =>
+        onSent={(documentId) => {
+          // Who may not see the documents stays here, with an empty form for the next one.
+          if (!canReadDocuments) {
+            setFormData(emptyForm(kind));
+            setPreviewHtml(null);
+            setSentCount((count) => count + 1);
+            return;
+          }
           runUnguarded(() =>
             navigate(documentId ? `/documents?document=${documentId}` : "/documents")
-          )
-        }
+          );
+        }}
       />
       {!isLargeScreen && (
         <section

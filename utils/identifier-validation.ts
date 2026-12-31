@@ -1,6 +1,7 @@
 import { COUNTRIES, getCountryName } from "@peppol/utils/countries";
 import { UserFacingError, cleanEnterpriseNumber, cleanVatNumber } from "@peppol/utils/util";
 import { countryIdentifierRules, getCountryIdentifierRules } from "./identifiers/countries";
+import { validateDutchEstablishmentNumber } from "./identifiers/countries/netherlands";
 import { validateGln, validateIban } from "./identifiers/international";
 import { PEPPOL_VAT_SCHEMES, REMOVED_SCHEMES } from "./identifiers/peppol-schemes";
 import type { IdentifierValidator } from "./identifiers/validators";
@@ -18,7 +19,9 @@ export { validateLeitwegId } from "./identifiers/countries/germany";
  * Validators per Peppol participant identifier scheme (ISO/IEC 6523 ICD). Every national
  * VAT scheme takes its country's VAT number validator and every country's default
  * enterprise number scheme its enterprise number validator; a country's own schemes,
- * the removed schemes and the international ones come after.
+ * the removed schemes and the international ones come after. The Dutch establishment
+ * number (0217) is listed here and not among the Dutch schemes, because its value is
+ * not the company's enterprise number.
  */
 const schemeValidators: Record<string, IdentifierValidator> = {
   ...Object.fromEntries(
@@ -39,6 +42,7 @@ const schemeValidators: Record<string, IdentifierValidator> = {
     ])
   ),
   "0088": validateGln,
+  "0217": validateDutchEstablishmentNumber,
   "9918": validateIban,
 };
 

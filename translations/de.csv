@@ -1597,3 +1597,12 @@ no reason given,kein Grund angegeben
 {0} will receive this document twice,{0} erhält dieses Dokument zweimal
 {0} will receive this email twice,{0} erhält diese E-Mail zweimal
 This document was sent before its email's own subject\, text and attachments were kept\, so the email is sent again with the default ones.,Dieses Dokument wurde gesendet\, bevor Betreff\, Text und Anhänge der E-Mail gespeichert wurden. Die E-Mail wird daher mit Standardbetreff\, Standardtext und Standardanhängen erneut gesendet.
+Administrator,Administrator
+Can do everything a role allows\, including deleting and billing.,Darf alles\, was eine Rolle erlauben kann\, auch löschen und die Abrechnung verwalten.
+Developer,Entwickler
+Builds and runs the integration. Can do everything except see or change billing.,Entwickelt und betreibt die Integration. Darf alles\, außer die Abrechnung einsehen oder ändern.
+Support agent,Support-Mitarbeiter
+Follows up on documents. Sees documents and companies\, labels documents and marks them as read\, but can't send or change anything else.,Geht Fragen zu Dokumenten nach. Sieht Dokumente und Unternehmen\, versieht Dokumente mit Labels und markiert sie als gelesen\, kann aber nichts versenden oder sonst ändern.
+No labels,Keine Labels
+The company is not registered yet.,Das Unternehmen ist noch nicht registriert.
+View rule,Regel anzeigen

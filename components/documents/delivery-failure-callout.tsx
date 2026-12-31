@@ -46,18 +46,20 @@ export function DeliveryFailureCallout({
 /**
  * Why the only delivery of a document cannot be sent again yet: its channel is still
  * asked whether it arrived. Retry becomes available when the channel answers, or
- * when the asking stops.
+ * when the asking stops, which is only said to who may retry.
  */
-export function DeliveryCheckingNote({ delivery }: { delivery: DeliverySummary }) {
+export function DeliveryCheckingNote({ delivery, canRetry }: { delivery: DeliverySummary; canRetry: boolean }) {
   const { t } = useTranslation();
   return (
     <div className="rounded-lg border bg-muted p-4 text-sm">
       <p className="font-medium">{t`Waiting for the recipient's side to confirm`}</p>
-      <p className="mt-1 text-foreground/80">
-        {delivery.channel === "peppol"
-          ? t`Retry becomes available when the access point reports back, or after 3 days of checking.`
-          : t`Retry becomes available when the mail server reports back, or after a day of checking.`}
-      </p>
+      {canRetry && (
+        <p className="mt-1 text-foreground/80">
+          {delivery.channel === "peppol"
+            ? t`Retry becomes available when the access point reports back, or after 3 days of checking.`
+            : t`Retry becomes available when the mail server reports back, or after a day of checking.`}
+        </p>
+      )}
       {delivery.lastCheckedAt && (
         <p className="mt-2 text-xs text-muted-foreground">
           {t`Last checked`} <DateTime value={delivery.lastCheckedAt} format="eventTime" />

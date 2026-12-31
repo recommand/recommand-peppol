@@ -1,3 +1,4 @@
+import { usePermissionChecker } from "@core/hooks/user";
 import { useState, useEffect } from "react";
 import { Button } from "@core/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@core/components/ui/radio-group";
@@ -32,6 +33,9 @@ export function CompanyIntegrationsManager({ teamId, companyId, onChange }: Comp
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
   const navigate = useNavigate();
+  const hasPermission = usePermissionChecker();
+  const canAdd = hasPermission("exchange.integrations.write");
+  const canDelete = hasPermission("exchange.integrations.delete");
 
   useEffect(() => {
     fetchIntegrations();
@@ -98,47 +102,49 @@ export function CompanyIntegrationsManager({ teamId, companyId, onChange }: Comp
       title={t`Integrations`}
       description={t`Connect external services to automate document processing and workflows.`}
       action={
-        <FormDialog
-          open={isDialogOpen}
-          onOpenChange={setIsDialogOpen}
-          onClosed={() => setSelectedUrl(null)}
-          title={t`Add integration`}
-          description={t`Select an integration to connect to this company.`}
-          submitLabel={t`Add integration`}
-          canSubmit={selectedUrl !== null}
-          onSubmit={handleCreateIntegration}
-          trigger={
-            <Button variant="outline" size="sm">
-              {t`Add integration`}
-            </Button>
-          }
-        >
-          <RadioGroup
-            value={selectedUrl}
-            onValueChange={(value) => setSelectedUrl(value as string)}
-            aria-label={t`Integration`}
-            className="gap-2"
+        canAdd && (
+          <FormDialog
+            open={isDialogOpen}
+            onOpenChange={setIsDialogOpen}
+            onClosed={() => setSelectedUrl(null)}
+            title={t`Add integration`}
+            description={t`Select an integration to connect to this company.`}
+            submitLabel={t`Add integration`}
+            canSubmit={selectedUrl !== null}
+            onSubmit={handleCreateIntegration}
+            trigger={
+              <Button variant="outline" size="sm">
+                {t`Add integration`}
+              </Button>
+            }
           >
-            {BUILT_IN_INTEGRATIONS.map((integration) => (
-              <label
-                key={integration.url}
-                htmlFor={`integration-${integration.url}`}
-                className={cn(
-                  "flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors",
-                  selectedUrl === integration.url ? "border-primary bg-active" : "hover:bg-accent",
-                )}
-              >
-                <RadioGroupItem id={`integration-${integration.url}`} value={integration.url} className="mt-0.5" />
-                <span className="flex flex-col gap-0.5">
-                  <span className="text-sm font-medium">{t(integration.name)}</span>
-                  {integration.description && (
-                    <span className="text-xs text-muted-foreground">{t(integration.description)}</span>
+            <RadioGroup
+              value={selectedUrl}
+              onValueChange={(value) => setSelectedUrl(value as string)}
+              aria-label={t`Integration`}
+              className="gap-2"
+            >
+              {BUILT_IN_INTEGRATIONS.map((integration) => (
+                <label
+                  key={integration.url}
+                  htmlFor={`integration-${integration.url}`}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors",
+                    selectedUrl === integration.url ? "border-primary bg-active" : "hover:bg-accent",
                   )}
-                </span>
-              </label>
-            ))}
-          </RadioGroup>
-        </FormDialog>
+                >
+                  <RadioGroupItem id={`integration-${integration.url}`} value={integration.url} className="mt-0.5" />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-sm font-medium">{t(integration.name)}</span>
+                    {integration.description && (
+                      <span className="text-xs text-muted-foreground">{t(integration.description)}</span>
+                    )}
+                  </span>
+                </label>
+              ))}
+            </RadioGroup>
+          </FormDialog>
+        )
       }
     >
       {isLoading ? (
@@ -162,24 +168,26 @@ export function CompanyIntegrationsManager({ teamId, companyId, onChange }: Comp
                     </span>
                   )}
                 </Link>
-                <div className="shrink-0 pr-4">
-                  <ConfirmDialog
-                    title={t`Delete integration`}
-                    description={t`${name} stops processing documents for this company. Its configuration and state are deleted.`}
-                    confirmButtonText={t`Delete integration`}
-                    onConfirm={() => handleDelete(integration.id)}
-                    trigger={
-                      <Button
-                        variant="ghost-destructive"
-                        size="icon-sm"
-                        aria-label={t`Delete ${name}`}
-                        title={t`Delete`}
-                      >
-                        <Trash2 />
-                      </Button>
-                    }
-                  />
-                </div>
+                {canDelete && (
+                  <div className="shrink-0 pr-4">
+                    <ConfirmDialog
+                      title={t`Delete integration`}
+                      description={t`${name} stops processing documents for this company. Its configuration and state are deleted.`}
+                      confirmButtonText={t`Delete integration`}
+                      onConfirm={() => handleDelete(integration.id)}
+                      trigger={
+                        <Button
+                          variant="ghost-destructive"
+                          size="icon-sm"
+                          aria-label={t`Delete ${name}`}
+                          title={t`Delete`}
+                        >
+                          <Trash2 />
+                        </Button>
+                      }
+                    />
+                  </div>
+                )}
               </InlineListItem>
             );
           })}

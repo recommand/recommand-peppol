@@ -141,4 +141,5 @@ export const DEFAULT_MANDATE_DOCUMENT: MandateDocument = {
   resolveIdentity,
   template: MANDATE_TEMPLATE,
   buildTemplateData: buildMandateTemplateData,
+  coversReporting: false,
 };

@@ -6,9 +6,13 @@ import {
   type MandateInput,
 } from "../data/at/mandate";
 import { buildMandateTemplateData } from "../data/at/mandates/default";
-import { buildFrenchMandateTemplateData } from "../data/at/mandates/france";
+import {
+  buildFrenchMandateTemplateData,
+  buildFrenchSendOnlyMandateTemplateData,
+} from "../data/at/mandates/france";
 import { MANDATE_TEMPLATE } from "../templates/mandate";
 import { FRENCH_MANDATE_TEMPLATE } from "../templates/mandate-fr";
+import { FRENCH_SEND_ONLY_MANDATE_TEMPLATE } from "../templates/mandate-fr-send-only";
 import type { Company } from "@peppol/data/companies";
 import type { CompanyIdentifier } from "../data/company-identifiers";
 
@@ -241,28 +245,28 @@ describe("Company identity outside France", () => {
 
 describe("Mandate document selection", () => {
   it("gives France its own document and everyone else the default one", () => {
-    expect(getMandateDocument("FR").template).toBe(FRENCH_MANDATE_TEMPLATE);
-    expect(getMandateDocument("BE").template).toBe(MANDATE_TEMPLATE);
-    expect(getMandateDocument(null).template).toBe(MANDATE_TEMPLATE);
+    expect(getMandateDocument(frenchCompany).template).toBe(FRENCH_MANDATE_TEMPLATE);
+    expect(getMandateDocument(belgianCompany).template).toBe(MANDATE_TEMPLATE);
+    expect(getMandateDocument({ country: null, isSmpRecipient: true }).template).toBe(MANDATE_TEMPLATE);
   });
 
   it("names each document the way its own PDF is titled", () => {
     // The signing UI shows this verbatim, so it has to match the rendered PDF.
-    expect(getMandateDocument("FR").title).toBe(
+    expect(getMandateDocument(frenchCompany).title).toBe(
       "Mandat de désignation de plateforme agréée"
     );
     expect(buildFrenchMandateTemplateData(frenchMandateInput).title).toBe(
-      getMandateDocument("FR").title
+      getMandateDocument(frenchCompany).title
     );
-    expect(getMandateDocument("BE").title).toBe("Mandate for electronic invoicing");
+    expect(getMandateDocument(belgianCompany).title).toBe("Mandate for electronic invoicing");
     expect(buildMandateTemplateData(belgianMandateInput).title).toBe(
-      getMandateDocument("BE").title
+      getMandateDocument(belgianCompany).title
     );
   });
 
   it("states the signatory's function in the language of the document", () => {
-    expect(getMandateDocument("FR").defaultSignatoryRole).toBe("Représentant légal");
-    expect(getMandateDocument("BE").defaultSignatoryRole).toBe("Legal representative");
+    expect(getMandateDocument(frenchCompany).defaultSignatoryRole).toBe("Représentant légal");
+    expect(getMandateDocument(belgianCompany).defaultSignatoryRole).toBe("Legal representative");
   });
 });
 
@@ -525,5 +529,76 @@ describe("French mandate document", () => {
         identifiers: frenchAddresses,
       })
     );
+  });
+});
+
+describe("French send-only mandate", () => {
+  const sendOnlyCompany = {
+    ...frenchCompany,
+    isSmpRecipient: false,
+  } as unknown as Company;
+  const sendOnlyInput = {
+    ...frenchMandateInput,
+    company: sendOnlyCompany,
+  } as MandateInput;
+
+  it("is the document of a French company that receives elsewhere", () => {
+    const document = getMandateDocument(sendOnlyCompany);
+
+    expect(document.template).toBe(FRENCH_SEND_ONLY_MANDATE_TEMPLATE);
+    expect(document.title).toBe("Mandat d'émission de factures électroniques");
+    expect(buildFrenchSendOnlyMandateTemplateData(sendOnlyInput).title).toBe(
+      document.title
+    );
+    expect(document.coversReporting).toBe(false);
+    expect(getMandateDocument(frenchCompany).coversReporting).toBe(true);
+  });
+
+  it("leaves a send-only company of another country on the default document", () => {
+    expect(
+      getMandateDocument({ ...belgianCompany, isSmpRecipient: false }).template
+    ).toBe(MANDATE_TEMPLATE);
+  });
+
+  it("fills every placeholder of its template", () => {
+    assertTemplateIsFilled(
+      FRENCH_SEND_ONLY_MANDATE_TEMPLATE,
+      buildFrenchSendOnlyMandateTemplateData(sendOnlyInput)
+    );
+  });
+
+  it("mandates sending under the address the company sends from", () => {
+    const data = buildFrenchSendOnlyMandateTemplateData(sendOnlyInput);
+
+    expect(data.scopeItems.map((item) => item.title)).toEqual([
+      "Émission de factures électroniques",
+      "Transmission des données de facturation",
+    ]);
+    expect(data.senderAddresses).toEqual([{ value: "0225:303265045" }]);
+    expect(data.platform.matricule).toBe("0153");
+  });
+
+  it("designates no reception platform and registers nothing in the Annuaire", () => {
+    const data = buildFrenchSendOnlyMandateTemplateData(sendOnlyInput);
+    const text = data.exclusions.map((exclusion) => exclusion.text).join(" ");
+
+    expect(text).toContain("ne désigne pas la PA comme plateforme de réception");
+    expect(text).toContain("Annuaire PPF");
+    expect(text).toContain("e-reporting");
+    expect(data).not.toHaveProperty("addressCategories");
+    expect(data).not.toHaveProperty("mandateNumbers");
+    expect(data).not.toHaveProperty("annex");
+    expect(FRENCH_SEND_ONLY_MANDATE_TEMPLATE).not.toContain("Numéro de mandat");
+  });
+
+  it("refuses an address of another company", () => {
+    expect(() =>
+      buildFrenchSendOnlyMandateTemplateData({
+        ...sendOnlyInput,
+        identifiers: [
+          { scheme: "0225", identifier: "552100554" },
+        ] as CompanyIdentifier[],
+      })
+    ).toThrow("does not belong to SIREN");
   });
 });

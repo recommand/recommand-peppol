@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { PageTemplate } from "@core/components/page-template";
 import { CodeBlock } from "@core/components/code-block";
 import { DetailSection } from "@core/components/detail-list";
@@ -38,7 +39,15 @@ function createCompanyRequestExample(draft: CompanyFormData | undefined): Record
 
 type NextStep = { key: string; title: string; description: string; state: "done" | "current" | "upcoming" };
 
-export default function AddCompanyPage() {
+export default function Page() {
+  return (
+    <RequirePermission permission="exchange.companies.write">
+      <AddCompanyPage />
+    </RequirePermission>
+  );
+}
+
+function AddCompanyPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const activeTeam = useActiveTeam();

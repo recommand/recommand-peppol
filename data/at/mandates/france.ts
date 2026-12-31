@@ -1,6 +1,7 @@
 import type { Company } from "@peppol/data/companies";
 import type { CompanyIdentifier } from "@peppol/data/company-identifiers";
 import { FRENCH_MANDATE_TEMPLATE } from "@peppol/templates/mandate-fr";
+import { FRENCH_SEND_ONLY_MANDATE_TEMPLATE } from "@peppol/templates/mandate-fr-send-only";
 import { isSiren, isSiret } from "@peppol/utils/identifier-validation";
 import { UserFacingError } from "@peppol/utils/util";
 import type { VerificationCountrySpecific } from '@peppol/types/verification-country-specific';
@@ -16,6 +17,7 @@ import {
 const TIME_ZONE = "Europe/Paris";
 
 const TITLE = "Mandat de désignation de plateforme agréée";
+const SEND_ONLY_TITLE = "Mandat d'émission de factures électroniques";
 
 // 0225 is the French electronic address, 0002 a SIREN and 0009 a SIRET.
 const FRENCH_IDENTIFIER_SCHEMES = new Set(["0225", "0002", "0009"]);
@@ -379,4 +381,107 @@ export const FRENCH_MANDATE_DOCUMENT: MandateDocument = {
   resolveIdentity: resolveFrenchCompanyIdentity,
   template: FRENCH_MANDATE_TEMPLATE,
   buildTemplateData: buildFrenchMandateTemplateData,
+  coversReporting: true,
+};
+
+export type FrenchSendOnlyMandateTemplateData = Pick<
+  FrenchMandateTemplateData,
+  | "title"
+  | "subtitle"
+  | "reference"
+  | "issueDate"
+  | "assujetti"
+  | "platform"
+  | "platformNumberFootnote"
+  | "effectiveDate"
+  | "signatory"
+  | "operatorNote"
+> & {
+  scopeItems: { title: string; description: string }[];
+  /** The addresses the company sends under, with their Peppol scheme. */
+  senderAddresses: { value: string }[];
+  exclusions: { text: string }[];
+};
+
+/**
+ * The mandate of a company that sends through the platform and keeps receiving
+ * through another one. It mandates sending and nothing else: the FNFE model does
+ * not apply, since that designates a reception platform and has it register the
+ * company's addresses in the Annuaire.
+ */
+export function buildFrenchSendOnlyMandateTemplateData(
+  input: MandateInput,
+): FrenchSendOnlyMandateTemplateData {
+  const { company, identifiers, identity, signatory, signedAt } = input;
+
+  const siren = readSiren(identity);
+  // Checks that every address belongs to the SIREN the mandate is drawn up for.
+  resolveAnnuaireAddresses(identifiers, siren);
+  const effectiveDate = formatMandateDate(signedAt, TIME_ZONE, "dd/MM/yyyy");
+
+  return {
+    title: SEND_ONLY_TITLE,
+    subtitle:
+      "Accord formel autorisant une Plateforme Agréée à émettre les factures électroniques de l'Assujetti, sans désignation de plateforme de réception",
+    reference: input.reference,
+    issueDate: effectiveDate,
+    assujetti: {
+      legalName: company.name,
+      siren,
+      street: company.address,
+      postalCode: company.postalCode,
+      city: company.city,
+      countryName: "France",
+    },
+    platform: PLATFORM,
+    platformNumberFootnote:
+      "Le numéro de SIREN est indiqué si la PA en a un. À défaut, son numéro de matricule l'identifie.",
+    effectiveDate,
+    scopeItems: [
+      {
+        title: "Émission de factures électroniques",
+        description:
+          "Transmettre, au nom et pour le compte de l'Assujetti, les factures, notes de crédit et statuts de cycle de vie qu'il émet vers les plateformes de ses partenaires commerciaux.",
+      },
+      {
+        title: "Transmission des données de facturation",
+        description:
+          "Transmettre à l'administration fiscale les données des factures ainsi émises, lorsque la réglementation l'impose à la plateforme d'émission.",
+      },
+    ],
+    senderAddresses: identifiers
+      .filter((identifier) => FRENCH_IDENTIFIER_SCHEMES.has(identifier.scheme))
+      .map((identifier) => ({
+        value: `${identifier.scheme}:${identifier.identifier}`,
+      })),
+    exclusions: [
+      {
+        text: "Le présent mandat ne désigne pas la PA comme plateforme de réception des factures de l'Assujetti.",
+      },
+      {
+        text: "La PA n'inscrit, ne modifie et ne retire aucune adresse de facturation électronique de l'Assujetti dans l'Annuaire PPF. Les adresses de réception de l'Assujetti restent confiées à la plateforme qu'il a désignée à cet effet.",
+      },
+      {
+        text: "Le présent mandat ne couvre pas la transmission des données de e-reporting (données de transaction et données d'encaissement).",
+      },
+    ],
+    signatory: {
+      firstName: signatory.firstName,
+      lastName: signatory.lastName,
+      role: signatory.role,
+      signedAt: formatMandateDate(signedAt, TIME_ZONE, "dd/MM/yyyy 'à' HH:mm"),
+      proofMethod: "Didit (vérification d'identité électronique)",
+      proofReference: input.proofReference,
+    },
+    operatorNote: `Mandat conclu par l'intermédiaire de ${OPERATOR.name}, opérateur de facturation électronique.`,
+  };
+}
+
+export const FRENCH_SEND_ONLY_MANDATE_DOCUMENT: MandateDocument = {
+  title: SEND_ONLY_TITLE,
+  defaultSignatoryRole: "Représentant légal",
+  resolveIdentity: resolveFrenchCompanyIdentity,
+  template: FRENCH_SEND_ONLY_MANDATE_TEMPLATE,
+  buildTemplateData: buildFrenchSendOnlyMandateTemplateData,
+  coversReporting: false,
 };

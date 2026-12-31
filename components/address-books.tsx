@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { toast } from "@core/components/ui/sonner";
 import { useDataTableState } from "@core/hooks/use-data-table-state";
 import { useTranslation } from "@core/hooks/use-translation";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import { formatNumber } from "@core/lib/number-format";
 import { rc } from "@recommand/lib/client";
 import { stringifyActionFailure } from "@recommand/lib/utils";
@@ -55,6 +55,9 @@ type Page = { entries: Entry[]; total: number; totalPages: number };
  * that loads, and the search it was found with.
  */
 type LoadedPage = Page & { book: AddressBook | null; query: string };
+
+/** The address books, in the order of their tabs. */
+const BOOKS: AddressBook[] = ["customers", "suppliers"];
 
 const EXPORT_PAGE_SIZE = 100;
 const NEW_ENTRY = "new";
@@ -177,13 +180,22 @@ function Empty() {
  * The customer and supplier address books on one page, with a tab for each.
  * Entries can be looked up, added, edited, deleted and exported; the open
  * entry is in the URL as `?customer=<id>` or `?supplier=<id>`, or `new`.
+ * A book the user may not read has no tab.
  */
 export function AddressBooksPage() {
   const { t, language } = useTranslation();
   const activeTeam = useActiveTeam();
   const teamId = activeTeam?.id;
   const [searchParams, setSearchParams] = useSearchParams();
-  const book: AddressBook = searchParams.get("tab") === "suppliers" ? "suppliers" : "customers";
+  const hasPermission = usePermissionChecker();
+  const canReadCustomers = hasPermission("exchange.customers.read");
+  const canReadSuppliers = hasPermission("exchange.suppliers.read");
+  const canReadLabels = hasPermission("exchange.labels.read");
+  const canReadBook = { customers: canReadCustomers, suppliers: canReadSuppliers };
+  const requestedBook: AddressBook = searchParams.get("tab") === "suppliers" ? "suppliers" : "customers";
+  const book = canReadBook[requestedBook] ? requestedBook : (BOOKS.find((name) => canReadBook[name]) ?? requestedBook);
+  const canEdit = hasPermission(`exchange.${book}.write`);
+  const canDelete = hasPermission(`exchange.${book}.delete`);
   const isCustomers = book === "customers";
   const {
     page,
@@ -288,23 +300,27 @@ export function AddressBooksPage() {
     if (!teamId) return () => {};
     let cancelled = false;
     Promise.all(
-      (["customers", "suppliers"] as const).map((name) =>
-        fetchPage(name, teamId, { page: 1, limit: 1 })
-          .then((result) => result.total)
-          .catch(() => null)
-      )
+      BOOKS.map(async (name) => {
+        const canRead = name === "customers" ? canReadCustomers : canReadSuppliers;
+        if (!canRead) return null;
+        try {
+          return (await fetchPage(name, teamId, { page: 1, limit: 1 })).total;
+        } catch {
+          return null;
+        }
+      })
     ).then(([customers, suppliers]) => {
       if (!cancelled) setTotals({ customers, suppliers });
     });
     return () => {
       cancelled = true;
     };
-  }, [teamId]);
+  }, [teamId, canReadCustomers, canReadSuppliers]);
 
   useEffect(() => fetchTotals(), [fetchTotals]);
 
   useEffect(() => {
-    if (book !== "suppliers" || !teamId) return;
+    if (book !== "suppliers" || !teamId || !canReadLabels) return;
     let cancelled = false;
     (async () => {
       try {
@@ -318,9 +334,9 @@ export function AddressBooksPage() {
     return () => {
       cancelled = true;
     };
-  }, [book, teamId]);
+  }, [book, teamId, canReadLabels]);
 
-  const isNew = openId === NEW_ENTRY;
+  const isNew = canEdit && openId === NEW_ENTRY;
   const listedEntry = openId && !isNew ? data.entries.find((entry) => entry.id === openId) : undefined;
   const loadedEntry = loaded && loaded.book === book && loaded.id === openId ? loaded.entry : undefined;
   const openEntry = listedEntry ?? loadedEntry ?? null;
@@ -630,7 +646,9 @@ export function AddressBooksPage() {
         labels={teamLabels}
         onClose={() => closePanel()}
         onSave={handleSave}
-        onDelete={async () => (openEntry ? handleDelete(openEntry) : false)}
+        onDelete={canDelete && openEntry ? () => handleDelete(openEntry) : undefined}
+        canEdit={canEdit}
+        canPickLabels={canReadLabels}
         onDirtyChange={setIsPanelDirty}
       />
     ) : null;
@@ -644,9 +662,11 @@ export function AddressBooksPage() {
           <AsyncButton variant="outline" onClick={exportCsv} disabled={!teamId}>
             {t`Export CSV`}
           </AsyncButton>
-          <Button onClick={() => openPanel(NEW_ENTRY)} disabled={!teamId}>
-            {isCustomers ? t`New customer` : t`New supplier`}
-          </Button>
+          {canEdit && (
+            <Button onClick={() => openPanel(NEW_ENTRY)} disabled={!teamId}>
+              {isCustomers ? t`New customer` : t`New supplier`}
+            </Button>
+          )}
         </>
       }
       aside={<EntityPanel panel={panel}>{panelContent}</EntityPanel>}
@@ -655,18 +675,22 @@ export function AddressBooksPage() {
         <Tabs value={book} onValueChange={(value) => panel.guard(() => switchBook(value as AddressBook))}>
           <div className="-mx-gutter max-md:overflow-x-auto max-md:[scrollbar-width:none]">
             <TabsList variant="line" className="w-max min-w-full justify-start px-gutter">
-              <TabsTrigger value="customers" className="font-normal">
-                {t`Customers`}
-                {totals.customers !== null && (
-                  <span className="text-xs tabular-nums text-muted-foreground">{formatCount(totals.customers)}</span>
-                )}
-              </TabsTrigger>
-              <TabsTrigger value="suppliers" className="font-normal">
-                {t`Suppliers`}
-                {totals.suppliers !== null && (
-                  <span className="text-xs tabular-nums text-muted-foreground">{formatCount(totals.suppliers)}</span>
-                )}
-              </TabsTrigger>
+              {canReadCustomers && (
+                <TabsTrigger value="customers" className="font-normal">
+                  {t`Customers`}
+                  {totals.customers !== null && (
+                    <span className="text-xs tabular-nums text-muted-foreground">{formatCount(totals.customers)}</span>
+                  )}
+                </TabsTrigger>
+              )}
+              {canReadSuppliers && (
+                <TabsTrigger value="suppliers" className="font-normal">
+                  {t`Suppliers`}
+                  {totals.suppliers !== null && (
+                    <span className="text-xs tabular-nums text-muted-foreground">{formatCount(totals.suppliers)}</span>
+                  )}
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
         </Tabs>

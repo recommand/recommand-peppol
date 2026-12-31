@@ -1,3 +1,4 @@
+import { RequirePermission } from "@core/components/no-access";
 import { AsyncButton } from "@core/components/async-button";
 import { CodeBlock } from "@core/components/code-block";
 import { ConfirmDialog } from "@core/components/confirm-dialog";
@@ -36,7 +37,7 @@ import { toast } from "@core/components/ui/sonner";
 import { StatusLabel } from "@core/components/ui/status-pixel";
 import { Switch } from "@core/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
-import { useActiveTeam } from "@core/hooks/user";
+import { useActiveTeam, usePermissionChecker } from "@core/hooks/user";
 import { useDateFormat } from "@core/hooks/use-date-format";
 import { useTranslation } from "@core/hooks/use-translation";
 import { useUnsavedChanges } from "@core/hooks/use-unsaved-changes";
@@ -120,11 +121,24 @@ function draftFromRule(rule: RuleDto, eventTypes: EventTypeDto[]): RuleEditorDra
 
 export default function Page() {
   const { id } = useParams<{ id: string }>();
+
+  return (
+    <RequirePermission permission={!id || id === "new" ? "core.rules.write" : "core.rules.read"}>
+      <RulePage />
+    </RequirePermission>
+  );
+}
+
+function RulePage() {
+  const { id } = useParams<{ id: string }>();
   const isNew = !id || id === "new";
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { format } = useDateFormat();
   const activeTeam = useActiveTeam();
+  const hasPermission = usePermissionChecker();
+  const canEdit = hasPermission("core.rules.write");
+  const canDelete = hasPermission("core.rules.delete");
   const nameId = useId();
   const { eventTypes, conditionOptions, wildcardAvailable, loaded } = useRuleContext();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -145,7 +159,7 @@ export default function Page() {
   const [showErrors, setShowErrors] = useState(false);
   const draftErrors = useMemo(() => validateRuleDraft(draft, t), [draft, t]);
   const shownErrors = showErrors ? draftErrors : undefined;
-  const formRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFieldSetElement>(null);
   const { runUnguarded, prompt } = useUnsavedChanges(isDirty, { shouldBlock: leavesPage });
 
   const [recent, setRecent] = useState<RuleDeliveryDto[]>([]);
@@ -411,7 +425,7 @@ export default function Page() {
       description={description}
       controls={
         <>
-          {!isNew && rule && (
+          {canDelete && !isNew && rule && (
             <ConfirmDialog
               title={t`Delete rule`}
               description={t`"${rule.name}" stops running and its delivery history is deleted. This cannot be undone.`}
@@ -420,7 +434,7 @@ export default function Page() {
               trigger={<Button variant="destructive">{t`Delete`}</Button>}
             />
           )}
-          {tab === "rule" && (
+          {canEdit && tab === "rule" && (
             <Button onClick={save} disabled={isSaving || !loaded}>
               {isSaving && <Loader2 className="animate-spin" />}
               {t`Save rule`}
@@ -444,10 +458,10 @@ export default function Page() {
         </Tabs>
       )}
       {tab === "deliveries" && rule ? (
-        <RuleDeliveries rule={rule} eventTypes={eventTypes} fetchPage={fetchDeliveriesPage} onRetry={retryDelivery} />
+        <RuleDeliveries rule={rule} eventTypes={eventTypes} fetchPage={fetchDeliveriesPage} onRetry={canEdit ? retryDelivery : undefined} />
       ) : (
         <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-          <div ref={formRef} className="flex min-w-0 flex-col gap-4">
+          <fieldset ref={formRef} className="flex min-w-0 flex-col gap-4" disabled={!canEdit}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <FormLabel htmlFor={nameId}>{t`Name`}</FormLabel>
@@ -463,6 +477,7 @@ export default function Page() {
               <label className="flex h-control items-center gap-2 text-sm">
                 <Switch
                   checked={draft.enabled}
+                  disabled={!canEdit}
                   onCheckedChange={(checked) => setDraft((current) => ({ ...current, enabled: checked }))}
                 />
                 {t`Enabled`}
@@ -524,10 +539,17 @@ export default function Page() {
               conditionOptions={conditionOptions}
               setDraft={setDraft}
               showIncomplete={showIncompleteConditions}
+              isReadOnly={!canEdit}
             />
 
-            <ActionsStep draft={draft} eventType={eventType} setDraft={setDraft} errors={shownErrors} />
-          </div>
+            <ActionsStep
+              draft={draft}
+              eventType={eventType}
+              setDraft={setDraft}
+              errors={shownErrors}
+              isReadOnly={!canEdit}
+            />
+          </fieldset>
 
           <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-[calc(var(--spacing-topbar)+1.5rem)] xl:self-start">
             {!isNew && (
@@ -578,7 +600,7 @@ export default function Page() {
                             <StatusLabel shape={display.shape} tone={display.tone} className={cn("text-sm font-normal whitespace-nowrap", display.mono && "font-mono")}>
                               {display.label}
                             </StatusLabel>
-                            {canRedeliver(delivery) && (
+                            {canEdit && canRedeliver(delivery) && (
                               <AsyncButton variant="ghost" size="sm" onClick={() => retryDelivery(delivery.id)}>
                                 {delivery.status === "succeeded" ? t`Redeliver` : t`Retry`}
                               </AsyncButton>
