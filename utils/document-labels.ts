@@ -107,7 +107,7 @@ export const franceB2BiReportLabels = (t: TranslationFunction) => ({
   invoicingFramework: t("Invoicing framework"),
   issueDate: t("Issue date"),
   name: t("Name"),
-  paymentReceived: t("Payment received"),
+  paymentReceived: t("Received payment"),
   reportedDocument: t("Reported document"),
   vatNumber: t("VAT number"),
 });

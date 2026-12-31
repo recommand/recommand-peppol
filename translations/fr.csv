@@ -1636,7 +1636,7 @@ Issue a corrected invoice,Émettre une facture rectificative
 Issue a credit note for the full invoice,Émettre un avoir pour la totalité de la facture
 Issue a partial credit note,Émettre un avoir partiel
 Issue new invoice,Émettre une nouvelle facture
-Issued,Émise
+Issued,Émise par la plateforme
 Issuer,Émetteur
 Item quality insufficient,Qualité des articles insuffisante
 Items incorrect,Articles incorrects
@@ -1669,7 +1669,8 @@ Processing,Traitement
 Provide information,Fournir des informations
 Provide the missing information,Fournir les informations manquantes
 Quantity incorrect,Quantité incorrecte
-Received by the platform,Reçue par la plateforme
+Received by the platform,Reçue de la plateforme
+Received payment,Paiement reçu
 Receiver unknown,Destinataire inconnu
 Referenced invoice,Facture référencée
 Referenced lifecycle status,Statut de cycle de vie référencé

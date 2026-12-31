@@ -249,11 +249,16 @@ describe("the French lifecycle status", () => {
   it("uses the names of the French standard", () => {
     const names = codeLists.franceCdarStatusNames(documentT("fr"));
     expect(names).toMatchObject({
-      "200": "Déposée", "201": "Émise", "203": "Mise à disposition", "204": "Prise en charge", "205": "Approuvée",
+      "200": "Déposée", "201": "Émise par la plateforme", "202": "Reçue de la plateforme", "203": "Mise à disposition", "204": "Prise en charge", "205": "Approuvée",
       "206": "Approuvée partiellement", "207": "En litige", "208": "Suspendue", "209": "Complétée", "210": "Refusée",
       "211": "Paiement transmis", "212": "Encaissée", "213": "Rejetée",
     });
     expect(Object.keys(names).sort()).toEqual([...franceCdarSchema.innerType().shape.statusCode.options].sort());
+  });
 
+  it("keeps its status for a collected invoice apart from the payment on a report", () => {
+    const t = documentT("fr");
+    expect(codeLists.franceCdarStatusNames(t)["212"]).toBe("Encaissée");
+    expect(documentLabels.franceB2BiReportLabels(t).paymentReceived).toBe("Paiement reçu");
   });
 });
