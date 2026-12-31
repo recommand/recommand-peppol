@@ -1596,6 +1596,18 @@ Cross-border payment received,Grenzüberschreitende Zahlung erhalten
 Daily payments received,Tägliche Zahlungseingänge
 Daily sales,Tagesumsätze
 Daily totals,Tagessummen
+Dear {0}\, you can find your credit note attached.,Guten Tag {0}\, im Anhang finden Sie Ihre Gutschrift.
+Dear {0}\, you can find your invoice attached.,Guten Tag {0}\, im Anhang finden Sie Ihre Rechnung.
+Dear {0}\, you can find your self billing credit note attached.,Guten Tag {0}\, im Anhang finden Sie Ihre Self-Billing-Gutschrift.
+Dear {0}\, you can find your self billing invoice attached.,Guten Tag {0}\, im Anhang finden Sie Ihre Self-Billing-Rechnung.
+Dear\, you can find your credit note attached.,Guten Tag\, im Anhang finden Sie Ihre Gutschrift.
+Dear\, you can find your document attached.,Guten Tag\, im Anhang finden Sie Ihr Dokument.
+Dear\, you can find your french invoicing cdar attached.,Guten Tag\, im Anhang finden Sie Ihre französische Rechnungs-CDAR.
+Dear\, you can find your invoice attached.,Guten Tag\, im Anhang finden Sie Ihre Rechnung.
+Dear\, you can find your invoice response attached.,Guten Tag\, im Anhang finden Sie Ihre Rechnungsantwort.
+Dear\, you can find your message level response attached.,Guten Tag\, im Anhang finden Sie Ihre Antwort auf Nachrichtenebene.
+Dear\, you can find your self billing credit note attached.,Guten Tag\, im Anhang finden Sie Ihre Self-Billing-Gutschrift.
+Dear\, you can find your self billing invoice attached.,Guten Tag\, im Anhang finden Sie Ihre Self-Billing-Rechnung.
 Delivery details,Lieferung
 Delivery issues,Lieferprobleme
 Despatch reference,Lieferavisreferenz

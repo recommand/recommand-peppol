@@ -185,6 +185,7 @@ export async function sendingPipeline(c: SendingContext) {
           type: prepared.type as any,
           parsedDocument: structured?.parsed ?? prepared.parsed,
           isPlayground,
+          language,
           metadata,
         });
       const send = isPlayground

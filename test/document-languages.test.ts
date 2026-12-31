@@ -60,7 +60,7 @@ function layoutTerms(): Set<string> {
   }
   getDocumentTypeLabel(t, "invoice");
   // The terms written where they are used rather than in a list
-  for (const file of ["utils/document-renderer.ts"]) {
+  for (const file of ["utils/document-renderer.ts", "data/email/send-email.ts"]) {
     const source = readFileSync(join(import.meta.dir, "..", file), "utf8");
     for (const [, term] of source.matchAll(/\bt\("([^"]+)"\)/g)) terms.add(term!);
     for (const [, term] of source.matchAll(/\bt`([^`]*)`/g)) {
@@ -84,7 +84,7 @@ describe("document languages", () => {
     expect(toDocumentLanguage(null)).toBeNull();
   });
 
-  it.each(translated)("has every term the layouts use in %s", (language) => {
+  it.each(translated)("has every term the layouts and emails use in %s", (language) => {
     const known = translations(language);
     expect([...layoutTerms()].filter((term) => !known.get(term)?.trim())).toEqual([]);
   });

@@ -1,4 +1,8 @@
 import { sendEmail } from "@core/lib/email";
+import { getDocumentT } from "@peppol/utils/document-render-context";
+import type { TranslationFunction } from "@core/lib/translations";
+import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { Attachment as DocumentAttachment } from "@peppol/utils/parsing/invoice/schemas";
 import type { StoredDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import {
@@ -23,11 +27,14 @@ export async function sendDocumentEmail(options: {
   htmlBody?: string;
   replyTo?: string;
   isPlayground?: boolean;
+  /** The language of the subject and body, where the sender wrote none. */
+  language: DocumentLanguage;
   /** Sent with the message and returned in every report about it (see send-document-emails). */
   metadata?: Record<string, string>;
 }): Promise<{ messageId: string | null }> {
   const documentType = getDocumentType(options.type);
-  const documentTypeTitle = documentType?.translatableTitle ?? "Document";
+  const { t } = await getDocumentT(options.language);
+  const documentTypeTitle = documentType ? getDocumentTypeLabel(t, documentType.key) : t`Document`;
   const filename = getDocumentFilename(options.type, options.parsedDocument);
 
   // Who a document is from and to, and what it is numbered, is the document
@@ -46,12 +53,7 @@ export async function sendDocumentEmail(options: {
       ? `${documentTypeTitle} ${details.documentNumber}`
       : documentTypeTitle);
 
-  const documentTypeTitleLowercase = documentTypeTitle.toLowerCase();
-  const htmlBody =
-    options.htmlBody ??
-    (details?.receiverName
-      ? `Dear ${details.receiverName}, you can find your ${documentTypeTitleLowercase} attached.`
-      : `Dear, you can find your ${documentTypeTitleLowercase} attached.`);
+  const htmlBody = options.htmlBody ?? defaultBody(t, documentType?.key, details?.receiverName);
 
   const finalSubject = options.isPlayground
     ? `[PLAYGROUND/TEST] ${subject}`
@@ -69,6 +71,47 @@ export async function sendDocumentEmail(options: {
     metadata: options.metadata,
   });
   return { messageId: result.messageId ?? null };
+}
+
+/**
+ * The default body, as a sentence per type rather than one the type is filled into: in most
+ * languages the word for "your" follows the type.
+ */
+function defaultBody(
+  t: TranslationFunction,
+  type: string | undefined,
+  receiverName: string | null | undefined,
+): string {
+  if (receiverName) {
+    switch (type) {
+      case "invoice":
+        return t`Dear ${receiverName}, you can find your invoice attached.`;
+      case "creditNote":
+        return t`Dear ${receiverName}, you can find your credit note attached.`;
+      case "selfBillingInvoice":
+        return t`Dear ${receiverName}, you can find your self billing invoice attached.`;
+      case "selfBillingCreditNote":
+        return t`Dear ${receiverName}, you can find your self billing credit note attached.`;
+    }
+  }
+  switch (type) {
+    case "invoice":
+      return t`Dear, you can find your invoice attached.`;
+    case "creditNote":
+      return t`Dear, you can find your credit note attached.`;
+    case "selfBillingInvoice":
+      return t`Dear, you can find your self billing invoice attached.`;
+    case "selfBillingCreditNote":
+      return t`Dear, you can find your self billing credit note attached.`;
+    case "messageLevelResponse":
+      return t`Dear, you can find your message level response attached.`;
+    case "invoiceResponse":
+      return t`Dear, you can find your invoice response attached.`;
+    case "frenchInvoicingCdar":
+      return t`Dear, you can find your french invoicing cdar attached.`;
+    default:
+      return t`Dear, you can find your document attached.`;
+  }
 }
 
 const DOCUMENT_EMAIL_ADDRESS = "noreply-documents@recommand.eu";

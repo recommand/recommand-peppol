@@ -150,6 +150,7 @@ export type EmailFallbackDependencies = {
     type: StoredDocumentType;
     parsedDocument: ParsedDocument | null;
     isPlayground: boolean;
+    language: DocumentLanguage;
     metadata: Record<string, string>;
   }): Promise<{ messageId: string | null }>;
   /** The addresses a playground team really mails documents to (see data/playground/email). */
@@ -268,6 +269,7 @@ export async function runEmailFallback(
         type: document.type,
         parsedDocument: structured?.parsed ?? payload.parsed,
         isPlayground: document.isPlayground,
+        language: document.language,
         metadata,
       });
     const send = document.isPlayground

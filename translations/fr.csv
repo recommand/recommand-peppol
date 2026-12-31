@@ -1596,6 +1596,18 @@ Cross-border payment received,Paiement transfrontalier reçu
 Daily payments received,Paiements reçus par jour
 Daily sales,Ventes journalières
 Daily totals,Totaux journaliers
+Dear {0}\, you can find your credit note attached.,Bonjour {0}\, veuillez trouver votre avoir en pièce jointe.
+Dear {0}\, you can find your invoice attached.,Bonjour {0}\, veuillez trouver votre facture en pièce jointe.
+Dear {0}\, you can find your self billing credit note attached.,Bonjour {0}\, veuillez trouver votre avoir d'autofacturation en pièce jointe.
+Dear {0}\, you can find your self billing invoice attached.,Bonjour {0}\, veuillez trouver votre facture d'autofacturation en pièce jointe.
+Dear\, you can find your credit note attached.,Bonjour\, veuillez trouver votre avoir en pièce jointe.
+Dear\, you can find your document attached.,Bonjour\, veuillez trouver votre document en pièce jointe.
+Dear\, you can find your french invoicing cdar attached.,Bonjour\, veuillez trouver votre CDAR de facturation française en pièce jointe.
+Dear\, you can find your invoice attached.,Bonjour\, veuillez trouver votre facture en pièce jointe.
+Dear\, you can find your invoice response attached.,Bonjour\, veuillez trouver la réponse à votre facture en pièce jointe.
+Dear\, you can find your message level response attached.,Bonjour\, veuillez trouver votre réponse au niveau du message en pièce jointe.
+Dear\, you can find your self billing credit note attached.,Bonjour\, veuillez trouver votre avoir d'autofacturation en pièce jointe.
+Dear\, you can find your self billing invoice attached.,Bonjour\, veuillez trouver votre facture d'autofacturation en pièce jointe.
 Delivery details,Livraison
 Delivery issues,Problèmes de livraison
 Despatch reference,Référence d'expédition
