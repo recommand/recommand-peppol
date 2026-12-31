@@ -193,6 +193,7 @@ export async function deregisterDeletedNorwegianOrganisations(now = new Date()):
         companyId: registration.companyId,
         identifierId: registration.identifierId,
         skipSmpRegistration: false,
+        tellTeam: { companyName: registration.companyName, reason: "organisationDeleted", teamId: registration.teamId },
         useTestNetwork: registration.useTestNetwork,
       }),
     notifyTeam: notifyTeamOfRemovedRegistration,

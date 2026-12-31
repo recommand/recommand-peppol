@@ -97,6 +97,7 @@ describe.skipIf(!testDatabaseUrl)("recovering an email fallback against PostgreS
     // The rules engine only writes for an event type it knows, so the real
     // registration runs and the payload is validated by the schema the product ships.
     (await import("../../lib/event-types")).registerPeppolEventTypes();
+    (await import("../../data/notifications/delivery-problems")).registerDeliveryProblemNotifications();
     const module = await import("../../data/deliveries/email-fallback-db");
     runEmailFallbackForDocument = module.runEmailFallbackForDocument;
     resumeStalledEmailFallbacks = module.resumeStalledEmailFallbacks;

@@ -24,6 +24,7 @@ let found: Row | undefined;
 let updated: Row | undefined;
 const published: Row[] = [];
 const fallbacks: string[] = [];
+const problems: string[] = [];
 
 mock.module("@recommand/db", () => ({
   db: {
@@ -45,6 +46,12 @@ mock.module("@peppol/data/deliveries/email-fallback-db", () => ({
   runEmailFallbackForDocument: async (documentId: string) => {
     fallbacks.push(documentId);
     return { kind: "none" };
+  },
+}));
+
+mock.module("@peppol/data/notifications/delivery-problems", () => ({
+  notifyDeliveryFailed: async ({ documentId }: { documentId: string }) => {
+    problems.push(documentId);
   },
 }));
 
@@ -82,6 +89,7 @@ beforeEach(() => {
   updated = { ...delivery, status: "failed" };
   published.length = 0;
   fallbacks.length = 0;
+  problems.length = 0;
 });
 
 describe("a failure report on a pending Peppol delivery", () => {
@@ -91,6 +99,15 @@ describe("a failure report on a pending Peppol delivery", () => {
     expect(published.map((event) => event.type)).toEqual(["peppol.document.delivery_status.v1"]);
     expect(published[0]!.payload).toMatchObject({ deliveryId: "dlv_1", status: "failed", previousStatus: "pending" });
     expect(fallbacks).toEqual(["doc_1"]);
+    expect(problems).toEqual(["doc_1"]);
+  });
+
+  it("is no problem to notify about while an email fallback takes over", async () => {
+    found = { delivery, document: { ...document, hasEmailFallback: true, sentOverPeppol: true } };
+
+    expect(await applyProviderDeliveryReport(report("failed"))).toBe("applied");
+    expect(fallbacks).toEqual(["doc_1"]);
+    expect(problems).toEqual([]);
   });
 
   it("sends no fallback when another caller moved the delivery first", async () => {
@@ -115,5 +132,6 @@ describe("a failure report on a pending Peppol delivery", () => {
     expect(await applyProviderDeliveryReport(report("delivered"))).toBe("applied");
     expect(published[0]!.payload).toMatchObject({ status: "delivered" });
     expect(fallbacks).toEqual([]);
+    expect(problems).toEqual([]);
   });
 });

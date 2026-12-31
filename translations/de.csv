@@ -1567,3 +1567,60 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Keine Labels
 The company is not registered yet.,Das Unternehmen ist noch nicht registriert.
 View rule,Regel anzeigen
+Problems,Probleme
+Delivery problems,Zustellungsprobleme
+Documents that failed\, or have no outcome after 4 hours,Dokumente\, die fehlgeschlagen sind oder nach 4 Stunden kein Ergebnis haben
+You get this email because you turned on "Delivery problems" for {0}.,Sie erhalten diese E-Mail\, weil Sie „Zustellungsprobleme“ für {0} eingeschaltet haben.
+After 4 hours we still have no confirmation\, so we do not know whether the document arrived.,Nach 4 Stunden liegt noch keine Bestätigung vor. Wir wissen daher nicht\, ob das Dokument angekommen ist.
+Another delivery of this document did arrive\, so you may not have to do anything.,Eine andere Zustellung dieses Dokuments ist angekommen. Möglicherweise müssen Sie also nichts tun.
+No confirmation yet for {0},Noch keine Bestätigung für {0}
+One delivery of {0} failed,Eine Zustellung von {0} ist fehlgeschlagen
+{0} to {1} was not delivered,{0} an {1} wurde nicht zugestellt
+{0} was not delivered,{0} wurde nicht zugestellt
+They cover all companies in this team.,Sie gelten für alle Unternehmen in diesem Team.
+An email for every document,Eine E-Mail für jedes Dokument
+Emails about each incoming or outgoing document are set per company\, and can go to any address.,E-Mails zu jedem eingehenden oder ausgehenden Dokument werden pro Unternehmen eingestellt und können an jede Adresse gehen.
+Open companies,Unternehmen öffnen
+Slack\, Teams or a ticketing tool,Slack\, Teams oder ein Ticketsystem
+Create a rule with a webhook action to send events to another tool.,Erstellen Sie eine Regel mit einer Webhook-Aktion\, um Ereignisse an ein anderes Tool zu senden.
+Open rules and webhooks,Regeln und Webhooks öffnen
+{0} delivery problems,{0} Zustellungsprobleme
+After 4 hours we still have no confirmation\, so we do not know whether the documents arrived.,Nach 4 Stunden haben wir noch keine Bestätigung. Wir wissen daher nicht\, ob die Dokumente angekommen sind.
+Open the full list,Vollständige Liste öffnen
+Open the overview,Übersicht öffnen
+You get this email because you turned on "Companies that need verification" for {0}.,Sie erhalten diese E-Mail\, weil Sie „Zu verifizierende Unternehmen“ für {0} eingeschaltet haben.
+Open the company to see what is needed and start the verification again.,Öffnen Sie das Unternehmen\, um zu sehen\, was nötig ist\, und starten Sie die Verifizierung erneut.
+Not verified yet,Noch nicht verifiziert
+The company was added a day ago\, but its verification is not finished. Open the company to continue it.,Das Unternehmen wurde vor einem Tag hinzugefügt\, aber die Verifizierung ist nicht abgeschlossen. Öffnen Sie das Unternehmen\, um sie fortzusetzen.
+The company was added a day ago\, but its verification was not started. Open the company to start it.,Das Unternehmen wurde vor einem Tag hinzugefügt\, aber die Verifizierung wurde nicht gestartet. Öffnen Sie das Unternehmen\, um sie zu starten.
+{0} is not verified yet,{0} ist noch nicht verifiziert
+Companies that need verification,Zu verifizierende Unternehmen
+{0} companies need verification,{0} Unternehmen müssen verifiziert werden
+Rejected checks\, and companies that are not verified a day after they were added,Abgelehnte Prüfungen und Unternehmen\, die einen Tag nach dem Hinzufügen nicht verifiziert sind
+You get this email because you turned on "Registration problems" for {0}.,Sie erhalten diese E-Mail\, weil Sie „Registrierungsprobleme“ für {0} eingeschaltet haben.
+Another recipient already uses this identifier,Ein anderer Empfänger verwendet diese Kennung bereits
+The organisation was deleted from its national register,Die Organisation wurde aus ihrem nationalen Register gelöscht
+Another provider already publishes this identifier,Ein anderer Anbieter veröffentlicht diese Kennung bereits
+The Peppol network refused this identifier,Das Peppol-Netzwerk hat diese Kennung abgelehnt
+Registration failed,Registrierung fehlgeschlagen
+The Peppol registration of {0} could not be updated,Die Peppol-Registrierung von {0} konnte nicht aktualisiert werden
+{0} could not be registered on Peppol,{0} konnte nicht bei Peppol registriert werden
+The company can no longer receive documents on this identifier.,Das Unternehmen kann unter dieser Kennung keine Dokumente mehr empfangen.
+We removed the identifier from the company\, so that it does not hold up the rest of the registration.,Wir haben die Kennung vom Unternehmen entfernt\, damit sie die übrige Registrierung nicht aufhält.
+The registration of {0} for {1} was removed,Die Registrierung von {0} für {1} wurde entfernt
+{0} was not registered for {1},{0} wurde für {1} nicht registriert
+Registration problems,Registrierungsprobleme
+{0} registration problems,{0} Registrierungsprobleme
+Companies and identifiers that could not be registered\, and registrations that were removed,Unternehmen und Kennungen\, die nicht registriert werden konnten\, und entfernte Registrierungen
+Identity verification succeeded\, but we could not activate your company on the Peppol network. Please contact support@recommand.eu for assistance.,Die Identitätsprüfung war erfolgreich\, aber wir konnten Ihr Unternehmen nicht im Peppol-Netzwerk aktivieren. Bitte wenden Sie sich an support@recommand.eu.
+We could not complete this verification because the company could not be updated on the Peppol network. Please contact support@recommand.eu for assistance.,Wir konnten diese Verifizierung nicht abschließen\, weil das Unternehmen im Peppol-Netzwerk nicht aktualisiert werden konnte. Bitte wenden Sie sich an support@recommand.eu.
+You get this email because you turned on "Failing webhooks and email actions" for {0}.,Sie erhalten diese E-Mail\, weil Sie „Fehlschlagende Webhooks und E-Mail-Aktionen“ für {0} eingeschaltet haben.
+Webhook failed,Webhook fehlgeschlagen
+Email action failed,E-Mail-Aktion fehlgeschlagen
+Open rule,Regel öffnen
+We stopped retrying a delivery. If more of them fail\, you only hear about it again once the action has worked in between.,Wir versuchen eine Zustellung nicht mehr erneut. Wenn weitere fehlschlagen\, erfahren Sie erst wieder davon\, wenn die Aktion zwischendurch funktioniert hat.
+The webhook of "{0}" failed,Der Webhook von „{0}“ ist fehlgeschlagen
+The email action of "{0}" failed,Die E-Mail-Aktion von „{0}“ ist fehlgeschlagen
+Failing webhooks and email actions,Fehlschlagende Webhooks und E-Mail-Aktionen
+{0} webhooks and email actions failed,{0} Webhooks und E-Mail-Aktionen sind fehlgeschlagen
+Rule actions we stopped retrying,Regelaktionen\, die wir nicht mehr erneut versuchen

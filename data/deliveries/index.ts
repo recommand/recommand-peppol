@@ -14,7 +14,8 @@ import { sendSystemAlert } from "@peppol/utils/system-notifications/telegram";
 import { db } from "@recommand/db";
 import type { Logger } from "@recommand/lib/logger";
 import { buildOutgoingTransferEvents } from "@peppol/data/outgoing-document-row";
-import { recordUsageEvents } from "@peppol/data/usage";
+import { notifyDeliveryFailed } from "@peppol/data/notifications/delivery-problems";
+import { announceUsage, recordUsageEvents } from "@peppol/data/usage";
 import { and, eq, exists, inArray, isNull, isNotNull, lt, notExists, or, sql, type SQL } from "drizzle-orm";
 import { runEmailFallbackForDocument } from "./email-fallback-db";
 import {
@@ -285,12 +286,18 @@ async function applyReportToDelivery(
       },
       tx,
     });
+    // A fallback email takes over from Peppol, so the failure is no problem yet
+    const hasFallback = delivery.channel === "peppol" && document.hasEmailFallback;
+    if (report.status === "failed" && !hasFallback) {
+      await notifyDeliveryFailed({ documentId: document.id, teamId: delivery.teamId }, tx);
+    }
     return { updated, recovered };
   });
   if (!moved) {
     return false;
   }
   if (moved.recovered) {
+    if (!moved.recovered.isPlayground) await announceUsage(delivery.teamId);
     await notifyRecoveredSend(moved.recovered.document, moved.recovered.isPlayground);
   }
   await writeAuditEvent({

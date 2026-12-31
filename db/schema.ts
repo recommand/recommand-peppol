@@ -132,6 +132,8 @@ export const companies = pgTable("peppol_companies", {
     .default("recommand-smp1"),
   isVerified: boolean("is_verified").notNull().default(false),
   verificationProofReference: text("verification_proof_reference"),
+  // When it was looked at whether the company got verified within a day, so that it happens once.
+  verificationCheckedAt: timestamp("verification_checked_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
@@ -482,7 +484,7 @@ export const transferEvents = pgTable("peppol_transfer_events", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
-});
+}, (table) => [index("peppol_transfer_events_team_created_at_idx").on(table.teamId, table.createdAt)]);
 
 export const transmittedDocuments = pgTable(
   "peppol_transmitted_documents",
@@ -833,6 +835,9 @@ export const documentDeliveries = pgTable(
     // chance to settle it is left as it is, and reported once, instead of being asked
     // about forever. Null while it is still asked about.
     reconciliationEndedAt: timestamp("reconciliation_ended_at", { withTimezone: true }),
+    // When a delivery that stayed pending was first counted as having an unknown
+    // outcome, so the team's members are told about it once.
+    outcomeUnknownAt: timestamp("outcome_unknown_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

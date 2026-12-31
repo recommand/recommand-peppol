@@ -245,6 +245,7 @@ export async function sendingPipeline(c: SendingContext) {
                 providerCode: null,
               }
             : null,
+        emailReplacesPeppol: input.email?.when === "on_peppol_failure" && !sentPeppol && !pendingHandover,
         // An email asked for only on failure has not gone out when the transmission
         // was accepted; it is kept with the document in case the access point
         // reports the transmission failed later.

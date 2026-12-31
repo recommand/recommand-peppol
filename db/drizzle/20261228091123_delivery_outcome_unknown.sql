@@ -1,0 +1,1 @@
+ALTER TABLE "peppol_document_deliveries" ADD COLUMN "outcome_unknown_at" timestamp with time zone;

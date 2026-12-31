@@ -4,13 +4,14 @@ import { publishEvent } from "@core/data/rules/events";
 import { sendDocumentEmail } from "@peppol/data/email/send-email";
 import { getPlaygroundMemberAddresses } from "@peppol/data/playground/email-db";
 import { loadOutgoingPayload, notifyRecoveredSend, publishDocumentSent, sentDocumentFields } from "@peppol/data/outgoing-document-sent";
+import { notifyDeliveryFailed } from "@peppol/data/notifications/delivery-problems";
 import { summarizeDeliveryStatus } from "./model";
 import {
   documentDeliveries,
   teamExtensions,
   transmittedDocuments,
 } from "@peppol/db/schema";
-import { recordUsageEvents } from "@peppol/data/usage";
+import { announceUsage, recordUsageEvents } from "@peppol/data/usage";
 import { db } from "@recommand/db";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import {
@@ -132,9 +133,13 @@ const databaseDependencies: EmailFallbackDependencies = {
       for (const delivery of deliveries) {
         await publishDeliveryEvent(tx, document, delivery);
       }
+      if (deliveries.some((delivery) => delivery.status === "failed")) {
+        await notifyDeliveryFailed({ documentId: document.id, teamId: document.teamId }, tx);
+      }
       return { recovered, closed };
     });
     if (!result) return false;
+    if (billing.length > 0) await announceUsage(document.teamId);
     if (result.recovered) await notifyRecoveredSend(result.closed, document.isPlayground);
     return true;
   },

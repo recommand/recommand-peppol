@@ -4,6 +4,7 @@ import { db } from "@recommand/db";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Company } from "./companies";
 import { canUpsertCompanyIdentifier, getCompanyIdentifiers, isDerivedDefaultIdentifier, type CompanyIdentifier } from "./company-identifiers";
+import { notifyIdentifierRemoved, type IdentifierRemovalReason } from "./notifications/registration-problems";
 import { getPendingInboundMigration } from "./participant-migrations";
 import { isRecommandSmpUrl } from "./phoss-smp/client";
 import { lookUpSmpUrl, SmlLookupError } from "./recipient";
@@ -16,7 +17,7 @@ import { lookUpSmpUrl, SmlLookupError } from "./recipient";
 // without it. The customer can still add it, with a migration key from the SMP that
 // publishes it.
 
-type DerivedIdentifierCompany = Pick<Company, "id" | "country" | "enterpriseNumber" | "vatNumber" | "smpProvider">;
+type DerivedIdentifierCompany = Pick<Company, "id" | "country" | "enterpriseNumber" | "name" | "teamId" | "vatNumber" | "smpProvider">;
 
 /**
  * Whether the participant is published on the network by an SMP other than ours. Throws
@@ -42,23 +43,32 @@ export async function getHeldDerivedIdentifiers(company: DerivedIdentifierCompan
   return (await getCompanyIdentifiers(company.id)).filter((held) => isDerivedDefaultIdentifier(company, held.scheme, held.identifier));
 }
 
-/** Takes identifiers off the company in our records only; they were never registered for it. */
+/** Takes identifiers off the company in our records only; they were never registered for it. The team is told. */
 export async function removeDerivedIdentifiers(
-  company: Pick<Company, "id">,
+  company: Pick<Company, "id" | "name" | "teamId">,
   identifiers: readonly CompanyIdentifier[],
-  reason: string
+  reason: IdentifierRemovalReason,
+  detail: string
 ): Promise<void> {
   if (identifiers.length === 0) {
     return;
   }
-  await db.delete(companyIdentifiers).where(
-    and(
-      eq(companyIdentifiers.companyId, company.id),
-      inArray(companyIdentifiers.id, identifiers.map((identifier) => identifier.id))
-    )
-  );
+  await db.transaction(async (tx) => {
+    const removed = await tx
+      .delete(companyIdentifiers)
+      .where(
+        and(
+          eq(companyIdentifiers.companyId, company.id),
+          inArray(companyIdentifiers.id, identifiers.map((identifier) => identifier.id))
+        )
+      )
+      .returning();
+    for (const identifier of removed) {
+      await notifyIdentifierRemoved(company, identifier, reason, tx);
+    }
+  });
   for (const identifier of identifiers) {
-    console.warn(`Removed derived identifier ${identifier.scheme}:${identifier.identifier} from company ${company.id} so it can be registered without it: ${reason}`);
+    console.warn(`Removed derived identifier ${identifier.scheme}:${identifier.identifier} from company ${company.id} so it can be registered without it: ${detail}`);
   }
 }
 
@@ -81,7 +91,7 @@ export async function releaseDerivedIdentifiersPublishedElsewhere({
       continue;
     }
     if (!(await canUpsertCompanyIdentifier(identifier.scheme, identifier.identifier, identifier.id, company.id))) {
-      await removeDerivedIdentifiers(company, [identifier], "another recipient holds it");
+      await removeDerivedIdentifiers(company, [identifier], "heldByOtherRecipient", "another recipient holds it");
       released.push(identifier);
       continue;
     }
@@ -95,7 +105,7 @@ export async function releaseDerivedIdentifiersPublishedElsewhere({
       console.warn(error instanceof Error ? error.message : String(error));
     }
     if (elsewhere) {
-      await removeDerivedIdentifiers(company, [identifier], "another SMP publishes it");
+      await removeDerivedIdentifiers(company, [identifier], "publishedElsewhere", "another SMP publishes it");
       released.push(identifier);
     }
   }
@@ -140,7 +150,7 @@ export async function registerReleasingDerivedIdentifiers({
       throw error;
     }
     await undoRegistration();
-    await removeDerivedIdentifiers(company, refused, error instanceof Error ? error.message : String(error));
+    await removeDerivedIdentifiers(company, refused, "refusedByNetwork", error instanceof Error ? error.message : String(error));
     await register();
   }
 }

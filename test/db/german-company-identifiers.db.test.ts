@@ -93,6 +93,7 @@ describe.skipIf(!testDatabaseUrl)("German company identifiers against PostgreSQL
       resolveNaptr: async () => (smlAnswer ? { status: "found", smpUrl: smlAnswer } : { status: "absent" }),
       smlResolver: {},
     }));
+    (await import("../../data/notifications/registration-problems")).registerRegistrationProblemNotifications();
     ({ createCompany, updateCompany, findCompanyByPeppolId } = await import("../../data/companies"));
     ({ createCompanyIdentifier, getSendingCompanyIdentifier } = await import("../../data/company-identifiers"));
     await seedTeam(PLAYGROUND, true);

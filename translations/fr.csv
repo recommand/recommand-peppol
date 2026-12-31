@@ -1567,3 +1567,60 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Aucun libellé
 The company is not registered yet.,L'entreprise n'est pas encore enregistrée.
 View rule,Voir la règle
+Problems,Problèmes
+Delivery problems,Problèmes de livraison
+Documents that failed\, or have no outcome after 4 hours,Documents en échec\, ou sans résultat après 4 heures
+You get this email because you turned on "Delivery problems" for {0}.,Vous recevez cet e-mail parce que vous avez activé « Problèmes de livraison » pour {0}.
+After 4 hours we still have no confirmation\, so we do not know whether the document arrived.,Après 4 heures\, nous n'avons toujours pas de confirmation. Nous ne savons donc pas si le document est arrivé.
+Another delivery of this document did arrive\, so you may not have to do anything.,Une autre livraison de ce document est bien arrivée. Vous n'avez donc peut-être rien à faire.
+No confirmation yet for {0},Pas encore de confirmation pour {0}
+One delivery of {0} failed,Une livraison de {0} a échoué
+{0} to {1} was not delivered,{0} à {1} : échec de la livraison
+{0} was not delivered,{0} : échec de la livraison
+They cover all companies in this team.,Elles couvrent toutes les entreprises de cette équipe.
+An email for every document,Un e-mail pour chaque document
+Emails about each incoming or outgoing document are set per company\, and can go to any address.,Les e-mails concernant chaque document entrant ou sortant se configurent par entreprise et peuvent être envoyés à n'importe quelle adresse.
+Open companies,Ouvrir les entreprises
+Slack\, Teams or a ticketing tool,Slack\, Teams ou un outil de ticketing
+Create a rule with a webhook action to send events to another tool.,Créez une règle avec une action webhook pour envoyer des événements vers un autre outil.
+Open rules and webhooks,Ouvrir les règles et webhooks
+{0} delivery problems,{0} problèmes de livraison
+After 4 hours we still have no confirmation\, so we do not know whether the documents arrived.,Après 4 heures\, nous n'avons toujours pas de confirmation. Nous ne savons donc pas si les documents sont arrivés.
+Open the full list,Ouvrir la liste complète
+Open the overview,Ouvrir la vue d'ensemble
+You get this email because you turned on "Companies that need verification" for {0}.,Vous recevez cet e-mail parce que vous avez activé « Entreprises à vérifier » pour {0}.
+Open the company to see what is needed and start the verification again.,Ouvrez l’entreprise pour voir ce qui est nécessaire et relancez la vérification.
+Not verified yet,Pas encore vérifiée
+The company was added a day ago\, but its verification is not finished. Open the company to continue it.,L’entreprise a été ajoutée il y a un jour\, mais sa vérification n’est pas terminée. Ouvrez l’entreprise pour la poursuivre.
+The company was added a day ago\, but its verification was not started. Open the company to start it.,L’entreprise a été ajoutée il y a un jour\, mais sa vérification n’a pas été lancée. Ouvrez l’entreprise pour la lancer.
+{0} is not verified yet,{0} n’est pas encore vérifiée
+Companies that need verification,Entreprises à vérifier
+{0} companies need verification,{0} entreprises doivent être vérifiées
+Rejected checks\, and companies that are not verified a day after they were added,Contrôles refusés\, et entreprises non vérifiées un jour après leur ajout
+You get this email because you turned on "Registration problems" for {0}.,Vous recevez cet e-mail parce que vous avez activé « Problèmes d’enregistrement » pour {0}.
+Another recipient already uses this identifier,Un autre destinataire utilise déjà cet identifiant
+The organisation was deleted from its national register,L’organisation a été radiée de son registre national
+Another provider already publishes this identifier,Un autre fournisseur publie déjà cet identifiant
+The Peppol network refused this identifier,Le réseau Peppol a refusé cet identifiant
+Registration failed,Échec de l’enregistrement
+The Peppol registration of {0} could not be updated,L’enregistrement Peppol de {0} n’a pas pu être mis à jour
+{0} could not be registered on Peppol,{0} n’a pas pu être enregistrée sur Peppol
+The company can no longer receive documents on this identifier.,L’entreprise ne peut plus recevoir de documents avec cet identifiant.
+We removed the identifier from the company\, so that it does not hold up the rest of the registration.,Nous avons retiré l’identifiant de l’entreprise\, afin qu’il ne bloque pas le reste de l’enregistrement.
+The registration of {0} for {1} was removed,L’enregistrement de {0} pour {1} a été supprimé
+{0} was not registered for {1},{0} n’a pas été enregistré pour {1}
+Registration problems,Problèmes d’enregistrement
+{0} registration problems,{0} problèmes d’enregistrement
+Companies and identifiers that could not be registered\, and registrations that were removed,Entreprises et identifiants qui n’ont pas pu être enregistrés\, et enregistrements supprimés
+Identity verification succeeded\, but we could not activate your company on the Peppol network. Please contact support@recommand.eu for assistance.,La vérification d’identité a réussi\, mais nous n’avons pas pu activer votre entreprise sur le réseau Peppol. Contactez support@recommand.eu.
+We could not complete this verification because the company could not be updated on the Peppol network. Please contact support@recommand.eu for assistance.,Nous n’avons pas pu terminer cette vérification\, car l’entreprise n’a pas pu être mise à jour sur le réseau Peppol. Contactez support@recommand.eu.
+You get this email because you turned on "Failing webhooks and email actions" for {0}.,Vous recevez cet e-mail parce que vous avez activé « Webhooks et actions e-mail en échec » pour {0}.
+Webhook failed,Échec du webhook
+Email action failed,Échec de l’action e-mail
+Open rule,Ouvrir la règle
+We stopped retrying a delivery. If more of them fail\, you only hear about it again once the action has worked in between.,Nous avons arrêté de réessayer une livraison. Si d’autres échouent\, vous n’en serez informé à nouveau que si l’action a fonctionné entre-temps.
+The webhook of "{0}" failed,Le webhook de « {0} » a échoué
+The email action of "{0}" failed,L’action e-mail de « {0} » a échoué
+Failing webhooks and email actions,Webhooks et actions e-mail en échec
+{0} webhooks and email actions failed,{0} webhooks et actions e-mail ont échoué
+Rule actions we stopped retrying,Actions de règle que nous ne réessayons plus

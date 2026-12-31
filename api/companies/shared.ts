@@ -91,6 +91,7 @@ export function toCompanyResponse(company: Company) {
     const {
         accessPointProvider: _accessPointProvider,
         smpProvider: _smpProvider,
+        verificationCheckedAt: _verificationCheckedAt,
         ...publicCompany
     } = company;
 
