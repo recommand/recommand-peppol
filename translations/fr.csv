@@ -1567,26 +1567,133 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Aucun libellé
 The company is not registered yet.,L'entreprise n'est pas encore enregistrée.
 View rule,Voir la règle
+Accepted,Accepté
+Account to pay changed,Changement de compte à payer
+Acknowledged,Réception confirmée
+Amount including VAT,Montant TTC
 Amount paid,Montant payé
 Amount payable,Montant à payer
+Approved,Approuvée
 BIC/Branch,BIC/agence
 Buyer,Acheteur
+Buyer's agent or representative,Agent ou représentant de l'acheteur
 Buyer's item number,Référence article de l'acheteur
+Cancellation,Annulation
+Cancelled,Annulée
+Category,Catégorie
+Clarifications,Précisions
+Collected amounts,Montants encaissés
+Company number,Numéro d’entreprise
+Completed,Complétée
+Conditionally accepted,Accepté sous conditions
 Contract reference,Référence du contrat
+Correction,Rectification
+Credit fully,Créditer en totalité
+Credit partially,Créditer partiellement
+Credit the amount,Créditer le montant
+Cross-border invoice,Facture transfrontalière
+Cross-border payment received,Paiement transfrontalier reçu
+Daily payments received,Paiements reçus par jour
+Daily sales,Ventes journalières
+Daily totals,Totaux journaliers
 Delivery details,Livraison
+Delivery issues,Problèmes de livraison
 Despatch reference,Référence d'expédition
+Direct payment requested,Demande de paiement direct
 Discount,Remise
+Endorsed,Visée
 Exemption,Exonération
+Factor,Affactureur
+Factored,Affacturée
+Factored (confidential),Affacturée (confidentiel)
+Filed with the French tax administration. Operations with businesses established outside France are reported rather than exchanged over the e-invoicing network.,Transmis à l'administration fiscale française. Les opérations avec des entreprises établies hors de France sont déclarées plutôt qu'échangées sur le réseau de facturation électronique.
+Filed with the French tax administration. VAT amounts are reported in EUR.,Transmis à l'administration fiscale française. Les montants de TVA sont déclarés en EUR.
+Finance incorrect,Données financières incorrectes
+French public invoicing portal (PPF),Portail public de facturation (PPF)
 In cash,Espèces
+In dispute,En litige
+In hand,Prise en charge
+In process,En cours de traitement
+Inadmissible,Irrecevable
+Invoice issue date,Date d'émission de la facture
+Invoicee,Facturé
+Invoicer,Facturant
+Invoicing framework,Cadre de facturation
+Issue a corrected invoice,Émettre une facture rectificative
+Issue a credit note for the full invoice,Émettre un avoir pour la totalité de la facture
+Issue a partial credit note,Émettre un avoir partiel
+Issue new invoice,Émettre une nouvelle facture
+Issued,Émise
+Issuer,Émetteur
+Item quality insufficient,Qualité des articles insuffisante
+Items incorrect,Articles incorrects
+Legal information incorrect,Informations légales incorrectes
+Lifecycle status rejected,Statut de cycle de vie rejeté
 Line total,Total ligne
+Made available,Mise à disposition
+Message Acknowledgement,Accusé de réception du message
+Message ID,ID du message
+Message date,Date du message
+No action required,Aucune action requise
+No issue,Aucun problème
+No longer factored,Non affacturée
+Not recognized,Non reconnu
+Paid,Payé
+Partially approved,Approuvée partiellement
+Partially paid,Partiellement payé
+Payee,Bénéficiaire
+Payer,Payeur
+Payment date,Date de paiement
 Payment information,Informations de paiement
+Payment received,Encaissée
+Payment sent,Paiement transmis
 Payment terms,Conditions de paiement
+Payment terms incorrect,Conditions de paiement incorrectes
+Payments received,Paiements reçus
+Platform or dematerialisation operator,Plateforme ou opérateur de dématérialisation
+Prices incorrect,Prix incorrects
+Processing,Traitement
+Provide information,Fournir des informations
+Provide the missing information,Fournir les informations manquantes
+Quantity incorrect,Quantité incorrecte
+Received by the platform,Reçue par la plateforme
+Receiver unknown,Destinataire inconnu
+Referenced invoice,Facture référencée
+Referenced lifecycle status,Statut de cycle de vie référencé
+References incorrect,Références incorrectes
+Refused,Refusée
+Rejected by the platform,Rejetée
+Repay the amount paid,Rembourser le montant payé
+Reported document,Document déclaré
+Reported for services using cash-basis VAT (TVA sur les encaissements).,Déclaré pour les services soumis à la TVA sur les encaissements.
+Requested action,Action demandée
+Response code,Code de réponse
+Role,Rôle
+Routing error,Erreur de routage
+Sales date,Date de vente
 Sales order reference,Référence de la commande client
 Seller,Vendeur
+Seller legal ID,Identifiant légal du vendeur
+Seller's agent,Agent du vendeur
 Seller's item number,Référence article du vendeur
+Status date,Date du statut
+Submission,Dépôt
+Submitted,Déposée
 Surcharge,Majoration
+Taxable amount,Base imposable
+Taxable goods,Biens taxables
+Taxable services,Services taxables
+The document this response refers to,Le document auquel se rapporte cette réponse
 Total (excl. VAT),Total HT
 Total (incl. VAT),Total TTC
+Total VAT,Total TVA
+Total excluding VAT,Total hors TVA
+Transactions,Transactions
+Transmission,Transmission
+Under query,En cours de vérification
+VAT amount,Montant de TVA
+VAT breakdown,Ventilation de la TVA
+VAT rate,Taux de TVA
 activity,activité
 articles,articles
 bag,sac

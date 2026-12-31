@@ -1567,26 +1567,133 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Geen labels
 The company is not registered yet.,Het bedrijf is nog niet geregistreerd.
 View rule,Regel bekijken
+Accepted,Aanvaard
+Account to pay changed,Te betalen rekening gewijzigd
+Acknowledged,Bevestigd
+Amount including VAT,Bedrag inclusief btw
 Amount paid,Betaald bedrag
 Amount payable,Te betalen bedrag
+Approved,Goedgekeurd
 BIC/Branch,BIC/kantoor
 Buyer,Koper
+Buyer's agent or representative,Agent of vertegenwoordiger van de koper
 Buyer's item number,Artikelnummer koper
+Cancellation,Annulering
+Cancelled,Geannuleerd
+Category,Categorie
+Clarifications,Toelichtingen
+Collected amounts,Geïnde bedragen
+Company number,Ondernemingsnummer
+Completed,Aangevuld
+Conditionally accepted,Voorwaardelijk aanvaard
 Contract reference,Contractreferentie
+Correction,Correctie
+Credit fully,Volledig crediteren
+Credit partially,Gedeeltelijk crediteren
+Credit the amount,Het bedrag crediteren
+Cross-border invoice,Grensoverschrijdende factuur
+Cross-border payment received,Grensoverschrijdende betaling ontvangen
+Daily payments received,Ontvangen betalingen per dag
+Daily sales,Dagverkopen
+Daily totals,Dagtotalen
 Delivery details,Levering
+Delivery issues,Leveringsproblemen
 Despatch reference,Verzendreferentie
+Direct payment requested,Rechtstreekse betaling gevraagd
 Discount,Korting
+Endorsed,Geviseerd
 Exemption,Vrijstelling
+Factor,Factor
+Factored,Overgedragen aan factor
+Factored (confidential),Overgedragen aan factor (vertrouwelijk)
+Filed with the French tax administration. Operations with businesses established outside France are reported rather than exchanged over the e-invoicing network.,Ingediend bij de Franse belastingdienst. Transacties met ondernemingen buiten Frankrijk worden gerapporteerd in plaats van uitgewisseld via het e-facturatienetwerk.
+Filed with the French tax administration. VAT amounts are reported in EUR.,Ingediend bij de Franse belastingdienst. Btw-bedragen worden in EUR gerapporteerd.
+Finance incorrect,Financiële gegevens onjuist
+French public invoicing portal (PPF),Frans openbaar facturatieportaal (PPF)
 In cash,Contant
+In dispute,In betwisting
+In hand,In behandeling genomen
+In process,In verwerking
+Inadmissible,Niet-ontvankelijk
+Invoice issue date,Factuurdatum
+Invoicee,Gefactureerde
+Invoicer,Facturerende partij
+Invoicing framework,Facturatiekader
+Issue a corrected invoice,Een gecorrigeerde factuur uitreiken
+Issue a credit note for the full invoice,Een creditnota voor de volledige factuur uitreiken
+Issue a partial credit note,Een gedeeltelijke creditnota uitreiken
+Issue new invoice,Nieuwe factuur uitreiken
+Issued,Uitgegeven
+Issuer,Uitgever
+Item quality insufficient,Kwaliteit van de artikelen onvoldoende
+Items incorrect,Artikelen onjuist
+Legal information incorrect,Juridische gegevens onjuist
+Lifecycle status rejected,Levenscyclusstatus afgewezen
 Line total,Regeltotaal
+Made available,Ter beschikking gesteld
+Message Acknowledgement,Ontvangstbevestiging van het bericht
+Message ID,Bericht-ID
+Message date,Berichtdatum
+No action required,Geen actie vereist
+No issue,Geen probleem
+No longer factored,Niet langer overgedragen aan factor
+Not recognized,Niet herkend
+Paid,Betaald
+Partially approved,Gedeeltelijk goedgekeurd
+Partially paid,Gedeeltelijk betaald
+Payee,Begunstigde
+Payer,Betaler
+Payment date,Betaaldatum
 Payment information,Betaalgegevens
+Payment received,Betaling ontvangen
+Payment sent,Betaling verzonden
 Payment terms,Betalingsvoorwaarden
+Payment terms incorrect,Betalingsvoorwaarden onjuist
+Payments received,Ontvangen betalingen
+Platform or dematerialisation operator,Platform of dematerialisatie-operator
+Prices incorrect,Prijzen onjuist
+Processing,Verwerking
+Provide information,Informatie bezorgen
+Provide the missing information,De ontbrekende informatie bezorgen
+Quantity incorrect,Hoeveelheid onjuist
+Received by the platform,Ontvangen door het platform
+Receiver unknown,Ontvanger onbekend
+Referenced invoice,Factuur waarnaar wordt verwezen
+Referenced lifecycle status,Levenscyclusstatus waarnaar wordt verwezen
+References incorrect,Referenties onjuist
+Refused,Geweigerd
+Rejected by the platform,Afgewezen door het platform
+Repay the amount paid,Het betaalde bedrag terugbetalen
+Reported document,Gerapporteerd document
+Reported for services using cash-basis VAT (TVA sur les encaissements).,Gerapporteerd voor diensten met btw op basis van ontvangen betalingen (TVA sur les encaissements).
+Requested action,Gevraagde actie
+Response code,Antwoordcode
+Role,Rol
+Routing error,Routeringsfout
+Sales date,Verkoopdatum
 Sales order reference,Verkooporderreferentie
 Seller,Verkoper
+Seller legal ID,Wettelijk identificatienummer verkoper
+Seller's agent,Agent van de verkoper
 Seller's item number,Artikelnummer verkoper
+Status date,Statusdatum
+Submission,Indiening
+Submitted,Ingediend
 Surcharge,Toeslag
+Taxable amount,Belastbaar bedrag
+Taxable goods,Belaste goederen
+Taxable services,Belaste diensten
+The document this response refers to,Het document waarop dit antwoord betrekking heeft
 Total (excl. VAT),Totaal (excl. btw)
 Total (incl. VAT),Totaal (incl. btw)
+Total VAT,Totaal btw
+Total excluding VAT,Totaal exclusief btw
+Transactions,Transacties
+Transmission,Verzending
+Under query,In onderzoek
+VAT amount,Btw-bedrag
+VAT breakdown,Btw-uitsplitsing
+VAT rate,Btw-tarief
 activity,activiteit
 articles,artikelen
 bag,zak

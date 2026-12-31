@@ -39,3 +39,75 @@ export const billingDocumentLabels = (t: TranslationFunction) => ({
   vat: t("VAT"),
   vatNumber: t("VAT number"),
 });
+
+export const invoiceResponseLabels = (t: TranslationFunction) => ({
+  clarifications: t("Clarifications"),
+  issueDate: t("Issue date"),
+  note: t("Note"),
+  status: t("Status"),
+  statusDate: t("Status date"),
+});
+
+export const messageLevelResponseLabels = (t: TranslationFunction) => ({
+  envelopeExplanation: t("The document this response refers to"),
+  envelopeId: t("Envelope ID"),
+  issueDate: t("Issue date"),
+  responseCode: t("Response code"),
+});
+
+export const franceCdarLabels = (t: TranslationFunction, isStatusOnLifecycleStatus: boolean) => ({
+  collectedAmounts: t("Collected amounts"),
+  issueDate: t("Issue date"),
+  issuer: t("Issuer"),
+  reason: t("Reason"),
+  recipient: t("Recipient"),
+  referencedDocument: isStatusOnLifecycleStatus ? t("Referenced lifecycle status") : t("Referenced invoice"),
+  referencedDocumentDate: isStatusOnLifecycleStatus ? t("Message date") : t("Invoice issue date"),
+  referencedDocumentId: isStatusOnLifecycleStatus ? t("Message ID") : t("Invoice number"),
+  requestedAction: t("Requested action"),
+  role: t("Role"),
+  sellerLegalId: t("Seller legal ID"),
+  sender: t("Sender"),
+  status: t("Status"),
+  vat: t("VAT"),
+});
+
+const reportLabels = (t: TranslationFunction) => ({
+  amountIncludingVat: t("Amount including VAT"),
+  category: t("Category"),
+  taxableAmount: t("Taxable amount"),
+  totalExcludingVat: t("Total excluding VAT"),
+  totalVat: t("Total VAT"),
+  vatAmount: t("VAT amount"),
+  vatBreakdown: t("VAT breakdown"),
+  vatRate: t("VAT rate"),
+});
+
+export const franceB2CReportLabels = (t: TranslationFunction) => ({
+  ...reportLabels(t),
+  cashBasisNotice: t("Reported for services using cash-basis VAT (TVA sur les encaissements)."),
+  dailyTotals: t("Daily totals"),
+  filingNotice: t("Filed with the French tax administration. VAT amounts are reported in EUR."),
+  paymentsReceived: t("Payments received"),
+  transactions: t("Transactions"),
+});
+
+export const franceB2BiReportLabels = (t: TranslationFunction) => ({
+  ...reportLabels(t),
+  buyer: t("Buyer"),
+  companyNumber: t("Company number"),
+  country: t("Country"),
+  document: t("Document"),
+  dueDate: t("Due date"),
+  filingNotice: t(
+    "Filed with the French tax administration. Operations with businesses established outside France are reported rather than exchanged over the e-invoicing network.",
+  ),
+  invoice: t("Invoice"),
+  invoiceIssueDate: t("Invoice issue date"),
+  invoicingFramework: t("Invoicing framework"),
+  issueDate: t("Issue date"),
+  name: t("Name"),
+  paymentReceived: t("Payment received"),
+  reportedDocument: t("Reported document"),
+  vatNumber: t("VAT number"),
+});

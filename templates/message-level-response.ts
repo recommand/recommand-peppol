@@ -1,5 +1,5 @@
 export const MESSAGE_LEVEL_RESPONSE_TEMPLATE = `<!DOCTYPE html>
-<html lang="en">
+<html lang="{{language}}">
   <head>
     <meta charSet="utf-8" />
     <title>{{documentTypeLabel}} {{responseId}}</title>
@@ -20,7 +20,7 @@ export const MESSAGE_LEVEL_RESPONSE_TEMPLATE = `<!DOCTYPE html>
               {{responseId}}
             </h1>
             <p class="mt-2 text-xs text-slate-500 space-x-2">
-              <span>Issue date: {{issueDate}}</span>
+              <span>{{labels.issueDate}} <span class="text-slate-700">{{issueDate}}</span></span>
             </p>
           </div>
         </div>
@@ -28,7 +28,7 @@ export const MESSAGE_LEVEL_RESPONSE_TEMPLATE = `<!DOCTYPE html>
 
       <div class="px-8 py-6 space-y-6">
         <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Response Code</p>
+          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.responseCode}}</p>
           <div class="flex items-center gap-3">
             <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium
               {{#isAccepted}}bg-green-100 text-green-800{{/isAccepted}}
@@ -41,9 +41,9 @@ export const MESSAGE_LEVEL_RESPONSE_TEMPLATE = `<!DOCTYPE html>
         </div>
 
         <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Envelope ID</p>
+          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.envelopeId}}</p>
           <p class="text-sm text-slate-700 font-mono break-all">{{envelopeId}}</p>
-          <p class="text-xs text-slate-500 mt-1">The document this response refers to</p>
+          <p class="text-xs text-slate-500 mt-1">{{labels.envelopeExplanation}}</p>
         </div>
       </div>
     </div>

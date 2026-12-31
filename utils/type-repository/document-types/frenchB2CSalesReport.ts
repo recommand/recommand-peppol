@@ -20,11 +20,7 @@ export const frenchB2CSalesReportDocumentType: DocumentType<
   }),
 
   render: (document, options, context) =>
-    renderFranceB2CReport(document, options, {
-      documentId: context.documentId,
-      type: "frenchB2CSalesReport",
-      documentTypeTitle: frenchB2CSalesReportDocumentType.translatableTitle,
-    }),
+    renderFranceB2CReport(document, options, { ...context, type: "frenchB2CSalesReport" }),
 
   generateFilename: (document) =>
     "reference" in document

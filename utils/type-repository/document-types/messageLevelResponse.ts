@@ -33,11 +33,7 @@ export const messageLevelResponseDocumentType: DocumentType<
   },
 
   render: (document, options, context) =>
-    renderMessageLevelResponse(document, options, {
-      documentId: context.documentId,
-      type: "messageLevelResponse",
-      documentTypeTitle: messageLevelResponseDocumentType.translatableTitle,
-    }),
+    renderMessageLevelResponse(document, options, { ...context, type: "messageLevelResponse" }),
 
   generateFilename: () => "document",
 

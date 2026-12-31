@@ -19,11 +19,7 @@ export const frenchB2BiInvoiceReportDocumentType: DocumentType<
     frenchB2BiInvoiceReportSchema.parse(data.document),
 
   render: (document, options, context) =>
-    renderFranceB2BiReport(document, options, {
-      documentId: context.documentId,
-      type: "frenchB2BiInvoiceReport",
-      documentTypeTitle: frenchB2BiInvoiceReportDocumentType.translatableTitle,
-    }),
+    renderFranceB2BiReport(document, options, { ...context, type: "frenchB2BiInvoiceReport" }),
 
   generateFilename: (document) =>
     "reference" in document

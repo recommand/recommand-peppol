@@ -1,5 +1,5 @@
 export const FRANCE_CDAR_TEMPLATE = `<!DOCTYPE html>
-<html lang="en">
+<html lang="{{language}}">
   <head>
     <meta charSet="utf-8" />
     <title>{{documentTypeLabel}} {{responseId}}</title>
@@ -20,7 +20,7 @@ export const FRANCE_CDAR_TEMPLATE = `<!DOCTYPE html>
               {{responseId}}
             </h1>
             <p class="mt-2 text-xs text-slate-500 space-x-2">
-              <span>Issue date: {{issueDate}}</span>
+              <span>{{labels.issueDate}} <span class="text-slate-700">{{issueDate}}</span></span>
               <span>&bull;</span>
               <span>{{phaseLabel}} ({{phase}})</span>
               {{#businessProcess}}
@@ -34,7 +34,7 @@ export const FRANCE_CDAR_TEMPLATE = `<!DOCTYPE html>
 
       <div class="px-8 py-6 space-y-6">
         <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Status</p>
+          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.status}}</p>
           <div class="flex items-center gap-3">
             <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium
               {{#isPositive}}bg-green-100 text-green-800{{/isPositive}}
@@ -49,19 +49,19 @@ export const FRANCE_CDAR_TEMPLATE = `<!DOCTYPE html>
 
         <div class="grid grid-cols-3 gap-6 text-sm">
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Sender</p>
-            <p class="text-slate-700">Role: {{senderRoleLabel}} ({{senderRole}})</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.sender}}</p>
+            <p class="text-slate-700"><span class="text-slate-500">{{labels.role}}</span> {{senderRoleLabel}} ({{senderRole}})</p>
           </div>
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Issuer</p>
-            <p class="text-slate-700">Role: {{issuerRoleLabel}} ({{issuerRole}})</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.issuer}}</p>
+            <p class="text-slate-700"><span class="text-slate-500">{{labels.role}}</span> {{issuerRoleLabel}} ({{issuerRole}})</p>
             {{#issuerLegalId}}
               <p class="text-slate-700 font-mono break-all mt-1">{{issuerLegalIdScheme}}:{{issuerLegalId}}</p>
             {{/issuerLegalId}}
           </div>
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Recipient</p>
-            <p class="text-slate-700">Role: {{recipientRoleLabel}} ({{recipientRole}})</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.recipient}}</p>
+            <p class="text-slate-700"><span class="text-slate-500">{{labels.role}}</span> {{recipientRoleLabel}} ({{recipientRole}})</p>
             {{#recipientLegalId}}
               <p class="text-slate-700 font-mono break-all mt-1">{{recipientLegalIdScheme}}:{{recipientLegalId}}</p>
             {{/recipientLegalId}}
@@ -72,21 +72,21 @@ export const FRANCE_CDAR_TEMPLATE = `<!DOCTYPE html>
         </div>
 
         <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{#isStatusOnLifecycleStatus}}Referenced lifecycle status{{/isStatusOnLifecycleStatus}}{{^isStatusOnLifecycleStatus}}Referenced invoice{{/isStatusOnLifecycleStatus}}</p>
+          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.referencedDocument}}</p>
           <dl class="grid grid-cols-1 gap-3 text-sm">
             <div>
-              <dt class="text-xs text-slate-500">{{#isStatusOnLifecycleStatus}}Message ID{{/isStatusOnLifecycleStatus}}{{^isStatusOnLifecycleStatus}}Invoice number{{/isStatusOnLifecycleStatus}}</dt>
+              <dt class="text-xs text-slate-500">{{labels.referencedDocumentId}}</dt>
               <dd class="text-slate-700 font-mono break-all">{{invoiceId}}</dd>
             </div>
             {{#invoiceIssueDate}}
               <div>
-                <dt class="text-xs text-slate-500">{{#isStatusOnLifecycleStatus}}Message date{{/isStatusOnLifecycleStatus}}{{^isStatusOnLifecycleStatus}}Invoice issue date{{/isStatusOnLifecycleStatus}}</dt>
+                <dt class="text-xs text-slate-500">{{labels.referencedDocumentDate}}</dt>
                 <dd class="text-slate-700">{{invoiceIssueDate}}</dd>
               </div>
             {{/invoiceIssueDate}}
             {{#sellerLegalId}}
               <div>
-                <dt class="text-xs text-slate-500">Seller legal ID</dt>
+                <dt class="text-xs text-slate-500">{{labels.sellerLegalId}}</dt>
                 <dd class="text-slate-700 font-mono break-all">{{sellerLegalIdScheme}}:{{sellerLegalId}}</dd>
               </div>
             {{/sellerLegalId}}
@@ -95,7 +95,7 @@ export const FRANCE_CDAR_TEMPLATE = `<!DOCTYPE html>
 
         {{#hasReason}}
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Reason</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.reason}}</p>
             {{#reasonCode}}
               <p class="text-sm text-slate-700 font-mono">{{reasonCode}}</p>
             {{/reasonCode}}
@@ -110,7 +110,7 @@ export const FRANCE_CDAR_TEMPLATE = `<!DOCTYPE html>
 
         {{#hasRequestedAction}}
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Requested action</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.requestedAction}}</p>
             {{#requestedActionCode}}
               <p class="text-sm text-slate-700"><span class="font-mono">{{requestedActionCode}}</span>{{#requestedActionLabel}} &ndash; {{requestedActionLabel}}{{/requestedActionLabel}}</p>
             {{/requestedActionCode}}
@@ -122,10 +122,10 @@ export const FRANCE_CDAR_TEMPLATE = `<!DOCTYPE html>
 
         {{#hasCollectedAmounts}}
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Collected amounts</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.collectedAmounts}}</p>
             <ul class="space-y-1 text-sm text-slate-700">
               {{#collectedAmounts}}
-                <li>{{amount}} {{currency}} (VAT {{vatPercent}}%)</li>
+                <li>{{amount}} {{currency}} ({{labels.vat}} {{vatPercent}})</li>
               {{/collectedAmounts}}
             </ul>
           </div>

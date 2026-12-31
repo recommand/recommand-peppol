@@ -1,5 +1,5 @@
 export const INVOICE_RESPONSE_TEMPLATE = `<!DOCTYPE html>
-<html lang="en">
+<html lang="{{language}}">
   <head>
     <meta charSet="utf-8" />
     <title>{{documentTypeLabel}} {{responseId}}</title>
@@ -18,13 +18,13 @@ export const INVOICE_RESPONSE_TEMPLATE = `<!DOCTYPE html>
           {{responseId}}
         </h1>
         <p class="mt-2 text-xs text-slate-500 space-x-2">
-          <span>Issue date: {{issueDate}}{{#issueTime}} {{issueTime}}{{/issueTime}}</span>
+          <span>{{labels.issueDate}} <span class="text-slate-700">{{issueDate}}{{#issueTime}} {{issueTime}}{{/issueTime}}</span></span>
         </p>
       </div>
 
       <div class="px-8 py-6 space-y-6">
         <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Status</p>
+          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.status}}</p>
           <div class="flex items-center gap-3">
             <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium
               {{#isPositive}}bg-green-100 text-green-800{{/isPositive}}
@@ -36,7 +36,7 @@ export const INVOICE_RESPONSE_TEMPLATE = `<!DOCTYPE html>
             <span class="text-sm text-slate-700">{{responseCodeLabel}}</span>
           </div>
           {{#effectiveDate}}
-          <p class="text-xs text-slate-500 mt-2">Status date: {{effectiveDate}}</p>
+          <p class="text-xs text-slate-500 mt-2">{{labels.statusDate}} <span class="text-slate-700">{{effectiveDate}}</span></p>
           {{/effectiveDate}}
         </div>
 
@@ -44,13 +44,13 @@ export const INVOICE_RESPONSE_TEMPLATE = `<!DOCTYPE html>
           <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{referenceLabel}}</p>
           <p class="text-sm text-slate-700 font-mono break-all">{{referenceId}}</p>
           {{#referenceIssueDate}}
-          <p class="text-xs text-slate-500 mt-1">Issue date: {{referenceIssueDate}}</p>
+          <p class="text-xs text-slate-500 mt-1">{{labels.issueDate}} <span class="text-slate-700">{{referenceIssueDate}}</span></p>
           {{/referenceIssueDate}}
         </div>
 
         {{#hasClarifications}}
         <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Clarifications</p>
+          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.clarifications}}</p>
           <div class="space-y-3">
             {{#clarifications}}
             <div class="border border-slate-200 rounded-md px-4 py-3">
@@ -75,7 +75,7 @@ export const INVOICE_RESPONSE_TEMPLATE = `<!DOCTYPE html>
 
         {{#note}}
         <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Note</p>
+          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.note}}</p>
           <p class="text-sm text-slate-700 whitespace-pre-line">{{note}}</p>
         </div>
         {{/note}}

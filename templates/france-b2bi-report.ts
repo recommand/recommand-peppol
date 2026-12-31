@@ -1,5 +1,5 @@
 export const FRANCE_B2BI_REPORT_TEMPLATE = `<!DOCTYPE html>
-<html lang="en">
+<html lang="{{language}}">
   <head>
     <meta charSet="utf-8" />
     <title>{{documentTypeLabel}} {{reference}}</title>
@@ -22,7 +22,7 @@ export const FRANCE_B2BI_REPORT_TEMPLATE = `<!DOCTYPE html>
             <p class="mt-2 text-xs text-slate-500 space-x-2">
               <span>{{reportTypeLabel}}</span>
               <span>&bull;</span>
-              <span>{{dateLabel}}: {{date}}</span>
+              <span>{{dateLabel}} <span class="text-slate-700">{{date}}</span></span>
             </p>
           </div>
           <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium shrink-0
@@ -37,59 +37,59 @@ export const FRANCE_B2BI_REPORT_TEMPLATE = `<!DOCTYPE html>
       <div class="px-8 py-6 space-y-6">
         {{#isInvoice}}
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Reported document</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.reportedDocument}}</p>
             <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
               <div>
-                <dt class="text-xs text-slate-500">Document</dt>
+                <dt class="text-xs text-slate-500">{{labels.document}}</dt>
                 <dd class="text-slate-700">{{documentKindLabel}} {{documentNumber}}</dd>
               </div>
               <div>
-                <dt class="text-xs text-slate-500">Issue date</dt>
+                <dt class="text-xs text-slate-500">{{labels.issueDate}}</dt>
                 <dd class="text-slate-700">{{issueDate}}</dd>
               </div>
               {{#billingMode}}
                 <div>
-                  <dt class="text-xs text-slate-500">Invoicing framework</dt>
+                  <dt class="text-xs text-slate-500">{{labels.invoicingFramework}}</dt>
                   <dd class="text-slate-700">{{billingMode}}</dd>
                 </div>
               {{/billingMode}}
               {{#dueDate}}
                 <div>
-                  <dt class="text-xs text-slate-500">Due date</dt>
+                  <dt class="text-xs text-slate-500">{{labels.dueDate}}</dt>
                   <dd class="text-slate-700">{{dueDate}}</dd>
                 </div>
               {{/dueDate}}
               <div>
-                <dt class="text-xs text-slate-500">Total excluding VAT</dt>
+                <dt class="text-xs text-slate-500">{{labels.totalExcludingVat}}</dt>
                 <dd class="text-slate-700 font-medium">{{taxExclusiveAmount}} {{currency}}</dd>
               </div>
               <div>
-                <dt class="text-xs text-slate-500">Total VAT</dt>
+                <dt class="text-xs text-slate-500">{{labels.totalVat}}</dt>
                 <dd class="text-slate-700 font-medium">{{taxAmount}} {{currency}}</dd>
               </div>
             </dl>
           </div>
 
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Buyer</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.buyer}}</p>
             <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
               <div>
-                <dt class="text-xs text-slate-500">Name</dt>
+                <dt class="text-xs text-slate-500">{{labels.name}}</dt>
                 <dd class="text-slate-700">{{buyerName}}</dd>
               </div>
               <div>
-                <dt class="text-xs text-slate-500">Country</dt>
+                <dt class="text-xs text-slate-500">{{labels.country}}</dt>
                 <dd class="text-slate-700">{{buyerCountry}}</dd>
               </div>
               {{#buyerCompanyId}}
                 <div>
-                  <dt class="text-xs text-slate-500">Company number</dt>
+                  <dt class="text-xs text-slate-500">{{labels.companyNumber}}</dt>
                   <dd class="text-slate-700">{{#buyerScheme}}{{buyerScheme}}:{{/buyerScheme}}{{buyerCompanyId}}</dd>
                 </div>
               {{/buyerCompanyId}}
               {{#buyerVatNumber}}
                 <div>
-                  <dt class="text-xs text-slate-500">VAT number</dt>
+                  <dt class="text-xs text-slate-500">{{labels.vatNumber}}</dt>
                   <dd class="text-slate-700">{{buyerVatNumber}}</dd>
                 </div>
               {{/buyerVatNumber}}
@@ -97,25 +97,25 @@ export const FRANCE_B2BI_REPORT_TEMPLATE = `<!DOCTYPE html>
           </div>
 
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">VAT breakdown</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.vatBreakdown}}</p>
             <table class="w-full text-sm">
               <thead>
                 <tr class="text-left text-xs text-slate-500 border-b border-slate-200">
-                  <th class="py-2 font-medium">VAT rate</th>
-                  <th class="py-2 font-medium">Category</th>
-                  <th class="py-2 font-medium text-right">Taxable amount</th>
-                  <th class="py-2 font-medium text-right">VAT amount</th>
+                  <th class="py-2 font-medium">{{labels.vatRate}}</th>
+                  <th class="py-2 font-medium">{{labels.category}}</th>
+                  <th class="py-2 font-medium text-right">{{labels.taxableAmount}}</th>
+                  <th class="py-2 font-medium text-right">{{labels.vatAmount}}</th>
                 </tr>
               </thead>
               <tbody>
                 {{#invoiceVatBreakdown}}
                   <tr class="border-b border-slate-100">
-                    <td class="py-2 text-slate-700">{{percentage}}%</td>
+                    <td class="py-2 text-slate-700">{{percentage}}</td>
                     <td class="py-2 text-slate-700">
                       {{category}}{{#exemptionReason}} &mdash; {{exemptionReason}}{{/exemptionReason}}
                     </td>
-                    <td class="py-2 text-slate-700 text-right">{{taxableAmount}} {{currency}}</td>
-                    <td class="py-2 text-slate-700 text-right">{{taxAmount}} {{currency}}</td>
+                    <td class="py-2 text-slate-700 text-right whitespace-nowrap">{{taxableAmount}} {{currency}}</td>
+                    <td class="py-2 text-slate-700 text-right whitespace-nowrap">{{taxAmount}} {{currency}}</td>
                   </tr>
                 {{/invoiceVatBreakdown}}
               </tbody>
@@ -125,14 +125,14 @@ export const FRANCE_B2BI_REPORT_TEMPLATE = `<!DOCTYPE html>
 
         {{#isPayment}}
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Payment received</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.paymentReceived}}</p>
             <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
               <div>
-                <dt class="text-xs text-slate-500">Invoice</dt>
+                <dt class="text-xs text-slate-500">{{labels.invoice}}</dt>
                 <dd class="text-slate-700">{{invoiceNumber}}</dd>
               </div>
               <div>
-                <dt class="text-xs text-slate-500">Invoice issue date</dt>
+                <dt class="text-xs text-slate-500">{{labels.invoiceIssueDate}}</dt>
                 <dd class="text-slate-700">{{issueDate}}</dd>
               </div>
             </dl>
@@ -142,15 +142,15 @@ export const FRANCE_B2BI_REPORT_TEMPLATE = `<!DOCTYPE html>
             <table class="w-full text-sm">
               <thead>
                 <tr class="text-left text-xs text-slate-500 border-b border-slate-200">
-                  <th class="py-2 font-medium">VAT rate</th>
-                  <th class="py-2 font-medium text-right">Amount including VAT</th>
+                  <th class="py-2 font-medium">{{labels.vatRate}}</th>
+                  <th class="py-2 font-medium text-right">{{labels.amountIncludingVat}}</th>
                 </tr>
               </thead>
               <tbody>
                 {{#paymentVatBreakdown}}
                   <tr class="border-b border-slate-100">
-                    <td class="py-2 text-slate-700">{{percentage}}%</td>
-                    <td class="py-2 text-slate-700 text-right">{{amount}} {{currency}}</td>
+                    <td class="py-2 text-slate-700">{{percentage}}</td>
+                    <td class="py-2 text-slate-700 text-right whitespace-nowrap">{{amount}} {{currency}}</td>
                   </tr>
                 {{/paymentVatBreakdown}}
               </tbody>
@@ -159,8 +159,7 @@ export const FRANCE_B2BI_REPORT_TEMPLATE = `<!DOCTYPE html>
         {{/isPayment}}
 
         <p class="text-xs text-slate-500 border-t border-slate-200 pt-4">
-          Filed with the French tax administration. Operations with businesses established
-          outside France are reported rather than exchanged over the e-invoicing network.
+          {{labels.filingNotice}}
         </p>
       </div>
     </div>

@@ -1,4 +1,14 @@
 import type { TranslationFunction } from "@core/lib/translations";
+import type {
+  FranceCdarRequestedActionCode,
+  FranceCdarRoleCode,
+  FranceCdarStatusCode,
+} from "@peppol/utils/parsing/france-cdar/schemas";
+import type {
+  InvoiceResponseActionKey,
+  InvoiceResponseReasonKey,
+  InvoiceResponseStatusKey,
+} from "@peppol/utils/invoice-responses";
 import type { VatCategory } from "@peppol/utils/parsing/invoice/schemas";
 import { getUnitCodeName } from "@peppol/utils/unit-codes";
 
@@ -94,3 +104,109 @@ export const commonUnitNames = (t: TranslationFunction): Record<string, string> 
 
 export const unitName = (t: TranslationFunction, code: string): string =>
   codeName(commonUnitNames(t), code, getUnitCodeName(code));
+
+export const invoiceResponseStatusNames = (t: TranslationFunction): Record<InvoiceResponseStatusKey, string> => ({
+  acknowledged: t("Acknowledged"),
+  in_process: t("In process"),
+  under_query: t("Under query"),
+  conditionally_accepted: t("Conditionally accepted"),
+  rejected: t("Rejected"),
+  accepted: t("Accepted"),
+  paid: t("Paid"),
+});
+
+export const invoiceResponseReasonNames = (t: TranslationFunction): Record<InvoiceResponseReasonKey, string> => ({
+  no_issue: t("No issue"),
+  references_incorrect: t("References incorrect"),
+  legal_information_incorrect: t("Legal information incorrect"),
+  receiver_unknown: t("Receiver unknown"),
+  item_quality_insufficient: t("Item quality insufficient"),
+  delivery_issues: t("Delivery issues"),
+  prices_incorrect: t("Prices incorrect"),
+  quantity_incorrect: t("Quantity incorrect"),
+  items_incorrect: t("Items incorrect"),
+  payment_terms_incorrect: t("Payment terms incorrect"),
+  not_recognized: t("Not recognized"),
+  finance_incorrect: t("Finance incorrect"),
+  partially_paid: t("Partially paid"),
+  other: t("Other"),
+});
+
+export const invoiceResponseActionNames = (t: TranslationFunction): Record<InvoiceResponseActionKey, string> => ({
+  no_action_required: t("No action required"),
+  provide_information: t("Provide information"),
+  issue_new_invoice: t("Issue new invoice"),
+  credit_fully: t("Credit fully"),
+  credit_partially: t("Credit partially"),
+  credit_the_amount: t("Credit the amount"),
+  other: t("Other"),
+});
+
+export const messageLevelResponseCodeNames = (t: TranslationFunction): Record<string, string> => ({
+  AB: t("Message Acknowledgement"),
+  AP: t("Accepted"),
+  RE: t("Rejected"),
+});
+
+export const reportActionNames = (t: TranslationFunction): Record<"submit" | "correct" | "cancel", string> => ({
+  submit: t("Submission"),
+  correct: t("Correction"),
+  cancel: t("Cancellation"),
+});
+
+/**
+ * The French translations are the names AFNOR XP Z12-012 gives the statuses and roles, not
+ * translations of these English ones.
+ */
+export const franceCdarStatusNames = (t: TranslationFunction): Record<FranceCdarStatusCode, string> => ({
+  "200": t("Submitted"),
+  "201": t("Issued"),
+  "202": t("Received by the platform"),
+  "203": t("Made available"),
+  "204": t("In hand"),
+  "205": t("Approved"),
+  "206": t("Partially approved"),
+  "207": t("In dispute"),
+  "208": t("Suspended"),
+  "209": t("Completed"),
+  "210": t("Refused"),
+  "211": t("Payment sent"),
+  "212": t("Payment received"),
+  "213": t("Rejected by the platform"),
+  "214": t("Endorsed"),
+  "220": t("Cancelled"),
+  "221": t("Routing error"),
+  "224": t("Direct payment requested"),
+  "225": t("Factored"),
+  "226": t("Factored (confidential)"),
+  "227": t("Account to pay changed"),
+  "228": t("No longer factored"),
+  "501": t("Inadmissible"),
+  "601": t("Lifecycle status rejected"),
+});
+
+export const franceCdarRoleNames = (t: TranslationFunction): Record<FranceCdarRoleCode, string> => ({
+  BY: t("Buyer"),
+  AB: t("Buyer's agent or representative"),
+  DL: t("Factor"),
+  SE: t("Seller"),
+  SR: t("Seller's agent"),
+  WK: t("Platform or dematerialisation operator"),
+  DFH: t("French public invoicing portal (PPF)"),
+  PE: t("Payee"),
+  PR: t("Payer"),
+  II: t("Invoicer"),
+  IV: t("Invoicee"),
+});
+
+export const franceCdarRequestedActionNames = (
+  t: TranslationFunction,
+): Record<FranceCdarRequestedActionCode, string> => ({
+  NOA: t("No action required"),
+  PIN: t("Provide the missing information"),
+  NIN: t("Issue a corrected invoice"),
+  CNF: t("Issue a credit note for the full invoice"),
+  CNP: t("Issue a partial credit note"),
+  CNA: t("Repay the amount paid"),
+  OTH: t("Other"),
+});

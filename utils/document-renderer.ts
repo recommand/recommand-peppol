@@ -3,13 +3,7 @@ import { BILLING_DOCUMENT_TEMPLATE } from "@peppol/templates/billing-document";
 import { FRANCE_CDAR_TEMPLATE } from "@peppol/templates/france-cdar";
 import { INVOICE_RESPONSE_TEMPLATE } from "@peppol/templates/invoice-response";
 import { MESSAGE_LEVEL_RESPONSE_TEMPLATE } from "@peppol/templates/message-level-response";
-import type {
-  FranceCdar,
-  FranceCdarCollectedAmount,
-  FranceCdarRequestedActionCode,
-  FranceCdarRoleCode,
-  FranceCdarStatusCode,
-} from "@peppol/utils/parsing/france-cdar/schemas";
+import type { FranceCdar } from "@peppol/utils/parsing/france-cdar/schemas";
 import type { InvoiceResponse } from "@peppol/utils/parsing/invoice-response/schemas";
 import type { MessageLevelResponse } from "@peppol/utils/parsing/message-level-response/schemas";
 import type { StoredFrenchB2BiReport } from "@peppol/utils/parsing/b2bi-reporting/france";
@@ -22,6 +16,7 @@ import { FRANCE_B2BI_REPORT_TEMPLATE } from "@peppol/templates/france-b2bi-repor
 import { FRANCE_B2C_REPORT_TEMPLATE } from "@peppol/templates/france-b2c-report";
 import { renderTailwindTemplate } from "@peppol/utils/tailwind-pdf";
 import { Decimal } from "decimal.js";
+import type { TranslationFunction } from "@core/lib/translations";
 import { createRegionNames, regionDisplayName } from "@core/lib/regions";
 import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
 import type { DocumentLanguage } from "@peppol/utils/document-language";
@@ -33,14 +28,28 @@ import {
 } from "@peppol/utils/document-format";
 import {
   codeName,
+  franceCdarRequestedActionNames,
+  franceCdarRoleNames,
+  franceCdarStatusNames,
+  invoiceResponseActionNames,
+  invoiceResponseReasonNames,
+  invoiceResponseStatusNames,
+  messageLevelResponseCodeNames,
   paymentMeansNames,
+  reportActionNames,
   unitName,
   vatCategoryNames,
 } from "@peppol/utils/document-code-lists";
-import { billingDocumentLabels } from "@peppol/utils/document-labels";
+import {
+  billingDocumentLabels,
+  franceB2BiReportLabels,
+  franceB2CReportLabels,
+  franceCdarLabels,
+  invoiceResponseLabels,
+  messageLevelResponseLabels,
+} from "@peppol/utils/document-labels";
 import {
   findInvoiceResponseClarification,
-  findInvoiceResponseStatus,
   getInvoiceResponseStatusCodeByKey,
 } from "@peppol/utils/invoice-responses";
 import type { Context } from "hono";
@@ -166,10 +175,7 @@ type BillingTemplateData = TranslatedTemplateData<ReturnType<typeof billingDocum
   hasPaymentInformation: boolean;
 };
 
-type MessageLevelResponseTemplateData = {
-  documentId: string;
-  documentType: string;
-  documentTypeLabel: string;
+type MessageLevelResponseTemplateData = TranslatedTemplateData<ReturnType<typeof messageLevelResponseLabels>> & {
   responseId: string;
   issueDate: string;
   responseCode: string;
@@ -180,10 +186,7 @@ type MessageLevelResponseTemplateData = {
   isAcknowledgement: boolean;
 };
 
-type FranceCdarTemplateData = {
-  documentId: string;
-  documentType: string;
-  documentTypeLabel: string;
+type FranceCdarTemplateData = TranslatedTemplateData<ReturnType<typeof franceCdarLabels>> & {
   responseId: string;
   issueDate: string;
   businessProcess?: string;
@@ -216,7 +219,7 @@ type FranceCdarTemplateData = {
   requestedAction?: string;
   hasRequestedAction: boolean;
   isStatusOnLifecycleStatus: boolean;
-  collectedAmounts?: FranceCdarCollectedAmount[];
+  collectedAmounts?: { amount: string; currency: string; vatPercent: string }[];
   hasCollectedAmounts: boolean;
   isPositive: boolean;
   isNegative: boolean;
@@ -232,10 +235,7 @@ type FranceB2CReportVatSubtotal = {
   currency?: string;
 };
 
-type FranceB2CReportTemplateData = {
-  documentId: string;
-  documentType: string;
-  documentTypeLabel: string;
+type FranceB2CReportTemplateData = TranslatedTemplateData<ReturnType<typeof franceB2CReportLabels>> & {
   reference: string;
   reportTypeLabel: string;
   dateLabel: string;
@@ -248,7 +248,7 @@ type FranceB2CReportTemplateData = {
   isPayments: boolean;
   currency: string;
   categoryLabel?: string;
-  transactionCount?: number;
+  transactionCount?: string;
   taxExclusiveAmount?: string;
   taxAmount?: string;
   salesVatBreakdown: FranceB2CReportVatSubtotal[];
@@ -265,10 +265,7 @@ type FranceB2BiReportVatSubtotal = {
   exemptionReason?: string;
 };
 
-type FranceB2BiReportTemplateData = {
-  documentId: string;
-  documentType: string;
-  documentTypeLabel: string;
+type FranceB2BiReportTemplateData = TranslatedTemplateData<ReturnType<typeof franceB2BiReportLabels>> & {
   reference: string;
   reportTypeLabel: string;
   dateLabel: string;
@@ -296,63 +293,6 @@ type FranceB2BiReportTemplateData = {
   taxAmount?: string;
   invoiceVatBreakdown: FranceB2BiReportVatSubtotal[];
   paymentVatBreakdown: FranceB2BiReportVatSubtotal[];
-};
-
-const FRANCE_B2C_REPORT_ACTION_LABELS: Record<FrenchB2CReport["action"], string> = {
-  submit: "Submission",
-  correct: "Correction",
-  cancel: "Cancellation",
-};
-
-const FRANCE_CDAR_STATUS_LABELS: Record<FranceCdarStatusCode, string> = {
-  "200": "Submitted",
-  "201": "Issued",
-  "202": "Received",
-  "203": "Made available",
-  "204": "In hand",
-  "205": "Approved",
-  "206": "Partially approved",
-  "207": "In dispute",
-  "208": "Suspended",
-  "209": "Completed",
-  "210": "Refused",
-  "211": "Payment sent",
-  "212": "Payment received",
-  "213": "Rejected",
-  "214": "Endorsed",
-  "220": "Cancelled",
-  "221": "Routing error",
-  "224": "Direct payment requested",
-  "225": "Factored",
-  "226": "Factored (confidential)",
-  "227": "Account to pay changed",
-  "228": "No longer factored",
-  "501": "Inadmissible",
-  "601": "Lifecycle status rejected",
-};
-
-const FRANCE_CDAR_REQUESTED_ACTION_LABELS: Record<FranceCdarRequestedActionCode, string> = {
-  NOA: "No action required",
-  PIN: "Provide the missing information",
-  NIN: "Issue a corrected invoice",
-  CNF: "Issue a credit note for the full invoice",
-  CNP: "Issue a partial credit note",
-  CNA: "Repay the amount paid",
-  OTH: "Other",
-};
-
-const FRANCE_CDAR_ROLE_LABELS: Record<FranceCdarRoleCode, string> = {
-  BY: "Buyer",
-  AB: "Buyer's agent or representative",
-  DL: "Factor",
-  SE: "Seller",
-  SR: "Seller's agent",
-  WK: "Platform or dematerialisation operator",
-  DFH: "French public invoicing portal (PPF)",
-  PE: "Payee",
-  PR: "Payer",
-  II: "Invoicer",
-  IV: "Invoicee",
 };
 
 function reverseAmountSign(value: string): string {
@@ -388,12 +328,6 @@ const signedAmount = (value: string, language: DocumentLanguage) =>
  * takes one of these rather than a stored row, so callers that hold a parsed
  * document (the type repository) can render without inventing a row.
  */
-type DocumentRenderContext = {
-  documentId: string;
-  type: PublicTransmittedDocument["type"];
-  documentTypeTitle: string;
-};
-
 type DocumentTemplateContext = RenderContext & { type: PublicTransmittedDocument["type"] };
 
 const translatedTemplateData = <Labels>(
@@ -574,31 +508,16 @@ export function buildBillingTemplateData(
   };
 }
 
-function buildMessageLevelResponseTemplateData(
+export function buildMessageLevelResponseTemplateData(
   parsed: MessageLevelResponse,
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): MessageLevelResponseTemplateData {
-  const getResponseCodeLabel = (code: string): string => {
-    switch (code) {
-      case "AB":
-        return "Message Acknowledgement";
-      case "AP":
-        return "Accepted";
-      case "RE":
-        return "Rejected";
-      default:
-        return code;
-    }
-  };
-
   return {
-    documentId: context.documentId,
-    documentType: context.type,
-    documentTypeLabel: context.documentTypeTitle,
+    ...translatedTemplateData(context, messageLevelResponseLabels(context.t)),
     responseId: parsed.id,
-    issueDate: parsed.issueDate,
+    issueDate: formatDocumentDate(parsed.issueDate, context.language),
     responseCode: parsed.responseCode,
-    responseCodeLabel: getResponseCodeLabel(parsed.responseCode),
+    responseCodeLabel: codeName(messageLevelResponseCodeNames(context.t), parsed.responseCode),
     envelopeId: parsed.envelopeId,
     isAccepted: parsed.responseCode === "AP",
     isRejected: parsed.responseCode === "RE",
@@ -606,10 +525,13 @@ function buildMessageLevelResponseTemplateData(
   };
 }
 
-function buildFranceCdarTemplateData(
+export function buildFranceCdarTemplateData(
   parsed: FranceCdar,
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): FranceCdarTemplateData {
+  const { language, t } = context;
+  const roles = franceCdarRoleNames(t);
+  const isStatusOnLifecycleStatus = parsed.invoiceTypeCode === "305" || parsed.statusCode === "601";
   const isNegative = parsed.statusCode === "210"
     || parsed.statusCode === "213"
     || parsed.statusCode === "221"
@@ -627,31 +549,29 @@ function buildFranceCdarTemplateData(
   const isInfo = !isNegative && !isWarning && !isPositive;
 
   return {
-    documentId: context.documentId,
-    documentType: context.type,
-    documentTypeLabel: context.documentTypeTitle,
+    ...translatedTemplateData(context, franceCdarLabels(t, isStatusOnLifecycleStatus)),
     responseId: parsed.id,
-    issueDate: parsed.issueDate,
+    issueDate: formatDocumentDate(parsed.issueDate, language),
     businessProcess: parsed.businessProcess,
     phase: parsed.phase,
-    phaseLabel: parsed.phase === "305" ? "Transmission" : "Processing",
+    phaseLabel: parsed.phase === "305" ? t("Transmission") : t("Processing"),
     senderRole: parsed.senderRole,
-    senderRoleLabel: FRANCE_CDAR_ROLE_LABELS[parsed.senderRole],
+    senderRoleLabel: codeName(roles, parsed.senderRole),
     issuerRole: parsed.issuerRole,
-    issuerRoleLabel: FRANCE_CDAR_ROLE_LABELS[parsed.issuerRole],
+    issuerRoleLabel: codeName(roles, parsed.issuerRole),
     issuerLegalId: parsed.issuerLegalId,
     issuerLegalIdScheme: parsed.issuerLegalIdScheme,
     recipientRole: parsed.recipientRole,
-    recipientRoleLabel: FRANCE_CDAR_ROLE_LABELS[parsed.recipientRole],
+    recipientRoleLabel: codeName(roles, parsed.recipientRole),
     recipientLegalId: parsed.recipientLegalId,
     recipientLegalIdScheme: parsed.recipientLegalIdScheme,
     recipientElectronicAddress: parsed.recipientElectronicAddress,
     recipientElectronicAddressScheme:
       parsed.recipientElectronicAddressScheme,
     statusCode: parsed.statusCode,
-    statusCodeLabel: FRANCE_CDAR_STATUS_LABELS[parsed.statusCode] ?? parsed.statusCode,
+    statusCodeLabel: codeName(franceCdarStatusNames(t), parsed.statusCode),
     invoiceId: parsed.invoiceId,
-    invoiceIssueDate: parsed.invoiceIssueDate,
+    invoiceIssueDate: formatDocumentDate(parsed.invoiceIssueDate, language) || undefined,
     sellerLegalId: parsed.sellerLegalId,
     sellerLegalIdScheme: parsed.sellerLegalIdScheme,
     reasonCode: parsed.reasonCode,
@@ -660,13 +580,16 @@ function buildFranceCdarTemplateData(
     hasReason: Boolean(parsed.reasonCode || parsed.reason || parsed.reasonNote),
     requestedActionCode: parsed.requestedActionCode,
     requestedActionLabel: parsed.requestedActionCode
-      ? FRANCE_CDAR_REQUESTED_ACTION_LABELS[parsed.requestedActionCode]
+      ? codeName(franceCdarRequestedActionNames(t), parsed.requestedActionCode)
       : undefined,
     requestedAction: parsed.requestedAction,
     hasRequestedAction: Boolean(parsed.requestedActionCode || parsed.requestedAction),
-    isStatusOnLifecycleStatus:
-      parsed.invoiceTypeCode === "305" || parsed.statusCode === "601",
-    collectedAmounts: parsed.collectedAmounts,
+    isStatusOnLifecycleStatus,
+    collectedAmounts: parsed.collectedAmounts?.map((collected) => ({
+      amount: formatDecimal(collected.amount, language),
+      currency: collected.currency,
+      vatPercent: formatPercentage(collected.vatPercent, language),
+    })),
     hasCollectedAmounts: Boolean(parsed.collectedAmounts?.length),
     isPositive,
     isNegative,
@@ -677,20 +600,20 @@ function buildFranceCdarTemplateData(
 
 export function buildFranceB2CReportTemplateData(
   parsed: FrenchB2CReport,
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): FranceB2CReportTemplateData {
+  const { language, t } = context;
+  const amount = (value: string | null | undefined) => formatDecimal(value, language);
   const isSales = parsed.type === "sales";
   const currency = isSales ? parsed.currency : "EUR";
 
   return {
-    documentId: context.documentId,
-    documentType: context.type,
-    documentTypeLabel: context.documentTypeTitle,
+    ...translatedTemplateData(context, franceB2CReportLabels(t)),
     reference: parsed.reference,
-    reportTypeLabel: isSales ? "Daily sales" : "Daily payments received",
-    dateLabel: isSales ? "Sales date" : "Payment date",
-    date: parsed.date,
-    actionLabel: FRANCE_B2C_REPORT_ACTION_LABELS[parsed.action],
+    reportTypeLabel: isSales ? t("Daily sales") : t("Daily payments received"),
+    dateLabel: isSales ? t("Sales date") : t("Payment date"),
+    date: formatDocumentDate(parsed.date, language),
+    actionLabel: reportActionNames(t)[parsed.action],
     isSubmission: parsed.action === "submit",
     isCorrection: parsed.action === "correct",
     isCancellation: parsed.action === "cancel",
@@ -699,70 +622,82 @@ export function buildFranceB2CReportTemplateData(
     currency,
     categoryLabel: isSales
       ? parsed.category === "goods"
-        ? "Taxable goods"
-        : "Taxable services"
+        ? t("Taxable goods")
+        : t("Taxable services")
       : undefined,
-    transactionCount: isSales ? parsed.transactionCount : undefined,
-    taxExclusiveAmount: isSales ? parsed.taxExclusiveAmount : undefined,
-    taxAmount: isSales ? parsed.taxAmount : undefined,
+    transactionCount: isSales ? formatDecimal(parsed.transactionCount, language) : undefined,
+    taxExclusiveAmount: isSales ? amount(parsed.taxExclusiveAmount) : undefined,
+    taxAmount: isSales ? amount(parsed.taxAmount) : undefined,
     // The template renders one table per report type, so each breakdown is only
     // populated for the type it belongs to.
     salesVatBreakdown: isSales
-      ? parsed.vatBreakdown.map((subtotal) => ({ ...subtotal, currency }))
+      ? parsed.vatBreakdown.map((subtotal) => ({
+          percentage: formatPercentage(subtotal.percentage, language),
+          taxableAmount: amount(subtotal.taxableAmount),
+          taxAmount: amount(subtotal.taxAmount),
+          currency,
+        }))
       : [],
-    paymentVatBreakdown: isSales ? [] : parsed.vatBreakdown,
+    paymentVatBreakdown: isSales
+      ? []
+      : parsed.vatBreakdown.map((subtotal) => ({
+          percentage: formatPercentage(subtotal.percentage, language),
+          amount: amount(subtotal.amount),
+        })),
   };
 }
 
 export function buildFranceB2BiReportTemplateData(
   parsed: StoredFrenchB2BiReport,
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): FranceB2BiReportTemplateData {
+  const { language, t } = context;
+  const amount = (value: string | null | undefined) => formatDecimal(value, language);
   const isInvoice = parsed.type === "invoice";
   const currency = parsed.currency;
 
   return {
-    documentId: context.documentId,
-    documentType: context.type,
-    documentTypeLabel: context.documentTypeTitle,
+    ...translatedTemplateData(context, franceB2BiReportLabels(t)),
     reference: parsed.reference,
     reportTypeLabel: isInvoice
-      ? "Cross-border invoice"
-      : "Cross-border payment received",
-    dateLabel: isInvoice ? "Issue date" : "Payment date",
-    date: isInvoice ? parsed.issueDate : parsed.date,
-    actionLabel: FRANCE_B2C_REPORT_ACTION_LABELS[parsed.action],
+      ? t("Cross-border invoice")
+      : t("Cross-border payment received"),
+    dateLabel: isInvoice ? t("Issue date") : t("Payment date"),
+    date: formatDocumentDate(isInvoice ? parsed.issueDate : parsed.date, language),
+    actionLabel: reportActionNames(t)[parsed.action],
     isSubmission: parsed.action === "submit",
     isCorrection: parsed.action === "correct",
     isCancellation: parsed.action === "cancel",
     isInvoice,
     isPayment: !isInvoice,
     currency,
-    issueDate: parsed.issueDate,
+    issueDate: formatDocumentDate(parsed.issueDate, language),
     documentKindLabel: isInvoice
       ? parsed.documentType === "creditNote"
-        ? "Credit note"
-        : "Invoice"
+        ? t("Credit note")
+        : t("Invoice")
       : undefined,
     documentNumber: isInvoice ? parsed.documentNumber : undefined,
     billingMode: (isInvoice && parsed.billingMode) || undefined,
     invoiceNumber: isInvoice ? undefined : parsed.invoiceNumber,
-    dueDate: (isInvoice && parsed.dueDate) || undefined,
+    dueDate: (isInvoice && formatDocumentDate(parsed.dueDate, language)) || undefined,
     buyerName: isInvoice ? parsed.buyer.name : undefined,
     buyerScheme: (isInvoice && parsed.buyer.enterpriseNumberScheme) || undefined,
     buyerCompanyId: (isInvoice && parsed.buyer.enterpriseNumber) || undefined,
     buyerVatNumber: (isInvoice && parsed.buyer.vatNumber) || undefined,
-    buyerCountry: isInvoice ? parsed.buyer.country : undefined,
-    taxExclusiveAmount: isInvoice ? parsed.taxExclusiveAmount : undefined,
-    taxAmount: isInvoice ? parsed.taxAmount : undefined,
+    buyerCountry: isInvoice
+      ? regionDisplayName(createRegionNames(language), parsed.buyer.country)
+      : undefined,
+    taxExclusiveAmount: isInvoice ? amount(parsed.taxExclusiveAmount) : undefined,
+    taxAmount: isInvoice ? amount(parsed.taxAmount) : undefined,
     // The template renders one table per report type, so each breakdown is only
     // populated for the type it belongs to.
     invoiceVatBreakdown: isInvoice
       ? parsed.vatBreakdown.map((subtotal) => ({
-          percentage: subtotal.percentage,
-          taxableAmount: subtotal.taxableAmount,
-          taxAmount: subtotal.taxAmount,
-          category: subtotal.category,
+          percentage: formatPercentage(subtotal.percentage, language),
+          taxableAmount: amount(subtotal.taxableAmount),
+          taxAmount: amount(subtotal.taxAmount),
+          category: codeName(vatCategoryNames(t), subtotal.category),
           exemptionReason:
             subtotal.exemptionReason ?? subtotal.exemptionReasonCode ?? undefined,
           currency,
@@ -771,8 +706,8 @@ export function buildFranceB2BiReportTemplateData(
     paymentVatBreakdown: isInvoice
       ? []
       : parsed.vatBreakdown.map((subtotal) => ({
-          percentage: subtotal.percentage,
-          amount: subtotal.amount,
+          percentage: formatPercentage(subtotal.percentage, language),
+          amount: amount(subtotal.amount),
           currency,
         })),
   };
@@ -810,7 +745,7 @@ export async function renderBillingDocument<F extends "html" | "pdf">(
 export async function renderMessageLevelResponse<F extends "html" | "pdf">(
   parsed: MessageLevelResponse,
   options: { format: F; pdfa?: boolean },
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): Promise<F extends "pdf" ? Buffer : string> {
   return renderTemplate(
     MESSAGE_LEVEL_RESPONSE_TEMPLATE,
@@ -825,18 +760,24 @@ const CREDIT_NOTE_TYPE_CODES = new Set([
 ]);
 
 // The code as the document carries it, with its name when its list has one.
-function clarificationCode(clarification: InvoiceResponse["clarifications"][number]) {
+function clarificationCode(
+  clarification: InvoiceResponse["clarifications"][number],
+  t: TranslationFunction,
+) {
   if (!clarification.code) return { code: null, codeLabel: "" };
   const entry = clarification.type
     ? findInvoiceResponseClarification(clarification.type, clarification.code)
     : undefined;
-  return { code: entry?.code ?? clarification.code, codeLabel: entry?.name ?? "" };
+  if (!entry) return { code: clarification.code, codeLabel: "" };
+  const names = clarification.type === "action" ? invoiceResponseActionNames(t) : invoiceResponseReasonNames(t);
+  return { code: entry.code, codeLabel: codeName(names, entry.key, entry.name) };
 }
 
-function buildInvoiceResponseTemplateData(
+export function buildInvoiceResponseTemplateData(
   parsed: InvoiceResponse,
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ) {
+  const { language, t } = context;
   const formatIdentifier = (
     value: { scheme?: string | null; identifier: string } | null | undefined,
   ) => (value ? [value.scheme, value.identifier].filter(Boolean).join(":") : null);
@@ -860,10 +801,10 @@ function buildInvoiceResponseTemplateData(
   const status = parsed.status;
   const clarifications = parsed.clarifications.map((clarification) => ({
     typeLabel:
-      clarification.type === "reason" ? "Reason"
-      : clarification.type === "action" ? "Action"
+      clarification.type === "reason" ? t("Reason")
+      : clarification.type === "action" ? t("Action")
       : null,
-    ...clarificationCode(clarification),
+    ...clarificationCode(clarification, t),
     description: clarification.description ?? null,
     conditions: clarification.conditions.map((condition) => ({
       attributeId: condition.attributeId,
@@ -872,33 +813,31 @@ function buildInvoiceResponseTemplateData(
   }));
 
   return {
-    documentId: context.documentId,
-    documentType: context.type,
-    documentTypeLabel: context.documentTypeTitle,
+    ...translatedTemplateData(context, invoiceResponseLabels(t)),
     responseId: parsed.invoiceResponseNumber,
-    issueDate: parsed.issueDate,
+    issueDate: formatDocumentDate(parsed.issueDate, language),
     issueTime: parsed.issueTime ?? null,
     note: parsed.note ?? null,
     responseCode: getInvoiceResponseStatusCodeByKey(status),
-    responseCodeLabel: findInvoiceResponseStatus(status)?.name ?? status,
-    effectiveDate: parsed.effectiveDate ?? null,
+    responseCodeLabel: codeName(invoiceResponseStatusNames(t), status),
+    effectiveDate: formatDocumentDate(parsed.effectiveDate, language) || null,
     isPositive: status === "accepted" || status === "paid",
     isNegative: status === "rejected",
     isPending: status === "under_query" || status === "conditionally_accepted",
     isNeutral: status === "acknowledged" || status === "in_process",
     referenceLabel:
       CREDIT_NOTE_TYPE_CODES.has(parsed.documentReference.documentTypeCode.trim())
-        ? "Credit note"
-        : "Invoice",
+        ? t("Credit note")
+        : t("Invoice"),
     referenceId: parsed.documentReference.id,
-    referenceIssueDate: parsed.documentReference.issueDate ?? null,
+    referenceIssueDate: formatDocumentDate(parsed.documentReference.issueDate, language) || null,
     hasClarifications: clarifications.length > 0,
     clarifications,
     parties: [
-      ...party("Sender", parsed.sender),
-      ...party("Receiver", parsed.receiver),
-      ...party("Buyer", parsed.buyer),
-      ...party("Seller", parsed.seller),
+      ...party(t("Sender"), parsed.sender),
+      ...party(t("Receiver"), parsed.receiver),
+      ...party(t("Buyer"), parsed.buyer),
+      ...party(t("Seller"), parsed.seller),
     ],
   };
 }
@@ -907,7 +846,7 @@ function buildInvoiceResponseTemplateData(
 export async function renderInvoiceResponse<F extends "html" | "pdf">(
   parsed: InvoiceResponse,
   options: { format: F; pdfa?: boolean },
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): Promise<F extends "pdf" ? Buffer : string> {
   return renderTemplate(
     INVOICE_RESPONSE_TEMPLATE,
@@ -920,7 +859,7 @@ export async function renderInvoiceResponse<F extends "html" | "pdf">(
 export async function renderFranceCdar<F extends "html" | "pdf">(
   parsed: FranceCdar,
   options: { format: F; pdfa?: boolean },
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): Promise<F extends "pdf" ? Buffer : string> {
   return renderTemplate(
     FRANCE_CDAR_TEMPLATE,
@@ -936,7 +875,7 @@ export async function renderFranceCdar<F extends "html" | "pdf">(
 export async function renderFranceB2CReport<F extends "html" | "pdf">(
   parsed: FrenchB2CReport,
   options: { format: F; pdfa?: boolean },
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): Promise<F extends "pdf" ? Buffer : string> {
   return renderTemplate(
     FRANCE_B2C_REPORT_TEMPLATE,
@@ -948,7 +887,7 @@ export async function renderFranceB2CReport<F extends "html" | "pdf">(
 export async function renderFranceB2BiReport<F extends "html" | "pdf">(
   parsed: StoredFrenchB2BiReport,
   options: { format: F; pdfa?: boolean },
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): Promise<F extends "pdf" ? Buffer : string> {
   return renderTemplate(
     FRANCE_B2BI_REPORT_TEMPLATE,

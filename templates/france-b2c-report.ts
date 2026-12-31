@@ -1,5 +1,5 @@
 export const FRANCE_B2C_REPORT_TEMPLATE = `<!DOCTYPE html>
-<html lang="en">
+<html lang="{{language}}">
   <head>
     <meta charSet="utf-8" />
     <title>{{documentTypeLabel}} {{reference}}</title>
@@ -22,7 +22,7 @@ export const FRANCE_B2C_REPORT_TEMPLATE = `<!DOCTYPE html>
             <p class="mt-2 text-xs text-slate-500 space-x-2">
               <span>{{reportTypeLabel}}</span>
               <span>&bull;</span>
-              <span>{{dateLabel}}: {{date}}</span>
+              <span>{{dateLabel}} <span class="text-slate-700">{{date}}</span></span>
             </p>
           </div>
           <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium shrink-0
@@ -37,43 +37,43 @@ export const FRANCE_B2C_REPORT_TEMPLATE = `<!DOCTYPE html>
       <div class="px-8 py-6 space-y-6">
         {{#isSales}}
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Daily totals</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.dailyTotals}}</p>
             <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
               <div>
-                <dt class="text-xs text-slate-500">Category</dt>
+                <dt class="text-xs text-slate-500">{{labels.category}}</dt>
                 <dd class="text-slate-700">{{categoryLabel}}</dd>
               </div>
               <div>
-                <dt class="text-xs text-slate-500">Transactions</dt>
+                <dt class="text-xs text-slate-500">{{labels.transactions}}</dt>
                 <dd class="text-slate-700">{{transactionCount}}</dd>
               </div>
               <div>
-                <dt class="text-xs text-slate-500">Total excluding VAT</dt>
+                <dt class="text-xs text-slate-500">{{labels.totalExcludingVat}}</dt>
                 <dd class="text-slate-700 font-medium">{{taxExclusiveAmount}} {{currency}}</dd>
               </div>
               <div>
-                <dt class="text-xs text-slate-500">Total VAT</dt>
+                <dt class="text-xs text-slate-500">{{labels.totalVat}}</dt>
                 <dd class="text-slate-700 font-medium">{{taxAmount}} EUR</dd>
               </div>
             </dl>
           </div>
 
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">VAT breakdown</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.vatBreakdown}}</p>
             <table class="w-full text-sm">
               <thead>
                 <tr class="text-left text-xs text-slate-500 border-b border-slate-200">
-                  <th class="py-2 font-medium">VAT rate</th>
-                  <th class="py-2 font-medium text-right">Taxable amount</th>
-                  <th class="py-2 font-medium text-right">VAT amount</th>
+                  <th class="py-2 font-medium">{{labels.vatRate}}</th>
+                  <th class="py-2 font-medium text-right">{{labels.taxableAmount}}</th>
+                  <th class="py-2 font-medium text-right">{{labels.vatAmount}}</th>
                 </tr>
               </thead>
               <tbody>
                 {{#salesVatBreakdown}}
                   <tr class="border-b border-slate-100">
-                    <td class="py-2 text-slate-700">{{percentage}}%</td>
-                    <td class="py-2 text-slate-700 text-right">{{taxableAmount}} {{currency}}</td>
-                    <td class="py-2 text-slate-700 text-right">{{taxAmount}} EUR</td>
+                    <td class="py-2 text-slate-700">{{percentage}}</td>
+                    <td class="py-2 text-slate-700 text-right whitespace-nowrap">{{taxableAmount}} {{currency}}</td>
+                    <td class="py-2 text-slate-700 text-right whitespace-nowrap">{{taxAmount}} EUR</td>
                   </tr>
                 {{/salesVatBreakdown}}
               </tbody>
@@ -83,31 +83,31 @@ export const FRANCE_B2C_REPORT_TEMPLATE = `<!DOCTYPE html>
 
         {{#isPayments}}
           <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Payments received</p>
+            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{labels.paymentsReceived}}</p>
             <table class="w-full text-sm">
               <thead>
                 <tr class="text-left text-xs text-slate-500 border-b border-slate-200">
-                  <th class="py-2 font-medium">VAT rate</th>
-                  <th class="py-2 font-medium text-right">Amount including VAT</th>
+                  <th class="py-2 font-medium">{{labels.vatRate}}</th>
+                  <th class="py-2 font-medium text-right">{{labels.amountIncludingVat}}</th>
                 </tr>
               </thead>
               <tbody>
                 {{#paymentVatBreakdown}}
                   <tr class="border-b border-slate-100">
-                    <td class="py-2 text-slate-700">{{percentage}}%</td>
-                    <td class="py-2 text-slate-700 text-right">{{amount}} EUR</td>
+                    <td class="py-2 text-slate-700">{{percentage}}</td>
+                    <td class="py-2 text-slate-700 text-right whitespace-nowrap">{{amount}} EUR</td>
                   </tr>
                 {{/paymentVatBreakdown}}
               </tbody>
             </table>
             <p class="mt-2 text-xs text-slate-500">
-              Reported for services using cash-basis VAT (TVA sur les encaissements).
+              {{labels.cashBasisNotice}}
             </p>
           </div>
         {{/isPayments}}
 
         <p class="text-xs text-slate-500 border-t border-slate-200 pt-4">
-          Filed with the French tax administration. VAT amounts are reported in EUR.
+          {{labels.filingNotice}}
         </p>
       </div>
     </div>

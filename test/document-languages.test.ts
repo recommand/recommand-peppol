@@ -4,6 +4,11 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { BILLING_DOCUMENT_TEMPLATE } from "@peppol/templates/billing-document";
+import { FRANCE_B2BI_REPORT_TEMPLATE } from "@peppol/templates/france-b2bi-report";
+import { FRANCE_B2C_REPORT_TEMPLATE } from "@peppol/templates/france-b2c-report";
+import { FRANCE_CDAR_TEMPLATE } from "@peppol/templates/france-cdar";
+import { INVOICE_RESPONSE_TEMPLATE } from "@peppol/templates/invoice-response";
+import { MESSAGE_LEVEL_RESPONSE_TEMPLATE } from "@peppol/templates/message-level-response";
 import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
 import * as codeLists from "@peppol/utils/document-code-lists";
 import { formatDecimal, formatDocumentDate, formatDocumentPeriod, formatPercentage } from "@peppol/utils/document-format";
@@ -14,6 +19,7 @@ import {
 
   type ParsedBillingDocument,
 } from "@peppol/utils/document-renderer";
+import { franceCdarSchema } from "@peppol/utils/parsing/france-cdar/schemas";
 import { creditNoteSchema } from "@peppol/utils/parsing/creditnote/schemas";
 import { invoiceSchema } from "@peppol/utils/parsing/invoice/schemas";
 import { PAYMENT_MEANS } from "@peppol/utils/payment-means";
@@ -28,6 +34,11 @@ const translated = DOCUMENT_LANGUAGES.filter((language) => language !== "en");
 
 const TEMPLATES = {
   billing: BILLING_DOCUMENT_TEMPLATE,
+  franceB2BiReport: FRANCE_B2BI_REPORT_TEMPLATE,
+  franceB2CReport: FRANCE_B2C_REPORT_TEMPLATE,
+  franceCdar: FRANCE_CDAR_TEMPLATE,
+  invoiceResponse: INVOICE_RESPONSE_TEMPLATE,
+  messageLevelResponse: MESSAGE_LEVEL_RESPONSE_TEMPLATE,
 };
 
 /** Every term the layouts can ask for, recorded by a translation function that notes its keys. */
@@ -40,7 +51,10 @@ function layoutTerms(): Set<string> {
     terms.add(key);
     return key;
   }) as TranslationFunction;
-  for (const build of Object.values(documentLabels)) build(t);
+  const { franceCdarLabels, ...labels } = documentLabels;
+  for (const build of Object.values(labels)) build(t);
+  franceCdarLabels(t, true);
+  franceCdarLabels(t, false);
   for (const [name, list] of Object.entries(codeLists)) {
     if (name.endsWith("Names")) (list as (t: TranslationFunction) => unknown)(t);
   }
@@ -80,7 +94,9 @@ describe("document languages", () => {
       .replace(/<style>[\s\S]*?<\/style>/g, "")
       .replace(/<[^>]*>/g, " ")
       .replace(/\{\{[^}]*\}\}/g, " ")
-      .replace(/&\w+;/g, " ");
+      .replace(/&\w+;/g, " ")
+      // French reports state VAT in euros, whatever their own currency
+      .replace(/\bEUR\b/g, " ");
     expect(text.match(/\p{L}{2,}/gu) ?? []).toEqual([]);
     expect(template).toContain('<html lang="{{language}}">');
   });
@@ -226,5 +242,18 @@ describe("the billing layout", () => {
         expect(fields).toContain(field);
       }
     }
+  });
+});
+
+describe("the French lifecycle status", () => {
+  it("uses the names of the French standard", () => {
+    const names = codeLists.franceCdarStatusNames(documentT("fr"));
+    expect(names).toMatchObject({
+      "200": "Déposée", "201": "Émise", "203": "Mise à disposition", "204": "Prise en charge", "205": "Approuvée",
+      "206": "Approuvée partiellement", "207": "En litige", "208": "Suspendue", "209": "Complétée", "210": "Refusée",
+      "211": "Paiement transmis", "212": "Encaissée", "213": "Rejetée",
+    });
+    expect(Object.keys(names).sort()).toEqual([...franceCdarSchema.innerType().shape.statusCode.options].sort());
+
   });
 });

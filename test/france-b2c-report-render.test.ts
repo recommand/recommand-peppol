@@ -1,3 +1,4 @@
+import { fallbackT } from "@core/lib/translations";
 import { describe, expect, it } from "bun:test";
 import {
   buildFranceB2CReportTemplateData,
@@ -30,8 +31,8 @@ function templateDataFor(document: PublicTransmittedDocument) {
   return buildFranceB2CReportTemplateData(document.parsed as FrenchB2CReport, {
     documentId: document.id,
     type: document.type,
-    documentTypeTitle:
-      getDocumentType(document.type)?.translatableTitle ?? "Document",
+    language: "en",
+    t: fallbackT,
   });
 }
 
@@ -77,29 +78,29 @@ describe("French B2C report rendering", () => {
       reference: "SALES-2026-07-01-GOODS",
       reportTypeLabel: "Daily sales",
       dateLabel: "Sales date",
-      date: "2026-07-01",
+      date: "Jul 1, 2026",
       actionLabel: "Submission",
       isSubmission: true,
       isSales: true,
       isPayments: false,
       categoryLabel: "Taxable goods",
-      transactionCount: 42,
-      taxExclusiveAmount: "10000.00",
-      taxAmount: "2000.00",
+      transactionCount: "42",
+      taxExclusiveAmount: "10,000.00",
+      taxAmount: "2,000.00",
       currency: "USD",
     });
     // Sales amounts carry the report currency; VAT is always EUR, which the
     // template states next to the amount rather than per row.
     expect(data.salesVatBreakdown).toEqual([
       {
-        percentage: "20.00",
-        taxableAmount: "8000.00",
-        taxAmount: "1600.00",
+        percentage: "20%",
+        taxableAmount: "8,000.00",
+        taxAmount: "1,600.00",
         currency: "USD",
       },
       {
-        percentage: "5.50",
-        taxableAmount: "2000.00",
+        percentage: "5.5%",
+        taxableAmount: "2,000.00",
         taxAmount: "400.00",
         currency: "USD",
       },
@@ -126,7 +127,7 @@ describe("French B2C report rendering", () => {
     expect(data.taxExclusiveAmount).toBeUndefined();
     expect(data.salesVatBreakdown).toEqual([]);
     expect(data.paymentVatBreakdown).toEqual([
-      { percentage: "20.00", amount: "12000.00" },
+      { percentage: "20%", amount: "12,000.00" },
     ]);
   });
 
@@ -158,6 +159,7 @@ describe("French B2C report rendering", () => {
     const data = templateDataFor(salesDocument);
     const available = new Set([
       ...Object.keys(data),
+      ...Object.keys(data.labels).map((label) => `labels.${label}`),
       ...Object.keys(data.salesVatBreakdown[0] ?? {}),
       ...Object.keys(
         templateDataFor(paymentsDocument)

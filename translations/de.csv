@@ -1567,26 +1567,133 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Keine Labels
 The company is not registered yet.,Das Unternehmen ist noch nicht registriert.
 View rule,Regel anzeigen
+Accepted,Angenommen
+Account to pay changed,Zahlungskonto geändert
+Acknowledged,Bestätigt
+Amount including VAT,Betrag inkl. USt.
 Amount paid,Gezahlter Betrag
 Amount payable,Zahlbetrag
+Approved,Genehmigt
 BIC/Branch,BIC/Filiale
 Buyer,Käufer
+Buyer's agent or representative,Vertreter oder Beauftragter des Käufers
 Buyer's item number,Artikelnummer des Käufers
+Cancellation,Stornierung
+Cancelled,Storniert
+Category,Kategorie
+Clarifications,Erläuterungen
+Collected amounts,Vereinnahmte Beträge
+Company number,Unternehmensnummer
+Completed,Vervollständigt
+Conditionally accepted,Unter Vorbehalt angenommen
 Contract reference,Vertragsreferenz
+Correction,Berichtigung
+Credit fully,Vollständig gutschreiben
+Credit partially,Teilweise gutschreiben
+Credit the amount,Betrag gutschreiben
+Cross-border invoice,Grenzüberschreitende Rechnung
+Cross-border payment received,Grenzüberschreitende Zahlung erhalten
+Daily payments received,Tägliche Zahlungseingänge
+Daily sales,Tagesumsätze
+Daily totals,Tagessummen
 Delivery details,Lieferung
+Delivery issues,Lieferprobleme
 Despatch reference,Lieferavisreferenz
+Direct payment requested,Direktzahlung angefordert
 Discount,Rabatt
+Endorsed,Vorab geprüft
 Exemption,Befreiung
+Factor,Factor
+Factored,An Factor abgetreten
+Factored (confidential),An Factor abgetreten (vertraulich)
+Filed with the French tax administration. Operations with businesses established outside France are reported rather than exchanged over the e-invoicing network.,An die französische Steuerverwaltung übermittelt. Umsätze mit Unternehmen außerhalb Frankreichs werden gemeldet statt über das E-Rechnungsnetzwerk ausgetauscht.
+Filed with the French tax administration. VAT amounts are reported in EUR.,An die französische Steuerverwaltung übermittelt. Umsatzsteuerbeträge werden in EUR gemeldet.
+Finance incorrect,Finanzdaten falsch
+French public invoicing portal (PPF),Französisches öffentliches Rechnungsportal (PPF)
 In cash,Barzahlung
+In dispute,Strittig
+In hand,In Bearbeitung genommen
+In process,In Bearbeitung
+Inadmissible,Unzulässig
+Invoice issue date,Rechnungsdatum
+Invoicee,Rechnungsempfänger
+Invoicer,Rechnungssteller
+Invoicing framework,Abrechnungsrahmen
+Issue a corrected invoice,Eine korrigierte Rechnung ausstellen
+Issue a credit note for the full invoice,Eine Gutschrift über die gesamte Rechnung ausstellen
+Issue a partial credit note,Eine Teilgutschrift ausstellen
+Issue new invoice,Neue Rechnung ausstellen
+Issued,Ausgegeben
+Issuer,Aussteller
+Item quality insufficient,Artikelqualität unzureichend
+Items incorrect,Artikel falsch
+Legal information incorrect,Rechtliche Angaben falsch
+Lifecycle status rejected,Lebenszyklusstatus abgelehnt
 Line total,Positionssumme
+Made available,Bereitgestellt
+Message Acknowledgement,Empfangsbestätigung der Nachricht
+Message ID,Nachrichten-ID
+Message date,Nachrichtendatum
+No action required,Keine Maßnahme erforderlich
+No issue,Kein Problem
+No longer factored,Nicht mehr an Factor abgetreten
+Not recognized,Nicht erkannt
+Paid,Bezahlt
+Partially approved,Teilweise genehmigt
+Partially paid,Teilweise bezahlt
+Payee,Zahlungsempfänger
+Payer,Zahler
+Payment date,Zahlungsdatum
 Payment information,Zahlungsinformationen
+Payment received,Zahlung erhalten
+Payment sent,Zahlung gesendet
 Payment terms,Zahlungsbedingungen
+Payment terms incorrect,Zahlungsbedingungen falsch
+Payments received,Zahlungseingänge
+Platform or dematerialisation operator,Plattform oder Dematerialisierungsdienstleister
+Prices incorrect,Preise falsch
+Processing,Verarbeitung
+Provide information,Informationen bereitstellen
+Provide the missing information,Die fehlenden Informationen nachreichen
+Quantity incorrect,Menge falsch
+Received by the platform,Von der Plattform empfangen
+Receiver unknown,Empfänger unbekannt
+Referenced invoice,Referenzierte Rechnung
+Referenced lifecycle status,Referenzierter Lebenszyklusstatus
+References incorrect,Referenzen falsch
+Refused,Verweigert
+Rejected by the platform,Von der Plattform abgelehnt
+Repay the amount paid,Den gezahlten Betrag zurückzahlen
+Reported document,Gemeldetes Dokument
+Reported for services using cash-basis VAT (TVA sur les encaissements).,Gemeldet für Dienstleistungen mit Ist-Versteuerung (TVA sur les encaissements).
+Requested action,Angeforderte Maßnahme
+Response code,Antwortcode
+Role,Rolle
+Routing error,Routingfehler
+Sales date,Verkaufsdatum
 Sales order reference,Auftragsreferenz
 Seller,Verkäufer
+Seller legal ID,Rechtliche Kennung des Verkäufers
+Seller's agent,Beauftragter des Verkäufers
 Seller's item number,Artikelnummer des Verkäufers
+Status date,Statusdatum
+Submission,Einreichung
+Submitted,Eingereicht
 Surcharge,Zuschlag
+Taxable amount,Steuerpflichtiger Betrag
+Taxable goods,Steuerpflichtige Waren
+Taxable services,Steuerpflichtige Dienstleistungen
+The document this response refers to,Das Dokument\, auf das sich diese Antwort bezieht
 Total (excl. VAT),Gesamt (ohne USt.)
 Total (incl. VAT),Gesamt (inkl. USt.)
+Total VAT,USt. gesamt
+Total excluding VAT,Gesamt ohne USt.
+Transactions,Transaktionen
+Transmission,Übertragung
+Under query,In Klärung
+VAT amount,USt.-Betrag
+VAT breakdown,USt.-Aufschlüsselung
+VAT rate,USt.-Satz
 activity,Tätigkeit
 articles,Artikel
 bag,Beutel
