@@ -19,6 +19,9 @@ import { rc } from "@recommand/lib/client";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
 import type { SendDocument as SendDocumentAPI } from "@peppol/api/send-document";
 import type { GenerateDocument } from "@peppol/api/generate-document";
+import { LanguageSelector, useTeamDocumentLanguage } from "./language-selector";
+import { languageOptionLabel } from "@core/lib/languages";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import { ProfileSelector, type OutputChoice } from "./profile-selector";
 import { getDocumentProfilesFor, getDocumentProfile, isHybridProfile, type DocumentProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import { DocumentType } from "@peppol/utils/parsing/send-document";
@@ -524,6 +527,7 @@ export function DocumentForm({
     if (root === "email") return t`Delivery options`;
     if (root === "pdfGeneration") return t`Attachments`;
     if (root === "documentProfile") return t`Peppol profile`;
+    if (root === "language") return t`Document language`;
     if (root === "doctypeId") return t`Document type ID`;
     if (root === "processId") return t`Process ID`;
     if (root === "document") {
@@ -640,6 +644,7 @@ export function DocumentForm({
         document: payload.document,
         recipient: payload.recipient,
         pdfGeneration: payload.pdfGeneration,
+        language: payload.language,
         ...(choice === "pdf" ? { format: "pdf" } : { documentProfile: profile?.id }),
       } as Extract<SendDocument, { documentType: typeof billingType }> & { format?: "pdf" },
     }, { headers: { Accept: pdf ? "application/pdf" : "application/xml" } });
@@ -847,6 +852,8 @@ export function DocumentForm({
       hasRecipient={!!formData.recipient?.trim()}
       onChange={handleEmailOptionsChange}
       suggestedEmail={selectedCustomer?.email}
+      language={formData.language}
+      onLanguageChange={(language) => onFormChange((prev) => ({ ...prev, language }))}
     />
   );
 
@@ -1164,25 +1171,48 @@ function DeliverySection({
   hasRecipient,
   onChange,
   suggestedEmail,
+  language,
+  onLanguageChange,
 }: {
   emailProfiles: DocumentProfile[];
   email: Partial<SendDocument>["email"];
   hasRecipient: boolean;
   onChange: (email: SendDocument["email"]) => void;
   suggestedEmail: string | null | undefined;
+  language: DocumentLanguage | undefined;
+  onLanguageChange: (language: DocumentLanguage | undefined) => void;
 }) {
   const { t } = useTranslation();
-  const summary = !email
+  const teamLanguage = useTeamDocumentLanguage();
+  const languageError = useFieldError("language");
+  const usedLanguage = language ?? teamLanguage;
+  const delivery = !email
     ? t`Peppol`
     : !hasRecipient
       ? t`Email`
       : email.when === "always"
         ? t`Peppol and email`
         : t`Peppol, email if Peppol fails`;
-  const section = useSection(["email"], summary);
+  // Named in the language itself: the row has no room for both names.
+  const summary = `${delivery} · ${languageOptionLabel(usedLanguage, usedLanguage)}`;
+  const section = useSection(["language", "email"], summary);
 
   return (
     <FormSection collapsible title={t`Delivery options`} {...section}>
+      <FormField
+        label={t`Document language`}
+        htmlFor="document-language"
+        help={t`Used for the PDF and the default email. Text you enter is not translated.`}
+        error={languageError}
+        className="sm:max-w-[calc(50%-0.5rem)]"
+      >
+        <LanguageSelector
+          id="document-language"
+          describedBy="document-language-help"
+          value={language}
+          onChange={onLanguageChange}
+        />
+      </FormField>
       <EmailOptions
         value={email ?? undefined}
         onChange={onChange}

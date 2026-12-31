@@ -205,6 +205,7 @@ function DocumentPage() {
         setIsPreviewLoading(true);
         const previewResponse = await client[":teamId"]["documents"][":documentId"]["render"][":type"].$get({
           param: { teamId: activeTeam.id, documentId: doc.id, type: "html" },
+          query: {},
         });
         setPreviewHtml(previewResponse.ok ? await previewResponse.text() : null);
       } catch (error) {
@@ -362,6 +363,7 @@ function DocumentPage() {
     try {
       const response = await client[":teamId"]["documents"][":documentId"]["render"][":type"].$get({
         param: { teamId: activeTeam.id, documentId: doc.id, type: "pdf" },
+        query: {},
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       downloadBlob(await response.blob(), `${doc.id}.pdf`);

@@ -2,6 +2,8 @@ import type { z } from "zod";
 import type { sendDocumentSchema } from "../../parsing/send-document";
 import type { Company } from "@peppol/data/companies";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
+import type { TranslationFunction } from "@core/lib/translations";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { DocumentTypeKey } from "./keys";
 
 export type {
@@ -33,6 +35,10 @@ export type SendPreprocessContext = {
 
 export type RenderContext = {
   documentId: string;
+  /** The language of the labels, code names, dates and amounts. The sender's own text stays as it is. */
+  language: DocumentLanguage;
+  /** Translates into `language`; `documentRenderContext` makes the two together. */
+  t: TranslationFunction;
 };
 
 /**

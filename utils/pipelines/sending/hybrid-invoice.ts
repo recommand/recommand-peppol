@@ -1,3 +1,4 @@
+import { documentRenderContext } from "@peppol/utils/document-render-context";
 import type { Company } from "@peppol/data/companies";
 import { groupValidationErrors, validateXmlDocument } from "@peppol/data/validation/client";
 import { partyElectronicAddress } from "@peppol/utils/identifiers/electronic-address";
@@ -5,6 +6,7 @@ import { pdfFilename } from "@peppol/utils/pdf-attachment-helper";
 import { ciiD22bEn16931Codec as cii } from "@peppol/utils/type-repository/document-codecs/cii/en16931";
 import { facturXEn16931Codec } from "@peppol/utils/type-repository/document-codecs/pdf/facturx-en16931";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { CreditNote } from "@peppol/utils/parsing/creditnote/schemas";
 import type { Invoice } from "@peppol/utils/parsing/invoice/schemas";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
@@ -34,8 +36,9 @@ export async function prepareHybridInvoice(options: {
   recipientAddress: string | null;
   emailAddress?: string;
   filename?: string;
+  language: DocumentLanguage;
 }) {
-  const { documentId, senderAddress, recipientAddress, parsed: document } = options;
+  const { documentId, language, senderAddress, recipientAddress, parsed: document } = options;
   const type = getDocumentType(options.type);
   if (!type || !supportsHybridInvoice(type.key)) {
     throw new SendingFailure("A hybrid invoice requires an invoice or credit note in JSON.", 400);
@@ -66,7 +69,9 @@ export async function prepareHybridInvoice(options: {
     const { pdf, warnings } = await container.wrap({
       xmlDocument: xml,
       layout,
-      documentId, type, parsed,
+      context: await documentRenderContext(documentId, language),
+      type,
+      parsed,
     });
 
     const filename = pdfFilename(options.filename || layout?.filename || type.generateFilename(parsed));

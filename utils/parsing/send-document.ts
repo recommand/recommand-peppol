@@ -1,4 +1,5 @@
 import { documentTypeProfileSchema, profileSchema } from "@peppol/utils/type-repository/document-profiles/schema";
+import { documentLanguageSchema } from "@peppol/utils/document-language";
 import { z } from "zod";
 import "zod-openapi/extend";
 import { creditNoteDocumentType } from "@peppol/utils/type-repository/document-types/creditNote";
@@ -199,6 +200,11 @@ export const sendDocumentBaseShape = {
       description:
         "Email delivery options. When a Peppol recipient is provided, email is optional and you can choose to always send the email, or only when Peppol delivery fails, whether that is refused at send time or reported later by the access point. When the Peppol recipient is null, email becomes the primary delivery method and `email.to` is required. Without an explicit email selection every email carries the document's attachments, and the document as XML whenever one was written or given: always for a Peppol recipient, and for a null recipient when `doctypeId` is set or the document is raw XML. Each email counts towards your document quota at the moment it is sent.",
     }),
+  language: documentLanguageSchema.optional().openapi({
+    description:
+      "The language of the generated PDF and of the default email subject and body: `en`, `nl`, `fr` or `de`. It covers the labels, code names, dates and amounts. The text you provide, such as line descriptions and notes, and the XML are not translated. Defaults to the team's language, and is kept with a sent document.",
+    examples: ["nl"],
+  }),
   pdfGeneration: z
     .object({
       enabled: z.boolean().default(false).openapi({

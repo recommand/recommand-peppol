@@ -12,7 +12,7 @@ import { resolveDocumentAttachments } from "@peppol/data/offload/storage";
 import { requireDocumentAccess } from "@peppol/mcp/documents";
 import type { DocumentFileFormat } from "@peppol/utils/document-files";
 import { attachmentAt, attachmentFileDetails, documentFileFormats, invoicePdfAttachment } from "@peppol/utils/document-files";
-import { canRenderStoredDocument } from "@peppol/utils/document-renderer";
+import { canRenderStoredDocument } from "@peppol/utils/stored-document-renderer";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 
 // An attachment's own name and type are used instead
@@ -43,7 +43,7 @@ const findDocument = async (context: McpToolContext, documentId: string) => {
 };
 
 const requireRenderable = async (document: PublicTransmittedDocumentWithLabels, what: string) => {
-  if (!(await canRenderStoredDocument(document))) {
+  if (!canRenderStoredDocument(document)) {
     throw new McpToolError(
       `This document can't be rendered as ${what}: its type has no rendering or its contents couldn't be read. Download its \`xml\` or \`package\` instead.`,
       "not_renderable"

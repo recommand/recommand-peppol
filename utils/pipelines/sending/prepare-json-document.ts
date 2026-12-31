@@ -1,10 +1,12 @@
+import { documentRenderContext } from "@peppol/utils/document-render-context";
 import { isHybridProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import type { RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import { generateAndAttachRepositoryPdf, pdfAttachment, pdfFilename } from "@peppol/utils/pdf-attachment-helper";
 import { UserFacingError } from "@peppol/utils/util";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { AnyDocumentCodec } from "@peppol/utils/type-repository/document-codecs/types";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
-import type { AnyDocumentType } from "@peppol/utils/type-repository/document-types/types";
+import type { AnyDocumentType, RenderContext } from "@peppol/utils/type-repository/document-types/types";
 import { emailRecipientAddress } from "./email-recipient-address";
 import { SendingFailure } from "./errors";
 import { selectPeppolCodecAndProcess, type PeppolSelection } from "@peppol/utils/pipelines/sending/select-peppol-codec";
@@ -17,7 +19,7 @@ async function addGeneratedPdf(
   documentType: AnyDocumentType,
   documentToRender: any,
   documentToAttachTo: any,
-  documentId: string,
+  context: RenderContext,
 ): Promise<any> {
   if (!documentType.pdfGeneration) {
     throw new SendingFailure(
@@ -27,7 +29,7 @@ async function addGeneratedPdf(
   }
 
   return generateAndAttachRepositoryPdf(
-    documentId,
+    context,
     documentType,
     documentToRender,
     documentToAttachTo,
@@ -58,6 +60,8 @@ export async function prepareJsonDocument(options: {
   senderAddress: string;
   recipientAddress: string | null;
   documentId: string;
+  /** The language a PDF generated for the document is in. */
+  language: DocumentLanguage;
   wrapContainer?: boolean;
   isPlayground?: boolean;
   /**
@@ -79,6 +83,7 @@ export async function prepareJsonDocument(options: {
     senderAddress,
     recipientAddress,
     documentId,
+    language,
     wrapContainer = true,
     isPlayground = false,
     recipientCapabilities = null,
@@ -183,7 +188,7 @@ export async function prepareJsonDocument(options: {
       documentType,
       parsed,
       document,
-      documentId,
+      await documentRenderContext(documentId, language),
     );
     try {
       xml = encodeAs(selection, document).xml;
@@ -202,7 +207,9 @@ export async function prepareJsonDocument(options: {
     const hybrid = await container.wrap({
       xmlDocument: xml,
       layout,
-      documentId, type: documentType, parsed,
+      context: await documentRenderContext(documentId, language),
+      type: documentType,
+      parsed,
     });
     const { pdf } = hybrid;
     warnings = hybrid.warnings;

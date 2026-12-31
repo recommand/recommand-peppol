@@ -15,6 +15,7 @@ import { prepareEmailAttachments, type EmailAttachmentOptions } from "@peppol/ut
 import type { PreparedDocument } from "@peppol/utils/pipelines/sending/types";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { ParsedDocument } from "@peppol/utils/document-filename";
 import type { StoredDocumentType } from "@peppol/utils/type-repository/document-types/types";
 
@@ -107,6 +108,8 @@ export type EmailFallbackDocument = {
   emailRecipients: string[];
   isPlayground: boolean;
   useTestNetwork: boolean;
+  /** The language the document was sent in, whatever the team's is by now. */
+  language: DocumentLanguage;
   request: EmailFallbackRequest;
 };
 
@@ -236,6 +239,7 @@ export async function runEmailFallback(
           senderAddress: document.senderId,
           recipientAddress: document.receiverId,
           emailAddress: request.to[0],
+          language: document.language,
         }, request);
         attachmentOverride = prepared.attachmentOverride;
         structured = prepared.structured;

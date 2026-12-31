@@ -287,7 +287,7 @@ describe("French business process on a prepared document", () => {
         company: frenchCompany as any,
         senderAddress: "0225:303265045",
         recipientAddress: "0225:341815675",
-        documentId: "doc_fr",
+        documentId: "doc_fr", language: "en",
       });
       expect(prepared.processId).toBe(getFranceBillingProcessId(businessProcess));
       expect(prepared.parsed.countrySpecific.businessProcess).toBe(businessProcess);
@@ -309,7 +309,7 @@ describe("French business process on a prepared document", () => {
         company: frenchCompany as any,
         senderAddress: "0225:303265045",
         recipientAddress: "0225:341815675",
-        documentId: "doc_fr",
+        documentId: "doc_fr", language: "en",
       });
     };
 

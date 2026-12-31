@@ -1567,3 +1567,6 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Keine Labels
 The company is not registered yet.,Das Unternehmen ist noch nicht registriert.
 View rule,Regel anzeigen
+Document language,Dokumentsprache
+{0} (team default),{0} (Teamstandard)
+Used for the PDF and the default email. Text you enter is not translated.,Wird für das PDF und die Standard-E-Mail verwendet. Von Ihnen eingegebener Text wird nicht übersetzt.

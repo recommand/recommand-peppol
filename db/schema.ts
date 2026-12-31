@@ -549,6 +549,11 @@ export const transmittedDocuments = pgTable(
     type: supportedDocumentTypeEnum("type").notNull().default("unknown"),
     parsed: jsonb("parsed").$type<ParsedDocument>(),
     validation: jsonb("validation").$type<z.infer<typeof validationResponse>>(),
+    // The language a sent document was rendered and emailed in, so a later rendering or
+    // a delayed email reads the same after the team's language changes. Null for a
+    // received or filed document, and for one sent before this was kept: those render in
+    // the team's language (see data/document-language).
+    language: text("language"),
 
     senderName: text("sender_name"),
     receiverName: text("receiver_name"),

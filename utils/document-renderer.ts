@@ -743,7 +743,7 @@ export function isRenderableDocumentType(type: StoredDocumentType): boolean {
 /**
  * Renders a billing document straight from its parsed form, for callers that
  * hold a document rather than a stored row (the type repository). The
- * transmitted-document entry points below wrap this.
+ * entry points for a stored row are in stored-document-renderer.
  */
 export async function renderBillingDocument<F extends "html" | "pdf">(
   parsed: ParsedBillingDocument,
@@ -931,63 +931,6 @@ async function renderTemplate<F extends "html" | "pdf">(
 }
 
 /**
- * The type that renders a stored row, or why the row can't be rendered: its
- * type has no layout, or it isn't a billing document and has no parsed form.
- */
-async function storedDocumentRenderer(
-  document: Pick<PublicTransmittedDocument, "parsed" | "type">,
-) {
-  const { getDocumentType } = await import(
-    "@peppol/utils/type-repository/document-types"
-  );
-  const documentType = getDocumentType(document.type);
-  if (!documentType) {
-    return { error: `Document type ${document.type} cannot be rendered` };
-  }
-  if (!document.parsed && documentType.class !== "billing") {
-    const label = documentType.class === "reporting"
-      ? "French report"
-      : documentType.translatableTitle;
-    return { error: `${label} document missing parsed data` };
-  }
-  return { documentType };
-}
-
-/**
- * Whether `renderDocumentHtml` and `renderDocumentPdf` can render a stored row,
- * for callers that hand out a rendering before they make it.
- */
-export async function canRenderStoredDocument(
-  document: Pick<PublicTransmittedDocument, "parsed" | "type">,
-): Promise<boolean> {
-  return !("error" in (await storedDocumentRenderer(document)));
-}
-
-/**
- * Renders a stored row by unwrapping it into the parsed-form renderer its type
- * belongs to. The layout selection lives here only; every layout is reachable
- * without a row through the exported functions above.
- */
-async function renderStoredDocument<F extends "html" | "pdf">(
-  document: PublicTransmittedDocument,
-  options: { format: F; pdfa?: boolean },
-): Promise<F extends "pdf" ? Buffer : string> {
-  const renderer = await storedDocumentRenderer(document);
-  if ("error" in renderer) {
-    throw new Error(renderer.error);
-  }
-  return renderer.documentType.render(document.parsed as never, options, {
-    documentId: document.id,
-  });
-}
-
-export async function renderDocumentHtml(
-  document: PublicTransmittedDocument,
-): Promise<string> {
-  return renderStoredDocument(document, { format: "html" });
-}
-
-/**
  * Sends a rendered document as HTML that can't act in the app's origin. Its text comes from
  * whoever sent the document, so besides the template's escaping, the policy allows only the inline
  * styles the render carries, and `sandbox` gives it an opaque origin in which no script runs
@@ -1001,13 +944,3 @@ export const documentHtmlResponse = (c: Context, html: string) => {
 
   return c.html(html);
 };
-
-export async function renderDocumentPdf(
-  document: PublicTransmittedDocument,
-  options: { pdfa?: boolean } = {},
-): Promise<Buffer> {
-  return renderStoredDocument(document, {
-    format: "pdf",
-    pdfa: options.pdfa,
-  });
-}

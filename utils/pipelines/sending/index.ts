@@ -49,6 +49,7 @@ export async function sendingPipeline(c: SendingContext) {
     const {
       documentId,
       isPlayground,
+      language,
       prepared,
       recipientAddress,
       recipientCapabilities,
@@ -229,6 +230,7 @@ export async function sendingPipeline(c: SendingContext) {
         parsed: prepared.parsed,
         xml: xmlDocument,
         validation,
+        language,
       },
       delivery: {
         kind: "peppol",

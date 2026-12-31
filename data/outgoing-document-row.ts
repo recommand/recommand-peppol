@@ -21,6 +21,7 @@ import type {
   transferEvents,
   transmittedDocuments,
 } from "@peppol/db/schema";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { ParsedDocument } from "@peppol/utils/document-filename";
 import type { ParsedOrUnknownDocumentType } from "@peppol/utils/type-repository/document-types/types";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
@@ -79,6 +80,8 @@ export type OutgoingDocumentPayload = {
   parsed: ParsedDocument | null;
   xml: string | null;
   validation?: ValidationResponse;
+  /** The language it was rendered and emailed in. Absent for a document we did not write, or filed as data. */
+  language?: DocumentLanguage;
 };
 
 export type OutgoingDocumentStorage = {
@@ -181,6 +184,7 @@ export function buildOutgoingDocumentRow(options: {
     type: document.type,
     parsed: document.parsed,
     validation: document.validation,
+    language: document.language ?? null,
     ...counterparties,
     documentNumber,
     searchText,

@@ -11,6 +11,9 @@ import type {
   AuthenticatedTeamContext,
   AuthenticatedUserContext,
 } from "@core/lib/auth-middleware";
+import { documentRenderContext } from "@peppol/utils/document-render-context";
+import { resolveDocumentLanguage } from "@peppol/data/document-language";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import { getSendingCompanyIdentifier } from "@peppol/data/company-identifiers";
 import { getRecipientCapabilities, type RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import {
@@ -197,6 +200,7 @@ async function generatePdf(options: {
   documentId: string;
   isPlayground: boolean;
   recipientCapabilities: RecipientCapabilities | null;
+  language: DocumentLanguage;
 }) {
   const { input, documentId } = options;
   if (options.kind === "container") {
@@ -241,7 +245,11 @@ async function generatePdf(options: {
     recipientAddress: null,
     wrapContainer: false,
   });
-  const bytes = await renderPdfBytes(documentId, type, prepared.parsed);
+  const bytes = await renderPdfBytes(
+    await documentRenderContext(documentId, options.language),
+    type,
+    prepared.parsed,
+  );
   const filename = pdfFilename(input.pdfGeneration?.filename || type.generateFilename(prepared.parsed));
   return { bytes, filename, xml: undefined, warnings: [], network: undefined };
 }
@@ -304,6 +312,7 @@ async function generateImplementation(c: GenerateContext) {
     const senderIdentifier = await getSendingCompanyIdentifier(company, recipientAddress);
     const senderAddress = `${senderIdentifier.scheme}:${senderIdentifier.identifier}`;
     const documentId = `draft_${ulid()}`;
+    const language = await resolveDocumentLanguage({ requested: input.language, teamId: team.id });
 
     // The same lookup the send endpoint does, so the document comes back written as
     // the format and process the recipient would have received it in rather than as
@@ -328,7 +337,7 @@ async function generateImplementation(c: GenerateContext) {
 
     if (wantsPdf) {
       const { bytes, filename, xml, warnings, network } = await generatePdf({
-        input, company, senderAddress, recipientAddress, documentId, isPlayground, recipientCapabilities,
+        input, company, senderAddress, recipientAddress, documentId, isPlayground, recipientCapabilities, language,
         kind: container ? "container" : selection.kind === "hybrid" ? "hybrid" : "visual",
       });
       c.header("Cache-Control", "no-store");
@@ -355,6 +364,7 @@ async function generateImplementation(c: GenerateContext) {
       senderAddress,
       recipientAddress,
       documentId,
+      language,
       wrapContainer: false,
       structuredEmailTo: codec && !recipientAddress ? [] : undefined,
       isPlayground,

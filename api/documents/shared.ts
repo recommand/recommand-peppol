@@ -10,6 +10,7 @@ import { invoiceResponseSchema } from "@peppol/utils/parsing/invoice-response/sc
 import { franceCdarSchema } from "@peppol/utils/parsing/france-cdar/schemas";
 import { frenchB2CReportSchema } from "@peppol/utils/parsing/b2c-reporting/france";
 import { storedFrenchB2BiReportSchema } from "@peppol/utils/parsing/b2bi-reporting/france";
+import { documentLanguageSchema } from "@peppol/utils/document-language";
 import { labelSummaryResponse } from "@peppol/api/labels/shared";
 import { validationResponse } from "@peppol/types/validation";
 import { STORED_DOCUMENT_TYPE_KEYS } from "@peppol/utils/type-repository/document-types/keys";
@@ -39,6 +40,11 @@ export const pdfGenerationModeSchema = z
         examples: ["never"],
         ref: "PDFGenerationMode",
     });
+
+export const renderLanguageSchema = documentLanguageSchema.optional().openapi({
+    description: "The language to render in: `en`, `nl`, `fr` or `de`. It covers the labels, code names, dates and amounts; the text the sender wrote stays as it is. Without it, a document renders in the language it was sent in, and one without a language of its own in the team's language. A PDF generated when the document was sent is returned as it is, unless this asks for another language: the document is then rendered again, in the built-in layout.",
+    examples: ["nl"],
+});
 
 export const exportOutputTypeSchema = z.enum(["flat", "nested"]).openapi({
     description: "How an export archive is laid out: `flat` puts every XML in the root, `nested` keeps each document's package structure.",
@@ -229,6 +235,10 @@ export const transmittedDocumentResponse = z.object({
     }),
     validation: validationResponse.nullable().openapi({
         description: "The outcome of validating the document against the rules of its document type. Null when the document was not validated.",
+    }),
+    language: z.string().nullable().openapi({
+        description: "The language the document was sent in: the one its generated PDF and email use, and the one it renders in unless you ask for another. Null for incoming documents, filed reports and documents sent before this was recorded, which render in the team's language.",
+        examples: ["nl"],
     }),
     sentOverPeppol: z.boolean().openapi({
         description: "Whether the document was handed over to the Peppol network. False for a document that was only delivered by email. Whether it reached the recipient is what `deliveryStatus` and `deliveries` say.",

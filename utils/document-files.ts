@@ -1,3 +1,4 @@
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import JSZip from "jszip";
 import {
   hydrateDocumentParsedAttachments,
@@ -10,11 +11,10 @@ import {
 } from "@peppol/data/offload/storage";
 import type { PublicTransmittedDocumentWithLabels } from "@peppol/data/transmitted-documents";
 import { createAttachmentFilenameAllocator, extensionForMimeCode, sanitizeAttachmentFilename } from "@peppol/utils/attachment-filenames";
-import { canRenderStoredDocument, renderDocumentPdf } from "@peppol/utils/document-renderer";
+import { canRenderStoredDocument, renderDocumentPdf } from "@peppol/utils/stored-document-renderer";
+import { addDocumentAttachments, type PdfGenerationMode } from "@peppol/utils/document-archive-files";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
-
-export type PdfGenerationMode = "always" | "never" | "when_no_pdf_attachment";
 
 /** A document's metadata and parsed contents, with its attachments, as `document.json` holds them: without the XML or where its payloads are stored. */
 const documentMetadata = (document: PublicTransmittedDocumentWithLabels, parsed: unknown) => {
@@ -33,15 +33,15 @@ const documentMetadata = (document: PublicTransmittedDocumentWithLabels, parsed:
 
 /**
  * Everything stored for a document as a zip: `document.json`, `document.xml` as it went over the network,
- * the original payload when there is one, each binary attachment, and a rendered `auto-generated.pdf` as
- * `generatePdf` asks.
+ * the original payload when there is one, each binary attachment, and an `auto-generated.pdf` as
+ * `generatePdf` asks (see `addDocumentAttachments`).
  *
  * When `signal` aborts, for example because the client that asked for the package has gone, the build stops
  * at its next step and rejects with the signal's reason, rather than finishing a zip nobody receives.
  */
 export async function buildDocumentPackage(
   document: PublicTransmittedDocumentWithLabels,
-  { generatePdf, signal }: { generatePdf: PdfGenerationMode; signal?: AbortSignal }
+  { generatePdf, language, signal }: { generatePdf: PdfGenerationMode; language?: DocumentLanguage; signal?: AbortSignal }
 ): Promise<Uint8Array<ArrayBuffer>> {
   signal?.throwIfAborted();
   const zip = new JSZip();
@@ -62,35 +62,11 @@ export async function buildDocumentPackage(
     zip.file(originalPayloadFilename(document.originalPayloadContainerFormat), originalPayload);
   }
 
-  let hasPdfAttachment = false;
-  if (attachments) {
-    const attachmentFilename = createAttachmentFilenameAllocator([
-      "document.json",
-      "document.xml",
-      originalPayloadFilename(document.originalPayloadContainerFormat),
-      "auto-generated.pdf",
-    ]);
-    for (const attachment of attachments) {
-      const base64 = attachment.embeddedDocument;
-      const mimeCode = attachment.mimeCode;
-
-      if (base64 && mimeCode) {
-        zip.file(attachmentFilename(attachment), Buffer.from(base64, "base64"));
-        if (mimeCode === "application/pdf") {
-          hasPdfAttachment = true;
-        }
-      }
-    }
-  }
-
-  if (generatePdf === "always" || (generatePdf === "when_no_pdf_attachment" && !hasPdfAttachment)) {
-    try {
-      zip.file("auto-generated.pdf", await renderDocumentPdf(document));
-    } catch (error) {
-      // The rest of the package is still of use without it
-      console.error("Failed to generate PDF for document package:", error);
-    }
-  }
+  await addDocumentAttachments(zip, document, attachments, {
+    generatePdf,
+    language,
+    reservedNames: ["document.json", "document.xml", originalPayloadFilename(document.originalPayloadContainerFormat)],
+  });
 
   signal?.throwIfAborted();
   return new Uint8Array(await zip.generateAsync({ type: "nodebuffer" }));
@@ -244,7 +220,7 @@ export const documentDownloadName = (document: Pick<PublicTransmittedDocumentWit
  */
 export async function documentPdfDownload(
   document: PublicTransmittedDocumentWithLabels,
-  { signal }: { signal?: AbortSignal } = {}
+  { language, signal }: { language?: DocumentLanguage; signal?: AbortSignal } = {}
 ): Promise<DocumentFile | null> {
   signal?.throwIfAborted();
   const name = documentDownloadName(document);
@@ -273,13 +249,13 @@ export async function documentPdfDownload(
     };
   }
 
-  if (!(await canRenderStoredDocument(document))) {
+  if (!canRenderStoredDocument(document)) {
     return null;
   }
   signal?.throwIfAborted();
 
   return {
-    body: new Uint8Array(await renderDocumentPdf(document)),
+    body: new Uint8Array(await renderDocumentPdf(document, { language })),
     contentType: "application/pdf",
     filename: `${name}.pdf`,
   };

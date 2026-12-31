@@ -13,8 +13,10 @@ import {
   getTransmittedDocument,
 } from "@peppol/data/transmitted-documents";
 import type { CompanyAccessContext } from "@peppol/utils/auth-middleware";
-import { documentHtmlResponse, renderDocumentHtml, renderDocumentPdf } from "@peppol/utils/document-renderer";
+import { documentHtmlResponse } from "@peppol/utils/document-renderer";
+import { renderDocumentHtml, renderDocumentPdf } from "@peppol/utils/stored-document-renderer";
 import { describeErrorResponse } from "@core/lib/api-docs";
+import { renderLanguageSchema } from "./shared";
 
 const server = new Server();
 
@@ -73,12 +75,22 @@ const renderDocumentParamSchemaWithTeamId = renderDocumentParamSchema.extend({
   teamId: z.string(),
 });
 
+const renderDocumentQuerySchema = z.object({
+  language: renderLanguageSchema,
+});
+
 type RenderDocumentContext = Context<
   AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext,
   string,
   {
-    in: { param: z.input<typeof renderDocumentParamSchemaWithTeamId> };
-    out: { param: z.infer<typeof renderDocumentParamSchemaWithTeamId> };
+    in: {
+      param: z.input<typeof renderDocumentParamSchemaWithTeamId>;
+      query: z.input<typeof renderDocumentQuerySchema>;
+    };
+    out: {
+      param: z.infer<typeof renderDocumentParamSchemaWithTeamId>;
+      query: z.infer<typeof renderDocumentQuerySchema>;
+    };
   }
 >;
 
@@ -89,6 +101,7 @@ const _renderDocumentMinimal = server.get(
   requirePermission("exchange.documents.read", { company: documentCompany }),
   renderDocumentRouteDescription,
   zodValidator("param", renderDocumentParamSchema),
+  zodValidator("query", renderDocumentQuerySchema),
   _renderDocumentImplementation,
 );
 
@@ -99,12 +112,14 @@ const _renderDocument = server.get(
   requirePermission("exchange.documents.read", { company: documentCompany }),
   describeRoute({ hide: true }),
   zodValidator("param", renderDocumentParamSchemaWithTeamId),
+  zodValidator("query", renderDocumentQuerySchema),
   _renderDocumentImplementation,
 );
 
 async function _renderDocumentImplementation(c: RenderDocumentContext) {
   try {
     const { documentId, type } = c.req.valid("param");
+    const { language } = c.req.valid("query");
     const document = await getTransmittedDocument(c.var.team.id, documentId);
 
     if (!document) {
@@ -112,10 +127,10 @@ async function _renderDocumentImplementation(c: RenderDocumentContext) {
     }
 
     if (type === "html") {
-      const html = await renderDocumentHtml(document);
+      const html = await renderDocumentHtml(document, { language });
       return documentHtmlResponse(c, html);
     } else if (type === "pdf") {
-      const pdf = await renderDocumentPdf(document);
+      const pdf = await renderDocumentPdf(document, { language });
       c.header("Content-Type", "application/pdf");
       c.header("Content-Disposition", `attachment; filename="${documentId}.pdf"`);
       return c.body(new Uint8Array(pdf));

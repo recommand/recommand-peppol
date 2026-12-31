@@ -1,4 +1,6 @@
+import { documentRenderContext } from "@peppol/utils/document-render-context";
 import type { ParsedDocument } from "@peppol/utils/document-filename";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import { isHybridProfile, type DocumentProfileId } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import { resolveDocumentCodec } from "@peppol/utils/type-repository/document-profiles";
@@ -24,6 +26,7 @@ export type EmailSource = {
   senderAddress: string;
   recipientAddress: string | null;
   emailAddress?: string;
+  language: DocumentLanguage;
 };
 
 type EmailAttachments = {
@@ -77,7 +80,7 @@ export async function planEmailAttachments(
     if (options.generatedPdfAttached && attachments.some(file => file.mimeCode === "application/pdf" && file.embeddedDocument)) {
       return { attachmentOverride: attachments };
     }
-    const bytes = await renderPdfBytes(source.documentId, type, parsed);
+    const bytes = await renderPdfBytes(await documentRenderContext(source.documentId, source.language), type, parsed);
     const requested = pdfFilename(filename || type.generateFilename(parsed));
     const names = new Set(attachments.map(({ filename }) => filename.toLowerCase()));
     let name = requested;

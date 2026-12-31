@@ -161,7 +161,7 @@ function isUserValue(draft: DocumentDraft, field: (typeof FILLED_FIELDS)[number]
  * the sending company and its account.
  */
 export function hasUserInput(form: Partial<SendDocument>, counterparty: "buyer" | "seller"): boolean {
-  if (hasText(form.recipient) || form.email || form.pdfGeneration?.enabled) return true;
+  if (hasText(form.recipient) || form.email || form.pdfGeneration?.enabled || form.language) return true;
   if (hasText(form.doctypeId) || hasText(form.processId)) return true;
   const document = form.document;
   if (typeof document === "string") return hasText(document);

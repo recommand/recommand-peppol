@@ -225,6 +225,7 @@ registerTool({
       .openapi({
         description: "Send the document by email too. Required, with `to`, when `recipient` is null.",
       }),
+    language: sendDocumentBaseShape.language,
     pdfGeneration: sendDocumentBaseShape.pdfGeneration,
     processId: sendDocumentBaseShape.processId.openapi({
       description: "The Peppol process identifier. Leave it out to use the one the document type and recipient call for.",

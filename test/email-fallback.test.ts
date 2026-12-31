@@ -59,6 +59,7 @@ const document: EmailFallbackDocument = {
   emailRecipients: [],
   isPlayground: false,
   useTestNetwork: false,
+  language: "nl",
   request: { to: ["a@example.com", "b@example.com"], subject: "Invoice 1" },
 };
 

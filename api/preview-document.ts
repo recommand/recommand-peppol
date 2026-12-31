@@ -2,6 +2,8 @@ import type {
   AuthenticatedTeamContext,
   AuthenticatedUserContext,
 } from "@core/lib/auth-middleware";
+import { documentRenderContext } from "@peppol/utils/document-render-context";
+import { resolveDocumentLanguage } from "@peppol/data/document-language";
 import { getSendingCompanyIdentifier } from "@peppol/data/company-identifiers";
 import {
   type CompanyAccessContext,
@@ -82,12 +84,14 @@ async function _previewDocumentImplementation(c: PreviewDocumentContext) {
     const senderAddress = `${senderIdentifier.scheme}:${senderIdentifier.identifier}`;
 
     const documentId = `draft_${ulid()}`;
+    const language = await resolveDocumentLanguage({ requested: input.language, teamId: c.var.team.id });
     const prepared = await prepareJsonDocument({
       input: { ...input, pdfGeneration: undefined },
       company: c.var.company,
       senderAddress,
       recipientAddress,
       documentId,
+      language,
       wrapContainer: false,
     });
     const documentType = getDocumentType(prepared.type);
@@ -103,7 +107,7 @@ async function _previewDocumentImplementation(c: PreviewDocumentContext) {
       await documentType.render(
         prepared.parsed,
         { format: "html" },
-        { documentId },
+        await documentRenderContext(documentId, language),
       ),
     );
   } catch (error) {

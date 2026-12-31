@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import {
   buildFranceB2CReportTemplateData,
   isRenderableDocumentType,
-  renderDocumentHtml,
 } from "../utils/document-renderer";
 import type { PublicTransmittedDocument } from "../data/transmitted-documents";
 import type { FrenchB2CReport } from "../utils/parsing/b2c-reporting/france";
@@ -196,6 +195,8 @@ describe("French B2C report rendering", () => {
   it("refuses to render a report row with no parsed data", async () => {
     // The guard belongs to the row entry point: a parsed report cannot be null,
     // so only a stored row can reach the renderer without one.
+    process.env.DATABASE_URL ??= "postgres://openapi-test/openapi-test";
+    const { renderDocumentHtml } = await import("../utils/stored-document-renderer");
     await expect(
       renderDocumentHtml({
         id: "doc_report",

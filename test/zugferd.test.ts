@@ -250,7 +250,7 @@ describe("v1 document formats", () => {
     const { prepareEmailAttachments } = await import("../utils/pipelines/sending/email-attachments");
     const parsed = await restoreEmailSource(fallback.source, JSON.parse(JSON.stringify(row.document.parsed)));
     const result = await prepareEmailAttachments({
-      parsed, documentId: row.id, type: row.document.type,
+      parsed, documentId: row.id, type: row.document.type, language: "en",
       senderAddress: row.document.senderId, recipientAddress: row.document.receiverId,
     }, fallback);
     expect(result.structured?.xml).toContain("CrossIndustryInvoice");
@@ -551,7 +551,7 @@ describe("ZUGFeRD email", () => {
     const { prepareEmailAttachments } = await import("../utils/pipelines/sending/email-attachments");
     const parsed = await restoreEmailSource(fallback.source, JSON.parse(JSON.stringify(row.document.parsed)));
     const result = await prepareEmailAttachments({
-      parsed, documentId: row.id, type: row.document.type,
+      parsed, documentId: row.id, type: row.document.type, language: "en",
       senderAddress: row.document.senderId, recipientAddress: row.document.receiverId,
     }, fallback);
     expect(embed).toHaveBeenCalledTimes(1);

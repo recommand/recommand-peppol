@@ -253,14 +253,14 @@ describe("sending to a Leitweg-ID", () => {
       },
     }) as any;
 
-    const refused = prepareJsonDocument({ input: input("PO-7"), company, senderAddress: SUPPLIER, recipientAddress: AUTHORITY, documentId: "doc_1" });
+    const refused = prepareJsonDocument({ input: input("PO-7"), company, senderAddress: SUPPLIER, recipientAddress: AUTHORITY, documentId: "doc_1", language: "en" });
     await expect(refused).rejects.toBeInstanceOf(SendingFailure);
     await expect(refused).rejects.toMatchObject({ status: 400 });
 
-    const prepared = await prepareJsonDocument({ input: input(), company, senderAddress: SUPPLIER, recipientAddress: AUTHORITY, documentId: "doc_2" });
+    const prepared = await prepareJsonDocument({ input: input(), company, senderAddress: SUPPLIER, recipientAddress: AUTHORITY, documentId: "doc_2", language: "en" });
     expect(prepared.xml).toContain(`<cbc:BuyerReference>${LEITWEG_ID}</cbc:BuyerReference>`);
 
-    const other = await prepareJsonDocument({ input: input(OTHER_LEITWEG_ID), company, senderAddress: SUPPLIER, recipientAddress: AUTHORITY, documentId: "doc_3" });
+    const other = await prepareJsonDocument({ input: input(OTHER_LEITWEG_ID), company, senderAddress: SUPPLIER, recipientAddress: AUTHORITY, documentId: "doc_3", language: "en" });
     expect(other.xml).toContain(`<cbc:BuyerReference>${OTHER_LEITWEG_ID}</cbc:BuyerReference>`);
   });
 });

@@ -7,7 +7,7 @@ import { actionFailure } from "@recommand/lib/utils";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { buildDocumentsArchive } from "./archive";
-import { exportOutputTypeSchema, pdfGenerationModeSchema } from "./shared";
+import { exportOutputTypeSchema, pdfGenerationModeSchema, renderLanguageSchema } from "./shared";
 
 const server = new Server();
 
@@ -19,6 +19,7 @@ const bulkExportJsonBodySchema = z.object({
   documentIds: z.array(z.string()).min(1).max(200),
   outputType: exportOutputTypeSchema,
   generatePdf: pdfGenerationModeSchema.default("never"),
+  language: renderLanguageSchema,
 });
 
 type BulkExportContext = Context<
@@ -46,7 +47,7 @@ const _bulkExport = server.post(
   zodValidator("json", bulkExportJsonBodySchema),
   async (c: BulkExportContext) => {
     try {
-      const { documentIds, outputType, generatePdf } = c.req.valid("json");
+      const { documentIds, outputType, generatePdf, language } = c.req.valid("json");
       const documents = await getTransmittedDocumentsByIds(c.var.team.id, documentIds, reachableCompanyIds(c) ?? undefined);
 
       if (documents.length === 0) {
@@ -56,6 +57,7 @@ const _bulkExport = server.post(
       const zipBuffer = await buildDocumentsArchive(documents, {
         outputType,
         generatePdf,
+        language,
       });
 
       c.header("Content-Type", "application/zip");

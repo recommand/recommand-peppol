@@ -331,7 +331,7 @@ describe("sending an invoice response", () => {
       company: company as any,
       senderAddress: BUYER_ADDRESS,
       recipientAddress: SELLER_ADDRESS,
-      documentId: "doc_invoice_response",
+      documentId: "doc_invoice_response", language: "en",
       isPlayground: false,
       recipientCapabilities: null,
     });
@@ -413,7 +413,7 @@ describe("sending an invoice response", () => {
       company: company as any,
       senderAddress: BUYER_ADDRESS,
       recipientAddress: SELLER_ADDRESS,
-      documentId: "doc_invoice_response",
+      documentId: "doc_invoice_response", language: "en",
       isPlayground: false,
       recipientCapabilities: null,
     });

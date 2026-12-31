@@ -2,6 +2,7 @@ import type { Company } from "@peppol/data/companies";
 import { getSendingCompanyIdentifier } from "@peppol/data/company-identifiers";
 import { getRecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import type { SendDocumentRecordingRouting } from "@peppol/data/send-document-recording";
+import { resolveDocumentLanguage } from "@peppol/data/document-language";
 import type { ExtendedTeam } from "@peppol/data/teams";
 import { isRegulatedFrenchBilling } from "@peppol/utils/parsing/country-specific/france";
 import { selectOutput, invalidSelection } from "./profile-selection";
@@ -49,6 +50,7 @@ export const prepareSend = async ({
   const isPlayground = team.isPlayground ?? false;
   const useTestNetwork = team.useTestNetwork ?? false;
   const documentId = `doc_${ulid()}`;
+  const language = await resolveDocumentLanguage({ requested: input.language, teamId: team.id });
   const recipientAddress = normalizePeppolAddress(input.recipient?.trim() || null);
 
   if (recipientAddress && input.doctypeId) {
@@ -162,7 +164,7 @@ export const prepareSend = async ({
     filename: emailFormat || hybridEmail ? input.pdfGeneration?.filename?.trim() : undefined,
   };
   const emailContext = {
-    senderAddress, recipientAddress, documentId, type: input.documentType, emailAddress: input.email?.to[0],
+    senderAddress, recipientAddress, documentId, type: input.documentType, emailAddress: input.email?.to[0], language,
   };
   const emailOnly = recipientAddress === null && hybridEmail
     ? await prepareEmailAttachments({ ...emailContext, parsed: hybridInvoiceSource(input, company) }, emailOptions)
@@ -176,6 +178,7 @@ export const prepareSend = async ({
           documentId,
           input: selected.kind === "structured" ? { ...input, doctypeId: selected.codec.peppol.docTypeId } : input,
           isPlayground,
+          language,
           recipientAddress,
           recipientCapabilities,
           senderAddress,
@@ -258,6 +261,7 @@ export const prepareSend = async ({
   return {
     documentId,
     isPlayground,
+    language,
     prepared,
     recipientAddress,
     recipientCapabilities,

@@ -462,6 +462,16 @@ exports[`the MCP tools stay as models know them 1`] = `
     "description": "Check a document before sending it, without sending it: it's written, routed to the recipient and validated the way a send would. Call describe_document first for the fields \`document\` takes. Returns a summary to show the user, and a \`handle\` that send_document sends exactly this document with, for 15 minutes. Ask the user to approve the summary before calling send_document.",
     "inputSchema": {
       "$defs": {
+        "DocumentLanguage": {
+          "description": "A language documents can be rendered in, as an ISO 639-1 code.",
+          "enum": [
+            "en",
+            "nl",
+            "fr",
+            "de",
+          ],
+          "type": "string",
+        },
         "PDFGeneration": {
           "description": "Optionally generate a PDF of the document and include it as an embedded attachment (also included in email attachments when email sending is enabled). Not supported for message level responses, French Invoicing CDAR messages, or raw XML documents.",
           "properties": {
@@ -557,6 +567,17 @@ exports[`the MCP tools stay as models know them 1`] = `
             "to",
           ],
           "type": "object",
+        },
+        "language": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/DocumentLanguage",
+            },
+          ],
+          "description": "The language of the generated PDF and of the default email subject and body: \`en\`, \`nl\`, \`fr\` or \`de\`. It covers the labels, code names, dates and amounts. The text you provide, such as line descriptions and notes, and the XML are not translated. Defaults to the team's language, and is kept with a sent document.",
+          "examples": [
+            "nl",
+          ],
         },
         "pdfGeneration": {
           "$ref": "#/$defs/PDFGeneration",

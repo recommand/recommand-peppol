@@ -150,7 +150,7 @@ describe("a send that names its format", () => {
       company,
       senderAddress: `${SENDER.scheme}:${SENDER.identifier}`,
       recipientAddress: RECIPIENT,
-      documentId: "doc_raw",
+      documentId: "doc_raw", language: "en",
     });
     return { recipient: RECIPIENT, documentType: "xml", document: prepared.xml };
   }

@@ -110,7 +110,7 @@ describe("sending to a GEBA", () => {
       company: germanCompany,
       senderAddress,
       recipientAddress: RECIPIENT,
-      documentId: "doc_geba",
+      documentId: "doc_geba", language: "en",
       recipientCapabilities: capabilities,
     });
     expect(prepared.docTypeId).toBe(BIS_INVOICE);
