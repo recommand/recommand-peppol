@@ -96,7 +96,7 @@ const retryDeliveryRouteDescription = describeRoute({
       delivery: deliveryResponse,
     })),
     ...describeValidationErrorResponse("Invalid document or delivery ID"),
-    ...describeErrorResponse(404, "Document or delivery not found"),
+    ...describeErrorResponse(404, "Delivery not found"),
     ...describeErrorResponse(409, "The delivery cannot be retried right now, or a request with the same `Idempotency-Key` is still running"),
     ...describeErrorResponse(422, "The document has no stored content to send again, or its email's attachments cannot be made"),
     ...describeErrorResponse(503, "The email's attachments cannot be read or made right now"),
@@ -197,7 +197,7 @@ const retryPreviewRouteDescription = describeRoute({
       defaultEmailContent: z.boolean().openapi({ description: "Whether an email retry would use the default content, because the document was sent before its own was kept. Always false for a Peppol delivery." }),
     })),
     ...describeValidationErrorResponse("Invalid document or delivery ID"),
-    ...describeErrorResponse(404, "Document or delivery not found"),
+    ...describeErrorResponse(404, "Delivery not found"),
   },
 });
 
