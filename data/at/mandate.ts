@@ -2,7 +2,7 @@ import type { Company } from "@peppol/data/companies";
 import type { CompanyIdentifier } from "@peppol/data/company-identifiers";
 import { renderTailwindTemplate } from "@peppol/utils/tailwind-pdf";
 import { DEFAULT_MANDATE_DOCUMENT } from "./mandates/default";
-import { FRENCH_MANDATE_DOCUMENT } from "./mandates/france";
+import { FRENCH_MANDATE_DOCUMENT, FRENCH_SEND_ONLY_MANDATE_DOCUMENT } from "./mandates/france";
 import { validateVerificationCountrySpecific, type VerificationCountrySpecific } from '@peppol/types/verification-country-specific';
 
 export type CompanyIdentityRow = {
@@ -47,7 +47,7 @@ export type MandateInput = {
  * prescribes a model implement it here; everyone else gets the default one.
  *
  * To add a country: write a module exporting a MandateDocument, add its
- * template next to the others, and register it in MANDATE_DOCUMENTS below.
+ * template next to the others, and select it in getMandateDocument below.
  */
 export type MandateDocument = {
   /**
@@ -70,16 +70,28 @@ export type MandateDocument = {
   template: string;
   /** Turns the mandate into what its template renders. */
   buildTemplateData(input: MandateInput): unknown;
+  /** Whether the signatory also delegates French e-reporting with it. */
+  coversReporting: boolean;
 };
 
-const MANDATE_DOCUMENTS: Record<string, MandateDocument> = {
-  FR: FRENCH_MANDATE_DOCUMENT,
+/** What decides which document a company signs. */
+export type MandateSubject = {
+  country: string | null | undefined;
+  isSmpRecipient: boolean;
 };
 
-export function getMandateDocument(
-  country: string | null | undefined,
-): MandateDocument {
-  return (country ? MANDATE_DOCUMENTS[country] : undefined) ?? DEFAULT_MANDATE_DOCUMENT;
+/**
+ * A French company that keeps receiving through another platform mandates
+ * sending only; one that receives through us designates the platform under the
+ * model of its authority.
+ */
+export function getMandateDocument(subject: MandateSubject): MandateDocument {
+  if (subject.country === "FR") {
+    return subject.isSmpRecipient
+      ? FRENCH_MANDATE_DOCUMENT
+      : FRENCH_SEND_ONLY_MANDATE_DOCUMENT;
+  }
+  return DEFAULT_MANDATE_DOCUMENT;
 }
 
 export function resolveCompanyKycIdentity(
@@ -88,11 +100,13 @@ export function resolveCompanyKycIdentity(
   countrySpecific?: VerificationCountrySpecific | null,
 ): CompanyKycIdentity {
   const verifiedData = validateVerificationCountrySpecific(company, countrySpecific);
-  return getMandateDocument(company.country).resolveIdentity(company, identifiers, verifiedData);
+  // Both French documents name the company the same way, so whether it receives
+  // through us does not matter here.
+  return getMandateDocument({ country: company.country, isSmpRecipient: true }).resolveIdentity(company, identifiers, verifiedData);
 }
 
 export async function renderMandatePdf(input: MandateInput): Promise<Buffer> {
-  const document = getMandateDocument(input.company.country);
+  const document = getMandateDocument(input.company);
   const pdf = await renderTailwindTemplate(
     document.template,
     document.buildTemplateData(input),

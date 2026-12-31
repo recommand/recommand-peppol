@@ -65,7 +65,8 @@ describe.skipIf(!testDatabaseUrl)("OAuth grants for several teams on Peppol rout
       [TEAM_ID, OTHER_TEAM_ID, UNGRANTED_TEAM_ID]
     );
     await pool.query(`INSERT INTO oauth_clients (id, kind, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
-      ('dcr_app', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none')`);
+      ('dcr_app', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none'),
+      ('dcr_other_app', 'dynamic', '{authorization_code}', '{https://other.example.com/callback}', 'none')`);
 
     await import("../../lib/permissions");
     const { findClient } = await import("@core/data/oauth-clients");
@@ -79,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("OAuth grants for several teams on Peppol rout
     });
     ({ accessToken } = (await issueTokens({ grantId: grant.id, resources: [], withRefreshToken: false }))!);
     const { grant: singleTeamGrant } = await createGrant({
-      client: (await findClient("dcr_app"))!,
+      client: (await findClient("dcr_other_app"))!,
       permissionIds: ["exchange.companies.read"],
       teamIds: [TEAM_ID],
       userId: "usr_member",

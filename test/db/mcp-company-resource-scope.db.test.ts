@@ -81,7 +81,8 @@ describe.skipIf(!testDatabaseUrl)("the Exchange MCP tools for a grant limited to
       await pool.query(`INSERT INTO user_permissions (user_id, team_id, permission_id) VALUES ('usr_member', $1, $2)`, [TEAM_ID, permissionId]);
     }
     await pool.query(`INSERT INTO oauth_clients (id, kind, grant_types, redirect_uris, token_endpoint_auth_method) VALUES
-      ('dcr_app', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none')`);
+      ('dcr_app', 'dynamic', '{authorization_code}', '{https://app.example.com/callback}', 'none'),
+      ('dcr_other_app', 'dynamic', '{authorization_code}', '{https://other.example.com/callback}', 'none')`);
     await pool.query(`INSERT INTO peppol_labels (id, team_id, name, color_hex) VALUES ('lbl_paid', $1, 'Paid', '#00aa00')`, [TEAM_ID]);
 
     await seedDocument(pool, { direction: "incoming", id: "doc_own" });
@@ -95,10 +96,9 @@ describe.skipIf(!testDatabaseUrl)("the Exchange MCP tools for a grant limited to
     const { findClient } = await import("@core/data/oauth-clients");
     const { createGrant } = await import("@core/data/oauth-grants");
     const { issueTokens } = await import("@core/data/oauth-tokens");
-    const client = (await findClient("dcr_app"))!;
-    const authorize = async (companyIds?: string[]) => {
+    const authorize = async (clientId: string, companyIds?: string[]) => {
       const { grant } = await createGrant({
-        client,
+        client: (await findClient(clientId))!,
         permissionIds: PERMISSION_IDS,
         resourceScopes: companyIds ? [{ resourceIds: companyIds, resourceType: "exchange.company", teamId: TEAM_ID }] : [],
         teamIds: [TEAM_ID],
@@ -108,8 +108,8 @@ describe.skipIf(!testDatabaseUrl)("the Exchange MCP tools for a grant limited to
 
       return { authorization: `Bearer ${accessToken}`, grantId: grant.id };
     };
-    ({ authorization: limited, grantId: limitedGrantId } = await authorize([COMPANY_ID]));
-    ({ authorization: wholeTeam } = await authorize());
+    ({ authorization: limited, grantId: limitedGrantId } = await authorize("dcr_app", [COMPANY_ID]));
+    ({ authorization: wholeTeam } = await authorize("dcr_other_app"));
 
     const { default: mcp } = await import("@core/api/mcp");
     const { default: peppol } = await import("@peppol/index");

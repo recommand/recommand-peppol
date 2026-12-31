@@ -12,7 +12,7 @@ import { irreversible } from "@peppol/utils/openapi";
 import { describeErrorResponse, describeSuccessResponse } from "@core/lib/api-docs";
 import type { CompanyAccessContext } from "@peppol/utils/auth-middleware";
 import { audit } from "@core/lib/audit";
-import { requirePermission, requireTeamAccess } from "@peppol/utils/auth-middleware";
+import { namedCompany, requirePermission, requireTeamAccess } from "@peppol/utils/auth-middleware";
 
 const server = new Server();
 
@@ -43,7 +43,7 @@ type DeleteCompanyContext = Context<AuthenticatedUserContext & AuthenticatedTeam
 const _deleteCompanyMinimal = server.delete(
     "/companies/:companyId",
     requireTeamAccess(),
-    requirePermission("exchange.companies.delete"),
+    requirePermission("exchange.companies.delete", { company: namedCompany }),
     deleteCompanyRouteDescription,
     zodValidator("param", deleteCompanyParamSchema),
     _deleteCompanyImplementation,
@@ -52,7 +52,7 @@ const _deleteCompanyMinimal = server.delete(
 const _deleteCompany = server.delete(
     "/:teamId/companies/:companyId",
     requireTeamAccess(),
-    requirePermission("exchange.companies.delete"),
+    requirePermission("exchange.companies.delete", { company: namedCompany }),
     describeRoute({hide: true}),
     zodValidator("param", deleteCompanyParamSchemaWithTeamId),
     _deleteCompanyImplementation,
@@ -61,7 +61,10 @@ const _deleteCompany = server.delete(
 async function _deleteCompanyImplementation(c: DeleteCompanyContext) {
     try {
         const companyId = c.req.valid("param").companyId;
-        await deleteCompany({teamId: c.var.team.id, companyId});
+        if (!(await deleteCompany({teamId: c.var.team.id, companyId}))) {
+            return c.json(actionFailure("Company not found"), 404);
+        }
+
         await audit(c, {
             action: "delete",
             subsystem: "peppol.companies",

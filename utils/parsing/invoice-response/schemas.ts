@@ -97,7 +97,7 @@ const documentReferenceSchema = z.object({
         examples: ["2024-03-15"],
     }),
     documentTypeCode: z.string().min(1).openapi({
-        description: "The type code of the answered document, as that document states it: `380` for an invoice, `381` for a credit note.",
+        description: "The type code of the answered document, as that document states it: `380` for an invoice, `381` for a credit note, `389` for a self-billing invoice, `261` for a self-billing credit note.",
         examples: ["380"],
     }),
 });
@@ -167,7 +167,7 @@ export const sendInvoiceResponseSchema = invoiceResponseSchema.extend({
     }),
     documentReference: documentReferenceSchema.extend({
         documentTypeCode: z.string().regex(/^\d{1,3}$/, "Use the numeric type code of the answered document, such as 380 or 381.").openapi({
-            description: "The type code of the answered document, as that document states it: `380` for an invoice, `381` for a credit note.",
+            description: "The type code of the answered document, as that document states it: `380` for an invoice, `381` for a credit note, `389` for a self-billing invoice, `261` for a self-billing credit note.",
             examples: ["380"],
         }),
     }).openapi({
