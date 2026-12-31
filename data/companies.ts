@@ -665,14 +665,14 @@ export async function deleteCompany({
 }: {
   teamId: string;
   companyId: string;
-}): Promise<void> {
+}): Promise<boolean> {
   const company = await db
     .select()
     .from(companies)
     .where(and(eq(companies.teamId, teamId), eq(companies.id, companyId)))
     .then((rows) => rows[0]);
   if (!company) {
-    throw new Error("Company not found");
+    return false;
   }
 
   const teamExtension = await getTeamExtension(teamId);
@@ -744,6 +744,8 @@ export async function deleteCompany({
       "warning"
     );
   }
+
+  return true;
 }
 
 export async function verifyCompany({

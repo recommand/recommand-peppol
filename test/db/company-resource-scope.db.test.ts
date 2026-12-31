@@ -319,6 +319,11 @@ describe.skipIf(!testDatabaseUrl)("a key limited to one company against PostgreS
     expect((await request(TEAM_KEY, "GET", `/webhooks/${ownWebhookId}`)).status).toBe(404);
   });
 
+  it("is told that a company it deletes doesn't exist, whether it reaches the whole team or one company", async () => {
+    expect(await request(TEAM_KEY, "DELETE", "/companies/cmp_missing")).toEqual(notFound("Company"));
+    expect(await request(LIMITED_KEY, "DELETE", "/companies/cmp_missing")).toEqual(notFound("Company"));
+  });
+
   it("needs the whole team to create a company or delete every document", async () => {
     expect(await request(LIMITED_KEY, "POST", "/companies", {})).toEqual(outside("exchange.companies.write"));
     expect(await request(LIMITED_KEY, "DELETE", "/documents/all")).toEqual(outside("exchange.documents.delete"));
