@@ -231,7 +231,7 @@ function PreviewPanel({
 
       {rendered ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-          <DocumentSheet {...rendered} title={t`Document preview`} />
+          <DocumentSheet html={rendered.html} title={t`Document preview`} />
         </div>
       ) : preview && "templateProblems" in preview ? (
         <div role="alert" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-6 text-sm sm:px-6">
@@ -272,7 +272,7 @@ function PreviewPanel({
           </DialogHeader>
           {rendered && (
             <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-              <DocumentSheet {...rendered} title={t`Document preview`} />
+              <DocumentSheet html={rendered.html} title={t`Document preview`} />
             </div>
           )}
         </DialogContent>

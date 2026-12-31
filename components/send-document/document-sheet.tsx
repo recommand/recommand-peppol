@@ -1,4 +1,3 @@
-import { cn } from '@core/lib/utils';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 // An A4 sheet at 96 dpi, with room around it for its shadow.
@@ -8,25 +7,9 @@ const SHEET_GUTTER = 32;
 const FRAME_WIDTH = SHEET_WIDTH + 2 * SHEET_GUTTER;
 const FRAME_HEIGHT = SHEET_HEIGHT + 2 * SHEET_GUTTER;
 
-// The rendered document draws its own sheet on a coloured page. Here the page
-// is the panel's surface, and the sheet takes A4 proportions so it reads as
-// the PDF made from the same render.
-const SHEET_STYLE = `<style>
-html,body{background:transparent!important}
-html{scrollbar-width:thin}
-body{margin:0!important;padding:${SHEET_GUTTER}px!important}
-body>div:first-child{box-sizing:border-box;width:${SHEET_WIDTH}px;max-width:none!important;min-height:${SHEET_HEIGHT}px;margin:0!important;border-radius:0!important;box-shadow:0 0 0 1px rgb(11 14 12/0.12),0 8px 24px rgb(11 14 12/0.07)!important}
-</style>`;
-
-function withSheetStyle(html: string) {
-  return html.includes('</head>')
-    ? html.replace('</head>', `${SHEET_STYLE}</head>`)
-    : SHEET_STYLE + html;
-}
-
 /**
- * A custom template draws no sheet of its own: the page is the sheet, as in the PDF. A browser
- * only applies the margins of `@page` when it prints, so they become the page's padding here.
+ * The page is the sheet, as in the PDF. A browser only applies the margins of `@page` when it
+ * prints, so they become the page's padding here.
  */
 function withPageMargins(html: string) {
   const page = document.createElement('div').style;
@@ -59,7 +42,7 @@ function withPageMargins(html: string) {
  * here, which is why the sheet is one page tall rather than as tall as the
  * document.
  */
-export function DocumentSheet({ html, title, isCustom }: { html: string; title: string; isCustom: boolean }) {
+export function DocumentSheet({ html, title }: { html: string; title: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number | null>(null);
 
@@ -72,7 +55,7 @@ export function DocumentSheet({ html, title, isCustom }: { html: string; title: 
     return () => observer.disconnect();
   }, []);
 
-  const srcDoc = useMemo(() => (isCustom ? withPageMargins(html) : withSheetStyle(html)), [html, isCustom]);
+  const srcDoc = useMemo(() => withPageMargins(html), [html]);
 
   const scale = width ? Math.min(1, width / FRAME_WIDTH) : 0;
 
@@ -83,19 +66,16 @@ export function DocumentSheet({ html, title, isCustom }: { html: string; title: 
       style={{ height: scale > 0 ? FRAME_HEIGHT * scale : undefined }}
     >
       {scale > 0 && (
-        // The same colour scheme as the render, so the browser keeps the frame transparent in dark mode.
+        // A light colour scheme, so the sheet keeps its dark text on white in dark mode.
         <iframe
           title={title}
           sandbox=""
           srcDoc={srcDoc}
-          className={cn(
-            'absolute left-1/2 origin-top border-0 [color-scheme:light]',
-            isCustom && 'bg-white shadow-[0_0_0_1px_rgb(11_14_12/0.12),0_8px_24px_rgb(11_14_12/0.07)]',
-          )}
+          className="absolute left-1/2 origin-top border-0 bg-white shadow-[0_0_0_1px_rgb(11_14_12/0.12),0_8px_24px_rgb(11_14_12/0.07)] [color-scheme:light]"
           style={{
-            top: isCustom ? SHEET_GUTTER * scale : 0,
-            width: isCustom ? SHEET_WIDTH : FRAME_WIDTH,
-            height: isCustom ? SHEET_HEIGHT : FRAME_HEIGHT,
+            top: SHEET_GUTTER * scale,
+            width: SHEET_WIDTH,
+            height: SHEET_HEIGHT,
             transform: `translateX(-50%) scale(${scale})`,
           }}
         />

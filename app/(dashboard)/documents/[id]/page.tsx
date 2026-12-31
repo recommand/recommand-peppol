@@ -59,14 +59,6 @@ type DocumentWithLabels = TransmittedDocument & {
 const VIEWS = ["preview", "json", "xml", "attachments"] as const;
 type View = (typeof VIEWS)[number];
 
-// The rendered document brings its own page colour around the sheet; without
-// it, the surround of the preview follows the app's theme.
-const TRANSPARENT_PAGE_STYLE = "<style>html,body{background:transparent!important}</style>";
-
-function withTransparentPage(html: string) {
-  return html.includes("</head>") ? html.replace("</head>", `${TRANSPARENT_PAGE_STYLE}</head>`) : TRANSPARENT_PAGE_STYLE + html;
-}
-
 type ParsedParty = { name?: string | null } | null | undefined;
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -827,20 +819,19 @@ function DocumentPreview({ html, loading, onDownload }: { html: string | null; l
     return <p className="py-8 text-center text-sm text-muted-foreground">{t`No preview available for this document.`}</p>;
   }
   return (
-    <div className="mx-auto w-full max-w-[52rem]">
-      {/* As wide as the sheet, and partly over the empty margin the rendered page has above it */}
-      <div className="relative z-10 mx-auto -mb-5 flex max-w-3xl justify-end">
+    <div className="mx-auto w-full max-w-[210mm]">
+      <div className="mb-3 flex justify-end">
         <AsyncButton variant="outline" size="sm" onClick={onDownload}>
           <Download />
           {t`Download preview`}
         </AsyncButton>
       </div>
-      {/* The same colour scheme as the rendered page, so the browser keeps the frame transparent in dark mode. */}
+      {/* A light colour scheme, so the sheet keeps its dark text on white in dark mode */}
       <iframe
         title={t`Document preview`}
         sandbox="allow-same-origin"
-        srcDoc={withTransparentPage(html)}
-        className="block w-full border-0 [color-scheme:light]"
+        srcDoc={html}
+        className="block w-full rounded-sm border bg-white shadow-sm [color-scheme:light]"
         style={{ height }}
         onLoad={(event) => {
           const body = event.currentTarget.contentDocument?.documentElement;
