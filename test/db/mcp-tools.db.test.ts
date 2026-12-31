@@ -241,10 +241,10 @@ describe.skipIf(!testDatabaseUrl)("the Exchange MCP tools against PostgreSQL", (
 
   it("checks a Peppol address without the SMP's addresses", async () => {
     const recipient = await import("@peppol/data/recipient");
-    const verify = spyOn(recipient, "verifyRecipient").mockResolvedValue({
+    const sml = spyOn(recipient, "lookUpSmpUrl").mockResolvedValue({ status: "found", smpUrl: "https://smp.example.com" });
+    const serviceGroup = spyOn(recipient, "readServiceGroup").mockResolvedValue({
       serviceMetadataReferences: ["https://smp.example.com/iso6523-actorid-upis%3A%3A0208%3A0123456749/services/invoice"],
       smpHostnames: ["smp.example.com"],
-      smpUrl: "https://smp.example.com",
       supportedDocuments: [
         { docTypeId: PEPPOL_INVOICE, name: "Peppol BIS Billing UBL Invoice V3" },
         { docTypeId: `${PEPPOL_INVOICE}::other-version`, name: "Peppol BIS Billing UBL Invoice V3" },
@@ -253,7 +253,8 @@ describe.skipIf(!testDatabaseUrl)("the Exchange MCP tools against PostgreSQL", (
     const businessCard = spyOn(recipient, "fetchBusinessCard").mockResolvedValue({ companyName: "Buyer BV", countryCode: "BE" });
 
     const { structuredContent } = await callTool("find_recipient", { peppolAddress: "0208:0123456749" });
-    verify.mockRestore();
+    sml.mockRestore();
+    serviceGroup.mockRestore();
     businessCard.mockRestore();
 
     expect(structuredContent).toEqual({

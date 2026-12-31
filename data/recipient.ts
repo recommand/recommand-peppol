@@ -16,7 +16,7 @@ function stripTrailingEquals(str: string): string {
 }
 
 /** The name the SML publishes a participant's NAPTR record under. */
-function getNaptrDomain({recipientAddress, useTestNetwork}: {recipientAddress: string, useTestNetwork: boolean}): string {
+export function getNaptrDomain({recipientAddress, useTestNetwork}: {recipientAddress: string, useTestNetwork: boolean}): string {
   const dnsZone = useTestNetwork ? SML_TEST_ZONE : SML_ZONE;
 
   const sha256Hash = createHash("sha256")
@@ -131,9 +131,13 @@ export function docTypeIdFromServiceMetadataRef(ref: string): string | null {
  * gives no answer, it says nothing about whether the participant is registered.
  */
 export class SmpLookupError extends UserFacingError {
+  /** Why the SMP gave no usable answer, such as "it answered 500". */
+  readonly reason: string;
+
   constructor(url: string, reason: string) {
     super(`Could not read ${url} from the participant's SMP: ${reason}. Try again later.`);
     this.name = "SmpLookupError";
+    this.reason = reason;
   }
 }
 
@@ -146,69 +150,71 @@ function fetchFromSmp(url: string): Promise<Response> {
   return fetch(url, { signal: AbortSignal.timeout(SMP_TIMEOUT_MS) });
 }
 
+export type ServiceGroup = {
+  serviceMetadataReferences: string[];
+  smpHostnames: string[];
+  supportedDocuments: { name: string; docTypeId: string }[];
+};
+
+/**
+ * Read a participant's service group from its SMP: the document types it is registered
+ * for. Throws SmpLookupError when the SMP gives no usable answer, including a 404 for a
+ * participant the SML points to it for.
+ */
+export async function readServiceGroup(smpUrl: string): Promise<ServiceGroup> {
+  let data: string;
+  try {
+    const response = await fetchFromSmp(smpUrl);
+    if (!response.ok) {
+      throw new SmpLookupError(smpUrl, `it answered ${response.status}`);
+    }
+    data = await response.text();
+  } catch (error) {
+    if (error instanceof SmpLookupError) throw error;
+    const reason = error instanceof Error && error.name === "TimeoutError" ? "it did not answer in time" : `the request failed (${error})`;
+    throw new SmpLookupError(smpUrl, reason);
+  }
+
+  const serviceMetadataRefs: string[] = [];
+  const smpHostnames: Set<string> = new Set();
+
+  // An answer that cannot be read lists no document types.
+  try {
+    const xmlDoc = smpXmlParser.parse(data);
+    const serviceGroup = xmlDoc.ServiceGroup || xmlDoc["smp:ServiceGroup"];
+    const refCollection = serviceGroup?.ServiceMetadataReferenceCollection || serviceGroup?.["smp:ServiceMetadataReferenceCollection"];
+    const references = refCollection?.ServiceMetadataReference || refCollection?.["smp:ServiceMetadataReference"];
+    if (references) {
+      const refArray = Array.isArray(references) ? references : [references];
+      for (const ref of refArray) {
+        if (ref && ref["@_href"]) {
+          serviceMetadataRefs.push(ref["@_href"]);
+          smpHostnames.add(new URL(ref["@_href"]).hostname);
+        }
+      }
+    }
+  } catch {
+  }
+
+  const supportedDocuments = serviceMetadataRefs
+    .map((ref) => {
+      const docTypeId = docTypeIdFromServiceMetadataRef(ref);
+      return docTypeId ? { name: getDocumentTypeName(docTypeId), docTypeId } : null;
+    })
+    .filter((d): d is { name: string; docTypeId: string } => d !== null);
+
+  return {
+    serviceMetadataReferences: serviceMetadataRefs,
+    smpHostnames: Array.from(smpHostnames),
+    supportedDocuments,
+  };
+}
+
 export async function verifyRecipient({recipientAddress, useTestNetwork}: {recipientAddress: string, useTestNetwork: boolean}) {
   const smpUrl = await getSmpUrl({recipientAddress, useTestNetwork});
 
   try {
-    const response = await fetchFromSmp(smpUrl);
-    if (!response.ok) {
-      throw new Error(`Failed to verify recipient: ${response.statusText}`);
-    }
-    const data = await response.text();
-
-    // Extract service metadata references
-    const serviceMetadataRefs: string[] = [];
-    // Extract SMP hostnames
-    const smpHostnames: Set<string> = new Set();
-
-    // Navigate through the XML structure to find ServiceMetadataReference elements
-    try {
-      const xmlDoc = smpXmlParser.parse(data);
-      // Handle different possible XML structures
-      const serviceGroup = xmlDoc.ServiceGroup || xmlDoc["smp:ServiceGroup"];
-
-      if (serviceGroup) {
-        // Extract participant identifier
-        const participantId = serviceGroup.ParticipantIdentifier || 
-                            serviceGroup["id:ParticipantIdentifier"];
-        
-        const refCollection = serviceGroup.ServiceMetadataReferenceCollection || 
-                            serviceGroup["smp:ServiceMetadataReferenceCollection"];
-        
-        if (refCollection) {
-          const references = refCollection.ServiceMetadataReference || 
-                           refCollection["smp:ServiceMetadataReference"];
-          
-          if (references) {
-            // Handle both single reference and array of references
-            const refArray = Array.isArray(references) ? references : [references];
-            
-            for (const ref of refArray) {
-              if (ref && ref["@_href"]) {
-                serviceMetadataRefs.push(ref["@_href"]);
-                const url = new URL(ref["@_href"]);
-                smpHostnames.add(url.hostname);
-              }
-            }
-          }
-        }
-      }
-    } catch (parseError) {
-    }
-    
-    // Derive supportedDocuments from service metadata reference URLs
-    const supportedDocuments = serviceMetadataRefs.map(ref => {
-      const docTypeId = docTypeIdFromServiceMetadataRef(ref);
-      if (!docTypeId) return null;
-      return { name: getDocumentTypeName(docTypeId), docTypeId };
-    }).filter((d): d is { name: string; docTypeId: string } => d !== null);
-
-    return {
-      smpUrl,
-      serviceMetadataReferences: serviceMetadataRefs,
-      smpHostnames: Array.from(smpHostnames),
-      supportedDocuments,
-    };
+    return { smpUrl, ...(await readServiceGroup(smpUrl)) };
   } catch (error: unknown) {
     if (error instanceof Error) {
       throw new Error(`Failed to verify recipient: ${error.message}`);
@@ -327,17 +333,18 @@ export async function fetchServiceProcessIds(serviceMetadataUrl: string): Promis
     .map((processId: string) => processId.substring(processId.indexOf("::") + 2));
 }
 
+/**
+ * The URL of a participant's service metadata for one document type, given its service
+ * group URL. A simplified document type such as "invoice" is resolved to its full id.
+ */
+export function serviceMetadataUrl(smpUrl: string, documentType: string): string {
+  return `${smpUrl}/services/${DOCUMENT_SCHEME}::${encodeURIComponent(resolveDocTypeId(documentType))}`;
+}
+
 export async function verifyDocumentSupport({recipientAddress, documentType, processId, useTestNetwork}: {recipientAddress: string, documentType: string, processId?: string, useTestNetwork: boolean}) {
   const smpUrl = await getSmpUrl({recipientAddress, useTestNetwork});
 
-  // Map the document type to the Peppol document type code, if not possible, just use the document type as is
-  documentType = resolveDocTypeId(documentType);
-
-  // Encode the document type for URL safety
-  const encodedDocumentType = encodeURIComponent(documentType);
-
-  // Construct SMP URL according to Peppol spec with proper encoding
-  const smpUrlWithDocumentType = `${smpUrl}/services/${DOCUMENT_SCHEME}::${encodedDocumentType}`;
+  const smpUrlWithDocumentType = serviceMetadataUrl(smpUrl, documentType);
 
   const endpointDetails = await fetchServiceMetadata(smpUrlWithDocumentType, { processId });
 
