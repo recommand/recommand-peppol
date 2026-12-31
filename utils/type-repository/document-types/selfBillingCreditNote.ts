@@ -55,11 +55,7 @@ export const selfBillingCreditNoteDocumentType: DocumentType<
   },
 
   render: (document, options, context) =>
-    renderBillingDocument(document, options, {
-      documentId: context.documentId,
-      type: "selfBillingCreditNote",
-      documentTypeTitle: selfBillingCreditNoteDocumentType.translatableTitle,
-    }),
+    renderBillingDocument(document, options, { ...context, type: "selfBillingCreditNote" }),
 
   generateFilename: (document) =>
     `self-billing-credit-note-${document.creditNoteNumber}`,

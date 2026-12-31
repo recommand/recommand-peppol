@@ -1567,6 +1567,78 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Geen labels
 The company is not registered yet.,Het bedrijf is nog niet geregistreerd.
 View rule,Regel bekijken
+Amount paid,Betaald bedrag
+Amount payable,Te betalen bedrag
+BIC/Branch,BIC/kantoor
+Buyer,Koper
+Buyer's item number,Artikelnummer koper
+Contract reference,Contractreferentie
+Delivery details,Levering
+Despatch reference,Verzendreferentie
+Discount,Korting
+Exemption,Vrijstelling
+In cash,Contant
+Line total,Regeltotaal
+Payment information,Betaalgegevens
+Payment terms,Betalingsvoorwaarden
+Sales order reference,Verkooporderreferentie
+Seller,Verkoper
+Seller's item number,Artikelnummer verkoper
+Surcharge,Toeslag
+Total (excl. VAT),Totaal (excl. btw)
+Total (incl. VAT),Totaal (incl. btw)
+activity,activiteit
+articles,artikelen
+bag,zak
+box,doos
+carton,karton
+centimetre,centimeter
+cubic metre,kubieke meter
+day,dag
+dozen,dozijn
+each,stuk
+gigabyte,gigabyte
+gram,gram
+hectolitre,hectoliter
+hour,uur
+hundred,honderd
+job,opdracht
+kilogram,kilogram
+kilometre,kilometer
+kilowatt,kilowatt
+kilowatt hour,kilowattuur
+linear metre,strekkende meter
+litre,liter
+lump sum,forfait
+megabyte,megabyte
+megawatt hour,megawattuur
+metre,meter
+millilitre,milliliter
+millimetre,millimeter
+minute,minuut
+month,maand
+mutually defined,onderling overeengekomen
+package,verpakking
+packet,pakje
+pair,paar
+pallet,pallet
+parcel,pakket
+percent,procent
+person,persoon
+piece,stuk
+quarter,kwartaal
+roll,rol
+second,seconde
+service unit,diensteenheid
+set,set
+sheet,vel
+square metre,vierkante meter
+thousand,duizend
+tonne,ton
+unit,eenheid
+week,week
+working day,werkdag
+year,jaar
 Document language,Documenttaal
 {0} (team default),{0} (standaard van het team)
 Used for the PDF and the default email. Text you enter is not translated.,Gebruikt voor de pdf en de standaard-e-mail. Tekst die je zelf invult\, wordt niet vertaald.

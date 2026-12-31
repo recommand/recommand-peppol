@@ -1567,6 +1567,78 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Keine Labels
 The company is not registered yet.,Das Unternehmen ist noch nicht registriert.
 View rule,Regel anzeigen
+Amount paid,Gezahlter Betrag
+Amount payable,Zahlbetrag
+BIC/Branch,BIC/Filiale
+Buyer,Käufer
+Buyer's item number,Artikelnummer des Käufers
+Contract reference,Vertragsreferenz
+Delivery details,Lieferung
+Despatch reference,Lieferavisreferenz
+Discount,Rabatt
+Exemption,Befreiung
+In cash,Barzahlung
+Line total,Positionssumme
+Payment information,Zahlungsinformationen
+Payment terms,Zahlungsbedingungen
+Sales order reference,Auftragsreferenz
+Seller,Verkäufer
+Seller's item number,Artikelnummer des Verkäufers
+Surcharge,Zuschlag
+Total (excl. VAT),Gesamt (ohne USt.)
+Total (incl. VAT),Gesamt (inkl. USt.)
+activity,Tätigkeit
+articles,Artikel
+bag,Beutel
+box,Schachtel
+carton,Karton
+centimetre,Zentimeter
+cubic metre,Kubikmeter
+day,Tag
+dozen,Dutzend
+each,Stück
+gigabyte,Gigabyte
+gram,Gramm
+hectolitre,Hektoliter
+hour,Stunde
+hundred,Hundert
+job,Auftrag
+kilogram,Kilogramm
+kilometre,Kilometer
+kilowatt,Kilowatt
+kilowatt hour,Kilowattstunde
+linear metre,laufender Meter
+litre,Liter
+lump sum,Pauschale
+megabyte,Megabyte
+megawatt hour,Megawattstunde
+metre,Meter
+millilitre,Milliliter
+millimetre,Millimeter
+minute,Minute
+month,Monat
+mutually defined,gegenseitig vereinbart
+package,Packung
+packet,Päckchen
+pair,Paar
+pallet,Palette
+parcel,Paket
+percent,Prozent
+person,Person
+piece,Stück
+quarter,Quartal
+roll,Rolle
+second,Sekunde
+service unit,Serviceeinheit
+set,Satz
+sheet,Blatt
+square metre,Quadratmeter
+thousand,Tausend
+tonne,Tonne
+unit,Einheit
+week,Woche
+working day,Arbeitstag
+year,Jahr
 Document language,Dokumentsprache
 {0} (team default),{0} (Teamstandard)
 Used for the PDF and the default email. Text you enter is not translated.,Wird für das PDF und die Standard-E-Mail verwendet. Von Ihnen eingegebener Text wird nicht übersetzt.

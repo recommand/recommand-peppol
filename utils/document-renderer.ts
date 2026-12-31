@@ -3,8 +3,6 @@ import { BILLING_DOCUMENT_TEMPLATE } from "@peppol/templates/billing-document";
 import { FRANCE_CDAR_TEMPLATE } from "@peppol/templates/france-cdar";
 import { INVOICE_RESPONSE_TEMPLATE } from "@peppol/templates/invoice-response";
 import { MESSAGE_LEVEL_RESPONSE_TEMPLATE } from "@peppol/templates/message-level-response";
-import { PAYMENT_MEANS } from "@peppol/utils/payment-means";
-import { getUnitCodeName } from "@peppol/utils/unit-codes";
 import type {
   FranceCdar,
   FranceCdarCollectedAmount,
@@ -16,11 +14,30 @@ import type { InvoiceResponse } from "@peppol/utils/parsing/invoice-response/sch
 import type { MessageLevelResponse } from "@peppol/utils/parsing/message-level-response/schemas";
 import type { StoredFrenchB2BiReport } from "@peppol/utils/parsing/b2bi-reporting/france";
 import type { FrenchB2CReport } from "@peppol/utils/parsing/b2c-reporting/france";
-import type { StoredDocumentType } from "@peppol/utils/type-repository/document-types/types";
+import type {
+  RenderContext,
+  StoredDocumentType,
+} from "@peppol/utils/type-repository/document-types/types";
 import { FRANCE_B2BI_REPORT_TEMPLATE } from "@peppol/templates/france-b2bi-report";
 import { FRANCE_B2C_REPORT_TEMPLATE } from "@peppol/templates/france-b2c-report";
 import { renderTailwindTemplate } from "@peppol/utils/tailwind-pdf";
 import { Decimal } from "decimal.js";
+import { createRegionNames, regionDisplayName } from "@core/lib/regions";
+import { getDocumentTypeLabel } from "@peppol/lib/client/document-type-labels";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
+import {
+  formatDecimal,
+  formatDocumentDate,
+  formatDocumentPeriod,
+  formatPercentage,
+} from "@peppol/utils/document-format";
+import {
+  codeName,
+  paymentMeansNames,
+  unitName,
+  vatCategoryNames,
+} from "@peppol/utils/document-code-lists";
+import { billingDocumentLabels } from "@peppol/utils/document-labels";
 import {
   findInvoiceResponseClarification,
   findInvoiceResponseStatus,
@@ -34,39 +51,51 @@ export type ParsedBillingDocument =
   | import("@peppol/utils/parsing/self-billing-invoice/schemas").SelfBillingInvoice
   | import("@peppol/utils/parsing/self-billing-creditnote/schemas").SelfBillingCreditNote;
 
-type TemplateLineDiscount = {
+type TemplateAdjustment = {
   amount: string;
+  reason: string | null;
 };
 
-type TemplateLineSurcharge = TemplateLineDiscount;
-
 type TemplateLine = {
-  id?: string | null;
+  "@indexPlusOne": number;
+  id: string | null;
   name: string;
-  description?: string | null;
-  note?: string | null;
-  billingPeriod?: string | null;
+  description: string | null;
+  note: string | null;
+  billingPeriod: string | null;
+  sellerItemNumber: string | null;
+  buyerItemNumber: string | null;
+  properties: { name: string; value: string }[];
   quantity: string;
   unitCode: string;
   unitCodeName: string;
   netPriceAmount: string;
   vatPercentage: string;
   netAmount: string;
-  discounts?: TemplateLineDiscount[];
-  surcharges?: TemplateLineSurcharge[];
+  discounts: TemplateAdjustment[];
+  surcharges: TemplateAdjustment[];
 };
 
 type TemplateParty = {
-  name?: string | null;
-  street?: string | null;
-  street2?: string | null;
-  postalZone?: string | null;
-  city?: string | null;
-  country?: string | null;
-  vatNumber?: string | null;
-  taxRegistrationId?: string | null;
-  email?: string | null;
-  phone?: string | null;
+  name: string | null;
+  street: string | null;
+  street2: string | null;
+  postalZone: string | null;
+  city: string | null;
+  country: string;
+  countryCode: string | null;
+  enterpriseNumber: string | null;
+  vatNumber: string | null;
+  taxRegistrationId: string | null;
+  email: string | null;
+  phone: string | null;
+};
+
+type TemplateDelivery = {
+  date: string | null;
+  recipientName: string | null;
+  address: string | null;
+  locationIdentifier: string | null;
 };
 
 type TemplateTotals = {
@@ -91,29 +120,50 @@ type TemplateVatSubtotal = {
   taxableAmount: string;
   vatAmount: string;
   category: string;
+  categoryName: string;
   percentage: string;
   exemptionReasonCode?: string | null;
   exemptionReason?: string | null;
   currency?: string | null;
 };
 
-type BillingTemplateData = {
+/**
+ * What a layout is given besides its own fields: `labels` holds its fixed text, and every date,
+ * amount and code name is already written in `language`.
+ */
+type TranslatedTemplateData<Labels> = {
+  language: DocumentLanguage;
+  labels: Labels;
   documentId: string;
   documentType: string;
   documentTypeLabel: string;
-  documentNumber?: string | null;
-  issueDate?: string | null;
-  dueDate?: string | null;
-  buyerReference?: string | null;
-  billingPeriod?: string | null;
-  note?: string | null;
-  currency?: string | null;
-  seller?: TemplateParty | null;
-  buyer?: TemplateParty | null;
+};
+
+type BillingTemplateData = TranslatedTemplateData<ReturnType<typeof billingDocumentLabels>> & {
+  documentNumber: string | null;
+  issueDate: string;
+  dueDate: string | null;
+  billingPeriod: string | null;
+  invoiceReferences: string | null;
+  buyerReference: string | null;
+  purchaseOrderReference: string | null;
+  salesOrderReference: string | null;
+  contractReference: string | null;
+  despatchReference: string | null;
+  hasReferences: boolean;
+  note: string | null;
+  currency: string;
+  seller: TemplateParty | null;
+  buyer: TemplateParty | null;
+  delivery: TemplateDelivery | null;
   lines: TemplateLine[];
-  totals?: TemplateTotals | null;
-  vatSubtotals?: TemplateVatSubtotal[] | null;
-  paymentMeans?: TemplatePaymentMeans[] | null;
+  discounts: TemplateAdjustment[];
+  surcharges: TemplateAdjustment[];
+  totals: TemplateTotals | null;
+  vatSubtotals: TemplateVatSubtotal[];
+  paymentMeans: TemplatePaymentMeans[];
+  paymentTerms: string | null;
+  hasPaymentInformation: boolean;
 };
 
 type MessageLevelResponseTemplateData = {
@@ -329,6 +379,10 @@ function forcePositiveAmountSign(value: string): string {
   return `+${trimmedValue}`;
 }
 
+/** An amount whose sign says whether it lowers or raises the total, so it's always shown. */
+const signedAmount = (value: string, language: DocumentLanguage) =>
+  formatDecimal(value, language, { signDisplay: "always" });
+
 /**
  * Everything a layout needs beyond the parsed document itself. Every builder below
  * takes one of these rather than a stored row, so callers that hold a parsed
@@ -340,191 +394,183 @@ type DocumentRenderContext = {
   documentTypeTitle: string;
 };
 
-function formatBillingPeriod(
-  period: { startDate?: string | null; endDate?: string | null } | null | undefined,
-): string | null {
-  if (!period || (!period.startDate && !period.endDate)) return null;
-  return `${period.startDate ?? "…"} – ${period.endDate ?? "…"}`;
-}
+type DocumentTemplateContext = RenderContext & { type: PublicTransmittedDocument["type"] };
 
-function buildTemplateData(
+const translatedTemplateData = <Labels>(
+  { documentId, language, t, type }: DocumentTemplateContext,
+  labels: Labels,
+): TranslatedTemplateData<Labels> => ({
+  language,
+  labels,
+  documentId,
+  documentType: type,
+  documentTypeLabel: getDocumentTypeLabel(t, type),
+});
+
+const isNonZero = (amount: string | null | undefined): amount is string =>
+  amount != null && !new Decimal(amount).isZero();
+
+export function buildBillingTemplateData(
   parsed: ParsedBillingDocument,
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): BillingTemplateData {
-  const isInvoice =
-    context.type === "invoice" || context.type === "selfBillingInvoice";
-  const isCreditNote =
-    context.type === "creditNote" ||
-    context.type === "selfBillingCreditNote";
-
+  const { language, t } = context;
   const documentNumber =
-    (isInvoice && (parsed as any)?.invoiceNumber) ||
-    (isCreditNote && (parsed as any)?.creditNoteNumber) ||
-    null;
+    ("invoiceNumber" in parsed ? parsed.invoiceNumber : parsed.creditNoteNumber) || null;
+  const currency = parsed.currency;
+  const regionNames = createRegionNames(language);
+  const vatCategories = vatCategoryNames(t);
+  const paymentMethods = paymentMeansNames(t);
+  const amount = (value: string | null | undefined) => formatDecimal(value, language);
+  const date = (value: string | null | undefined) => formatDocumentDate(value, language) || null;
 
-  const issueDate = parsed?.issueDate ?? null;
-  const dueDate = "dueDate" in parsed ? parsed.dueDate : null;
-  const buyerReference = parsed?.buyerReference && parsed.buyerReference !== documentNumber ? parsed.buyerReference : null;
+  const party = (value: ParsedBillingDocument["seller"] | null | undefined): TemplateParty | null =>
+    value
+      ? {
+          name: value.name ?? null,
+          street: value.street || null,
+          street2: value.street2 || null,
+          postalZone: value.postalZone ?? null,
+          city: value.city ?? null,
+          country: regionDisplayName(regionNames, value.country),
+          countryCode: value.country ?? null,
+          enterpriseNumber: value.enterpriseNumber || null,
+          vatNumber: value.vatNumber || null,
+          taxRegistrationId: value.taxRegistrationId || null,
+          email: value.email || null,
+          phone: value.phone || null,
+        }
+      : null;
 
-  const sellerRaw = (parsed as any)?.seller;
-  const buyerRaw = (parsed as any)?.buyer;
+  type Adjustment = { amount: string; reason?: string | null; reasonCode?: string | null };
+  const adjustments = (
+    values: Adjustment[] | null | undefined,
+    sign: (value: string) => string,
+  ): TemplateAdjustment[] =>
+    (values ?? []).map((value) => ({
+      amount: signedAmount(sign(value.amount), language),
+      reason: value.reason || value.reasonCode || null,
+    }));
 
-  const toParty = (p: any | null | undefined): TemplateParty | null => {
-    if (!p) return null;
-    return {
-      name: p.name ?? null,
-      street: p.street ?? null,
-      street2: p.street2 ?? null,
-      postalZone: p.postalZone ?? null,
-      city: p.city ?? null,
-      country: p.country ?? null,
-      vatNumber: p.vatNumber ?? null,
-      taxRegistrationId: p.taxRegistrationId ?? null,
-      email: p.email ?? null,
-      phone: p.phone ?? null,
+  const delivery = (): TemplateDelivery | null => {
+    const { date: deliveryDate, location, locationIdentifier, recipientName } = parsed.delivery ?? {};
+    const address = location
+      ? [
+          location.street,
+          location.street2,
+          [location.postalZone, location.city].filter(Boolean).join(" "),
+          regionDisplayName(regionNames, location.country),
+        ].filter(Boolean).join(", ")
+      : null;
+    const data = {
+      date: date(deliveryDate),
+      recipientName: recipientName || null,
+      address: address || null,
+      locationIdentifier: locationIdentifier
+        ? [locationIdentifier.scheme, locationIdentifier.identifier].filter(Boolean).join(":")
+        : null,
     };
+    return Object.values(data).some(Boolean) ? data : null;
   };
 
-  const linesRaw: any[] = Array.isArray((parsed as any)?.lines)
-    ? (parsed as any).lines
-    : [];
-
-  const lines: TemplateLine[] = linesRaw.map((line, index) => {
+  const lines = (parsed.lines ?? []).map((line, index): TemplateLine => {
     const unitCode = line.unitCode ?? "";
+    const unitCodeName = unitCode ? unitName(t, unitCode) : "";
+    const price = formatDecimal(line.netPriceAmount ?? "0", language);
+    const baseQuantity = line.baseQuantity ?? "1";
     return {
-      id: line.id ?? null,
+      // Mustache has no index of its own
+      "@indexPlusOne": index + 1,
+      id: line.id || null,
       name: line.name ?? "",
-      description: line.description ?? null,
-      note: line.note ?? null,
-      billingPeriod: formatBillingPeriod(line.billingPeriod),
-      quantity: String(line.quantity ?? ""),
+      description: line.description || null,
+      note: line.note || null,
+      billingPeriod: formatDocumentPeriod(line.billingPeriod, language),
+      sellerItemNumber: line.sellersId || null,
+      buyerItemNumber: line.buyersId || null,
+      properties: (line.additionalItemProperties ?? []).map(({ name, value }) => ({ name, value })),
+      quantity: amount(line.quantity),
       unitCode,
-      unitCodeName: getUnitCodeName(unitCode),
-      netPriceAmount: (() => {
-        const price = line.netPriceAmount ?? "0";
-        const baseQty = line.baseQuantity ?? "1";
-        if (new Decimal(baseQty).greaterThan(1)) {
-          return `${price}\u00A0/\u00A0${baseQty}\u00A0${getUnitCodeName(unitCode)}`;
-        }
-        return String(price);
-      })(),
-      vatPercentage: line.vat?.percentage
-        ? String(line.vat.percentage)
-        : "",
-      netAmount: line.netAmount ? String(line.netAmount) : "",
-      discounts: Array.isArray(line.discounts) && line.discounts.length > 0
-        ? line.discounts.map((discount: any) => ({
-            amount: reverseAmountSign(String(discount.amount ?? "")),
-          }))
-        : undefined,
-      surcharges: Array.isArray(line.surcharges) && line.surcharges.length > 0
-        ? line.surcharges.map((surcharge: any) => ({
-            amount: forcePositiveAmountSign(String(surcharge.amount ?? "")),
-          }))
-        : undefined,
-      // Mustache doesn't support @index, so we synthesise index+1 when building data
+      unitCodeName,
+      netPriceAmount: new Decimal(baseQuantity).greaterThan(1)
+        ? `${price}\u00A0/\u00A0${amount(baseQuantity)}\u00A0${unitCodeName}`
+        : price,
+      vatPercentage: formatPercentage(line.vat?.percentage, language),
+      netAmount: amount(line.netAmount),
+      discounts: adjustments(line.discounts, reverseAmountSign),
+      surcharges: adjustments(line.surcharges, forcePositiveAmountSign),
     };
   });
 
-  // Inject index+1 into each line for template display
-  (lines as any).forEach((line: any, index: number) => {
-    line["@indexPlusOne"] = index + 1;
-  });
+  const { totals, vat } = parsed;
+  const payableAmount = totals?.payableAmount ?? totals?.taxInclusiveAmount;
 
-  const totalsRaw = (parsed as any)?.totals;
-  const totals: TemplateTotals | null = totalsRaw
-    ? (() => {
-        const taxExclusiveAmount =
-          totalsRaw.taxExclusiveAmount != null
-            ? String(totalsRaw.taxExclusiveAmount)
-            : null;
-        const taxInclusiveAmount =
-          totalsRaw.taxInclusiveAmount != null
-            ? String(totalsRaw.taxInclusiveAmount)
-            : null;
+  const paymentMeans = (parsed.paymentMeans ?? []).map((payment): TemplatePaymentMeans => ({
+    paymentMethodName: payment.name || codeName(paymentMethods, payment.paymentMethod) || t("Payment"),
+    reference: payment.reference || null,
+    iban: payment.iban || "",
+    financialInstitutionBranch: payment.financialInstitutionBranch || null,
+    mandateReference: payment.mandate?.reference || null,
+  }));
+  const paymentTerms = parsed.paymentTerms?.note?.trim() || null;
 
-        let vatAmount: string | null = String(parsed?.vat?.totalVatAmount ?? "");
-
-        const payableAmountRaw =
-          totalsRaw.payableAmount != null
-            ? String(totalsRaw.payableAmount)
-            : totalsRaw.taxInclusiveAmount != null
-              ? String(totalsRaw.taxInclusiveAmount)
-              : null;
-
-        const payableAmount =
-          payableAmountRaw != null &&
-          taxInclusiveAmount != null &&
-          payableAmountRaw !== taxInclusiveAmount
-            ? payableAmountRaw
-            : null;
-
-        return {
-          taxExclusiveAmount,
-          taxInclusiveAmount,
-          vatAmount,
-          discountAmount:
-            totalsRaw.discountAmount != null
-              ? reverseAmountSign(String(totalsRaw.discountAmount))
-              : null,
-          surchargeAmount:
-            totalsRaw.surchargeAmount != null
-              ? forcePositiveAmountSign(String(totalsRaw.surchargeAmount))
-              : null,
-          payableAmount,
-          paidAmount:
-            totalsRaw.paidAmount != null && totalsRaw.paidAmount !== "0.00"
-              ? String(totalsRaw.paidAmount)
-              : null,
-        };
-      })()
-    : null;
-
-  const paymentMeansRaw = parsed?.paymentMeans;
-  const paymentMeans: TemplatePaymentMeans[] | null = paymentMeansRaw && Array.isArray(paymentMeansRaw) && paymentMeansRaw.length > 0
-    ? paymentMeansRaw.map((payment) => {
-        const paymentMethod = PAYMENT_MEANS.find((pm) => pm.key === payment.paymentMethod);
-        return {
-          paymentMethodName: payment.name || paymentMethod?.name || payment.paymentMethod || "Payment",
-          reference: payment.reference || null,
-          iban: payment.iban || "",
-          financialInstitutionBranch: payment.financialInstitutionBranch || null,
-          mandateReference: payment.mandate?.reference || null,
-        };
-      })
-    : null;
-
-  const currency = (parsed as any)?.currency ?? null;
-  const vatSubtotalsRaw = (parsed as any)?.vat?.subtotals;
-  const vatSubtotals: TemplateVatSubtotal[] | null = vatSubtotalsRaw && Array.isArray(vatSubtotalsRaw) && vatSubtotalsRaw.length > 0
-    ? vatSubtotalsRaw.map((subtotal: any) => ({
-        taxableAmount: String(subtotal.taxableAmount ?? ""),
-        vatAmount: String(subtotal.vatAmount ?? ""),
-        category: String(subtotal.category ?? ""),
-        percentage: String(subtotal.percentage ?? ""),
-        exemptionReasonCode: subtotal.exemptionReasonCode ?? null,
-        exemptionReason: subtotal.exemptionReason ?? null,
-        currency,
-      }))
-    : null;
+  const references = {
+    invoiceReferences:
+      ("invoiceReferences" in parsed ? (parsed.invoiceReferences ?? []) : [])
+        .map(({ id, issueDate }) => (issueDate ? `${id} (${formatDocumentDate(issueDate, language)})` : id))
+        .join(", ") || null,
+    // Repeated as the document number by some senders, which says nothing more
+    buyerReference: parsed.buyerReference !== documentNumber ? parsed.buyerReference || null : null,
+    purchaseOrderReference: parsed.purchaseOrderReference || null,
+    salesOrderReference: parsed.salesOrderReference || null,
+    contractReference: parsed.contractReference || null,
+    despatchReference: parsed.despatchReference || null,
+  };
 
   return {
-    documentId: context.documentId,
-    documentType: context.type,
-    documentTypeLabel: context.documentTypeTitle,
+    ...translatedTemplateData(context, billingDocumentLabels(t)),
     documentNumber,
-    issueDate,
-    dueDate,
-    buyerReference,
-    billingPeriod: formatBillingPeriod((parsed as any)?.billingPeriod),
-    note: (parsed as any)?.note ?? null,
-    currency: (parsed as any)?.currency ?? null,
-    seller: toParty(sellerRaw),
-    buyer: toParty(buyerRaw),
+    issueDate: formatDocumentDate(parsed.issueDate, language),
+    dueDate: "dueDate" in parsed ? date(parsed.dueDate) : null,
+    billingPeriod: formatDocumentPeriod(parsed.billingPeriod, language),
+    ...references,
+    hasReferences: Object.values(references).some(Boolean),
+    note: parsed.note || null,
+    currency,
+    seller: party(parsed.seller),
+    buyer: party(parsed.buyer),
+    delivery: delivery(),
     lines,
-    totals,
-    vatSubtotals,
+    discounts: adjustments(parsed.discounts, reverseAmountSign),
+    surcharges: adjustments(parsed.surcharges, forcePositiveAmountSign),
+    totals: totals
+      ? {
+          taxExclusiveAmount: amount(totals.taxExclusiveAmount),
+          taxInclusiveAmount: amount(totals.taxInclusiveAmount),
+          vatAmount: amount(vat?.totalVatAmount) || null,
+          discountAmount: isNonZero(totals.discountAmount)
+            ? signedAmount(reverseAmountSign(totals.discountAmount), language)
+            : null,
+          surchargeAmount: isNonZero(totals.surchargeAmount)
+            ? signedAmount(forcePositiveAmountSign(totals.surchargeAmount), language)
+            : null,
+          payableAmount: payableAmount !== totals.taxInclusiveAmount ? amount(payableAmount) : null,
+          paidAmount: isNonZero(totals.paidAmount) ? amount(totals.paidAmount) : null,
+        }
+      : null,
+    vatSubtotals: (vat?.subtotals ?? []).map((subtotal) => ({
+      taxableAmount: amount(subtotal.taxableAmount),
+      vatAmount: amount(subtotal.vatAmount),
+      category: subtotal.category,
+      categoryName: codeName(vatCategories, subtotal.category),
+      percentage: formatPercentage(subtotal.percentage, language),
+      exemptionReasonCode: subtotal.exemptionReasonCode || null,
+      exemptionReason: subtotal.exemptionReason || null,
+      currency,
+    })),
     paymentMeans,
+    paymentTerms,
+    hasPaymentInformation: paymentMeans.length > 0 || paymentTerms !== null,
   };
 }
 
@@ -748,11 +794,11 @@ export function isRenderableDocumentType(type: StoredDocumentType): boolean {
 export async function renderBillingDocument<F extends "html" | "pdf">(
   parsed: ParsedBillingDocument,
   options: { format: F; pdfa?: boolean },
-  context: DocumentRenderContext,
+  context: DocumentTemplateContext,
 ): Promise<F extends "pdf" ? Buffer : string> {
   return renderTemplate(
     BILLING_DOCUMENT_TEMPLATE,
-    buildTemplateData(parsed, context),
+    buildBillingTemplateData(parsed, context),
     options,
   );
 }

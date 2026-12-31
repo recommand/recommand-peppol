@@ -1567,6 +1567,78 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Aucun libellé
 The company is not registered yet.,L'entreprise n'est pas encore enregistrée.
 View rule,Voir la règle
+Amount paid,Montant payé
+Amount payable,Montant à payer
+BIC/Branch,BIC/agence
+Buyer,Acheteur
+Buyer's item number,Référence article de l'acheteur
+Contract reference,Référence du contrat
+Delivery details,Livraison
+Despatch reference,Référence d'expédition
+Discount,Remise
+Exemption,Exonération
+In cash,Espèces
+Line total,Total ligne
+Payment information,Informations de paiement
+Payment terms,Conditions de paiement
+Sales order reference,Référence de la commande client
+Seller,Vendeur
+Seller's item number,Référence article du vendeur
+Surcharge,Majoration
+Total (excl. VAT),Total HT
+Total (incl. VAT),Total TTC
+activity,activité
+articles,articles
+bag,sac
+box,boîte
+carton,carton
+centimetre,centimètre
+cubic metre,mètre cube
+day,jour
+dozen,douzaine
+each,pièce
+gigabyte,gigaoctet
+gram,gramme
+hectolitre,hectolitre
+hour,heure
+hundred,centaine
+job,mission
+kilogram,kilogramme
+kilometre,kilomètre
+kilowatt,kilowatt
+kilowatt hour,kilowattheure
+linear metre,mètre linéaire
+litre,litre
+lump sum,forfait
+megabyte,mégaoctet
+megawatt hour,mégawattheure
+metre,mètre
+millilitre,millilitre
+millimetre,millimètre
+minute,minute
+month,mois
+mutually defined,défini d'un commun accord
+package,emballage
+packet,paquet
+pair,paire
+pallet,palette
+parcel,colis
+percent,pour cent
+person,personne
+piece,pièce
+quarter,trimestre
+roll,rouleau
+second,seconde
+service unit,unité de service
+set,ensemble
+sheet,feuille
+square metre,mètre carré
+thousand,millier
+tonne,tonne
+unit,unité
+week,semaine
+working day,jour ouvré
+year,an
 Document language,Langue du document
 {0} (team default),{0} (langue de l'équipe)
 Used for the PDF and the default email. Text you enter is not translated.,Utilisée pour le PDF et l'e-mail par défaut. Le texte que vous saisissez n'est pas traduit.
