@@ -722,6 +722,7 @@ Docs · 30d,Doc. · 30d
 Document type not accepted,Documenttype niet geaccepteerd
 Documents in the last 30 days,Documenten in de afgelopen 30 dagen
 Download PDF,PDF downloaden
+Download preview,Voorbeeld downloaden
 Download evidence ZIP,Bewijs-ZIP downloaden
 Download {0},{0} downloaden
 Due date,Vervaldatum
@@ -1567,3 +1568,210 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Geen labels
 The company is not registered yet.,Het bedrijf is nog niet geregistreerd.
 View rule,Regel bekijken
+Accepted,Aanvaard
+Account to pay changed,Te betalen rekening gewijzigd
+Acknowledged,Bevestigd
+Amount including VAT,Bedrag inclusief btw
+Amount paid,Betaald bedrag
+Amount payable,Te betalen bedrag
+Approved,Goedgekeurd
+BIC/Branch,BIC/kantoor
+Buyer,Koper
+Buyer's agent or representative,Agent of vertegenwoordiger van de koper
+Buyer's item number,Artikelnummer koper
+Cancellation,Annulering
+Cancelled,Geannuleerd
+Category,Categorie
+Clarifications,Toelichtingen
+Collected amounts,Geïnde bedragen
+Company number,Ondernemingsnummer
+Completed,Aangevuld
+Conditionally accepted,Voorwaardelijk aanvaard
+Contract reference,Contractreferentie
+Correction,Correctie
+Credit fully,Volledig crediteren
+Credit partially,Gedeeltelijk crediteren
+Credit the amount,Het bedrag crediteren
+Cross-border invoice,Grensoverschrijdende factuur
+Cross-border payment received,Grensoverschrijdende betaling ontvangen
+Daily payments received,Ontvangen betalingen per dag
+Daily sales,Dagverkopen
+Daily totals,Dagtotalen
+Dear {0}\, you can find your credit note attached.,Beste {0}\, in bijlage vindt u uw creditnota.
+Dear {0}\, you can find your invoice attached.,Beste {0}\, in bijlage vindt u uw factuur.
+Dear {0}\, you can find your self billing credit note attached.,Beste {0}\, in bijlage vindt u uw self-billingcreditnota.
+Dear {0}\, you can find your self billing invoice attached.,Beste {0}\, in bijlage vindt u uw self-billingfactuur.
+Dear\, you can find your credit note attached.,Beste\, in bijlage vindt u uw creditnota.
+Dear\, you can find your document attached.,Beste\, in bijlage vindt u uw document.
+Dear\, you can find your french invoicing cdar attached.,Beste\, in bijlage vindt u uw Franse facturatie-CDAR.
+Dear\, you can find your invoice attached.,Beste\, in bijlage vindt u uw factuur.
+Dear\, you can find your invoice response attached.,Beste\, in bijlage vindt u uw factuurantwoord.
+Dear\, you can find your message level response attached.,Beste\, in bijlage vindt u uw antwoord op berichtniveau.
+Dear\, you can find your self billing credit note attached.,Beste\, in bijlage vindt u uw self-billingcreditnota.
+Dear\, you can find your self billing invoice attached.,Beste\, in bijlage vindt u uw self-billingfactuur.
+Delivery details,Levering
+Delivery issues,Leveringsproblemen
+Despatch reference,Verzendreferentie
+Direct payment requested,Rechtstreekse betaling gevraagd
+Discount,Korting
+Endorsed,Geviseerd
+Exemption,Vrijstelling
+Factor,Factor
+Factored,Overgedragen aan factor
+Factored (confidential),Overgedragen aan factor (vertrouwelijk)
+Filed with the French tax administration. Operations with businesses established outside France are reported rather than exchanged over the e-invoicing network.,Ingediend bij de Franse belastingdienst. Transacties met ondernemingen buiten Frankrijk worden gerapporteerd in plaats van uitgewisseld via het e-facturatienetwerk.
+Filed with the French tax administration. VAT amounts are reported in EUR.,Ingediend bij de Franse belastingdienst. Btw-bedragen worden in EUR gerapporteerd.
+Finance incorrect,Financiële gegevens onjuist
+French public invoicing portal (PPF),Frans openbaar facturatieportaal (PPF)
+In cash,Contant
+In dispute,In betwisting
+In hand,In behandeling genomen
+In process,In verwerking
+Inadmissible,Niet-ontvankelijk
+Invoice issue date,Factuurdatum
+Invoicee,Gefactureerde
+Invoicer,Facturerende partij
+Invoicing framework,Facturatiekader
+Issue a corrected invoice,Een gecorrigeerde factuur uitreiken
+Issue a credit note for the full invoice,Een creditnota voor de volledige factuur uitreiken
+Issue a partial credit note,Een gedeeltelijke creditnota uitreiken
+Issue new invoice,Nieuwe factuur uitreiken
+Issued,Uitgegeven
+Issuer,Uitgever
+Item quality insufficient,Kwaliteit van de artikelen onvoldoende
+Items incorrect,Artikelen onjuist
+Legal information incorrect,Juridische gegevens onjuist
+Lifecycle status rejected,Levenscyclusstatus afgewezen
+Line total,Regeltotaal
+Made available,Ter beschikking gesteld
+Message Acknowledgement,Ontvangstbevestiging van het bericht
+Message ID,Bericht-ID
+Message date,Berichtdatum
+No action required,Geen actie vereist
+No issue,Geen probleem
+No longer factored,Niet langer overgedragen aan factor
+Not recognized,Niet herkend
+Paid,Betaald
+Partially approved,Gedeeltelijk goedgekeurd
+Partially paid,Gedeeltelijk betaald
+Payee,Begunstigde
+Payer,Betaler
+Payment date,Betaaldatum
+Payment information,Betaalgegevens
+Payment received,Betaling ontvangen
+Payment sent,Betaling verzonden
+Payment terms,Betalingsvoorwaarden
+Payment terms incorrect,Betalingsvoorwaarden onjuist
+Payments received,Ontvangen betalingen
+Platform or dematerialisation operator,Platform of dematerialisatie-operator
+Prices incorrect,Prijzen onjuist
+Processing,Verwerking
+Provide information,Informatie bezorgen
+Provide the missing information,De ontbrekende informatie bezorgen
+Quantity incorrect,Hoeveelheid onjuist
+Received by the platform,Ontvangen door het platform
+Received payment,Ontvangen betaling
+Receiver unknown,Ontvanger onbekend
+Referenced invoice,Factuur waarnaar wordt verwezen
+Referenced lifecycle status,Levenscyclusstatus waarnaar wordt verwezen
+References incorrect,Referenties onjuist
+Refused,Geweigerd
+Rejected by the platform,Afgewezen door het platform
+Repay the amount paid,Het betaalde bedrag terugbetalen
+Reported document,Gerapporteerd document
+Reported for services using cash-basis VAT (TVA sur les encaissements).,Gerapporteerd voor diensten met btw op basis van ontvangen betalingen (TVA sur les encaissements).
+Requested action,Gevraagde actie
+Response code,Antwoordcode
+Role,Rol
+Routing error,Routeringsfout
+Sales date,Verkoopdatum
+Sales order reference,Verkooporderreferentie
+Seller,Verkoper
+Seller legal ID,Wettelijk identificatienummer verkoper
+Seller's agent,Agent van de verkoper
+Seller's item number,Artikelnummer verkoper
+Status date,Statusdatum
+Submission,Indiening
+Submitted,Ingediend
+Surcharge,Toeslag
+Taxable amount,Belastbaar bedrag
+Taxable goods,Belaste goederen
+Taxable services,Belaste diensten
+The document this response refers to,Het document waarop dit antwoord betrekking heeft
+Total (excl. VAT),Totaal (excl. btw)
+Total (incl. VAT),Totaal (incl. btw)
+Total VAT,Totaal btw
+Total excluding VAT,Totaal exclusief btw
+Transactions,Transacties
+Transmission,Verzending
+Under query,In onderzoek
+VAT amount,Btw-bedrag
+VAT breakdown,Btw-uitsplitsing
+VAT rate,Btw-tarief
+activity,activiteit
+articles,artikelen
+bag,zak
+box,doos
+carton,karton
+centimetre,centimeter
+cubic metre,kubieke meter
+day,dag
+dozen,dozijn
+each,stuk
+gigabyte,gigabyte
+gram,gram
+hectolitre,hectoliter
+hour,uur
+hundred,honderd
+job,opdracht
+kilogram,kilogram
+kilometre,kilometer
+kilowatt,kilowatt
+kilowatt hour,kilowattuur
+linear metre,strekkende meter
+litre,liter
+lump sum,forfait
+megabyte,megabyte
+megawatt hour,megawattuur
+metre,meter
+millilitre,milliliter
+millimetre,millimeter
+minute,minuut
+month,maand
+mutually defined,onderling overeengekomen
+package,verpakking
+packet,pakje
+pair,paar
+pallet,pallet
+parcel,pakket
+percent,procent
+person,persoon
+piece,stuk
+quarter,kwartaal
+roll,rol
+second,seconde
+service unit,diensteenheid
+set,set
+sheet,vel
+square metre,vierkante meter
+thousand,duizend
+tonne,ton
+unit,eenheid
+week,week
+working day,werkdag
+year,jaar
+Document language,Documenttaal
+{0} (team default),{0} (standaard van het team)
+Used for the PDF and the default email. Text you enter is not translated.,Gebruikt voor de pdf en de standaard-e-mail. Tekst die je zelf invult\, wordt niet vertaald.
+Custom template,Eigen sjabloon
+Used for this document only. If you attach a PDF\, a Factur-X / ZUGFeRD file uses the layout of that PDF.,Alleen gebruikt voor dit document. Voeg je een pdf toe\, dan krijgt een Factur-X- of ZUGFeRD-bestand de lay-out van die pdf.
+How to write a template,Een sjabloon maken
+Drop an HTML file here to use your own layout,Sleep een HTML-bestand hierheen om je eigen lay-out te gebruiken
+Replace,Vervangen
+Remove template,Sjabloon verwijderen
+Choose an HTML file.,Kies een HTML-bestand.
+The template is empty.,Het sjabloon is leeg.
+The template is larger than {0} characters.,Het sjabloon is groter dan {0} tekens.
+The Factur-X / ZUGFeRD PDF has the layout of the PDF you attached\, not of your custom template.,De Factur-X- of ZUGFeRD-pdf heeft de lay-out van de pdf die je hebt toegevoegd\, niet die van je eigen sjabloon.
+The PDF can't be made with this template.,De pdf kan niet worden gemaakt met dit sjabloon.
+Your custom template\, without page breaks. Updates as you type.,Je eigen sjabloon\, zonder pagina-einden. Wordt bijgewerkt terwijl je typt.

@@ -918,6 +918,20 @@
       "when": 1797591603630,
       "tag": "20261218110003_transmitted_documents_direction_company_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798639868666,
+      "tag": "20261230141108_transmitted_documents_language",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798646089891,
+      "tag": "20261230155449_generated_pdf_attachment",
+      "breakpoints": true
     }
   ]
 }

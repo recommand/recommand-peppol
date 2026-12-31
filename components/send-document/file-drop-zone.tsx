@@ -11,6 +11,7 @@ export function FileDropZone({
   title,
   hint,
   buttonLabel,
+  action,
   onFiles,
 }: {
   id?: string;
@@ -19,6 +20,8 @@ export function FileDropZone({
   title: ReactNode;
   hint?: ReactNode;
   buttonLabel: string;
+  /** Shown after the button, such as one that removes the chosen file. */
+  action?: ReactNode;
   onFiles: (files: File[]) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -56,7 +59,7 @@ export function FileDropZone({
     >
       <Upload className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-sm">{title}</p>
+        <p className="text-sm break-words">{title}</p>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
       <input
@@ -74,6 +77,7 @@ export function FileDropZone({
       <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
         {buttonLabel}
       </Button>
+      {action}
     </div>
   );
 }

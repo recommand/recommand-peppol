@@ -1,4 +1,6 @@
+import { documentRenderContext } from "@peppol/utils/document-render-context";
 import type { ParsedDocument } from "@peppol/utils/document-filename";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import { isHybridProfile, type DocumentProfileId } from "@peppol/utils/type-repository/document-profiles/catalogue";
 import { resolveDocumentCodec } from "@peppol/utils/type-repository/document-profiles";
@@ -15,6 +17,13 @@ export type EmailAttachmentOptions = {
   documentProfile?: DocumentProfileId;
   filename?: string;
   generatedPdfAttached?: boolean;
+  /** The sender's own layout for a hybrid invoice. It is never stored. */
+  template?: string;
+  /**
+   * Whether the document's first PDF was made from the sender's template. It stands in for the
+   * template in an email that goes out later, and no other layout may replace it.
+   */
+  layoutFromTemplate?: boolean;
 };
 
 export type EmailSource = {
@@ -24,12 +33,15 @@ export type EmailSource = {
   senderAddress: string;
   recipientAddress: string | null;
   emailAddress?: string;
+  language: DocumentLanguage;
 };
 
 type EmailAttachments = {
   hybrid?: Awaited<ReturnType<typeof buildHybridInvoice>>;
   structured?: { xml: string; parsed: ParsedDocument };
   attachmentOverride?: Attachment[];
+  /** The PDF rendered for the email, when none was attached to the document. */
+  generatedPdf?: Buffer;
 };
 
 export async function planEmailAttachments(
@@ -37,7 +49,7 @@ export async function planEmailAttachments(
   options: EmailAttachmentOptions,
   operation: "emailCopy" | "emailFallback" = "emailFallback",
 ): Promise<() => Promise<EmailAttachments>> {
-  const { format, filename, documentProfile: profile } = options;
+  const { format, filename, template, layoutFromTemplate, documentProfile: profile } = options;
   if (!profile && format !== "pdf") return async () => ({});
 
   const type = getDocumentType(source.type);
@@ -47,7 +59,7 @@ export async function planEmailAttachments(
   }
   const parsed = type.documentSchema.parse(source.parsed);
   if (isHybridProfile(profile)) {
-    const render = await prepareHybridInvoice({ ...source, parsed, filename });
+    const render = await prepareHybridInvoice({ ...source, parsed, filename, template, layoutFromTemplate });
     return async () => {
       const hybrid = await render();
       return {
@@ -77,14 +89,14 @@ export async function planEmailAttachments(
     if (options.generatedPdfAttached && attachments.some(file => file.mimeCode === "application/pdf" && file.embeddedDocument)) {
       return { attachmentOverride: attachments };
     }
-    const bytes = await renderPdfBytes(source.documentId, type, parsed);
+    const bytes = await renderPdfBytes(await documentRenderContext(source.documentId, source.language), type, parsed);
     const requested = pdfFilename(filename || type.generateFilename(parsed));
     const names = new Set(attachments.map(({ filename }) => filename.toLowerCase()));
     let name = requested;
     for (let i = 1; names.has(name.toLowerCase()); i++) {
       name = requested.slice(0, -4) + "-" + i + ".pdf";
     }
-    return { attachmentOverride: [pdfAttachment(name, bytes), ...attachments] };
+    return { attachmentOverride: [pdfAttachment(name, bytes), ...attachments], generatedPdf: bytes };
   };
 }
 

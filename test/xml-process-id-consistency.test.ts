@@ -301,7 +301,7 @@ describe("JSON documents", () => {
       company: company(country),
       senderAddress: country === "BE" ? "0208:1234567894" : "0009:30326504500017",
       recipientAddress: "0208:0795374462",
-      documentId: "doc_process_check",
+      documentId: "doc_process_check", language: "en",
       isPlayground: false,
       recipientCapabilities: null,
     });

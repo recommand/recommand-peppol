@@ -34,11 +34,7 @@ export const invoiceResponseDocumentType: DocumentType<
   },
 
   render: (document, options, context) =>
-    renderInvoiceResponse(document, options, {
-      documentId: context.documentId,
-      type: "invoiceResponse",
-      documentTypeTitle: invoiceResponseDocumentType.translatableTitle,
-    }),
+    renderInvoiceResponse(document, options, { ...context, type: "invoiceResponse" }),
 
   generateFilename: () => "document",
 

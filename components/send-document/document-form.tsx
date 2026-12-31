@@ -19,9 +19,13 @@ import { rc } from "@recommand/lib/client";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
 import type { SendDocument as SendDocumentAPI } from "@peppol/api/send-document";
 import type { GenerateDocument } from "@peppol/api/generate-document";
+import { LanguageSelector, useTeamDocumentLanguage } from "./language-selector";
+import { languageOptionLabel } from "@core/lib/languages";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
+import { TemplateField } from "./template-field";
 import { ProfileSelector, type OutputChoice } from "./profile-selector";
 import { getDocumentProfilesFor, getDocumentProfile, isHybridProfile, type DocumentProfile } from "@peppol/utils/type-repository/document-profiles/catalogue";
-import { DocumentType } from "@peppol/utils/parsing/send-document";
+import { DocumentType, TEMPLATE_NOT_USED_WARNING } from "@peppol/utils/parsing/send-document";
 import { downloadFilename } from "@peppol/utils/attachment-filenames";
 import { InvoiceForm } from "./invoice-form";
 import { CreditNoteForm } from "./credit-note-form";
@@ -47,6 +51,7 @@ import {
   setDocumentField,
   toSendPayload,
   updateFormDocument,
+  updatePdfGeneration,
   type DocumentDraft,
   type Updater,
 } from "./document-updates";
@@ -195,11 +200,7 @@ export function DocumentForm({
       return;
     }
     lastAutoPdfFilenameRef.current = auto;
-    onFormChange((prev) =>
-      prev.pdfGeneration?.enabled
-        ? { ...prev, pdfGeneration: { enabled: true, filename: auto } }
-        : prev
-    );
+    onFormChange(updatePdfGeneration({ filename: auto }));
   }, [
     formData,
     formData.documentType,
@@ -357,14 +358,7 @@ export function DocumentForm({
   };
 
   const handlePdfFilenameChange = (filename: string) => {
-    const nextFilename = filename.trim().length > 0 ? filename : undefined;
-    onFormChange((prev) => ({
-      ...prev,
-      pdfGeneration: {
-        enabled: true,
-        ...(nextFilename ? { filename: nextFilename } : {}),
-      },
-    }));
+    onFormChange(updatePdfGeneration({ filename: filename.trim() ? filename : undefined }));
   };
 
   const [isValidating, setIsValidating] = useState(false);
@@ -524,6 +518,7 @@ export function DocumentForm({
     if (root === "email") return t`Delivery options`;
     if (root === "pdfGeneration") return t`Attachments`;
     if (root === "documentProfile") return t`Peppol profile`;
+    if (root === "language") return t`Document language`;
     if (root === "doctypeId") return t`Document type ID`;
     if (root === "processId") return t`Process ID`;
     if (root === "document") {
@@ -629,6 +624,11 @@ export function DocumentForm({
     }
   }, [billingType, availableProfiles, payload.recipient, payload.documentProfile, payload.email, downloadChoice]);
 
+  const layoutWarning = (warnings: string) =>
+    warnings.includes(TEMPLATE_NOT_USED_WARNING)
+      ? t`The Factur-X / ZUGFeRD PDF has the layout of the PDF you attached, not of your custom template.`
+      : t`The supplied PDF could not be used. The generated layout was used instead.`;
+
   const generateFile = async (choice: OutputChoice, download: boolean) => {
     if (!billingType || !selectedCompanyId) return false;
     const profile = choice && choice !== "pdf" ? getDocumentProfile(choice) : undefined;
@@ -640,6 +640,7 @@ export function DocumentForm({
         document: payload.document,
         recipient: payload.recipient,
         pdfGeneration: payload.pdfGeneration,
+        language: payload.language,
         ...(choice === "pdf" ? { format: "pdf" } : { documentProfile: profile?.id }),
       } as Extract<SendDocument, { documentType: typeof billingType }> & { format?: "pdf" },
     }, { headers: { Accept: pdf ? "application/pdf" : "application/xml" } });
@@ -650,9 +651,11 @@ export function DocumentForm({
     }
     if (!response.headers.get("content-type")?.startsWith(pdf ? "application/pdf" : "application/xml")) throw new Error();
     if (response.headers.get("X-Recommand-Warning")) {
-      const warning = t`The supplied PDF could not be used. The generated layout was used instead.`;
-      if (download && !window.confirm(warning + " " + t`Download the replacement?`)) return false;
-      if (!download) toast.warning(warning);
+      const header = response.headers.get("X-Recommand-Warning") ?? "";
+      const warning = layoutWarning(header);
+      const isReplaced = !header.includes(TEMPLATE_NOT_USED_WARNING);
+      if (download && isReplaced && !window.confirm(warning + " " + t`Download the replacement?`)) return false;
+      if (!download || !isReplaced) toast.warning(warning);
     }
     if (download) {
       const url = URL.createObjectURL(await response.blob());
@@ -792,7 +795,7 @@ export function DocumentForm({
           </div>
         );
         if (json.warnings?.length) {
-          toast.warning(t`The supplied PDF could not be used. The generated layout was used instead.`);
+          toast.warning(layoutWarning(json.warnings.join(" ")));
         }
         onSent(json.id ?? null);
       }
@@ -837,6 +840,8 @@ export function DocumentForm({
       pdfFilename={formData.pdfGeneration?.filename ?? ""}
       pdfFilenamePlaceholder={getAutoPdfFilename() ?? "document.pdf"}
       onPdfFilenameChange={handlePdfFilenameChange}
+      template={formData.pdfGeneration?.template}
+      onTemplateChange={(template) => onFormChange(updatePdfGeneration({ template }))}
     />
   );
 
@@ -847,6 +852,8 @@ export function DocumentForm({
       hasRecipient={!!formData.recipient?.trim()}
       onChange={handleEmailOptionsChange}
       suggestedEmail={selectedCustomer?.email}
+      language={formData.language}
+      onLanguageChange={(language) => onFormChange((prev) => ({ ...prev, language }))}
     />
   );
 
@@ -1100,6 +1107,8 @@ function AttachmentsSection({
   pdfFilename,
   pdfFilenamePlaceholder,
   onPdfFilenameChange,
+  template,
+  onTemplateChange,
 }: {
   attachments: Attachment[];
   onChange: (update: Updater<Attachment[]>) => void;
@@ -1108,6 +1117,8 @@ function AttachmentsSection({
   pdfFilename: string;
   pdfFilenamePlaceholder: string;
   onPdfFilenameChange: (filename: string) => void;
+  template: string | undefined;
+  onTemplateChange: (template: string | undefined) => void;
 }) {
   const { t } = useTranslation();
   const summary =
@@ -1153,6 +1164,7 @@ function AttachmentsSection({
           />
         </FormField>
       )}
+      {pdfEnabled && <TemplateField template={template} onChange={onTemplateChange} />}
       <AttachmentsEditor attachments={attachments} onChange={onChange} />
     </FormSection>
   );
@@ -1164,25 +1176,48 @@ function DeliverySection({
   hasRecipient,
   onChange,
   suggestedEmail,
+  language,
+  onLanguageChange,
 }: {
   emailProfiles: DocumentProfile[];
   email: Partial<SendDocument>["email"];
   hasRecipient: boolean;
   onChange: (email: SendDocument["email"]) => void;
   suggestedEmail: string | null | undefined;
+  language: DocumentLanguage | undefined;
+  onLanguageChange: (language: DocumentLanguage | undefined) => void;
 }) {
   const { t } = useTranslation();
-  const summary = !email
+  const teamLanguage = useTeamDocumentLanguage();
+  const languageError = useFieldError("language");
+  const usedLanguage = language ?? teamLanguage;
+  const delivery = !email
     ? t`Peppol`
     : !hasRecipient
       ? t`Email`
       : email.when === "always"
         ? t`Peppol and email`
         : t`Peppol, email if Peppol fails`;
-  const section = useSection(["email"], summary);
+  // Named in the language itself: the row has no room for both names.
+  const summary = `${delivery} · ${languageOptionLabel(usedLanguage, usedLanguage)}`;
+  const section = useSection(["language", "email"], summary);
 
   return (
     <FormSection collapsible title={t`Delivery options`} {...section}>
+      <FormField
+        label={t`Document language`}
+        htmlFor="document-language"
+        help={t`Used for the PDF and the default email. Text you enter is not translated.`}
+        error={languageError}
+        className="sm:max-w-[calc(50%-0.5rem)]"
+      >
+        <LanguageSelector
+          id="document-language"
+          describedBy="document-language-help"
+          value={language}
+          onChange={onLanguageChange}
+        />
+      </FormField>
       <EmailOptions
         value={email ?? undefined}
         onChange={onChange}

@@ -4,7 +4,8 @@ import { Tabs, TabsList, TabsTrigger } from "@core/components/ui/tabs";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { DocumentForm, type ApiResponse } from "../../../components/send-document/document-form";
-import { ApiPanel } from "../../../components/send-document/api-panel";
+import { ApiPanel, type DocumentPreview } from "../../../components/send-document/api-panel";
+import { parseSendErrors } from "../../../components/send-document/send-errors";
 import { hasUserInput, toSendPayload } from "../../../components/send-document/document-updates";
 import { DocumentType } from "@peppol/utils/parsing/send-document";
 import type { SendDocument } from "@peppol/utils/parsing/send-document";
@@ -77,7 +78,7 @@ function SendDocumentForm() {
   const kind = parseKind(searchParams.get("kind"));
   const [formData, setFormData] = useState<Partial<SendDocument>>(() => emptyForm(kind));
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
-  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [preview, setPreview] = useState<DocumentPreview | null>(null);
   const [lastResponse, setLastResponse] = useState<ApiResponse | null>(null);
   // Counts the documents sent from here, to start the form over after each.
   const [sentCount, setSentCount] = useState(0);
@@ -93,7 +94,7 @@ function SendDocumentForm() {
     if (formFor.teamId !== activeTeam?.id) setSelectedCompanyId("");
     setFormFor({ teamId: activeTeam?.id, kind });
     setFormData(emptyForm(kind));
-    setPreviewHtml(null);
+    setPreview(null);
     setLastResponse(null);
   }
 
@@ -120,7 +121,7 @@ function SendDocumentForm() {
 
   useEffect(() => {
     if (!selectedCompanyId || kind === "xml" || !canGenerate) {
-      setPreviewHtml(null);
+      setPreview(null);
       return;
     }
 
@@ -163,9 +164,14 @@ function SendDocumentForm() {
     })();
 
     if (!canPreview) {
-      setPreviewHtml(null);
+      setPreview(null);
       return;
     }
+
+    let isCurrent = true;
+    const show = (next: DocumentPreview | null) => {
+      if (isCurrent) setPreview(next);
+    };
 
     const handle = window.setTimeout(async () => {
       try {
@@ -176,18 +182,20 @@ function SendDocumentForm() {
           json: payload as SendDocument,
         });
 
-        if (!response.ok) {
-          setPreviewHtml(null);
+        if (response.ok) {
+          show({ html: await response.text(), isCustom: !!(payload.pdfGeneration?.enabled && payload.pdfGeneration.template) });
           return;
         }
-
-        setPreviewHtml(await response.text());
+        const { errors } = (await response.json()) as { errors: Record<string, string[]> };
+        const templateProblems = parseSendErrors(errors).fields["pdfGeneration.template"];
+        show(templateProblems ? { templateProblems } : null);
       } catch {
-        setPreviewHtml(null);
+        show(null);
       }
     }, 500);
 
     return () => {
+      isCurrent = false;
       window.clearTimeout(handle);
     };
   }, [client, payload, selectedCompanyId, kind, isSelfBilling, canGenerate]);
@@ -197,7 +205,7 @@ function SendDocumentForm() {
       formData={payload}
       companyId={selectedCompanyId}
       response={lastResponse}
-      previewHtml={previewHtml}
+      preview={preview}
       previewSupported={kind !== "xml"}
       canPreview={canGenerate}
       inline={inline}
@@ -238,7 +246,7 @@ function SendDocumentForm() {
           // Who may not see the documents stays here, with an empty form for the next one.
           if (!canReadDocuments) {
             setFormData(emptyForm(kind));
-            setPreviewHtml(null);
+            setPreview(null);
             setSentCount((count) => count + 1);
             return;
           }

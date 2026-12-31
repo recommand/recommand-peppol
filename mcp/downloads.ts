@@ -12,7 +12,7 @@ import { resolveDocumentAttachments } from "@peppol/data/offload/storage";
 import { requireDocumentAccess } from "@peppol/mcp/documents";
 import type { DocumentFileFormat } from "@peppol/utils/document-files";
 import { attachmentAt, attachmentFileDetails, documentFileFormats, invoicePdfAttachment } from "@peppol/utils/document-files";
-import { canRenderStoredDocument } from "@peppol/utils/document-renderer";
+import { canRenderStoredDocument } from "@peppol/utils/stored-document-renderer";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 
 // An attachment's own name and type are used instead
@@ -43,7 +43,7 @@ const findDocument = async (context: McpToolContext, documentId: string) => {
 };
 
 const requireRenderable = async (document: PublicTransmittedDocumentWithLabels, what: string) => {
-  if (!(await canRenderStoredDocument(document))) {
+  if (!canRenderStoredDocument(document)) {
     throw new McpToolError(
       `This document can't be rendered as ${what}: its type has no rendering or its contents couldn't be read. Download its \`xml\` or \`package\` instead.`,
       "not_renderable"
@@ -136,7 +136,7 @@ registerTool({
   // It changes nothing in the team, so a client may call it without asking; the link it hands out can be opened
   // anywhere without signing in, which is what openWorldHint says
   annotations: { openWorldHint: true, readOnlyHint: true },
-  description: `Get a link that downloads a document as a file, for the user to open. \`pdf\` is the invoice or credit note as a PDF: the one its sender attached (the one named or described as the invoice when there are several, else the first), or a rendering of the document when none is attached. The result's \`pdfSource\` says which (\`attachment\` or \`rendered\`), and for an attached one, \`pdfMatch\` says how it was picked: \`named\` (named or described as the invoice), \`only\` (the only PDF attached) or \`first\` (the first of several, none named as the invoice), so you can tell the user and offer the other attachments. \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF); and \`attachment\` is one of its attachments as its sender attached it, named by \`attachment\`. When the document has attachments, a \`pdf\` or \`attachment\` result lists them by \`index\` (the first ${LISTED_ATTACHMENTS}, with \`attachmentCount\` when there are more), so you can offer the user another attachment when the one you got isn't what they wanted. Give the user the \`url\`: it works for ${DOWNLOAD_LINK_LIFETIME_MS / 60_000} minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.`,
+  description: `Get a link that downloads a document as a file, for the user to open. \`pdf\` is the invoice or credit note as a PDF: the one its sender attached (the one named or described as the invoice when there are several, else the first), or a rendering of the document when none is attached. The result's \`pdfSource\` says which (\`attachment\` or \`rendered\`), and for an attached one, \`pdfMatch\` says how it was picked: \`generated\` (made from the document when it was sent), \`named\` (named or described as the invoice), \`only\` (the only PDF attached) or \`first\` (the first of several, none named as the invoice), so you can tell the user and offer the other attachments. \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a generated PDF); and \`attachment\` is one of its attachments as its sender attached it, named by \`attachment\`. When the document has attachments, a \`pdf\` or \`attachment\` result lists them by \`index\` (the first ${LISTED_ATTACHMENTS}, with \`attachmentCount\` when there are more), so you can offer the user another attachment when the one you got isn't what they wanted. Give the user the \`url\`: it works for ${DOWNLOAD_LINK_LIFETIME_MS / 60_000} minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.`,
   handler: async (context, { attachment, documentId, format }) => {
     if ((format === "attachment") !== (attachment !== undefined)) {
       throw new McpToolError("`attachment` names the attachment to download with the `attachment` format, and goes with no other format.", "invalid_input");

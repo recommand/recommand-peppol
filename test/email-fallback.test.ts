@@ -59,6 +59,7 @@ const document: EmailFallbackDocument = {
   emailRecipients: [],
   isPlayground: false,
   useTestNetwork: false,
+  language: "nl",
   request: { to: ["a@example.com", "b@example.com"], subject: "Invoice 1" },
 };
 
@@ -79,6 +80,7 @@ function fakeDependencies(options: {
 }) {
   let request: EmailFallbackRequest | null = options.document?.request ?? null;
   const sent: string[] = [];
+  const languages: string[] = [];
   const messages: { to: string; replyTo?: string; metadata: Record<string, string> }[] = [];
   const deliveries = new Map<string, EmailFallbackDelivery>(
     (options.existingDeliveries ?? []).map((delivery) => [delivery.id, delivery])
@@ -115,6 +117,7 @@ function fakeDependencies(options: {
         throw new Error(`Mailbox ${email.to} rejected the message`);
       }
       sent.push(email.to);
+      languages.push(email.language);
       messages.push({ to: email.to, replyTo: email.replyTo, metadata: email.metadata });
       return { messageId: `msg-${sent.length}` };
     },
@@ -159,7 +162,7 @@ function fakeDependencies(options: {
       audited.push(event);
     },
   };
-  return { deps, sent, messages, deliveries, finished, audited, request: () => request };
+  return { deps, sent, languages, messages, deliveries, finished, audited, request: () => request };
 }
 
 describe("sending the email fallback after a later failure", () => {
@@ -304,6 +307,14 @@ describe("sending the email fallback after a later failure", () => {
     await runEmailFallback("doc_1", deps);
 
     expect(messages.map((message) => message.replyTo)).toEqual(["billing@example.com", "billing@example.com"]);
+  });
+
+  it("writes in the language the document was sent in", async () => {
+    const { deps, languages } = fakeDependencies({ document });
+
+    await runEmailFallback("doc_1", deps);
+
+    expect(languages).toEqual(["nl", "nl"]);
   });
 
   it("sends once when two failure reports arrive at the same time", async () => {

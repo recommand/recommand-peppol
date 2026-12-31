@@ -15,6 +15,7 @@ import { prepareEmailAttachments, type EmailAttachmentOptions } from "@peppol/ut
 import type { PreparedDocument } from "@peppol/utils/pipelines/sending/types";
 import { SendingFailure } from "@peppol/utils/pipelines/sending/errors";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { ParsedDocument } from "@peppol/utils/document-filename";
 import type { StoredDocumentType } from "@peppol/utils/type-repository/document-types/types";
 
@@ -88,6 +89,7 @@ export function emailFallbackRequest(
     ...(options?.documentProfile && { documentProfile: options.documentProfile }),
     ...(options?.filename && { filename: options.filename }),
     ...(options?.generatedPdfAttached && { generatedPdfAttached: true }),
+    ...(options?.layoutFromTemplate && { layoutFromTemplate: true }),
     ...(prepared?.emailSource && { source: fallbackSource(prepared) }),
     ...(email.subject !== undefined ? { subject: email.subject } : {}),
     ...(email.htmlBody !== undefined ? { htmlBody: email.htmlBody } : {}),
@@ -107,6 +109,8 @@ export type EmailFallbackDocument = {
   emailRecipients: string[];
   isPlayground: boolean;
   useTestNetwork: boolean;
+  /** The language the document was sent in, whatever the team's is by now. */
+  language: DocumentLanguage;
   request: EmailFallbackRequest;
 };
 
@@ -147,6 +151,7 @@ export type EmailFallbackDependencies = {
     type: StoredDocumentType;
     parsedDocument: ParsedDocument | null;
     isPlayground: boolean;
+    language: DocumentLanguage;
     metadata: Record<string, string>;
   }): Promise<{ messageId: string | null }>;
   /** The addresses a playground team really mails documents to (see data/playground/email). */
@@ -236,6 +241,7 @@ export async function runEmailFallback(
           senderAddress: document.senderId,
           recipientAddress: document.receiverId,
           emailAddress: request.to[0],
+          language: document.language,
         }, request);
         attachmentOverride = prepared.attachmentOverride;
         structured = prepared.structured;
@@ -264,6 +270,7 @@ export async function runEmailFallback(
         type: document.type,
         parsedDocument: structured?.parsed ?? payload.parsed,
         isPlayground: document.isPlayground,
+        language: document.language,
         metadata,
       });
     const send = document.isPlayground

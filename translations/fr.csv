@@ -722,6 +722,7 @@ Docs · 30d,Docs · 30 j
 Document type not accepted,Type de document non accepté
 Documents in the last 30 days,Documents des 30 derniers jours
 Download PDF,Télécharger le PDF
+Download preview,Télécharger l'aperçu
 Download evidence ZIP,Télécharger le ZIP de preuves
 Download {0},Télécharger {0}
 Due date,Date d'échéance
@@ -1567,3 +1568,210 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Aucun libellé
 The company is not registered yet.,L'entreprise n'est pas encore enregistrée.
 View rule,Voir la règle
+Accepted,Accepté
+Account to pay changed,Changement de compte à payer
+Acknowledged,Réception confirmée
+Amount including VAT,Montant TTC
+Amount paid,Montant payé
+Amount payable,Montant à payer
+Approved,Approuvée
+BIC/Branch,BIC/agence
+Buyer,Acheteur
+Buyer's agent or representative,Agent ou représentant de l'acheteur
+Buyer's item number,Référence article de l'acheteur
+Cancellation,Annulation
+Cancelled,Annulée
+Category,Catégorie
+Clarifications,Précisions
+Collected amounts,Montants encaissés
+Company number,Numéro d’entreprise
+Completed,Complétée
+Conditionally accepted,Accepté sous conditions
+Contract reference,Référence du contrat
+Correction,Rectification
+Credit fully,Créditer en totalité
+Credit partially,Créditer partiellement
+Credit the amount,Créditer le montant
+Cross-border invoice,Facture transfrontalière
+Cross-border payment received,Paiement transfrontalier reçu
+Daily payments received,Paiements reçus par jour
+Daily sales,Ventes journalières
+Daily totals,Totaux journaliers
+Dear {0}\, you can find your credit note attached.,Bonjour {0}\, veuillez trouver votre avoir en pièce jointe.
+Dear {0}\, you can find your invoice attached.,Bonjour {0}\, veuillez trouver votre facture en pièce jointe.
+Dear {0}\, you can find your self billing credit note attached.,Bonjour {0}\, veuillez trouver votre avoir d'autofacturation en pièce jointe.
+Dear {0}\, you can find your self billing invoice attached.,Bonjour {0}\, veuillez trouver votre facture d'autofacturation en pièce jointe.
+Dear\, you can find your credit note attached.,Bonjour\, veuillez trouver votre avoir en pièce jointe.
+Dear\, you can find your document attached.,Bonjour\, veuillez trouver votre document en pièce jointe.
+Dear\, you can find your french invoicing cdar attached.,Bonjour\, veuillez trouver votre CDAR de facturation française en pièce jointe.
+Dear\, you can find your invoice attached.,Bonjour\, veuillez trouver votre facture en pièce jointe.
+Dear\, you can find your invoice response attached.,Bonjour\, veuillez trouver la réponse à votre facture en pièce jointe.
+Dear\, you can find your message level response attached.,Bonjour\, veuillez trouver votre réponse au niveau du message en pièce jointe.
+Dear\, you can find your self billing credit note attached.,Bonjour\, veuillez trouver votre avoir d'autofacturation en pièce jointe.
+Dear\, you can find your self billing invoice attached.,Bonjour\, veuillez trouver votre facture d'autofacturation en pièce jointe.
+Delivery details,Livraison
+Delivery issues,Problèmes de livraison
+Despatch reference,Référence d'expédition
+Direct payment requested,Demande de paiement direct
+Discount,Remise
+Endorsed,Visée
+Exemption,Exonération
+Factor,Affactureur
+Factored,Affacturée
+Factored (confidential),Affacturée (confidentiel)
+Filed with the French tax administration. Operations with businesses established outside France are reported rather than exchanged over the e-invoicing network.,Transmis à l'administration fiscale française. Les opérations avec des entreprises établies hors de France sont déclarées plutôt qu'échangées sur le réseau de facturation électronique.
+Filed with the French tax administration. VAT amounts are reported in EUR.,Transmis à l'administration fiscale française. Les montants de TVA sont déclarés en EUR.
+Finance incorrect,Données financières incorrectes
+French public invoicing portal (PPF),Portail public de facturation (PPF)
+In cash,Espèces
+In dispute,En litige
+In hand,Prise en charge
+In process,En cours de traitement
+Inadmissible,Irrecevable
+Invoice issue date,Date d'émission de la facture
+Invoicee,Facturé
+Invoicer,Facturant
+Invoicing framework,Cadre de facturation
+Issue a corrected invoice,Émettre une facture rectificative
+Issue a credit note for the full invoice,Émettre un avoir pour la totalité de la facture
+Issue a partial credit note,Émettre un avoir partiel
+Issue new invoice,Émettre une nouvelle facture
+Issued,Émise par la plateforme
+Issuer,Émetteur
+Item quality insufficient,Qualité des articles insuffisante
+Items incorrect,Articles incorrects
+Legal information incorrect,Informations légales incorrectes
+Lifecycle status rejected,Statut de cycle de vie rejeté
+Line total,Total ligne
+Made available,Mise à disposition
+Message Acknowledgement,Accusé de réception du message
+Message ID,ID du message
+Message date,Date du message
+No action required,Aucune action requise
+No issue,Aucun problème
+No longer factored,Non affacturée
+Not recognized,Non reconnu
+Paid,Payé
+Partially approved,Approuvée partiellement
+Partially paid,Partiellement payé
+Payee,Bénéficiaire
+Payer,Payeur
+Payment date,Date de paiement
+Payment information,Informations de paiement
+Payment received,Encaissée
+Payment sent,Paiement transmis
+Payment terms,Conditions de paiement
+Payment terms incorrect,Conditions de paiement incorrectes
+Payments received,Paiements reçus
+Platform or dematerialisation operator,Plateforme ou opérateur de dématérialisation
+Prices incorrect,Prix incorrects
+Processing,Traitement
+Provide information,Fournir des informations
+Provide the missing information,Fournir les informations manquantes
+Quantity incorrect,Quantité incorrecte
+Received by the platform,Reçue de la plateforme
+Received payment,Paiement reçu
+Receiver unknown,Destinataire inconnu
+Referenced invoice,Facture référencée
+Referenced lifecycle status,Statut de cycle de vie référencé
+References incorrect,Références incorrectes
+Refused,Refusée
+Rejected by the platform,Rejetée
+Repay the amount paid,Rembourser le montant payé
+Reported document,Document déclaré
+Reported for services using cash-basis VAT (TVA sur les encaissements).,Déclaré pour les services soumis à la TVA sur les encaissements.
+Requested action,Action demandée
+Response code,Code de réponse
+Role,Rôle
+Routing error,Erreur de routage
+Sales date,Date de vente
+Sales order reference,Référence de la commande client
+Seller,Vendeur
+Seller legal ID,Identifiant légal du vendeur
+Seller's agent,Agent du vendeur
+Seller's item number,Référence article du vendeur
+Status date,Date du statut
+Submission,Dépôt
+Submitted,Déposée
+Surcharge,Majoration
+Taxable amount,Base imposable
+Taxable goods,Biens taxables
+Taxable services,Services taxables
+The document this response refers to,Le document auquel se rapporte cette réponse
+Total (excl. VAT),Total HT
+Total (incl. VAT),Total TTC
+Total VAT,Total TVA
+Total excluding VAT,Total hors TVA
+Transactions,Transactions
+Transmission,Transmission
+Under query,En cours de vérification
+VAT amount,Montant de TVA
+VAT breakdown,Ventilation de la TVA
+VAT rate,Taux de TVA
+activity,activité
+articles,articles
+bag,sac
+box,boîte
+carton,carton
+centimetre,centimètre
+cubic metre,mètre cube
+day,jour
+dozen,douzaine
+each,pièce
+gigabyte,gigaoctet
+gram,gramme
+hectolitre,hectolitre
+hour,heure
+hundred,centaine
+job,mission
+kilogram,kilogramme
+kilometre,kilomètre
+kilowatt,kilowatt
+kilowatt hour,kilowattheure
+linear metre,mètre linéaire
+litre,litre
+lump sum,forfait
+megabyte,mégaoctet
+megawatt hour,mégawattheure
+metre,mètre
+millilitre,millilitre
+millimetre,millimètre
+minute,minute
+month,mois
+mutually defined,défini d'un commun accord
+package,emballage
+packet,paquet
+pair,paire
+pallet,palette
+parcel,colis
+percent,pour cent
+person,personne
+piece,pièce
+quarter,trimestre
+roll,rouleau
+second,seconde
+service unit,unité de service
+set,ensemble
+sheet,feuille
+square metre,mètre carré
+thousand,millier
+tonne,tonne
+unit,unité
+week,semaine
+working day,jour ouvré
+year,an
+Document language,Langue du document
+{0} (team default),{0} (langue de l'équipe)
+Used for the PDF and the default email. Text you enter is not translated.,Utilisée pour le PDF et l'e-mail par défaut. Le texte que vous saisissez n'est pas traduit.
+Custom template,Modèle personnalisé
+Used for this document only. If you attach a PDF\, a Factur-X / ZUGFeRD file uses the layout of that PDF.,Utilisé uniquement pour ce document. Si vous joignez un PDF\, un fichier Factur-X / ZUGFeRD reprend la mise en page de ce PDF.
+How to write a template,Créer un modèle
+Drop an HTML file here to use your own layout,Déposez un fichier HTML ici pour utiliser votre propre mise en page
+Replace,Remplacer
+Remove template,Supprimer le modèle
+Choose an HTML file.,Choisissez un fichier HTML.
+The template is empty.,Le modèle est vide.
+The template is larger than {0} characters.,Le modèle dépasse {0} caractères.
+The Factur-X / ZUGFeRD PDF has the layout of the PDF you attached\, not of your custom template.,Le PDF Factur-X / ZUGFeRD reprend la mise en page du PDF que vous avez joint\, et non celle de votre modèle personnalisé.
+The PDF can't be made with this template.,Le PDF ne peut pas être créé avec ce modèle.
+Your custom template\, without page breaks. Updates as you type.,Votre modèle personnalisé\, sans sauts de page. Se met à jour pendant la saisie.

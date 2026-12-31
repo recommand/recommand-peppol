@@ -11,6 +11,9 @@ import type {
   AuthenticatedTeamContext,
   AuthenticatedUserContext,
 } from "@core/lib/auth-middleware";
+import { documentRenderContext } from "@peppol/utils/document-render-context";
+import { resolveDocumentLanguage } from "@peppol/data/document-language";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import { getSendingCompanyIdentifier } from "@peppol/data/company-identifiers";
 import { getRecipientCapabilities, type RecipientCapabilities } from "@peppol/data/recipient-capabilities";
 import {
@@ -164,14 +167,14 @@ const pdfResponse = z.object({
 const routeDescription = describeRoute({
   operationId: "generate",
   description:
-    "Generate a document without delivery, storage or subscription usage. By default the recipient determines the XML format just as for send. Naming both doctypeId and processId skips discovery. This does not verify reachability. For a visual PDF or factur-x-en16931 omit those identifiers, and for fr-factur-x-en16931 omit doctypeId. Both Factur-X profiles use the first embedded PDF as the layout or render one, and fr-factur-x-en16931 returns the PDF that send would transmit over the French process. If the supplied layout is replaced, check X-Recommand-Warning or the JSON warnings. Returns JSON by default. Request application/pdf or application/xml explicitly for the corresponding file bytes.",
+    "Generate a document without delivery, storage or subscription usage. By default the recipient determines the XML format just as for send. Naming both doctypeId and processId skips discovery. This does not verify reachability. For a visual PDF or factur-x-en16931 omit those identifiers, and for fr-factur-x-en16931 omit doctypeId. Both Factur-X profiles use the first embedded PDF as the layout or render one, in your own `pdfGeneration.template` when you pass it, and fr-factur-x-en16931 returns the PDF that send would transmit over the French process. X-Recommand-Warning and the JSON warnings say when a supplied PDF was replaced, or was used instead of the template. Returns JSON by default. Request application/pdf or application/xml explicitly for the corresponding file bytes.",
   summary: "Generate Document",
   tags: ["Sending"],
   responses: {
     200: {
       description: "Generated document",
       headers: {
-        "X-Recommand-Warning": { schema: { type: "string" }, description: "A supplied layout was replaced." },
+        "X-Recommand-Warning": { schema: { type: "string" }, description: "A supplied PDF was replaced, or was used instead of the template." },
       },
       content: {
         "application/json": { schema: zodResolver(z.union([generateResponse, pdfResponse])) },
@@ -197,6 +200,7 @@ async function generatePdf(options: {
   documentId: string;
   isPlayground: boolean;
   recipientCapabilities: RecipientCapabilities | null;
+  language: DocumentLanguage;
 }) {
   const { input, documentId } = options;
   if (options.kind === "container") {
@@ -226,6 +230,7 @@ async function generatePdf(options: {
       type: input.documentType,
       parsed: hybridInvoiceSource(input, options.company),
       filename: input.pdfGeneration?.filename,
+      template: input.pdfGeneration?.template,
     });
     return { bytes: pdf, filename, xml: prepared.xml, warnings, network: undefined };
   }
@@ -241,7 +246,12 @@ async function generatePdf(options: {
     recipientAddress: null,
     wrapContainer: false,
   });
-  const bytes = await renderPdfBytes(documentId, type, prepared.parsed);
+  const bytes = await renderPdfBytes(
+    await documentRenderContext(documentId, options.language),
+    type,
+    prepared.parsed,
+    input.pdfGeneration?.template,
+  );
   const filename = pdfFilename(input.pdfGeneration?.filename || type.generateFilename(prepared.parsed));
   return { bytes, filename, xml: undefined, warnings: [], network: undefined };
 }
@@ -304,6 +314,7 @@ async function generateImplementation(c: GenerateContext) {
     const senderIdentifier = await getSendingCompanyIdentifier(company, recipientAddress);
     const senderAddress = `${senderIdentifier.scheme}:${senderIdentifier.identifier}`;
     const documentId = `draft_${ulid()}`;
+    const language = await resolveDocumentLanguage({ requested: input.language, teamId: team.id });
 
     // The same lookup the send endpoint does, so the document comes back written as
     // the format and process the recipient would have received it in rather than as
@@ -328,7 +339,7 @@ async function generateImplementation(c: GenerateContext) {
 
     if (wantsPdf) {
       const { bytes, filename, xml, warnings, network } = await generatePdf({
-        input, company, senderAddress, recipientAddress, documentId, isPlayground, recipientCapabilities,
+        input, company, senderAddress, recipientAddress, documentId, isPlayground, recipientCapabilities, language,
         kind: container ? "container" : selection.kind === "hybrid" ? "hybrid" : "visual",
       });
       c.header("Cache-Control", "no-store");
@@ -355,6 +366,7 @@ async function generateImplementation(c: GenerateContext) {
       senderAddress,
       recipientAddress,
       documentId,
+      language,
       wrapContainer: false,
       structuredEmailTo: codec && !recipientAddress ? [] : undefined,
       isPlayground,

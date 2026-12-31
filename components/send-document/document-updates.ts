@@ -127,6 +127,16 @@ export const releaseCompanyDetails = ({
   };
 };
 
+/** Changes the options of the generated PDF, and nothing once it's turned off. */
+export function updatePdfGeneration(
+  change: Partial<NonNullable<SendDocument["pdfGeneration"]>>
+): Updater<Partial<SendDocument>> {
+  return (prev) =>
+    prev.pdfGeneration?.enabled
+      ? { ...prev, pdfGeneration: { ...prev.pdfGeneration, ...change } }
+      : prev;
+}
+
 /** The request the form adds up to: what is sent, and what the API panel shows. */
 export function toSendPayload(form: Partial<SendDocument>): Partial<SendDocument> {
   return {
@@ -161,7 +171,7 @@ function isUserValue(draft: DocumentDraft, field: (typeof FILLED_FIELDS)[number]
  * the sending company and its account.
  */
 export function hasUserInput(form: Partial<SendDocument>, counterparty: "buyer" | "seller"): boolean {
-  if (hasText(form.recipient) || form.email || form.pdfGeneration?.enabled) return true;
+  if (hasText(form.recipient) || form.email || form.pdfGeneration?.enabled || form.language) return true;
   if (hasText(form.doctypeId) || hasText(form.processId)) return true;
   const document = form.document;
   if (typeof document === "string") return hasText(document);

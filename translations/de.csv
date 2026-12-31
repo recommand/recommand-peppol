@@ -722,6 +722,7 @@ Docs · 30d,Dok. · 30 T.
 Document type not accepted,Dokumenttyp nicht akzeptiert
 Documents in the last 30 days,Dokumente der letzten 30 Tage
 Download PDF,PDF herunterladen
+Download preview,Vorschau herunterladen
 Download evidence ZIP,Nachweis-ZIP herunterladen
 Download {0},{0} herunterladen
 Due date,Fälligkeitsdatum
@@ -1567,3 +1568,210 @@ Follows up on documents. Sees documents and companies\, labels documents and mar
 No labels,Keine Labels
 The company is not registered yet.,Das Unternehmen ist noch nicht registriert.
 View rule,Regel anzeigen
+Accepted,Angenommen
+Account to pay changed,Zahlungskonto geändert
+Acknowledged,Bestätigt
+Amount including VAT,Betrag inkl. USt.
+Amount paid,Gezahlter Betrag
+Amount payable,Zahlbetrag
+Approved,Genehmigt
+BIC/Branch,BIC/Filiale
+Buyer,Käufer
+Buyer's agent or representative,Vertreter oder Beauftragter des Käufers
+Buyer's item number,Artikelnummer des Käufers
+Cancellation,Stornierung
+Cancelled,Storniert
+Category,Kategorie
+Clarifications,Erläuterungen
+Collected amounts,Vereinnahmte Beträge
+Company number,Unternehmensnummer
+Completed,Vervollständigt
+Conditionally accepted,Unter Vorbehalt angenommen
+Contract reference,Vertragsreferenz
+Correction,Berichtigung
+Credit fully,Vollständig gutschreiben
+Credit partially,Teilweise gutschreiben
+Credit the amount,Betrag gutschreiben
+Cross-border invoice,Grenzüberschreitende Rechnung
+Cross-border payment received,Grenzüberschreitende Zahlung erhalten
+Daily payments received,Tägliche Zahlungseingänge
+Daily sales,Tagesumsätze
+Daily totals,Tagessummen
+Dear {0}\, you can find your credit note attached.,Guten Tag {0}\, im Anhang finden Sie Ihre Gutschrift.
+Dear {0}\, you can find your invoice attached.,Guten Tag {0}\, im Anhang finden Sie Ihre Rechnung.
+Dear {0}\, you can find your self billing credit note attached.,Guten Tag {0}\, im Anhang finden Sie Ihre Self-Billing-Gutschrift.
+Dear {0}\, you can find your self billing invoice attached.,Guten Tag {0}\, im Anhang finden Sie Ihre Self-Billing-Rechnung.
+Dear\, you can find your credit note attached.,Guten Tag\, im Anhang finden Sie Ihre Gutschrift.
+Dear\, you can find your document attached.,Guten Tag\, im Anhang finden Sie Ihr Dokument.
+Dear\, you can find your french invoicing cdar attached.,Guten Tag\, im Anhang finden Sie Ihre französische Rechnungs-CDAR.
+Dear\, you can find your invoice attached.,Guten Tag\, im Anhang finden Sie Ihre Rechnung.
+Dear\, you can find your invoice response attached.,Guten Tag\, im Anhang finden Sie Ihre Rechnungsantwort.
+Dear\, you can find your message level response attached.,Guten Tag\, im Anhang finden Sie Ihre Antwort auf Nachrichtenebene.
+Dear\, you can find your self billing credit note attached.,Guten Tag\, im Anhang finden Sie Ihre Self-Billing-Gutschrift.
+Dear\, you can find your self billing invoice attached.,Guten Tag\, im Anhang finden Sie Ihre Self-Billing-Rechnung.
+Delivery details,Lieferung
+Delivery issues,Lieferprobleme
+Despatch reference,Lieferavisreferenz
+Direct payment requested,Direktzahlung angefordert
+Discount,Rabatt
+Endorsed,Vorab geprüft
+Exemption,Befreiung
+Factor,Factor
+Factored,An Factor abgetreten
+Factored (confidential),An Factor abgetreten (vertraulich)
+Filed with the French tax administration. Operations with businesses established outside France are reported rather than exchanged over the e-invoicing network.,An die französische Steuerverwaltung übermittelt. Umsätze mit Unternehmen außerhalb Frankreichs werden gemeldet statt über das E-Rechnungsnetzwerk ausgetauscht.
+Filed with the French tax administration. VAT amounts are reported in EUR.,An die französische Steuerverwaltung übermittelt. Umsatzsteuerbeträge werden in EUR gemeldet.
+Finance incorrect,Finanzdaten falsch
+French public invoicing portal (PPF),Französisches öffentliches Rechnungsportal (PPF)
+In cash,Barzahlung
+In dispute,Strittig
+In hand,In Bearbeitung genommen
+In process,In Bearbeitung
+Inadmissible,Unzulässig
+Invoice issue date,Rechnungsdatum
+Invoicee,Rechnungsempfänger
+Invoicer,Rechnungssteller
+Invoicing framework,Abrechnungsrahmen
+Issue a corrected invoice,Eine korrigierte Rechnung ausstellen
+Issue a credit note for the full invoice,Eine Gutschrift über die gesamte Rechnung ausstellen
+Issue a partial credit note,Eine Teilgutschrift ausstellen
+Issue new invoice,Neue Rechnung ausstellen
+Issued,Ausgegeben
+Issuer,Aussteller
+Item quality insufficient,Artikelqualität unzureichend
+Items incorrect,Artikel falsch
+Legal information incorrect,Rechtliche Angaben falsch
+Lifecycle status rejected,Lebenszyklusstatus abgelehnt
+Line total,Positionssumme
+Made available,Bereitgestellt
+Message Acknowledgement,Empfangsbestätigung der Nachricht
+Message ID,Nachrichten-ID
+Message date,Nachrichtendatum
+No action required,Keine Maßnahme erforderlich
+No issue,Kein Problem
+No longer factored,Nicht mehr an Factor abgetreten
+Not recognized,Nicht erkannt
+Paid,Bezahlt
+Partially approved,Teilweise genehmigt
+Partially paid,Teilweise bezahlt
+Payee,Zahlungsempfänger
+Payer,Zahler
+Payment date,Zahlungsdatum
+Payment information,Zahlungsinformationen
+Payment received,Zahlung erhalten
+Payment sent,Zahlung gesendet
+Payment terms,Zahlungsbedingungen
+Payment terms incorrect,Zahlungsbedingungen falsch
+Payments received,Zahlungseingänge
+Platform or dematerialisation operator,Plattform oder Dematerialisierungsdienstleister
+Prices incorrect,Preise falsch
+Processing,Verarbeitung
+Provide information,Informationen bereitstellen
+Provide the missing information,Die fehlenden Informationen nachreichen
+Quantity incorrect,Menge falsch
+Received by the platform,Von der Plattform empfangen
+Received payment,Erhaltene Zahlung
+Receiver unknown,Empfänger unbekannt
+Referenced invoice,Referenzierte Rechnung
+Referenced lifecycle status,Referenzierter Lebenszyklusstatus
+References incorrect,Referenzen falsch
+Refused,Verweigert
+Rejected by the platform,Von der Plattform abgelehnt
+Repay the amount paid,Den gezahlten Betrag zurückzahlen
+Reported document,Gemeldetes Dokument
+Reported for services using cash-basis VAT (TVA sur les encaissements).,Gemeldet für Dienstleistungen mit Ist-Versteuerung (TVA sur les encaissements).
+Requested action,Angeforderte Maßnahme
+Response code,Antwortcode
+Role,Rolle
+Routing error,Routingfehler
+Sales date,Verkaufsdatum
+Sales order reference,Auftragsreferenz
+Seller,Verkäufer
+Seller legal ID,Rechtliche Kennung des Verkäufers
+Seller's agent,Beauftragter des Verkäufers
+Seller's item number,Artikelnummer des Verkäufers
+Status date,Statusdatum
+Submission,Einreichung
+Submitted,Eingereicht
+Surcharge,Zuschlag
+Taxable amount,Steuerpflichtiger Betrag
+Taxable goods,Steuerpflichtige Waren
+Taxable services,Steuerpflichtige Dienstleistungen
+The document this response refers to,Das Dokument\, auf das sich diese Antwort bezieht
+Total (excl. VAT),Gesamt (ohne USt.)
+Total (incl. VAT),Gesamt (inkl. USt.)
+Total VAT,USt. gesamt
+Total excluding VAT,Gesamt ohne USt.
+Transactions,Transaktionen
+Transmission,Übertragung
+Under query,In Klärung
+VAT amount,USt.-Betrag
+VAT breakdown,USt.-Aufschlüsselung
+VAT rate,USt.-Satz
+activity,Tätigkeit
+articles,Artikel
+bag,Beutel
+box,Schachtel
+carton,Karton
+centimetre,Zentimeter
+cubic metre,Kubikmeter
+day,Tag
+dozen,Dutzend
+each,Stück
+gigabyte,Gigabyte
+gram,Gramm
+hectolitre,Hektoliter
+hour,Stunde
+hundred,Hundert
+job,Auftrag
+kilogram,Kilogramm
+kilometre,Kilometer
+kilowatt,Kilowatt
+kilowatt hour,Kilowattstunde
+linear metre,laufender Meter
+litre,Liter
+lump sum,Pauschale
+megabyte,Megabyte
+megawatt hour,Megawattstunde
+metre,Meter
+millilitre,Milliliter
+millimetre,Millimeter
+minute,Minute
+month,Monat
+mutually defined,gegenseitig vereinbart
+package,Packung
+packet,Päckchen
+pair,Paar
+pallet,Palette
+parcel,Paket
+percent,Prozent
+person,Person
+piece,Stück
+quarter,Quartal
+roll,Rolle
+second,Sekunde
+service unit,Serviceeinheit
+set,Satz
+sheet,Blatt
+square metre,Quadratmeter
+thousand,Tausend
+tonne,Tonne
+unit,Einheit
+week,Woche
+working day,Arbeitstag
+year,Jahr
+Document language,Dokumentsprache
+{0} (team default),{0} (Teamstandard)
+Used for the PDF and the default email. Text you enter is not translated.,Wird für das PDF und die Standard-E-Mail verwendet. Von Ihnen eingegebener Text wird nicht übersetzt.
+Custom template,Eigene Vorlage
+Used for this document only. If you attach a PDF\, a Factur-X / ZUGFeRD file uses the layout of that PDF.,Wird nur für dieses Dokument verwendet. Wenn Sie ein PDF anhängen\, übernimmt eine Factur-X-/ZUGFeRD-Datei das Layout dieses PDFs.
+How to write a template,Vorlage erstellen
+Drop an HTML file here to use your own layout,HTML-Datei hier ablegen\, um Ihr eigenes Layout zu verwenden
+Replace,Ersetzen
+Remove template,Vorlage entfernen
+Choose an HTML file.,Wählen Sie eine HTML-Datei aus.
+The template is empty.,Die Vorlage ist leer.
+The template is larger than {0} characters.,Die Vorlage ist größer als {0} Zeichen.
+The Factur-X / ZUGFeRD PDF has the layout of the PDF you attached\, not of your custom template.,Das Factur-X-/ZUGFeRD-PDF hat das Layout des von Ihnen angehängten PDFs\, nicht das Ihrer eigenen Vorlage.
+The PDF can't be made with this template.,Das PDF kann mit dieser Vorlage nicht erstellt werden.
+Your custom template\, without page breaks. Updates as you type.,Ihre eigene Vorlage\, ohne Seitenumbrüche. Wird während der Eingabe aktualisiert.

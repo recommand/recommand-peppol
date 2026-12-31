@@ -1,103 +1,55 @@
-export const INVOICE_RESPONSE_TEMPLATE = `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charSet="utf-8" />
-    <title>{{documentTypeLabel}} {{responseId}}</title>
-    <style>
-      /* Tailwind preflight is injected by the Tailwind PDF generator */
-      body { margin: 0; padding: 0; }
-    </style>
-  </head>
-  <body class="bg-slate-100 text-slate-900">
-    <div class="max-w-3xl mx-auto my-8 bg-white shadow-sm rounded-lg overflow-hidden">
-      <div class="px-8 pt-8 pb-4 border-b border-slate-200">
-        <p class="text-xs font-semibold tracking-wide uppercase text-slate-500">
-          {{documentTypeLabel}}
-        </p>
-        <h1 class="mt-1 text-2xl font-semibold tracking-tight">
-          {{responseId}}
-        </h1>
-        <p class="mt-2 text-xs text-slate-500 space-x-2">
-          <span>Issue date: {{issueDate}}{{#issueTime}} {{issueTime}}{{/issueTime}}</span>
-        </p>
-      </div>
+import { COLUMNS, documentPage, heading, messageHeader, section, status, STATUS_COLORS } from "@peppol/templates/document-page";
 
-      <div class="px-8 py-6 space-y-6">
-        <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Status</p>
-          <div class="flex items-center gap-3">
-            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium
-              {{#isPositive}}bg-green-100 text-green-800{{/isPositive}}
-              {{#isNegative}}bg-red-100 text-red-800{{/isNegative}}
-              {{#isPending}}bg-amber-100 text-amber-800{{/isPending}}
-              {{#isNeutral}}bg-blue-100 text-blue-800{{/isNeutral}}">
-              {{responseCode}}
-            </span>
-            <span class="text-sm text-slate-700">{{responseCodeLabel}}</span>
-          </div>
-          {{#effectiveDate}}
-          <p class="text-xs text-slate-500 mt-2">Status date: {{effectiveDate}}</p>
-          {{/effectiveDate}}
+export const INVOICE_RESPONSE_TEMPLATE = documentPage({
+  title: "{{documentTypeLabel}} {{responseId}}",
+  body: `${messageHeader({ date: "{{issueDate}}{{#issueTime}} {{issueTime}}{{/issueTime}}" })}${section(`
+      ${heading("{{labels.status}}")}${status({
+        colors: {
+          isPositive: STATUS_COLORS.positive,
+          isNegative: STATUS_COLORS.negative,
+          isPending: STATUS_COLORS.warning,
+          isNeutral: STATUS_COLORS.neutral,
+        },
+        label: "{{responseCodeLabel}}",
+        code: "{{responseCode}}",
+      })}
+      {{#effectiveDate}}<p class="mt-1.5"><span class="text-neutral-600">{{labels.statusDate}}</span> {{effectiveDate}}</p>{{/effectiveDate}}`)}${section(`
+      ${heading("{{referenceLabel}}")}
+      <p class="break-all">{{referenceId}}</p>
+      {{#referenceIssueDate}}<p><span class="text-neutral-600">{{labels.issueDate}}</span> {{referenceIssueDate}}</p>{{/referenceIssueDate}}`)}
+    {{#hasClarifications}}${section(`
+      ${heading("{{labels.clarifications}}")}
+      <div class="space-y-3">
+        {{#clarifications}}
+        <div class="break-inside-avoid">
+          <p>
+            {{#typeLabel}}<span class="text-neutral-600">{{typeLabel}}</span>{{/typeLabel}}
+            {{codeLabel}}
+            {{#code}}<span class="text-neutral-600">{{code}}</span>{{/code}}
+          </p>
+          {{#description}}<p>{{description}}</p>{{/description}}
+          {{#conditions}}
+          <p class="text-[11px] text-neutral-600">{{attributeId}}{{#description}}: {{description}}{{/description}}</p>
+          {{/conditions}}
         </div>
-
+        {{/clarifications}}
+      </div>`)}
+    {{/hasClarifications}}
+    {{#note}}${section(`
+      ${heading("{{labels.note}}")}
+      <p class="max-w-[34rem] whitespace-pre-line break-words">{{note}}</p>`)}
+    {{/note}}${section(`
+      <div class="${COLUMNS} gap-y-5">
+        {{#parties}}
         <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{referenceLabel}}</p>
-          <p class="text-sm text-slate-700 font-mono break-all">{{referenceId}}</p>
-          {{#referenceIssueDate}}
-          <p class="text-xs text-slate-500 mt-1">Issue date: {{referenceIssueDate}}</p>
-          {{/referenceIssueDate}}
-        </div>
-
-        {{#hasClarifications}}
-        <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Clarifications</p>
-          <div class="space-y-3">
-            {{#clarifications}}
-            <div class="border border-slate-200 rounded-md px-4 py-3">
-              <p class="text-sm text-slate-900">
-                {{#typeLabel}}<span class="text-xs font-semibold uppercase text-slate-500 mr-2">{{typeLabel}}</span>{{/typeLabel}}
-                {{#code}}<span class="font-mono mr-2">{{code}}</span>{{/code}}
-                {{codeLabel}}
-              </p>
-              {{#description}}
-              <p class="text-sm text-slate-700 mt-1">{{description}}</p>
-              {{/description}}
-              {{#conditions}}
-              <p class="text-xs text-slate-500 mt-1">
-                <span class="font-mono">{{attributeId}}</span>{{#description}}: {{description}}{{/description}}
-              </p>
-              {{/conditions}}
-            </div>
-            {{/clarifications}}
+          <p class="text-[11px] text-neutral-600">{{label}}</p>
+          <p class="text-[15px] font-bold leading-snug break-words">{{name}}</p>
+          <div class="mt-1 text-[11px] text-neutral-600 break-words">
+            {{#electronicAddress}}<p>{{electronicAddress}}</p>{{/electronicAddress}}
+            {{#partyIdentifier}}<p>{{partyIdentifier}}</p>{{/partyIdentifier}}
+            {{#contact}}<p>{{contact}}</p>{{/contact}}
           </div>
         </div>
-        {{/hasClarifications}}
-
-        {{#note}}
-        <div>
-          <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">Note</p>
-          <p class="text-sm text-slate-700 whitespace-pre-line">{{note}}</p>
-        </div>
-        {{/note}}
-
-        <div class="grid grid-cols-2 gap-6">
-          {{#parties}}
-          <div>
-            <p class="text-xs font-semibold tracking-wide uppercase text-slate-500 mb-2">{{label}}</p>
-            <p class="text-sm text-slate-900">{{name}}</p>
-            {{#electronicAddress}}
-            <p class="text-xs text-slate-500 font-mono break-all">{{electronicAddress}}</p>
-            {{/electronicAddress}}
-            {{#partyIdentifier}}
-            <p class="text-xs text-slate-500 font-mono break-all">{{partyIdentifier}}</p>
-            {{/partyIdentifier}}
-            {{#contact}}
-            <p class="text-xs text-slate-500 mt-1">{{contact}}</p>
-            {{/contact}}
-          </div>
-          {{/parties}}
-        </div>
-      </div>
-    </div>
-  </body>
-</html>`;
+        {{/parties}}
+      </div>`)}`,
+});

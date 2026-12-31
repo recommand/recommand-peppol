@@ -318,7 +318,7 @@ describe("a JSON document", () => {
       company,
       senderAddress: "0208:1234567894",
       recipientAddress: "0208:0795374462",
-      documentId: "doc_json",
+      documentId: "doc_json", language: "en",
     });
 
     expect(prepared.docTypeId).toBe(ublInvoiceDocType(BIS3));

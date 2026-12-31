@@ -259,7 +259,7 @@ exports[`the MCP tools stay as models know them 1`] = `
       "openWorldHint": true,
       "readOnlyHint": true,
     },
-    "description": "Get a link that downloads a document as a file, for the user to open. \`pdf\` is the invoice or credit note as a PDF: the one its sender attached (the one named or described as the invoice when there are several, else the first), or a rendering of the document when none is attached. The result's \`pdfSource\` says which (\`attachment\` or \`rendered\`), and for an attached one, \`pdfMatch\` says how it was picked: \`named\` (named or described as the invoice), \`only\` (the only PDF attached) or \`first\` (the first of several, none named as the invoice), so you can tell the user and offer the other attachments. \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a rendered PDF); and \`attachment\` is one of its attachments as its sender attached it, named by \`attachment\`. When the document has attachments, a \`pdf\` or \`attachment\` result lists them by \`index\` (the first 20, with \`attachmentCount\` when there are more), so you can offer the user another attachment when the one you got isn't what they wanted. Give the user the \`url\`: it works for 15 minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.",
+    "description": "Get a link that downloads a document as a file, for the user to open. \`pdf\` is the invoice or credit note as a PDF: the one its sender attached (the one named or described as the invoice when there are several, else the first), or a rendering of the document when none is attached. The result's \`pdfSource\` says which (\`attachment\` or \`rendered\`), and for an attached one, \`pdfMatch\` says how it was picked: \`generated\` (made from the document when it was sent), \`named\` (named or described as the invoice), \`only\` (the only PDF attached) or \`first\` (the first of several, none named as the invoice), so you can tell the user and offer the other attachments. \`xml\` is the UBL as it went over the Peppol network; \`json\` is its metadata and parsed contents; \`package\` is a zip of everything stored for it (JSON, XML, original attachments and a generated PDF); and \`attachment\` is one of its attachments as its sender attached it, named by \`attachment\`. When the document has attachments, a \`pdf\` or \`attachment\` result lists them by \`index\` (the first 20, with \`attachmentCount\` when there are more), so you can offer the user another attachment when the one you got isn't what they wanted. Give the user the \`url\`: it works for 15 minutes, without signing in, for anyone who has it. Use get_document to read the document yourself.",
     "inputSchema": {
       "properties": {
         "attachment": {
@@ -462,23 +462,15 @@ exports[`the MCP tools stay as models know them 1`] = `
     "description": "Check a document before sending it, without sending it: it's written, routed to the recipient and validated the way a send would. Call describe_document first for the fields \`document\` takes. Returns a summary to show the user, and a \`handle\` that send_document sends exactly this document with, for 15 minutes. Ask the user to approve the summary before calling send_document.",
     "inputSchema": {
       "$defs": {
-        "PDFGeneration": {
-          "description": "Optionally generate a PDF of the document and include it as an embedded attachment (also included in email attachments when email sending is enabled). Not supported for message level responses, French Invoicing CDAR messages, or raw XML documents.",
-          "properties": {
-            "enabled": {
-              "default": false,
-              "description": "Whether to generate a PDF of the document and include it as an embedded attachment.",
-              "type": "boolean",
-            },
-            "filename": {
-              "description": "Optional filename to use for the generated PDF attachment. Defaults to a filename derived from the document number (e.g. invoice-001.pdf).",
-              "examples": [
-                "INV-2024-001.pdf",
-              ],
-              "type": "string",
-            },
-          },
-          "type": "object",
+        "DocumentLanguage": {
+          "description": "A language documents can be rendered in, as an ISO 639-1 code.",
+          "enum": [
+            "en",
+            "nl",
+            "fr",
+            "de",
+          ],
+          "type": "string",
         },
       },
       "properties": {
@@ -558,8 +550,33 @@ exports[`the MCP tools stay as models know them 1`] = `
           ],
           "type": "object",
         },
+        "language": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/DocumentLanguage",
+            },
+          ],
+          "description": "The language of the generated PDF and of the default email subject and body: \`en\`, \`nl\`, \`fr\` or \`de\`. It covers the labels, code names, dates and amounts. The text you provide, such as line descriptions and notes, and the XML are not translated. Defaults to the team's language, and is kept with a sent document.",
+          "examples": [
+            "nl",
+          ],
+        },
         "pdfGeneration": {
-          "$ref": "#/$defs/PDFGeneration",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Whether to generate a PDF of the document and include it as an embedded attachment.",
+              "type": "boolean",
+            },
+            "filename": {
+              "description": "Optional filename to use for the generated PDF attachment. Defaults to a filename derived from the document number (e.g. invoice-001.pdf).",
+              "examples": [
+                "INV-2024-001.pdf",
+              ],
+              "type": "string",
+            },
+          },
+          "type": "object",
         },
         "processId": {
           "description": "The Peppol process identifier. Leave it out to use the one the document type and recipient call for.",

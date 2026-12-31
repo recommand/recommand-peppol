@@ -9,6 +9,7 @@ import { describeRoute } from "hono-openapi";
 import { describeErrorResponse } from "@core/lib/api-docs";
 import { getTransmittedDocument } from "@peppol/data/transmitted-documents";
 import { type CompanyAccessContext, requireDocumentAccess, requireIntegrationSupportedTeamAccess, requirePermission, documentCompany } from "@peppol/utils/auth-middleware";
+import { renderLanguageSchema } from "./shared";
 import { documentPdfDownload } from "@peppol/utils/document-files";
 
 const server = new Server();
@@ -56,7 +57,11 @@ const downloadPdfParamSchema = z.object({
     documentId: z.string(),
 });
 
-type DownloadPdfContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { param: z.input<typeof downloadPdfParamSchema> }, out: { param: z.infer<typeof downloadPdfParamSchema> } }>;
+const downloadPdfQuerySchema = z.object({
+    language: renderLanguageSchema,
+});
+
+type DownloadPdfContext = Context<AuthenticatedUserContext & AuthenticatedTeamContext & CompanyAccessContext, string, { in: { param: z.input<typeof downloadPdfParamSchema>, query: z.input<typeof downloadPdfQuerySchema> }, out: { param: z.infer<typeof downloadPdfParamSchema>, query: z.infer<typeof downloadPdfQuerySchema> } }>;
 
 // Answers a request whose client has gone, as the proxy in front logs it. Nobody receives it.
 const CLIENT_CLOSED_REQUEST = 499 as UnofficialStatusCode;
@@ -72,19 +77,21 @@ const _downloadPdf = server.get(
     requirePermission("exchange.documents.read", { company: documentCompany }),
     downloadPdfRouteDescription,
     zodValidator("param", downloadPdfParamSchema),
+    zodValidator("query", downloadPdfQuerySchema),
     async (c: DownloadPdfContext) => {
         // Aborts when the client disconnects, so a PDF nobody waits for anymore isn't rendered
         const signal = c.req.raw.signal;
         try {
             signal.throwIfAborted();
             const { documentId } = c.req.valid("param");
+            const { language } = c.req.valid("query");
             const document = await getTransmittedDocument(c.var.team.id, documentId);
 
             if (!document) {
                 return c.json(actionFailure("Document not found"), 404);
             }
 
-            const file = await documentPdfDownload(document, { signal });
+            const file = await documentPdfDownload(document, { language, signal });
             if (!file) {
                 return c.json(actionFailure("This document has no PDF attached, and its type can't be rendered as one"), 422);
             }

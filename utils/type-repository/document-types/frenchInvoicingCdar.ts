@@ -67,11 +67,7 @@ export const frenchInvoicingCdarDocumentType: DocumentType<
   },
 
   render: (document, options, context) =>
-    renderFranceCdar(document, options, {
-      documentId: context.documentId,
-      type: "frenchInvoicingCdar",
-      documentTypeTitle: frenchInvoicingCdarDocumentType.translatableTitle,
-    }),
+    renderFranceCdar(document, options, { ...context, type: "frenchInvoicingCdar" }),
 
   generateFilename: (document) =>
     "invoiceId" in document

@@ -1309,6 +1309,7 @@ function DocumentsPage() {
         try {
           const response = await client[":teamId"]["documents"][":documentId"]["downloadPdf"].$get({
             param: { teamId: activeTeam.id, documentId },
+            query: {},
           });
           await downloadResponseBlob(response, `${documentId}.pdf`);
         } catch (error) {

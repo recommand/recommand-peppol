@@ -1,3 +1,4 @@
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import JSZip from "jszip";
 import {
   hydrateDocumentParsedAttachments,
@@ -10,11 +11,11 @@ import {
 } from "@peppol/data/offload/storage";
 import type { PublicTransmittedDocumentWithLabels } from "@peppol/data/transmitted-documents";
 import { createAttachmentFilenameAllocator, extensionForMimeCode, sanitizeAttachmentFilename } from "@peppol/utils/attachment-filenames";
-import { canRenderStoredDocument, renderDocumentPdf } from "@peppol/utils/document-renderer";
+import { canRenderStoredDocument, renderDocumentPdf } from "@peppol/utils/stored-document-renderer";
+import { addDocumentAttachments, type PdfGenerationMode } from "@peppol/utils/document-archive-files";
+import { generatedPdfAttachment } from "@peppol/utils/generated-pdf";
 import type { Attachment } from "@peppol/utils/parsing/invoice/schemas";
 import { getDocumentType } from "@peppol/utils/type-repository/document-types";
-
-export type PdfGenerationMode = "always" | "never" | "when_no_pdf_attachment";
 
 /** A document's metadata and parsed contents, with its attachments, as `document.json` holds them: without the XML or where its payloads are stored. */
 const documentMetadata = (document: PublicTransmittedDocumentWithLabels, parsed: unknown) => {
@@ -33,15 +34,15 @@ const documentMetadata = (document: PublicTransmittedDocumentWithLabels, parsed:
 
 /**
  * Everything stored for a document as a zip: `document.json`, `document.xml` as it went over the network,
- * the original payload when there is one, each binary attachment, and a rendered `auto-generated.pdf` as
- * `generatePdf` asks.
+ * the original payload when there is one, each binary attachment, and an `auto-generated.pdf` as
+ * `generatePdf` asks (see `addDocumentAttachments`).
  *
  * When `signal` aborts, for example because the client that asked for the package has gone, the build stops
  * at its next step and rejects with the signal's reason, rather than finishing a zip nobody receives.
  */
 export async function buildDocumentPackage(
   document: PublicTransmittedDocumentWithLabels,
-  { generatePdf, signal }: { generatePdf: PdfGenerationMode; signal?: AbortSignal }
+  { generatePdf, language, signal }: { generatePdf: PdfGenerationMode; language?: DocumentLanguage; signal?: AbortSignal }
 ): Promise<Uint8Array<ArrayBuffer>> {
   signal?.throwIfAborted();
   const zip = new JSZip();
@@ -62,35 +63,11 @@ export async function buildDocumentPackage(
     zip.file(originalPayloadFilename(document.originalPayloadContainerFormat), originalPayload);
   }
 
-  let hasPdfAttachment = false;
-  if (attachments) {
-    const attachmentFilename = createAttachmentFilenameAllocator([
-      "document.json",
-      "document.xml",
-      originalPayloadFilename(document.originalPayloadContainerFormat),
-      "auto-generated.pdf",
-    ]);
-    for (const attachment of attachments) {
-      const base64 = attachment.embeddedDocument;
-      const mimeCode = attachment.mimeCode;
-
-      if (base64 && mimeCode) {
-        zip.file(attachmentFilename(attachment), Buffer.from(base64, "base64"));
-        if (mimeCode === "application/pdf") {
-          hasPdfAttachment = true;
-        }
-      }
-    }
-  }
-
-  if (generatePdf === "always" || (generatePdf === "when_no_pdf_attachment" && !hasPdfAttachment)) {
-    try {
-      zip.file("auto-generated.pdf", await renderDocumentPdf(document));
-    } catch (error) {
-      // The rest of the package is still of use without it
-      console.error("Failed to generate PDF for document package:", error);
-    }
-  }
+  await addDocumentAttachments(zip, document, attachments, {
+    generatePdf,
+    language,
+    reservedNames: ["document.json", "document.xml", originalPayloadFilename(document.originalPayloadContainerFormat)],
+  });
 
   signal?.throwIfAborted();
   return new Uint8Array(await zip.generateAsync({ type: "nodebuffer" }));
@@ -156,14 +133,15 @@ const invoiceMatch = (text: string, number: string | null): "contains" | "exact"
 
 const onlyOne = (matches: IndexedAttachment[]) => (matches.length === 1 ? matches[0] : undefined);
 
-/** How the attached PDF was picked: named or described as the invoice, the only PDF attached, or the first of several. */
-export type PdfMatch = "first" | "named" | "only";
+/** How the attached PDF was picked: generated from the document when it was sent, named or described as the invoice, the only PDF attached, or the first of several. */
+export type PdfMatch = "first" | "generated" | "named" | "only";
 
 export type InvoicePdfAttachment = IndexedAttachment & { match: PdfMatch };
 
 /**
  * The attached PDF to serve as the invoice or credit note: the sender's own PDF is the invoice as it was
- * issued, so one is served whenever there is one. In this order: the first PDF whose description or file
+ * issued, so one is served whenever there is one. In this order: the PDF we generated when the document was
+ * sent; the first PDF whose description or file
  * name calls it the invoice exactly, or whose file name is the document number, or the only one whose
  * reference ID is, since some senders give every attachment the document number as its ID; the only PDF
  * whose description or file name holds the word for it among others, since annexes are described that way
@@ -173,9 +151,14 @@ export type InvoicePdfAttachment = IndexedAttachment & { match: PdfMatch };
  * attached, and the PDF is rendered from the document's data instead.
  */
 export const invoicePdfAttachment = (
-  document: Pick<PublicTransmittedDocumentWithLabels, "parsed" | "type">,
+  document: Pick<PublicTransmittedDocumentWithLabels, "generatedPdfAttachment" | "language" | "parsed" | "type">,
   attachments: Attachment[]
 ): InvoicePdfAttachment | null => {
+  const generated = generatedPdfAttachment(document, attachments);
+  if (generated) {
+    return { ...generated, match: "generated" };
+  }
+
   const pdfs = attachments.map((attachment, index) => ({ attachment, index })).filter(({ attachment }) => isPdf(attachment));
   if (pdfs.length === 0) {
     return null;
@@ -237,19 +220,24 @@ export const documentDownloadName = (document: Pick<PublicTransmittedDocumentWit
 };
 
 /**
- * A document's PDF as one file to download: the PDF its sender attached; when the sender attached several,
+ * A document's PDF as one file to download: the PDF generated when it was sent, or a new rendering when that
+ * one isn't in the `language` asked for; else the PDF its sender attached; when the sender attached several,
  * all of them in a zip, as none of them is certain to be the invoice; and when none is attached, a rendering
  * of the document. Null when no PDF is attached and the document's type has no rendering or its contents
  * couldn't be read. The file is named by `documentDownloadName`.
  */
 export async function documentPdfDownload(
   document: PublicTransmittedDocumentWithLabels,
-  { signal }: { signal?: AbortSignal } = {}
+  { language, signal }: { language?: DocumentLanguage; signal?: AbortSignal } = {}
 ): Promise<DocumentFile | null> {
   signal?.throwIfAborted();
   const name = documentDownloadName(document);
-  const pdfs = (await resolveDocumentAttachments(document, { signal })).filter(isPdf);
+  const attachments = await resolveDocumentAttachments(document, { signal });
   signal?.throwIfAborted();
+  const generated = generatedPdfAttachment(document, attachments);
+  const pdfs = generated
+    ? [generatedPdfAttachment(document, attachments, language)?.attachment].filter((pdf) => pdf !== undefined)
+    : attachments.filter(isPdf);
 
   if (pdfs.length === 1) {
     return {
@@ -273,13 +261,13 @@ export async function documentPdfDownload(
     };
   }
 
-  if (!(await canRenderStoredDocument(document))) {
+  if (!canRenderStoredDocument(document)) {
     return null;
   }
   signal?.throwIfAborted();
 
   return {
-    body: new Uint8Array(await renderDocumentPdf(document)),
+    body: new Uint8Array(await renderDocumentPdf(document, { language })),
     contentType: "application/pdf",
     filename: `${name}.pdf`,
   };

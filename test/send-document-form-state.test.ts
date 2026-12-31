@@ -68,6 +68,11 @@ describe('hasUserInput', () => {
     ).toBe(true);
   });
 
+  it('counts a chosen document language', () => {
+    expect(hasUserInput({ ...defaults, language: 'fr' }, 'buyer')).toBe(true);
+    expect(hasUserInput({ ...defaults, language: undefined }, 'buyer')).toBe(false);
+  });
+
   it('counts a changed number, date or payment means', () => {
     expect(hasUserInput(edit('invoiceNumber', 'INV-9'), 'buyer')).toBe(true);
     expect(hasUserInput(edit('issueDate', '2026-12-01'), 'buyer')).toBe(true);

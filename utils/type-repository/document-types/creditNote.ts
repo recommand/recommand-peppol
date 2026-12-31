@@ -50,11 +50,7 @@ export const creditNoteDocumentType: DocumentType<
   },
 
   render: (document, options, context) =>
-    renderBillingDocument(document, options, {
-      documentId: context.documentId,
-      type: "creditNote",
-      documentTypeTitle: creditNoteDocumentType.translatableTitle,
-    }),
+    renderBillingDocument(document, options, { ...context, type: "creditNote" }),
 
   generateFilename: (document) => `credit-note-${document.creditNoteNumber}`,
 

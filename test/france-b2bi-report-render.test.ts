@@ -1,3 +1,4 @@
+import { fallbackT } from "@core/lib/translations";
 import { describe, expect, it } from "bun:test";
 import {
   buildFranceB2BiReportTemplateData,
@@ -29,8 +30,8 @@ function templateDataFor(document: PublicTransmittedDocument) {
   return buildFranceB2BiReportTemplateData(document.parsed as FrenchB2BiReport, {
     documentId: document.id,
     type: document.type,
-    documentTypeTitle:
-      getDocumentType(document.type)?.translatableTitle ?? "Document",
+    language: "en",
+    t: fallbackT,
   });
 }
 
@@ -90,27 +91,27 @@ describe("French cross-border report rendering", () => {
       reference: "acme-inv-2026-000431",
       reportTypeLabel: "Cross-border invoice",
       dateLabel: "Issue date",
-      date: "2026-01-15",
+      date: "Jan 15, 2026",
       actionLabel: "Submission",
       isInvoice: true,
       isPayment: false,
       documentKindLabel: "Invoice",
       documentNumber: "INV-2026-000431",
-      dueDate: "2026-02-14",
+      dueDate: "Feb 14, 2026",
       buyerName: "Rossi Forniture S.r.l.",
       buyerScheme: "0223",
       buyerCompanyId: "IT00987654321",
       buyerVatNumber: "IT00987654321",
-      buyerCountry: "IT",
+      buyerCountry: "Italy",
       currency: "EUR",
       billingMode: "B1",
     });
     expect(data.invoiceVatBreakdown).toEqual([
       {
-        percentage: "0.00",
-        taxableAmount: "10000.00",
+        percentage: "0%",
+        taxableAmount: "10,000.00",
         taxAmount: "0.00",
-        category: "K",
+        category: "VAT exempt for EEA intra-community supply",
         exemptionReason: "Intra-Community supply",
         currency: "EUR",
       },
@@ -126,20 +127,20 @@ describe("French cross-border report rendering", () => {
       reference: "acme-pay-2026-000431",
       reportTypeLabel: "Cross-border payment received",
       dateLabel: "Payment date",
-      date: "2026-02-10",
+      date: "Feb 10, 2026",
       actionLabel: "Correction",
       isCorrection: true,
       isInvoice: false,
       isPayment: true,
       invoiceNumber: "INV-2026-000431",
-      issueDate: "2026-01-15",
+      issueDate: "Jan 15, 2026",
     });
     // A payment report names no buyer and no document totals of its own.
     expect(data.buyerCompanyId).toBeUndefined();
     expect(data.taxExclusiveAmount).toBeUndefined();
     expect(data.invoiceVatBreakdown).toEqual([]);
     expect(data.paymentVatBreakdown).toEqual([
-      { percentage: "20.00", amount: "12000.00", currency: "EUR" },
+      { percentage: "20%", amount: "12,000.00", currency: "EUR" },
     ]);
   });
 
@@ -148,6 +149,7 @@ describe("French cross-border report rendering", () => {
     const data = templateDataFor(invoiceDocument);
     const available = new Set([
       ...Object.keys(data),
+      ...Object.keys(data.labels).map((label) => `labels.${label}`),
       ...Object.keys(data.invoiceVatBreakdown[0] ?? {}),
       ...Object.keys(
         templateDataFor(paymentDocument).paymentVatBreakdown[0] ?? {}

@@ -11,6 +11,7 @@ const { default: generate } = await import("../api/generate-document");
 const { facturXFranceCodec } = await import("@peppol/utils/type-repository/document-codecs/pdf/facturx-france");
 const { FRANCE_REGULATED_PROCESS_ID, FRANCE_NON_REGULATED_PROCESS_ID } = await import("@peppol/utils/type-repository/peppol/france-process");
 const fx = await import("../data/factur-x/client");
+const { TEMPLATE_NOT_USED_WARNING } = await import("../utils/parsing/send-document");
 const renderer = await import("../utils/tailwind-pdf");
 const recipient = await import("../data/recipient");
 const capabilities = await import("../data/recipient-capabilities");
@@ -95,6 +96,45 @@ describe("France Factur-X delivery", () => {
     expect((await send(request)).status).toBe(422);
     expect(sendAs4).not.toHaveBeenCalled();
     expect(recorded).toHaveLength(0);
+  });
+
+  describe("with a custom template", () => {
+    const template = "<h1>{{documentNumber}}</h1>";
+    const pdfGeneration = { enabled: true, template };
+    const own = Buffer.from("own layout");
+
+    it("transmits a file in that layout and keeps the PDF with the document", async () => {
+      const render = stub(renderer, "renderTailwindTemplate").mockResolvedValue(own);
+      const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
+      const result = await send({ ...request, document: frenchInvoiceDocument(), pdfGeneration });
+      expect(result.status).toBe(200);
+      expect(result.body.warnings).toBeUndefined();
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(render.mock.calls[0][0]).toBe(template);
+      expect(embed).toHaveBeenCalledWith(recorded[0].document.xml, own);
+      expect(await sendAs4.mock.calls[0][0].body.text()).toEqual(hybrid.toString());
+      const { parsed, generatedPdfAttachment } = recorded[0].document;
+      expect(parsed.attachments[generatedPdfAttachment].embeddedDocument).toBe(own.toString("base64"));
+    });
+
+    it("uses the supplied layout instead, and says so", async () => {
+      const render = stub(renderer, "renderTailwindTemplate");
+      stub(fx, "embedFacturX").mockResolvedValue(hybrid);
+      const result = await send({ ...request, pdfGeneration });
+      expect(result.body.warnings).toEqual([TEMPLATE_NOT_USED_WARNING]);
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it("refuses one that can't become PDF/A-3 before sending or recording", async () => {
+      const render = stub(renderer, "renderTailwindTemplate").mockResolvedValue(own);
+      stub(fx, "embedFacturX").mockResolvedValue(null);
+      const result = await send({ ...request, pdfGeneration });
+      expect(result.status).toBe(400);
+      expect(result.body.errors["pdfGeneration.template"][0]).toContain("PDF/A-3");
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(sendAs4).not.toHaveBeenCalled();
+      expect(recorded).toHaveLength(0);
+    });
   });
 
   for (const [status, expected] of [[400, 422], [413, 422], [429, 503], [500, 503]]) {

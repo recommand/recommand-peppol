@@ -15,7 +15,7 @@ import {
 // rules come under "root" or under names that are not request paths.
 
 const REQUEST_PATH =
-  /^(recipient|documentType|document|email|pdfGeneration|doctypeId|processId)(\.|$)/;
+  /^(recipient|documentType|document|email|pdfGeneration|language|doctypeId|processId)(\.|$)/;
 
 export type SendErrors = {
   /** Messages per request path, without the path in front. */

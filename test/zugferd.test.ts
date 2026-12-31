@@ -15,6 +15,7 @@ const generateRequest = (body: unknown, accept = "*/*") =>
   });
 const download = (body: object) => generateRequest({ ...body, documentProfile: "factur-x-en16931" }, "application/pdf");
 const renderer = await import("../utils/tailwind-pdf");
+const { TEMPLATE_NOT_USED_WARNING } = await import("../utils/parsing/send-document");
 const identifiers = await import("../data/company-identifiers");
 const { ciiD22bEn16931Codec: cii } = await import(
   "@peppol/utils/type-repository/document-codecs/cii/en16931"
@@ -250,7 +251,7 @@ describe("v1 document formats", () => {
     const { prepareEmailAttachments } = await import("../utils/pipelines/sending/email-attachments");
     const parsed = await restoreEmailSource(fallback.source, JSON.parse(JSON.stringify(row.document.parsed)));
     const result = await prepareEmailAttachments({
-      parsed, documentId: row.id, type: row.document.type,
+      parsed, documentId: row.id, type: row.document.type, language: "en",
       senderAddress: row.document.senderId, recipientAddress: row.document.receiverId,
     }, fallback);
     expect(result.structured?.xml).toContain("CrossIndustryInvoice");
@@ -535,6 +536,118 @@ describe("ZUGFeRD email", () => {
     expect(render.mock.calls[0][1]).toEqual({ format: "pdf" });
   });
 
+  describe("with a custom template", () => {
+    const template = "<h1>{{documentNumber}}</h1>";
+    const pdfGeneration = { enabled: true, template };
+    const own = Buffer.from("%PDF-own-layout");
+    const document = invoiceDocument({ attachments: [extra] });
+    const onlyEmail = { ...request, document, pdfGeneration };
+    const withFallback = { ...peppol, document, pdfGeneration };
+    const renderOwn = () => stub(renderer, "renderTailwindTemplate").mockResolvedValue(own);
+
+    for (const [documentType, content] of [["invoice", document], ["creditNote", creditNoteDocument({ attachments: [extra] })]] as const) {
+      it(`gives a generated ${documentType} file that layout`, async () => {
+        const render = renderOwn();
+        const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
+        const body = { documentType, document: content, recipient: peppol.recipient };
+        const response = await download({ ...body, pdfGeneration });
+        expect(response.status).toBe(200);
+        expect(response.headers.get("X-Recommand-Warning")).toBeNull();
+        expect(render.mock.lastCall![0]).toBe(template);
+        expect(render.mock.lastCall![2]).toMatchObject({ strict: true });
+        expect(embed.mock.lastCall![1]).toEqual(own);
+        const xml = embed.mock.lastCall![0];
+        expect((await download(body)).status).toBe(200);
+        expect(render.mock.lastCall![0]).not.toBe(template);
+        expect(embed.mock.lastCall![0]).toBe(xml);
+      });
+    }
+
+    it("emails that layout and keeps the PDF with the document, not the template", async () => {
+      renderOwn();
+      const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
+      const response = await send(onlyEmail);
+      expect(response.status).toBe(200);
+      expect(response.body.warnings).toBeUndefined();
+      expect(embed.mock.calls[0][1]).toEqual(own);
+      expect(sentEmails[0].attachmentOverride!.map((a) => a.embeddedDocument)).toEqual([
+        hybrid.toString("base64"), extra.embeddedDocument,
+      ]);
+      const { parsed, generatedPdfAttachment, xml } = recorded[0].document;
+      expect(parsed.attachments[generatedPdfAttachment].embeddedDocument).toBe(own.toString("base64"));
+      expect(xml).not.toContain(own.toString("base64"));
+      expect(JSON.stringify(recorded[0])).not.toContain(template);
+    });
+
+    it("uses a PDF the sender supplied instead, and says so", async () => {
+      const render = renderOwn();
+      const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
+      const response = await send({ ...request, pdfGeneration });
+      expect(response.body.warnings).toEqual([TEMPLATE_NOT_USED_WARNING]);
+      expect(render).not.toHaveBeenCalled();
+      expect(embed.mock.calls[0][1]).toEqual(Buffer.from("abc"));
+    });
+
+    it("replaces an unusable supplied PDF by the template, not by the built-in layout", async () => {
+      const render = renderOwn();
+      stub(fx, "embedFacturX").mockResolvedValueOnce(null).mockResolvedValueOnce(hybrid);
+      const response = await send({ ...request, pdfGeneration });
+      expect(response.body.warnings).toEqual([expect.stringContaining("supplied PDF could not be used")]);
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(render.mock.calls[0][0]).toBe(template);
+    });
+
+    for (const [channel, body] of Object.entries({
+      "email only": onlyEmail,
+      "an email copy": { ...withFallback, email: { ...email, when: "always" } },
+      "an email in case Peppol fails": withFallback,
+    })) {
+      it(`refuses a template that can't become PDF/A-3 before sending anything, for ${channel}`, async () => {
+        const render = renderOwn();
+        stub(fx, "embedFacturX").mockResolvedValue(null);
+        const response = await send(body);
+        expect(response.status).toBe(400);
+        expect(response.body.errors["pdfGeneration.template"][0]).toContain("PDF/A-3");
+        expect(render.mock.calls.every(([html]) => html === template)).toBe(true);
+        expect(sendAs4).not.toHaveBeenCalled();
+        expect(sentEmails).toHaveLength(0);
+        expect(recorded).toHaveLength(0);
+      });
+    }
+
+    it("keeps the PDF, not the template, for an email that goes out after the send", async () => {
+      stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
+      const render = renderOwn();
+      const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
+      expect((await send(withFallback)).status).toBe(200);
+      expect(sendAs4).toHaveBeenCalledTimes(1);
+      expect(sentEmails).toHaveLength(0);
+      const row = recorded[0];
+      const fallback = JSON.parse(JSON.stringify(row.delivery.emailFallback));
+      expect(JSON.stringify(fallback)).not.toContain(template);
+
+      const { restoreEmailSource } = await import("../data/deliveries/email-source");
+      const { prepareEmailAttachments } = await import("../utils/pipelines/sending/email-attachments");
+      const later = async () => prepareEmailAttachments({
+        parsed: await restoreEmailSource(fallback.source, JSON.parse(JSON.stringify(row.document.parsed))),
+        documentId: row.id, type: row.document.type, language: "en",
+        senderAddress: row.document.senderId, recipientAddress: row.document.receiverId,
+      }, fallback);
+      render.mockClear();
+      embed.mockClear();
+      const result = await later();
+      expect(embed.mock.calls[0][1]).toEqual(own);
+      expect(result.hybrid!.warnings).toEqual([]);
+      expect(result.attachmentOverride?.map((a) => a.embeddedDocument)).toEqual([
+        hybrid.toString("base64"), extra.embeddedDocument,
+      ]);
+
+      embed.mockResolvedValue(null);
+      await expect(later()).rejects.toThrow("PDF/A-3");
+      expect(render).not.toHaveBeenCalled();
+    });
+  });
+
   it("keeps Peppol independent and prepares one hybrid only after a definitive report", async () => {
     stub(providers, "accessPointConfirmsDeliveryOnSend").mockReturnValue(false);
     const embed = stub(fx, "embedFacturX").mockResolvedValue(hybrid);
@@ -551,7 +664,7 @@ describe("ZUGFeRD email", () => {
     const { prepareEmailAttachments } = await import("../utils/pipelines/sending/email-attachments");
     const parsed = await restoreEmailSource(fallback.source, JSON.parse(JSON.stringify(row.document.parsed)));
     const result = await prepareEmailAttachments({
-      parsed, documentId: row.id, type: row.document.type,
+      parsed, documentId: row.id, type: row.document.type, language: "en",
       senderAddress: row.document.senderId, recipientAddress: row.document.receiverId,
     }, fallback);
     expect(embed).toHaveBeenCalledTimes(1);

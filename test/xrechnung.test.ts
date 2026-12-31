@@ -325,7 +325,7 @@ describe("a recipient that only takes XRechnung", () => {
     const { prepareJsonDocument } = await import("../utils/pipelines/sending/prepare-json-document");
     const prepared = await prepareJsonDocument({
       input, company: { ...company, email: seller.email, phone: seller.phone }, senderAddress: SUPPLIER, recipientAddress: BUSINESS,
-      documentId: "doc_x1", recipientCapabilities: capabilities,
+      documentId: "doc_x1", language: "en", recipientCapabilities: capabilities,
     });
     expect(prepared.docTypeId).toBe(DOC_TYPE_IDS["xrechnung-ubl-invoice"]);
     expect(prepared.peppolRoutingFailure).toBeUndefined();
@@ -334,7 +334,7 @@ describe("a recipient that only takes XRechnung", () => {
   it("is skipped on Peppol, not refused, when the document misses XRechnung fields, so email delivery still applies", async () => {
     const { prepareJsonDocument } = await import("../utils/pipelines/sending/prepare-json-document");
     const prepared = await prepareJsonDocument({
-      input, company, senderAddress: SUPPLIER, recipientAddress: BUSINESS, documentId: "doc_x2", recipientCapabilities: capabilities,
+      input, company, senderAddress: SUPPLIER, recipientAddress: BUSINESS, documentId: "doc_x2", language: "en", recipientCapabilities: capabilities,
     });
     expect(prepared.docTypeId).toBe(BIS3_INVOICE);
     expect(prepared.peppolRoutingFailure).toMatch(/only receives invoice documents as XRechnung 3\.0 UBL Invoice.*seller\.phone/);
@@ -345,7 +345,7 @@ describe("a recipient that only takes XRechnung", () => {
     const { SendingFailure } = await import("../utils/pipelines/sending/errors");
     await expect(prepareJsonDocument({
       input: { ...input, doctypeId: DOC_TYPE_IDS["xrechnung-ubl-invoice"] }, company, senderAddress: SUPPLIER, recipientAddress: BUSINESS,
-      documentId: "doc_x3", recipientCapabilities: capabilities,
+      documentId: "doc_x3", language: "en", recipientCapabilities: capabilities,
     })).rejects.toBeInstanceOf(SendingFailure);
   });
 });
@@ -373,7 +373,7 @@ describe("a public authority that takes both Peppol BIS and XRechnung", () => {
         paymentMeans,
       },
     } as any;
-    const prepared = prepareJsonDocument({ input, company, senderAddress: SUPPLIER, recipientAddress: AUTHORITY, documentId: "doc_x4", recipientCapabilities: capabilities });
+    const prepared = prepareJsonDocument({ input, company, senderAddress: SUPPLIER, recipientAddress: AUTHORITY, documentId: "doc_x4", language: "en", recipientCapabilities: capabilities });
     await expect(prepared).rejects.toBeInstanceOf(SendingFailure);
     await expect(prepared).rejects.toThrow(/seller\.phone \(BT-42, BR-DE-6\)/);
   });

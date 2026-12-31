@@ -87,6 +87,8 @@ const publicTransmittedDocumentSelect = {
   type: transmittedDocuments.type,
   parsed: transmittedDocuments.parsed,
   validation: transmittedDocuments.validation,
+  language: transmittedDocuments.language,
+  generatedPdfAttachment: transmittedDocuments.generatedPdfAttachment,
   peppolMessageId: transmittedDocuments.peppolMessageId,
   peppolConversationId: transmittedDocuments.peppolConversationId,
   receivedPeppolSignalMessage: transmittedDocuments.receivedPeppolSignalMessage,
@@ -287,6 +289,8 @@ const listTransmittedDocumentSelect = {
   originalPayloadContainerFormat: transmittedDocuments.originalPayloadContainerFormat,
   s3KeyPrefix: transmittedDocuments.s3KeyPrefix,
   validation: transmittedDocuments.validation,
+  language: transmittedDocuments.language,
+  generatedPdfAttachment: transmittedDocuments.generatedPdfAttachment,
   peppolMessageId: transmittedDocuments.peppolMessageId,
   peppolConversationId: transmittedDocuments.peppolConversationId,
   receivedPeppolSignalMessage: transmittedDocuments.receivedPeppolSignalMessage,
@@ -453,6 +457,8 @@ type ListedDocumentRow = {
   originalPayloadContainerFormat: TransmittedDocument["originalPayloadContainerFormat"];
   s3KeyPrefix: string | null;
   validation: TransmittedDocument["validation"];
+  language: TransmittedDocument["language"];
+  generatedPdfAttachment: TransmittedDocument["generatedPdfAttachment"];
   peppolMessageId: string | null;
   peppolConversationId: string | null;
   receivedPeppolSignalMessage: string | null;
@@ -797,6 +803,8 @@ export async function getInbox(
       sentOverEmail: transmittedDocuments.sentOverEmail,
       emailRecipients: transmittedDocuments.emailRecipients,
       validation: transmittedDocuments.validation,
+      language: transmittedDocuments.language,
+      generatedPdfAttachment: transmittedDocuments.generatedPdfAttachment,
       peppolMessageId: transmittedDocuments.peppolMessageId,
       peppolConversationId: transmittedDocuments.peppolConversationId,
       receivedPeppolSignalMessage: transmittedDocuments.receivedPeppolSignalMessage,

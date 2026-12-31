@@ -1,6 +1,7 @@
 import { enqueueS3PrefixDeletions } from "@peppol/data/s3-deletion";
 import { writeAuditEvent } from "@core/lib/audit";
 import { publishEvent } from "@core/data/rules/events";
+import { resolveDocumentLanguage } from "@peppol/data/document-language";
 import { sendDocumentEmail } from "@peppol/data/email/send-email";
 import { getPlaygroundMemberAddresses } from "@peppol/data/playground/email-db";
 import { loadOutgoingPayload, notifyRecoveredSend, publishDocumentSent, sentDocumentFields } from "@peppol/data/outgoing-document-sent";
@@ -57,6 +58,7 @@ const databaseDependencies: EmailFallbackDependencies = {
       ...document,
       request: document.request,
       emailRecipients: document.emailRecipients ?? [],
+      language: await resolveDocumentLanguage({ stored: document.language, teamId: document.teamId }),
       isPlayground: team?.isPlayground ?? false,
       useTestNetwork: team?.useTestNetwork ?? false,
     };

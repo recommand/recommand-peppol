@@ -1,3 +1,4 @@
+import { fallbackT } from "@core/lib/translations";
 import * as facturX from "@peppol/data/factur-x/client";
 import { describe, expect, it, spyOn } from "bun:test";
 import {
@@ -217,7 +218,9 @@ describe("document profile catalogue", () => {
           const result = await container.wrap({
             xmlDocument: xml,
             layout,
-            documentId: "draft", type: documentType, parsed: decoded,
+            context: { documentId: "draft", language: "en", t: fallbackT },
+            type: documentType,
+            parsed: decoded,
           });
           expect(result.pdf).toEqual(Buffer.from("%PDF-test"));
           expect(result.warnings).toEqual([]);

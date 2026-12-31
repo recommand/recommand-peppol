@@ -83,7 +83,7 @@ function prepare(input: any, { structured = true }: { structured?: boolean } = {
     company,
     senderAddress: SENDER,
     recipientAddress: null,
-    documentId: "doc_email_structured",
+    documentId: "doc_email_structured", language: "en",
     structuredEmailTo: structured ? input.email.to : undefined,
   });
 }

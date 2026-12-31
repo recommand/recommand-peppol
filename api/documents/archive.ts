@@ -1,5 +1,6 @@
 import JSZip from "jszip";
-import { renderDocumentPdf } from "@peppol/utils/document-renderer";
+import { renderDocumentPdf } from "@peppol/utils/stored-document-renderer";
+import type { DocumentLanguage } from "@peppol/utils/document-language";
 import type { PublicTransmittedDocumentWithLabels } from "@peppol/data/transmitted-documents";
 import {
   hydrateDocumentParsedAttachments,
@@ -8,14 +9,15 @@ import {
   resolveDocumentXml,
   resolveDocumentXmlAndAttachments,
 } from "@peppol/data/offload/storage";
-import { createAttachmentFilenameAllocator } from "@peppol/utils/attachment-filenames";
+import { addDocumentAttachments, type PdfGenerationMode } from "@peppol/utils/document-archive-files";
 import { S3_REQUEST_CONCURRENCY, mapWithConcurrency } from "@peppol/utils/concurrency";
 
 export async function buildDocumentsArchive(
   documents: PublicTransmittedDocumentWithLabels[],
   options: {
     outputType: "flat" | "nested";
-    generatePdf: "never" | "always" | "when_no_pdf_attachment";
+    generatePdf: PdfGenerationMode;
+    language?: DocumentLanguage;
   }
 ) {
   const zip = new JSZip();
@@ -26,7 +28,7 @@ export async function buildDocumentsArchive(
       if (xml) {
         zip.file(`${document.id}.xml`, xml);
       } else {
-        const pdfBuffer = await renderDocumentPdf(document);
+        const pdfBuffer = await renderDocumentPdf(document, { language: options.language });
         zip.file(`${document.id}.pdf`, pdfBuffer);
       }
     });
@@ -69,43 +71,15 @@ export async function buildDocumentsArchive(
       );
     }
 
-    let hasPdfAttachment = false;
-
-    if (attachments) {
-      const attachmentFilename = createAttachmentFilenameAllocator([
+    await addDocumentAttachments(folder, document, attachments, {
+      generatePdf: options.generatePdf,
+      language: options.language,
+      reservedNames: [
         "document.json",
         "document.xml",
         originalPayloadFilename(document.originalPayloadContainerFormat),
-        "auto-generated.pdf",
-      ]);
-      for (const attachment of attachments) {
-        const base64 = attachment.embeddedDocument;
-        const mimeCode = attachment.mimeCode;
-
-        if (base64 && mimeCode) {
-          folder.file(attachmentFilename(attachment), Buffer.from(base64, "base64"));
-
-          if (mimeCode === "application/pdf") {
-            hasPdfAttachment = true;
-          }
-        }
-      }
-    }
-
-    const shouldGeneratePdf =
-      options.generatePdf === "always" ||
-      (options.generatePdf === "when_no_pdf_attachment" && !hasPdfAttachment);
-
-    if (!shouldGeneratePdf) {
-      return;
-    }
-
-    try {
-      const pdfBuffer = await renderDocumentPdf(document);
-      folder.file("auto-generated.pdf", pdfBuffer);
-    } catch (error) {
-      console.error(`Failed to generate PDF for document ${document.id}:`, error);
-    }
+      ],
+    });
   });
 
   return zip.generateAsync({ type: "nodebuffer" });

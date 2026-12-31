@@ -35,6 +35,7 @@ export function claimEmailFallbackStatement(
         receiverId: transmittedDocuments.receiverId,
         envelopeId: transmittedDocuments.envelopeId,
         emailRecipients: transmittedDocuments.emailRecipients,
+        language: transmittedDocuments.language,
         request: transmittedDocuments.emailFallback,
       })
       .from(transmittedDocuments)
@@ -64,6 +65,7 @@ export function claimEmailFallbackStatement(
       receiverId: taken.receiverId,
       envelopeId: taken.envelopeId,
       emailRecipients: taken.emailRecipients,
+      language: taken.language,
       request: taken.request,
     });
 }

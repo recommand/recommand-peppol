@@ -34,6 +34,7 @@ async function writtenXml(
     senderAddress: `${SENDER.scheme}:${SENDER.identifier}`,
     recipientAddress: BUYER,
     documentId: "doc_raw",
+    language: "en",
   });
   return prepared.xml!;
 }

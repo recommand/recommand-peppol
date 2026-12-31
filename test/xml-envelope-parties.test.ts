@@ -354,7 +354,7 @@ describe("documents written from JSON", () => {
           company: sendingCompany,
           senderAddress: "0208:0795374462",
           recipientAddress,
-          documentId: "doc_test",
+          documentId: "doc_test", language: "en",
           recipientCapabilities: null,
         });
 

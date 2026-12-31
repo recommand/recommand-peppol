@@ -54,11 +54,7 @@ export const invoiceDocumentType: DocumentType<
   },
 
   render: (document, options, context) =>
-    renderBillingDocument(document, options, {
-      documentId: context.documentId,
-      type: "invoice",
-      documentTypeTitle: invoiceDocumentType.translatableTitle,
-    }),
+    renderBillingDocument(document, options, { ...context, type: "invoice" }),
 
   generateFilename: (document) => `invoice-${document.invoiceNumber}`,
 

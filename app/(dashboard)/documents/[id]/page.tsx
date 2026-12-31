@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "@core/components/ui/sonner";
 import { stringifyActionFailure } from "@recommand/lib/utils";
-import { ChevronRight, Copy, ExternalLink, Loader2 } from "lucide-react";
+import { ChevronRight, Copy, Download, ExternalLink, Loader2 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@core/components/ui/collapsible";
 import { Button } from "@core/components/ui/button";
 import { AsyncButton } from "@core/components/async-button";
@@ -30,6 +30,7 @@ import { ValidationDetailText, ValidationStatusCard } from "@peppol/components/v
 import { DeliveryRecipients } from "@peppol/components/documents/delivery-recipients";
 import type { ValidationResponse } from "@peppol/types/validation";
 import { CsvAttachmentTable } from "@peppol/components/csv-attachment-table";
+import { DEFAULT_DOCUMENT_LANGUAGE, toDocumentLanguage } from "@peppol/utils/document-language";
 import type { MessageLevelResponse } from "@peppol/utils/parsing/message-level-response/schemas";
 import { DocumentLabelPicker } from "@peppol/components/document-label-picker";
 import { FrenchReportingStatusBadge } from "@peppol/components/french-reporting-status-badge";
@@ -57,14 +58,6 @@ type DocumentWithLabels = TransmittedDocument & {
 
 const VIEWS = ["preview", "json", "xml", "attachments"] as const;
 type View = (typeof VIEWS)[number];
-
-// The rendered document brings its own page colour around the sheet; without
-// it, the surround of the preview follows the app's theme.
-const TRANSPARENT_PAGE_STYLE = "<style>html,body{background:transparent!important}</style>";
-
-function withTransparentPage(html: string) {
-  return html.includes("</head>") ? html.replace("</head>", `${TRANSPARENT_PAGE_STYLE}</head>`) : TRANSPARENT_PAGE_STYLE + html;
-}
 
 type ParsedParty = { name?: string | null } | null | undefined;
 
@@ -193,6 +186,9 @@ function DocumentPage() {
     fetchLabels();
   }, [activeTeam?.id, canReadLabels]);
 
+  // The preview is for whoever reads it here, so it's in the language of the app, whatever the document was sent in
+  const previewLanguage = toDocumentLanguage(language) ?? DEFAULT_DOCUMENT_LANGUAGE;
+
   useEffect(() => {
     if (!activeTeam?.id || !doc?.id) {
       setPreviewHtml(null);
@@ -205,6 +201,7 @@ function DocumentPage() {
         setIsPreviewLoading(true);
         const previewResponse = await client[":teamId"]["documents"][":documentId"]["render"][":type"].$get({
           param: { teamId: activeTeam.id, documentId: doc.id, type: "html" },
+          query: { language: previewLanguage },
         });
         setPreviewHtml(previewResponse.ok ? await previewResponse.text() : null);
       } catch (error) {
@@ -216,7 +213,7 @@ function DocumentPage() {
     };
 
     fetchPreview();
-  }, [activeTeam?.id, doc?.id]);
+  }, [activeTeam?.id, doc?.id, previewLanguage]);
 
   useEffect(() => {
     const fetchRelatedDocuments = async () => {
@@ -356,12 +353,13 @@ function DocumentPage() {
     }
   };
 
-  const handleDownloadPdf = async () => {
+  const handleDownloadPreview = async () => {
     if (!activeTeam?.id || !doc) return;
 
     try {
       const response = await client[":teamId"]["documents"][":documentId"]["render"][":type"].$get({
         param: { teamId: activeTeam.id, documentId: doc.id, type: "pdf" },
+        query: { language: previewLanguage, layout: "built-in" },
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       downloadBlob(await response.blob(), `${doc.id}.pdf`);
@@ -557,15 +555,12 @@ function DocumentPage() {
                     {t`Attachments ${attachments.length}`}
                   </button>
                 )}
-                {previewHtml && (
-                  <AsyncButton variant="link" className="font-normal text-foreground/80 no-underline hover:text-foreground" onClick={handleDownloadPdf}>
-                    {t`Download PDF`}
-                  </AsyncButton>
-                )}
               </div>
             </div>
 
-            {view === "preview" && <DocumentPreview html={previewHtml} loading={isPreviewLoading} />}
+            {view === "preview" && (
+              <DocumentPreview html={previewHtml} loading={isPreviewLoading} onDownload={handleDownloadPreview} />
+            )}
             {view === "json" && <CodeView code={JSON.stringify(parsed, null, 2)} language="json" />}
             {view === "xml" && <CodeView code={doc.xml ?? ""} language="xml" />}
             {view === "attachments" && (
@@ -807,8 +802,8 @@ function EvidenceRow({ file, description }: { file: string; description: string 
   );
 }
 
-/** The rendered document on a sheet, as tall as its content. */
-function DocumentPreview({ html, loading }: { html: string | null; loading: boolean }) {
+/** The rendered document on a sheet, as tall as its content, with a download of it as a PDF. */
+function DocumentPreview({ html, loading, onDownload }: { html: string | null; loading: boolean; onDownload: () => Promise<void> }) {
   const { t } = useTranslation();
   const [height, setHeight] = useState(800);
 
@@ -824,13 +819,19 @@ function DocumentPreview({ html, loading }: { html: string | null; loading: bool
     return <p className="py-8 text-center text-sm text-muted-foreground">{t`No preview available for this document.`}</p>;
   }
   return (
-    <div className="mx-auto w-full max-w-[52rem]">
-      {/* The same colour scheme as the rendered page, so the browser keeps the frame transparent in dark mode. */}
+    <div className="mx-auto w-full max-w-[210mm]">
+      <div className="mb-3 flex justify-end">
+        <AsyncButton variant="outline" size="sm" onClick={onDownload}>
+          <Download />
+          {t`Download preview`}
+        </AsyncButton>
+      </div>
+      {/* A light colour scheme, so the sheet keeps its dark text on white in dark mode */}
       <iframe
         title={t`Document preview`}
         sandbox="allow-same-origin"
-        srcDoc={withTransparentPage(html)}
-        className="block w-full border-0 [color-scheme:light]"
+        srcDoc={html}
+        className="block w-full rounded-sm border bg-white shadow-sm [color-scheme:light]"
         style={{ height }}
         onLoad={(event) => {
           const body = event.currentTarget.contentDocument?.documentElement;
