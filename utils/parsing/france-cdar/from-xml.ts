@@ -164,7 +164,11 @@ export function parseFranceCdarFromXML(xml: string): FranceCdar {
     const amount = getTextContent(valueAmount);
     const currency = getTextContent(valueAmount?.["@_currencyID"]);
     const vatPercent = getTextContent(characteristic?.ValuePercent);
-    collectedAmounts.push({ amount, currency, vatPercent });
+    const collectionDate = nullableDate(characteristic?.ValueDateTime, "ValueDateTime");
+    collectedAmounts.push({
+      amount, currency, vatPercent,
+      ...(collectionDate ? { collectionDate } : {}),
+    });
   }
 
   const recipient = first(exchangedDocument?.RecipientTradeParty);

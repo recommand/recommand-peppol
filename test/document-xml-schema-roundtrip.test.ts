@@ -59,6 +59,7 @@ function valueForPath(path: string[]): unknown {
   if (
     field === "issueDate" ||
     field === "invoiceIssueDate" ||
+    field === "collectionDate" ||
     field === "dueDate" ||
     field === "effectiveDate" ||
     field === "startDate" ||
